@@ -1,0 +1,5 @@
+.vscode
+build
+LexerDriver
+Test/OutLexErrors
+Test/OutLexTokens
