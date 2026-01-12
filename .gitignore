@@ -2,6 +2,3 @@
 build
 LexerDriver
 Test/Output
-
-# for now
-generate-tests.py
