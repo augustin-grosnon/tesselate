@@ -61,6 +61,7 @@ std::string TokenTypeToString(TokenType type)
         case TokenType::InvalidChar: return "invalidchar";
         case TokenType::InvalidNum: return "invalidnum";
         case TokenType::InvalidId: return "invalidid";
+        case TokenType::UnterminatedBlockComment: return "unterminatedblockcomment";
 
         case TokenType::Unknown: return "unknown";
     }

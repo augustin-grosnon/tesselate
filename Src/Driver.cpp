@@ -66,6 +66,7 @@ void ProcessFile(const fs::path &filePath, Arena &arena)
         Token *token = lexer.NextToken();
         if (token->type == TokenType::EndOfFile) break;
 
+        // TODO: cleanup error output handling
         if (token->type == TokenType::InvalidChar)
             errorsOut << "Lexical error: Invalid character: \""
                       << std::string(token->lexeme, token->length)
@@ -78,6 +79,22 @@ void ProcessFile(const fs::path &filePath, Arena &arena)
             errorsOut << "Lexical error: Invalid identifier: \""
                       << std::string(token->lexeme, token->length)
                       << "\": line " << token->line << ".\n";
+        else if (token->type == TokenType::UnterminatedBlockComment)
+        {
+            std::string lex;
+            lex.reserve(token->length);
+            for (size_t i = 0; i < token->length; ++i)
+            {
+                if (token->lexeme[i] != '\r')
+                    lex += token->lexeme[i];
+            }
+
+            lex = EscapeString(lex.c_str(), lex.size());
+
+            errorsOut << "Lexical error: Unterminated block comment: \""
+                      << lex
+                      << "\": line " << token->line << ".\n";
+        }
 
         if (token->line != currentLine)
         {
@@ -96,7 +113,7 @@ void ProcessFile(const fs::path &filePath, Arena &arena)
                 lex += token->lexeme[i];
         }
 
-        if (token->type == TokenType::BlockComment)
+        if (token->type == TokenType::BlockComment || token->type == TokenType::UnterminatedBlockComment)
             lex = EscapeString(lex.c_str(), lex.size());
 
         std::string tokenOutput = "[" + TokenTypeToString(token->type) + ", " + lex + ", " + std::to_string(token->line) + "]";

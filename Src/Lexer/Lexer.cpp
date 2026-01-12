@@ -105,6 +105,9 @@ Token *Lexer::SkipComments()
             Advance();
         }
 
+        if (IsAtEnd() and depth > 0)
+            return MakeToken(TokenType::UnterminatedBlockComment, startCmt, current_ - startCmt);
+
         Token *token = MakeToken(TokenType::BlockComment, startCmt, current_ - startCmt);
         token->line = startLine;
 

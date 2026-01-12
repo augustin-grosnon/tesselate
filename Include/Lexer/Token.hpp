@@ -67,9 +67,11 @@ enum class TokenType
 
     EndOfFile,
 
+    // TODO: add keyword to recognize error types
     InvalidChar,
     InvalidNum,
     InvalidId,
+    UnterminatedBlockComment,
 
     Unknown,
 };
