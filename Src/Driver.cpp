@@ -5,6 +5,8 @@
 #include <fstream>
 #include <string>
 
+#include <iostream>
+
 namespace fs = std::filesystem;
 
 // static std::string EscapeNewlines(const char *text, size_t length)
@@ -36,7 +38,7 @@ static std::string EscapeString(const char *text, size_t length)
     return out;
 }
 
-void ProcessFile(const fs::path &filePath, Arena &arena)
+void ProcessFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
 {
     std::ifstream input(filePath);
     if (not input) return;
@@ -47,7 +49,10 @@ void ProcessFile(const fs::path &filePath, Arena &arena)
     Lexer lexer(source.c_str(), arena);
 
     std::string sourceName = filePath.stem().string();
-    fs::path baseDir = fs::path("Test/Output/Lexer") / sourceName;
+    // fs::path baseDir = fs::path("Test/Output/Lexer") / sourceName / filePath.parent_path().filename();
+    std::string parentDirName = hasParent ? filePath.parent_path().filename().string() : "";
+
+    fs::path baseDir = fs::path("Test/Output/Lexer") / parentDirName / sourceName;
     fs::create_directories(baseDir);
 
     fs::path tokensFile = baseDir / (sourceName + ".outlextokens");
@@ -137,6 +142,16 @@ int main()
         if (entry.is_regular_file() and entry.path().extension() == ".src")
         {
             ProcessFile(entry.path(), arena);
+        }
+        else if (entry.is_directory())
+        {
+            for (const auto &subEntry : fs::directory_iterator(entry.path()))
+            {
+                if (subEntry.is_regular_file() and subEntry.path().extension() == ".src")
+                {
+                    ProcessFile(subEntry.path(), arena, true);
+                }
+            }
         }
     }
 

@@ -1,0 +1,17 @@
+
+// integers - leading zeros not accepted
+042
+
+// float - leading zeros not accepted
+04.2
+
+// float - trailing zeros not accepted
+4.20 // ??? THAT SHOULD WORK, TO ASK
+
+// float - trailing zeros in exponent not accepted
+4.20e020
+
+// invalid characters rejected as lexical errors
+@ # $ ' \ ~ |
+
+

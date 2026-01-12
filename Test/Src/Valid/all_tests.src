@@ -1,0 +1,51 @@
+
+// comments - inline comment
+
+/*comments - 
+block 
+comments
+*/
+
+/*
+comments - 
+nested 
+/*
+block 
+*/
+comments
+*/
+
+// integer literals
+0
+1
+10
+12
+123
+12345
+
+// float literals
+1.23
+12.34
+120.340e10
+12345.6789e-123
+
+// identifiers
+abc
+
+// identifiers - with underscore after first letter
+abc_def
+
+// identifiers - with digits after first letter
+abc1def
+
+// space characters not always necessary between tokens
+while(1){write(42)}
+
+// specific tokens for each operator, punctuation and reserved word
+==	+	(	;	if 	do 	read
+<>	-	)	,	then	end	write
+<	*	{	.	else	public	return
+>	/	}	:	while	private	inherits
+<=	=	[	::	class	or	local
+>=		]		integer	and	void
+				float	not	main
