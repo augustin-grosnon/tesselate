@@ -21,11 +21,11 @@ class Lexer
         Arena &arena_;
         KeywordTable keywords_;
 
-        char Advance();
-        char Peek() const;
-        char PeekNext() const;
+        char Advance(size_t n = 1);
+        constexpr char Peek() const;
+        constexpr char PeekNext() const;
         bool Match(char expected);
-        bool IsAtEnd() const;
+        constexpr bool IsAtEnd() const;
 
         void SkipWhitespace();
         Token *SkipComments();
@@ -36,4 +36,4 @@ class Lexer
         Token *MakeIdentifier();
 };
 
-#endif  // COMPILER_LEXER_LEXER_HPP_
+#endif // COMPILER_LEXER_LEXER_HPP_

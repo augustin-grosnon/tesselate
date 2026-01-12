@@ -2,8 +2,8 @@ CXX         = g++
 CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops
 DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address -fsanitize=undefined
 
-INCLUDE_DIRS := Include Include/Core Include/Memory
-SRC_DIRS     := Src Src/Core Src/Memory
+INCLUDE_DIRS := Include Include/Lexer Include/Memory
+SRC_DIRS     := Src Src/Lexer Src/Memory
 BUILDDIR     = build
 
 INCLUDES := $(addprefix -I,$(INCLUDE_DIRS))

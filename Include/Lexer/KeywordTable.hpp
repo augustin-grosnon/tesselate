@@ -20,47 +20,34 @@ class KeywordTable final
             TokenType type;
         };
 
-        static constexpr std::array<Entry, 23> kKeywords =
+        static constexpr std::array<Entry, 21> kKeywords =
         {{
-            {"int", TokenType::Int},
-            {"float", TokenType::FloatKw},
-            {"void", TokenType::Void},
-            {"class", TokenType::Class},
-            {"self", TokenType::Self},
-            {"isa", TokenType::Isa},
-            {"implementation", TokenType::Implementation},
-            {"while", TokenType::While},
             {"if", TokenType::If},
             {"then", TokenType::Then},
             {"else", TokenType::Else},
-            {"and", TokenType::And},
+            {"while", TokenType::While},
+            {"class", TokenType::Class},
+            {"integer", TokenType::Integer},
+            {"float", TokenType::Float},
+            {"do", TokenType::Do},
+            {"end", TokenType::End},
+            {"public", TokenType::Public},
+            {"private", TokenType::Private},
             {"or", TokenType::Or},
+            {"and", TokenType::And},
             {"not", TokenType::Not},
             {"read", TokenType::Read},
             {"write", TokenType::Write},
             {"return", TokenType::Return},
+            {"inherits", TokenType::Inherits},
             {"local", TokenType::Local},
-            {"constructor", TokenType::Constructor},
-            {"attribute", TokenType::Attribute},
-            {"function", TokenType::Function},
-            {"public", TokenType::Public},
-            {"private", TokenType::Private},
+            {"void", TokenType::Void},
+            {"main", TokenType::Main},
         }};
 
-        static constexpr size_t Hash(std::string_view text)
-        {
-            size_t hash = 0;
-            for (char c : text)
-            {
-                hash = hash * 31 + static_cast<unsigned char>(c);
-            }
-            return hash % kKeywords.size();
-        }
+        static constexpr size_t Hash(std::string_view text);
 
-        static constexpr size_t ProbeStep(size_t i)
-        {
-            return i + 1;
-        }
+        static constexpr size_t ProbeStep(size_t i);
 };
 
 constexpr TokenType KeywordTable::Lookup(std::string_view text) const
@@ -79,4 +66,19 @@ constexpr TokenType KeywordTable::Lookup(std::string_view text) const
     return TokenType::Identifier;
 }
 
-#endif  // COMPILER_LEXER_KEYWORDTABLE_HPP_
+constexpr size_t KeywordTable::Hash(std::string_view text)
+{
+    size_t hash = 0;
+    for (char c : text)
+    {
+        hash = hash * 31 + static_cast<unsigned char>(c);
+    }
+    return hash % kKeywords.size();
+}
+
+constexpr size_t KeywordTable::ProbeStep(size_t i)
+{
+    return i + 1;
+}
+
+#endif // COMPILER_LEXER_KEYWORDTABLE_HPP_

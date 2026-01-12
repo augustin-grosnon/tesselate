@@ -1,5 +1,7 @@
 .vscode
 build
 LexerDriver
-Test/OutLexErrors
-Test/OutLexTokens
+Test/Output
+
+# for now
+generate-tests.py

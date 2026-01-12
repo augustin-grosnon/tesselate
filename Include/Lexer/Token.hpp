@@ -8,59 +8,59 @@
 enum class TokenType
 {
     Identifier,
-    Integer,
-    Float,
-    Fraction,
-    Letter,
-    Digit,
-    NonZero,
+    IntNum,
+    FloatNum,
+
+    Eq,
+    NotEq,
+    Lt,
+    Gt,
+    Leq,
+    Geq,
 
     Plus,
     Minus,
     Mult,
     Div,
-    Eq,
-    NotEq,
-    Lt,
-    Leq,
-    Gt,
-    Geq,
     Assign,
-    Arrow,
+
     OpenPar,
     ClosePar,
     OpenCubr,
     CloseCubr,
     OpenSqBr,
     CloseSqBr,
+
     Semi,
     Comma,
     Dot,
     Colon,
+    ColonColon,
 
-    Int,
-    FloatKw,
-    Void,
-    Class,
-    Self,
-    Isa,
-    Implementation,
-    While,
     If,
     Then,
     Else,
-    And,
+    While,
+    Class,
+    Integer,
+    Float,
+
+    Do,
+    End,
+    Public,
+    Private,
+
     Or,
+    And,
     Not,
+
     Read,
     Write,
     Return,
+    Inherits,
     Local,
-    Constructor,
-    Attribute,
-    Function,
-    Public,
-    Private,
+    Void,
+    Main,
 
     InlineComment,
     BlockComment,
@@ -92,4 +92,4 @@ struct Token
     }
 };
 
-#endif  // COMPILER_LEXER_TOKEN_HPP_
+#endif // COMPILER_LEXER_TOKEN_HPP_

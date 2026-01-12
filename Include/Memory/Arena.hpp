@@ -11,7 +11,7 @@ class Arena final
         explicit Arena(size_t blockSize = 64 * 1024);
 
         Arena(const Arena &) = delete;
-        Arena & operator=(const Arena &) = delete;
+        Arena &operator=(const Arena &) = delete;
 
         ~Arena();
 

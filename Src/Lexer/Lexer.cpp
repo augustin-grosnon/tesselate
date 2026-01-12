@@ -1,41 +1,44 @@
 #include "Lexer.hpp"
 #include <cctype>
+#include <iostream>
 
 Lexer::Lexer(const char *source, Arena &arena)
     : start_(source), current_(source), line_(1), arena_(arena), keywords_()
 {
 }
 
-char Lexer::Advance()
+char Lexer::Advance(size_t n)
 {
-    return *current_++;
+    char c = *current_;
+    current_ += n;
+    return c;
 }
 
-char Lexer::Peek() const
+constexpr char Lexer::Peek() const
 {
     return *current_;
 }
 
-char Lexer::PeekNext() const
+constexpr char Lexer::PeekNext() const
 {
     return *(current_ + 1);
 }
 
 bool Lexer::Match(char expected)
 {
-    if (IsAtEnd() || *current_ != expected) return false;
+    if (IsAtEnd() or *current_ != expected) return false;
     current_++;
     return true;
 }
 
-bool Lexer::IsAtEnd() const
+constexpr bool Lexer::IsAtEnd() const
 {
     return *current_ == '\0';
 }
 
 void Lexer::SkipWhitespace()
 {
-    while (!IsAtEnd())
+    while (not IsAtEnd())
     {
         char c = Peek();
         switch (c)
@@ -57,17 +60,17 @@ void Lexer::SkipWhitespace()
 
 Token *Lexer::SkipComments()
 {
-    if (Peek() == '/' && PeekNext() == '/')
+    if (Peek() == '/' and PeekNext() == '/')
     {
         const char *startCmt = current_;
         size_t startLine = line_;
-        Advance(); Advance();
+        Advance(2);
 
         const char *c = current_;
-        while (*c != '\n' && *c != '\0') c++;
+        while (*c != '\n' and *c != '\0') c++;
         size_t length = c - startCmt;
 
-        if (length > 0 && startCmt[length - 1] == '\r') length--;
+        if (length > 0 and startCmt[length - 1] == '\r') length--;
 
         Token *token = MakeToken(TokenType::InlineComment, startCmt, length);
         token->line = startLine;
@@ -77,17 +80,27 @@ Token *Lexer::SkipComments()
         return token;
     }
 
-    if (Peek() == '/' && PeekNext() == '*')
+    if (Peek() == '/' and PeekNext() == '*')
     {
         const char *startCmt = current_;
         size_t startLine = line_;
         int depth = 1;
-        Advance(); Advance();
+        Advance(2);
 
-        while (depth > 0 && !IsAtEnd())
+        while (depth > 0 and !IsAtEnd())
         {
-            if (Peek() == '/' && PeekNext() == '*') { depth++; Advance(); Advance(); continue; }
-            if (Peek() == '*' && PeekNext() == '/') { depth--; Advance(); Advance(); continue; }
+            if (Peek() == '/' and PeekNext() == '*')
+            {
+                depth++;
+                Advance(2);
+                continue;
+            }
+            if (Peek() == '*' and PeekNext() == '/')
+            {
+                depth--;
+                Advance(2);
+                continue;
+            }
             if (Peek() == '\n') line_++;
             Advance();
         }
@@ -108,7 +121,7 @@ Token *Lexer::MakeToken(TokenType type)
 
 Token *Lexer::MakeToken(TokenType type, const char *lexStart, size_t length)
 {
-    if (!lexStart) lexStart = start_;
+    if (not lexStart) lexStart = start_;
     if (length == 0) length = current_ - start_;
     Token *token = Token::Create(arena_, type, lexStart, length, line_);
     start_ = current_;
@@ -121,11 +134,12 @@ Token *Lexer::MakeNumber()
     bool hasDot = false;
     bool hasExp = false;
     bool invalid = false;
+    const char *fracEnd = nullptr;
 
-    if (*start_ == '0' && isdigit(PeekNext()) && PeekNext() != '.')
+    if (*start_ == '0' and isdigit(Peek()) and Peek() != '.') // TODO: update in assignment 1
         invalid = true;
 
-    while (!IsAtEnd())
+    while (not IsAtEnd())
     {
         char c = Peek();
 
@@ -133,34 +147,30 @@ Token *Lexer::MakeNumber()
         {
             Advance();
         }
-        else if (c == '.' && !hasDot)
+        else if (c == '.' and not hasDot)
         {
             hasDot = true;
             Advance();
-            if (!isdigit(Peek()))
+            if (not isdigit(Peek()))
             {
                 invalid = true;
                 break;
             }
 
-            const char *fracStart = current_;
             while (isdigit(Peek())) Advance();
-            size_t fracLen = current_ - fracStart;
+            fracEnd = current_;
 
-            if (numStart[0] == '0' && (current_ - numStart) > 1 && numStart[1] != '.')
-                invalid = true;
-
-            if (fracLen > 1 && *(current_ - 1) == '0')
+            if (numStart[0] == '0' and (current_ - numStart) > 1 and numStart[1] != '.')
                 invalid = true;
         }
-        else if ((c == 'e' || c == 'E') && !hasExp)
+        else if ((c == 'e' or c == 'E') and not hasExp)
         {
             hasExp = true;
             Advance();
 
-            if (Peek() == '+' || Peek() == '-') Advance();
+            if (Peek() == '+' or Peek() == '-') Advance();
 
-            if (!isdigit(Peek()))
+            if (not isdigit(Peek()))
             {
                 invalid = true;
                 break;
@@ -170,7 +180,7 @@ Token *Lexer::MakeNumber()
             while (isdigit(Peek())) Advance();
             size_t expLen = current_ - expStart;
 
-            if (expLen > 1 && expStart[0] == '0')
+            if (expLen > 1 and expStart[0] == '0')
                 invalid = true;
         }
         else if (isalpha(c))
@@ -186,16 +196,27 @@ Token *Lexer::MakeNumber()
 
     size_t length = current_ - numStart;
 
-    if (!hasDot && !hasExp && length > 1 && numStart[0] == '0')
+    if (not hasDot and not hasExp and length > 1 and numStart[0] == '0')
         invalid = true;
+
+    if (hasDot and not hasExp and fracEnd)
+    {
+        size_t fracLen = fracEnd - (fracEnd - (current_ - numStart - (hasExp ? 0 : 0)));
+        const char *dotPos = numStart;
+        while (*dotPos != '.') dotPos++;
+        const char *fracStart = dotPos + 1;
+        fracLen = fracEnd - fracStart;
+        if (fracLen > 1 and *(fracEnd - 1) == '0')
+            invalid = true;
+    }
 
     if (invalid)
         return MakeToken(TokenType::InvalidNum, numStart, length);
 
-    if (hasDot || hasExp)
-        return MakeToken(TokenType::Float, numStart, length);
+    if (hasDot or hasExp)
+        return MakeToken(TokenType::FloatNum, numStart, length);
 
-    return MakeToken(TokenType::Integer, numStart, length);
+    return MakeToken(TokenType::IntNum, numStart, length);
 }
 
 Token *Lexer::MakeIdentifier()
@@ -203,11 +224,11 @@ Token *Lexer::MakeIdentifier()
     const char *idStart = start_;
     if (*start_ == '_')
     {
-        while (isalnum(Peek()) || Peek() == '_') Advance();
+        while (isalnum(Peek()) or Peek() == '_') Advance();
         return MakeToken(TokenType::InvalidId, idStart, current_ - idStart);
     }
 
-    while (isalnum(Peek()) || Peek() == '_') Advance();
+    while (isalnum(Peek()) or Peek() == '_') Advance();
     size_t length = current_ - idStart;
     std::string_view text(idStart, length);
     TokenType type = keywords_.Lookup(text);
@@ -225,7 +246,7 @@ Token *Lexer::NextToken()
         if (IsAtEnd()) return MakeToken(TokenType::EndOfFile);
 
         char c = Advance();
-        if (isalpha(c) || c == '_') return MakeIdentifier();
+        if (isalpha(c) or c == '_') return MakeIdentifier(); // ! we do everything in MakeIdentifier but reserved words are not identifiers
         if (isdigit(c)) return MakeNumber();
 
         switch (c)
@@ -235,7 +256,6 @@ Token *Lexer::NextToken()
             case '*': return MakeToken(TokenType::Mult);
             case '/': return MakeToken(TokenType::Div);
             case '=':
-                if (Match('>')) return MakeToken(TokenType::Arrow);
                 if (Match('=')) return MakeToken(TokenType::Eq);
                 return MakeToken(TokenType::Assign);
             case '<':
@@ -246,7 +266,7 @@ Token *Lexer::NextToken()
                 if (Match('=')) return MakeToken(TokenType::Geq);
                 return MakeToken(TokenType::Gt);
             case ':':
-                if (Match('=')) return MakeToken(TokenType::Assign);
+                if (Match(':')) return MakeToken(TokenType::ColonColon);
                 return MakeToken(TokenType::Colon);
             case '(': return MakeToken(TokenType::OpenPar);
             case ')': return MakeToken(TokenType::ClosePar);
