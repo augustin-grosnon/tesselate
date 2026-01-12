@@ -136,7 +136,7 @@ Token *Lexer::MakeNumber()
     bool invalid = false;
     const char *fracEnd = nullptr;
 
-    if (*start_ == '0' and isdigit(Peek()) and Peek() != '.') // TODO: update in assignment 1
+    if (*start_ == '0' and isdigit(Peek()) and Peek() != '.')
         invalid = true;
 
     while (not IsAtEnd())
@@ -246,7 +246,7 @@ Token *Lexer::NextToken()
         if (IsAtEnd()) return MakeToken(TokenType::EndOfFile);
 
         char c = Advance();
-        if (isalpha(c) or c == '_') return MakeIdentifier(); // ! we do everything in MakeIdentifier but reserved words are not identifiers
+        if (isalpha(c) or c == '_') return MakeIdentifier();
         if (isdigit(c)) return MakeNumber();
 
         switch (c)

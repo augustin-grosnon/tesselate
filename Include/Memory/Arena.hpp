@@ -1,5 +1,5 @@
-#ifndef COMPILER_LEXER_ARENA_HPP_
-#define COMPILER_LEXER_ARENA_HPP_
+#ifndef COMPILER_MEMORY_ARENA_HPP_
+#define COMPILER_MEMORY_ARENA_HPP_
 
 #include <cstddef>
 #include <cstdint>
@@ -47,4 +47,4 @@ class Arena final
         static size_t AlignUp(size_t value, size_t alignment);
 };
 
-#endif  // COMPILER_LEXER_ARENA_HPP_
+#endif  /* COMPILER_MEMORY_ARENA_HPP_ */

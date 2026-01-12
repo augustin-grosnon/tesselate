@@ -92,4 +92,4 @@ struct Token
     }
 };
 
-#endif // COMPILER_LEXER_TOKEN_HPP_
+#endif /* COMPILER_LEXER_TOKEN_HPP_ */

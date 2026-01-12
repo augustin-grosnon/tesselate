@@ -6,4 +6,4 @@
 
 std::string TokenTypeToString(TokenType type);
 
-#endif // COMPILER_UTILS_TOKENTYPETOSTRING_HPP_
+#endif /* COMPILER_UTILS_TOKENTYPETOSTRING_HPP_ */

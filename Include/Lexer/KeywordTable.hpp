@@ -81,4 +81,4 @@ constexpr size_t KeywordTable::ProbeStep(size_t i)
     return i + 1;
 }
 
-#endif // COMPILER_LEXER_KEYWORDTABLE_HPP_
+#endif /* COMPILER_LEXER_KEYWORDTABLE_HPP_ */

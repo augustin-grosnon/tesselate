@@ -36,4 +36,4 @@ class Lexer
         Token *MakeIdentifier();
 };
 
-#endif // COMPILER_LEXER_LEXER_HPP_
+#endif /* COMPILER_LEXER_LEXER_HPP_ */
