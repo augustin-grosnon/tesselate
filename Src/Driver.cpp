@@ -46,8 +46,14 @@ static bool isValidTokenForFlaci(TokenType type)
         case TokenType::InlineComment:
         case TokenType::BlockComment:
         case TokenType::InvalidChar:
-        case TokenType::InvalidNum:
-        case TokenType::InvalidId:
+        case TokenType::InvalidNumLeadingZeroInInteger:
+        case TokenType::InvalidNumLeadingZeroInFloat:
+        case TokenType::InvalidNumTrailingZeroInFloat:
+        case TokenType::InvalidNumLeadingZeroInFloatExponent:
+        case TokenType::InvalidNumNoDigitAfterDecimalPoint:
+        case TokenType::InvalidNumNoDigitOrSignAfterExponent:
+        case TokenType::InvalidNumAlphabeticCharacterInNumber:
+        case TokenType::InvalidIdStartingWithUnderscore:
         case TokenType::UnterminatedBlockComment:
         case TokenType::EndOfFile:
         case TokenType::Unknown:
@@ -94,13 +100,37 @@ void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
             errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
                       << "Lexical error: Invalid character: \""
                       << std::string(token->lexeme, token->length) << "\"\n";
-        else if (token->type == TokenType::InvalidNum)
+        else if (token->type == TokenType::InvalidNumLeadingZeroInInteger)
             errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
-                      << "Lexical error: Invalid number: \""
+                      << "Lexical error: Invalid number (leading zero in integer): \""
                       << std::string(token->lexeme, token->length) << "\"\n";
-        else if (token->type == TokenType::InvalidId)
+        else if (token->type == TokenType::InvalidNumLeadingZeroInFloat)
             errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
-                      << "Lexical error: Invalid identifier: \""
+                      << "Lexical error: Invalid number (leading zero in float): \""
+                      << std::string(token->lexeme, token->length) << "\"\n";
+        else if (token->type == TokenType::InvalidNumTrailingZeroInFloat)
+            errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
+                      << "Lexical error: Invalid number (trailing zero in float): \""
+                      << std::string(token->lexeme, token->length) << "\"\n";
+        else if (token->type == TokenType::InvalidNumLeadingZeroInFloatExponent)
+            errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
+                      << "Lexical error: Invalid number (leading zero in float exponent): \""
+                      << std::string(token->lexeme, token->length) << "\"\n";
+        else if (token->type == TokenType::InvalidNumNoDigitAfterDecimalPoint)
+            errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
+                      << "Lexical error: Invalid number (no digit after decimal point): \""
+                      << std::string(token->lexeme, token->length) << "\"\n";
+        else if (token->type == TokenType::InvalidNumNoDigitOrSignAfterExponent)
+            errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
+                      << "Lexical error: Invalid number (no digit or sign after exponent): \""
+                      << std::string(token->lexeme, token->length) << "\"\n";
+        else if (token->type == TokenType::InvalidNumAlphabeticCharacterInNumber)
+            errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
+                      << "Lexical error: Invalid number (alphabetic character in number): \""
+                      << std::string(token->lexeme, token->length) << "\"\n";
+        else if (token->type == TokenType::InvalidIdStartingWithUnderscore)
+            errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
+                      << "Lexical error: Invalid identifier (starting with '_'): \""
                       << std::string(token->lexeme, token->length) << "\"\n";
         else if (token->type == TokenType::UnterminatedBlockComment)
         {

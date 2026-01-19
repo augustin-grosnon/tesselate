@@ -22,6 +22,7 @@ comments
 12
 123
 12345
+42e72 // TODO: check if this should be accepted
 
 // float literals
 1.23

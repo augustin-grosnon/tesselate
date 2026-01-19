@@ -67,11 +67,36 @@ enum class TokenType
 
     EndOfFile,
 
-    // TODO: add keyword to recognize error types
+    // TODO: define if we want a separate token type for errors (with optionals)? or just keep all errors here
     InvalidChar,
-    InvalidNum,
-    InvalidId,
+    /*
+        InvalidNum:
+
+        leading zero in integer
+        leading zero in float
+
+        trailing zero in float
+        leading zero in float exponent
+        no digit after decimal point
+        no digit or sign after exponent
+        alphabetic character in number
+    */
+    InvalidNumLeadingZeroInInteger,
+    InvalidNumLeadingZeroInFloat,
+    InvalidNumTrailingZeroInFloat,
+    InvalidNumLeadingZeroInFloatExponent,
+    InvalidNumNoDigitAfterDecimalPoint,
+    InvalidNumNoDigitOrSignAfterExponent,
+    InvalidNumAlphabeticCharacterInNumber,
+    /*
+        InvalidId:
+
+        starting with '_'
+    */
+    InvalidIdStartingWithUnderscore,
     UnterminatedBlockComment,
+
+    // TODO: complete error sets
 
     Unknown,
 };

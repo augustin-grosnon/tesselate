@@ -4,6 +4,7 @@
 #include <iostream>
 #include <fstream>
 #include <string>
+#include <utility>
 
 static void outputJSON(const std::string &source)
 {
@@ -56,17 +57,44 @@ static void outputJSON(const std::string &source)
         Token *token = errorLexer.nextToken();
         if (token->type == TokenType::EndOfFile) break;
 
-        const char *errorMsg = nullptr;
+        // TODO: handle error printing in a cleaner way
+        std::string errorMsg{};
+        // TODO: handle string cleanup to make sure we avoid breaking chars like `'` or `"`, among others
         switch (token->type)
         {
             case TokenType::InvalidChar:
-                errorMsg = "Invalid character";
+                if (token->lexeme[0] == '\\')
+                {
+                    errorMsg = "Invalid identifier: \\\"\\" + std::string(token->lexeme, token->length) + "\\\"";
+                }
+                else
+                {
+                    errorMsg = "Invalid character: \\\"" + std::string(token->lexeme, token->length) + "\\\"";
+                }
                 break;
-            case TokenType::InvalidNum:
-                errorMsg = "Invalid number";
+            case TokenType::InvalidNumLeadingZeroInInteger:
+                errorMsg = "Invalid number (leading zero in integer): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
                 break;
-            case TokenType::InvalidId:
-                errorMsg = "Invalid identifier";
+            case TokenType::InvalidNumLeadingZeroInFloat:
+                errorMsg = "Invalid number (leading zero in float): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
+                break;
+            case TokenType::InvalidNumTrailingZeroInFloat:
+                errorMsg = "Invalid number (trailing zero in float): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
+                break;
+            case TokenType::InvalidNumLeadingZeroInFloatExponent:
+                errorMsg = "Invalid number (leading zero in float exponent): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
+                break;
+            case TokenType::InvalidNumNoDigitAfterDecimalPoint:
+                errorMsg = "Invalid number (no digit after decimal point): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
+                break;
+            case TokenType::InvalidNumNoDigitOrSignAfterExponent:
+                errorMsg = "Invalid number (no digit or sign after exponent): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
+                break;
+            case TokenType::InvalidNumAlphabeticCharacterInNumber:
+                errorMsg = "Invalid number (alphabetic character in number): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
+                break;
+            case TokenType::InvalidIdStartingWithUnderscore:
+                errorMsg = "Invalid identifier (starting with '_'): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
                 break;
             case TokenType::UnterminatedBlockComment:
                 errorMsg = "Unterminated block comment";

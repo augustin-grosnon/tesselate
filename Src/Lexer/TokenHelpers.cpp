@@ -59,8 +59,15 @@ std::string tokenTypeToString(TokenType type)
         case TokenType::EndOfFile: return "eof";
 
         case TokenType::InvalidChar: return "invalidchar";
-        case TokenType::InvalidNum: return "invalidnum";
-        case TokenType::InvalidId: return "invalidid";
+        case TokenType::InvalidNumLeadingZeroInInteger:
+        case TokenType::InvalidNumLeadingZeroInFloat:
+        case TokenType::InvalidNumTrailingZeroInFloat:
+        case TokenType::InvalidNumLeadingZeroInFloatExponent:
+        case TokenType::InvalidNumNoDigitAfterDecimalPoint:
+        case TokenType::InvalidNumNoDigitOrSignAfterExponent:
+        case TokenType::InvalidNumAlphabeticCharacterInNumber:
+            return "invalidnum"; // TODO: check if we output something different per case
+        case TokenType::InvalidIdStartingWithUnderscore: return "invalidid";
         case TokenType::UnterminatedBlockComment: return "unterminatedblockcomment";
 
         case TokenType::Unknown: return "unknown";
