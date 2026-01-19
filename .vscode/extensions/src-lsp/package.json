@@ -27,7 +27,8 @@
     "languages": [
       {
         "id": "src",
-        "extensions": [".src"]
+        "extensions": [".src"],
+        "configuration": "./language-configuration.json"
       }
     ]
   }
