@@ -39,6 +39,24 @@ static std::string escapeString(const char *text, size_t length)
     return out;
 }
 
+static bool isValidTokenForFlaci(TokenType type)
+{
+    switch (type)
+    {
+        case TokenType::InlineComment:
+        case TokenType::BlockComment:
+        case TokenType::InvalidChar:
+        case TokenType::InvalidNum:
+        case TokenType::InvalidId:
+        case TokenType::UnterminatedBlockComment:
+        case TokenType::EndOfFile:
+        case TokenType::Unknown:
+            return false;
+        default:
+            return true;
+    }
+}
+
 void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
 {
     std::ifstream input(filePath);
@@ -50,7 +68,6 @@ void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
     Lexer lexer(source.c_str(), arena);
 
     std::string sourceName = filePath.stem().string();
-    // fs::path baseDir = fs::path("Test/Output/Lexer") / sourceName / filePath.parent_path().filename();
     std::string parentDirName = hasParent ? filePath.parent_path().filename().string() : "";
 
     fs::path baseDir = fs::path("Test/Output/Lexer") / parentDirName / sourceName;
@@ -125,7 +142,11 @@ void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
         std::string tokenOutput = "[" + tokenTypeToString(token->type) + ", " + lex + ", " + std::to_string(token->line) + ":" + std::to_string(token->column) + "]";
 
         tokensOut << tokenOutput;
-        flaciOut << tokenOutput << "\n";
+
+        if (isValidTokenForFlaci(token->type))
+        {
+            flaciOut << lex << "\n";
+        }
 
         firstInLine = false;
     }
