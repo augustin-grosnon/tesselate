@@ -1,6 +1,6 @@
 #include "TokenHelpers.hpp"
 
-std::string TokenTypeToString(TokenType type)
+std::string tokenTypeToString(TokenType type)
 {
     switch (type)
     {

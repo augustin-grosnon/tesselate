@@ -4,6 +4,6 @@
 #include <string>
 #include "Token.hpp"
 
-std::string TokenTypeToString(TokenType type);
+std::string tokenTypeToString(TokenType type);
 
 #endif /* COMPILER_UTILS_TOKENTYPETOSTRING_HPP_ */

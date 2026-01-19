@@ -11,7 +11,7 @@ class KeywordTable final
     public:
         constexpr KeywordTable() = default;
 
-        constexpr TokenType Lookup(std::string_view text) const;
+        constexpr TokenType lookup(std::string_view text) const;
 
     private:
         struct Entry
@@ -45,14 +45,14 @@ class KeywordTable final
             {"main", TokenType::Main},
         }};
 
-        static constexpr size_t Hash(std::string_view text);
+        static constexpr size_t hash(std::string_view text);
 
-        static constexpr size_t ProbeStep(size_t i);
+        static constexpr size_t probeStep(size_t i);
 };
 
-constexpr TokenType KeywordTable::Lookup(std::string_view text) const
+constexpr TokenType KeywordTable::lookup(std::string_view text) const
 {
-    size_t index = Hash(text);
+    size_t index = hash(text);
     size_t startIndex = index;
     do
     {
@@ -66,7 +66,7 @@ constexpr TokenType KeywordTable::Lookup(std::string_view text) const
     return TokenType::Identifier;
 }
 
-constexpr size_t KeywordTable::Hash(std::string_view text)
+constexpr size_t KeywordTable::hash(std::string_view text)
 {
     size_t hash = 0;
     for (char c : text)
@@ -76,7 +76,7 @@ constexpr size_t KeywordTable::Hash(std::string_view text)
     return hash % kKeywords.size();
 }
 
-constexpr size_t KeywordTable::ProbeStep(size_t i)
+constexpr size_t KeywordTable::probeStep(size_t i)
 {
     return i + 1;
 }

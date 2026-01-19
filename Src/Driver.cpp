@@ -9,36 +9,37 @@
 
 namespace fs = std::filesystem;
 
-// static std::string EscapeNewlines(const char *text, size_t length)
-// {
-//     std::string out;
-//     for (size_t i = 0; i < length; ++i)
-//     {
-//         if (text[i] == '\n') out += "\\n";
-//         else out += text[i];
-//     }
-//     return out;
-// }
-
-static std::string EscapeString(const char *text, size_t length)
+static std::string escapeString(const char *text, size_t length)
 {
     std::string out;
     for (size_t i = 0; i < length; ++i)
     {
         switch (text[i])
         {
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
-            case '\t': out += "\\t"; break;
-            case '\\': out += "\\\\"; break;
-            case '"':  out += "\\\""; break;
-            default:   out += text[i]; break;
+            case '\n':
+                out += "\\n";
+                break;
+            case '\r':
+                out += "\\r";
+                break;
+            case '\t':
+                out += "\\t";
+                break;
+            case '\\':
+                out += "\\\\";
+                break;
+            case '"':
+                out += "\\\"";
+                break;
+            default:
+                out += text[i];
+                break;
         }
     }
     return out;
 }
 
-void ProcessFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
+void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
 {
     std::ifstream input(filePath);
     if (not input) return;
@@ -68,22 +69,22 @@ void ProcessFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
 
     while (true)
     {
-        Token *token = lexer.NextToken();
+        Token *token = lexer.nextToken();
         if (token->type == TokenType::EndOfFile) break;
 
         // TODO: cleanup error output handling
         if (token->type == TokenType::InvalidChar)
-            errorsOut << "Lexical error: Invalid character: \""
-                      << std::string(token->lexeme, token->length)
-                      << "\": line " << token->line << ".\n";
+            errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
+                      << "Lexical error: Invalid character: \""
+                      << std::string(token->lexeme, token->length) << "\"\n";
         else if (token->type == TokenType::InvalidNum)
-            errorsOut << "Lexical error: Invalid number: \""
-                      << std::string(token->lexeme, token->length)
-                      << "\": line " << token->line << ".\n";
+            errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
+                      << "Lexical error: Invalid number: \""
+                      << std::string(token->lexeme, token->length) << "\"\n";
         else if (token->type == TokenType::InvalidId)
-            errorsOut << "Lexical error: Invalid identifier: \""
-                      << std::string(token->lexeme, token->length)
-                      << "\": line " << token->line << ".\n";
+            errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
+                      << "Lexical error: Invalid identifier: \""
+                      << std::string(token->lexeme, token->length) << "\"\n";
         else if (token->type == TokenType::UnterminatedBlockComment)
         {
             std::string lex;
@@ -94,11 +95,11 @@ void ProcessFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
                     lex += token->lexeme[i];
             }
 
-            lex = EscapeString(lex.c_str(), lex.size());
+            lex = escapeString(lex.c_str(), lex.size());
 
-            errorsOut << "Lexical error: Unterminated block comment: \""
-                      << lex
-                      << "\": line " << token->line << ".\n";
+            errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
+                      << "Lexical error: Unterminated block comment: \""
+                      << lex << "\"\n";
         }
 
         if (token->line != currentLine)
@@ -119,9 +120,9 @@ void ProcessFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
         }
 
         if (token->type == TokenType::BlockComment || token->type == TokenType::UnterminatedBlockComment)
-            lex = EscapeString(lex.c_str(), lex.size());
+            lex = escapeString(lex.c_str(), lex.size());
 
-        std::string tokenOutput = "[" + TokenTypeToString(token->type) + ", " + lex + ", " + std::to_string(token->line) + "]";
+        std::string tokenOutput = "[" + tokenTypeToString(token->type) + ", " + lex + ", " + std::to_string(token->line) + ":" + std::to_string(token->column) + "]";
 
         tokensOut << tokenOutput;
         flaciOut << tokenOutput << "\n";
@@ -141,7 +142,7 @@ int main()
     {
         if (entry.is_regular_file() and entry.path().extension() == ".src")
         {
-            ProcessFile(entry.path(), arena);
+            processFile(entry.path(), arena);
         }
         else if (entry.is_directory())
         {
@@ -149,7 +150,7 @@ int main()
             {
                 if (subEntry.is_regular_file() and subEntry.path().extension() == ".src")
                 {
-                    ProcessFile(subEntry.path(), arena, true);
+                    processFile(subEntry.path(), arena, true);
                 }
             }
         }

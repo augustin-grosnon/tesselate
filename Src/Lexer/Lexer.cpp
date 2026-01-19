@@ -3,54 +3,57 @@
 #include <iostream>
 
 Lexer::Lexer(const char *source, Arena &arena)
-    : start_(source), current_(source), line_(1), arena_(arena), keywords_()
+    : start_(source), current_(source), line_(1), column_(1), startColumn_(1), arena_(arena), keywords_()
 {
 }
 
-char Lexer::Advance(size_t n)
+char Lexer::advance(size_t n)
 {
     char c = *current_;
     current_ += n;
+    column_ += n;
     return c;
 }
 
-constexpr char Lexer::Peek() const
+constexpr char Lexer::peek() const
 {
     return *current_;
 }
 
-constexpr char Lexer::PeekNext() const
+constexpr char Lexer::peekNext() const
 {
     return *(current_ + 1);
 }
 
-bool Lexer::Match(char expected)
+bool Lexer::match(char expected)
 {
-    if (IsAtEnd() or *current_ != expected) return false;
+    if (isAtEnd() or *current_ != expected) return false;
     current_++;
+    column_++;
     return true;
 }
 
-constexpr bool Lexer::IsAtEnd() const
+constexpr bool Lexer::isAtEnd() const
 {
     return *current_ == '\0';
 }
 
-void Lexer::SkipWhitespace()
+void Lexer::skipWhitespace()
 {
-    while (not IsAtEnd())
+    while (not isAtEnd())
     {
-        char c = Peek();
+        char c = peek();
         switch (c)
         {
             case ' ':
             case '\r':
             case '\t':
-                Advance();
+                advance();
                 break;
             case '\n':
                 line_++;
-                Advance();
+                advance();
+                resetColumn();
                 break;
             default:
                 return;
@@ -58,13 +61,14 @@ void Lexer::SkipWhitespace()
     }
 }
 
-Token *Lexer::SkipComments()
+Token *Lexer::skipComments()
 {
-    if (Peek() == '/' and PeekNext() == '/')
+    if (peek() == '/' and peekNext() == '/')
     {
         const char *startCmt = current_;
         size_t startLine = line_;
-        Advance(2);
+        size_t startCol = column_;
+        advance(2);
 
         const char *c = current_;
         while (*c != '\n' and *c != '\0') c++;
@@ -72,44 +76,63 @@ Token *Lexer::SkipComments()
 
         if (length > 0 and startCmt[length - 1] == '\r') length--;
 
-        Token *token = MakeToken(TokenType::InlineComment, startCmt, length);
+        Token *token = makeToken(TokenType::InlineComment, startCmt, length);
         token->line = startLine;
+        token->column = startCol;
 
-        if (*c == '\n') { current_ = c + 1; line_++; }
+        if (*c == '\n')
+        {
+            current_ = c + 1;
+            line_++;
+            resetColumn();
+        }
 
         return token;
     }
 
-    if (Peek() == '/' and PeekNext() == '*')
+    if (peek() == '/' and peekNext() == '*')
     {
         const char *startCmt = current_;
         size_t startLine = line_;
+        size_t startCol = column_;
         int depth = 1;
-        Advance(2);
+        advance(2);
 
-        while (depth > 0 and !IsAtEnd())
+        while (depth > 0 and !isAtEnd())
         {
-            if (Peek() == '/' and PeekNext() == '*')
+            if (peek() == '/' and peekNext() == '*')
             {
                 depth++;
-                Advance(2);
+                advance(2);
                 continue;
             }
-            if (Peek() == '*' and PeekNext() == '/')
+            if (peek() == '*' and peekNext() == '/')
             {
                 depth--;
-                Advance(2);
+                advance(2);
                 continue;
             }
-            if (Peek() == '\n') line_++;
-            Advance();
+            if (peek() == '\n')
+            {
+                line_++;
+                advance();
+                resetColumn();
+                continue;
+            }
+            advance();
         }
 
-        if (IsAtEnd() and depth > 0)
-            return MakeToken(TokenType::UnterminatedBlockComment, startCmt, current_ - startCmt);
+        if (isAtEnd() and depth > 0)
+        {
+            Token *token = makeToken(TokenType::UnterminatedBlockComment, startCmt, current_ - startCmt);
+            token->line = startLine;
+            token->column = startCol;
+            return token;
+        }
 
-        Token *token = MakeToken(TokenType::BlockComment, startCmt, current_ - startCmt);
+        Token *token = makeToken(TokenType::BlockComment, startCmt, current_ - startCmt);
         token->line = startLine;
+        token->column = startCol;
 
         return token;
     }
@@ -117,21 +140,21 @@ Token *Lexer::SkipComments()
     return nullptr;
 }
 
-Token *Lexer::MakeToken(TokenType type)
+Token *Lexer::makeToken(TokenType type)
 {
-    return MakeToken(type, start_, current_ - start_);
+    return makeToken(type, start_, current_ - start_);
 }
 
-Token *Lexer::MakeToken(TokenType type, const char *lexStart, size_t length)
+Token *Lexer::makeToken(TokenType type, const char *lexStart, size_t length)
 {
     if (not lexStart) lexStart = start_;
     if (length == 0) length = current_ - start_;
-    Token *token = Token::Create(arena_, type, lexStart, length, line_);
+    Token *token = Token::create(arena_, type, lexStart, length, line_, startColumn_);
     start_ = current_;
     return token;
 }
 
-Token *Lexer::MakeNumber()
+Token *Lexer::makeNumber()
 {
     const char *numStart = start_;
     bool hasDot = false;
@@ -139,28 +162,28 @@ Token *Lexer::MakeNumber()
     bool invalid = false;
     const char *fracEnd = nullptr;
 
-    if (*start_ == '0' and isdigit(Peek()) and Peek() != '.')
+    if (*start_ == '0' and isdigit(peek()) and peek() != '.')
         invalid = true;
 
-    while (not IsAtEnd())
+    while (not isAtEnd())
     {
-        char c = Peek();
+        char c = peek();
 
         if (isdigit(c))
         {
-            Advance();
+            advance();
         }
         else if (c == '.' and not hasDot)
         {
             hasDot = true;
-            Advance();
-            if (not isdigit(Peek()))
+            advance();
+            if (not isdigit(peek()))
             {
                 invalid = true;
                 break;
             }
 
-            while (isdigit(Peek())) Advance();
+            while (isdigit(peek())) advance();
             fracEnd = current_;
 
             if (numStart[0] == '0' and (current_ - numStart) > 1 and numStart[1] != '.')
@@ -169,18 +192,18 @@ Token *Lexer::MakeNumber()
         else if ((c == 'e' or c == 'E') and not hasExp)
         {
             hasExp = true;
-            Advance();
+            advance();
 
-            if (Peek() == '+' or Peek() == '-') Advance();
+            if (peek() == '+' or peek() == '-') advance();
 
-            if (not isdigit(Peek()))
+            if (not isdigit(peek()))
             {
                 invalid = true;
                 break;
             }
 
             const char *expStart = current_;
-            while (isdigit(Peek())) Advance();
+            while (isdigit(peek())) advance();
             size_t expLen = current_ - expStart;
 
             if (expLen > 1 and expStart[0] == '0')
@@ -188,7 +211,7 @@ Token *Lexer::MakeNumber()
         }
         else if (isalpha(c))
         {
-            Advance();
+            advance();
             invalid = true;
         }
         else
@@ -214,74 +237,80 @@ Token *Lexer::MakeNumber()
     }
 
     if (invalid)
-        return MakeToken(TokenType::InvalidNum, numStart, length);
+        return makeToken(TokenType::InvalidNum, numStart, length);
 
     if (hasDot or hasExp)
-        return MakeToken(TokenType::FloatNum, numStart, length);
+        return makeToken(TokenType::FloatNum, numStart, length);
 
-    return MakeToken(TokenType::IntNum, numStart, length);
+    return makeToken(TokenType::IntNum, numStart, length);
 }
 
-Token *Lexer::MakeIdentifier()
+Token *Lexer::makeIdentifier()
 {
     const char *idStart = start_;
     if (*start_ == '_')
     {
-        while (isalnum(Peek()) or Peek() == '_') Advance();
-        return MakeToken(TokenType::InvalidId, idStart, current_ - idStart);
+        while (isalnum(peek()) or peek() == '_') advance();
+        return makeToken(TokenType::InvalidId, idStart, current_ - idStart);
     }
 
-    while (isalnum(Peek()) or Peek() == '_') Advance();
+    while (isalnum(peek()) or peek() == '_') advance();
     size_t length = current_ - idStart;
     std::string_view text(idStart, length);
-    TokenType type = keywords_.Lookup(text);
-    return MakeToken(type, idStart, length);
+    TokenType type = keywords_.lookup(text);
+    return makeToken(type, idStart, length);
 }
 
-Token *Lexer::NextToken()
+void Lexer::resetColumn()
+{
+    column_ = 1;
+}
+
+Token *Lexer::nextToken()
 {
     while (true)
     {
-        SkipWhitespace();
-        Token *comment = SkipComments();
+        skipWhitespace();
+        Token *comment = skipComments();
         if (comment) return comment;
         start_ = current_;
-        if (IsAtEnd()) return MakeToken(TokenType::EndOfFile);
+        if (isAtEnd()) return makeToken(TokenType::EndOfFile);
 
-        char c = Advance();
-        if (isalpha(c) or c == '_') return MakeIdentifier();
-        if (isdigit(c)) return MakeNumber();
+        startColumn_ = column_;
+        char c = advance();
+        if (isalpha(c) or c == '_') return makeIdentifier();
+        if (isdigit(c)) return makeNumber();
 
         switch (c)
         {
-            case '+': return MakeToken(TokenType::Plus);
-            case '-': return MakeToken(TokenType::Minus);
-            case '*': return MakeToken(TokenType::Mult);
-            case '/': return MakeToken(TokenType::Div);
+            case '+': return makeToken(TokenType::Plus);
+            case '-': return makeToken(TokenType::Minus);
+            case '*': return makeToken(TokenType::Mult);
+            case '/': return makeToken(TokenType::Div);
             case '=':
-                if (Match('=')) return MakeToken(TokenType::Eq);
-                return MakeToken(TokenType::Assign);
+                if (match('=')) return makeToken(TokenType::Eq);
+                return makeToken(TokenType::Assign);
             case '<':
-                if (Match('=')) return MakeToken(TokenType::Leq);
-                if (Match('>')) return MakeToken(TokenType::NotEq);
-                return MakeToken(TokenType::Lt);
+                if (match('=')) return makeToken(TokenType::Leq);
+                if (match('>')) return makeToken(TokenType::NotEq);
+                return makeToken(TokenType::Lt);
             case '>':
-                if (Match('=')) return MakeToken(TokenType::Geq);
-                return MakeToken(TokenType::Gt);
+                if (match('=')) return makeToken(TokenType::Geq);
+                return makeToken(TokenType::Gt);
             case ':':
-                if (Match(':')) return MakeToken(TokenType::ColonColon);
-                return MakeToken(TokenType::Colon);
-            case '(': return MakeToken(TokenType::OpenPar);
-            case ')': return MakeToken(TokenType::ClosePar);
-            case '{': return MakeToken(TokenType::OpenCubr);
-            case '}': return MakeToken(TokenType::CloseCubr);
-            case '[': return MakeToken(TokenType::OpenSqBr);
-            case ']': return MakeToken(TokenType::CloseSqBr);
-            case ';': return MakeToken(TokenType::Semi);
-            case ',': return MakeToken(TokenType::Comma);
-            case '.': return MakeToken(TokenType::Dot);
+                if (match(':')) return makeToken(TokenType::ColonColon);
+                return makeToken(TokenType::Colon);
+            case '(': return makeToken(TokenType::OpenPar);
+            case ')': return makeToken(TokenType::ClosePar);
+            case '{': return makeToken(TokenType::OpenCubr);
+            case '}': return makeToken(TokenType::CloseCubr);
+            case '[': return makeToken(TokenType::OpenSqBr);
+            case ']': return makeToken(TokenType::CloseSqBr);
+            case ';': return makeToken(TokenType::Semi);
+            case ',': return makeToken(TokenType::Comma);
+            case '.': return makeToken(TokenType::Dot);
             default:
-                return MakeToken(TokenType::InvalidChar, current_ - 1, 1);
+                return makeToken(TokenType::InvalidChar, current_ - 1, 1);
         }
     }
 }

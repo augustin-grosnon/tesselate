@@ -1,4 +1,3 @@
-
 // integers - leading zeros not accepted
 042
 
@@ -6,7 +5,7 @@
 04.2
 
 // float - trailing zeros not accepted
-4.20 // ??? THAT SHOULD WORK, TO ASK
+4.20
 
 // float - trailing zeros in exponent not accepted
 4.20e020

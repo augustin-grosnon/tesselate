@@ -9,7 +9,7 @@ Arena::Arena(size_t blockSize)
       blockSize_(blockSize),
       bytesAllocated_(0)
 {
-    head_ = AllocateBlock(blockSize_);
+    head_ = allocateBlock(blockSize_);
     current_ = head_;
 }
 
@@ -25,13 +25,13 @@ Arena::~Arena()
     }
 }
 
-void *Arena::Allocate(size_t size, size_t alignment)
+void *Arena::allocate(size_t size, size_t alignment)
 {
-    size_t alignedSize = AlignUp(size, alignment);
+    size_t alignedSize = alignUp(size, alignment);
 
     if (current_->used + alignedSize > current_->size)
     {
-        current_ = AllocateBlock(alignedSize);
+        current_ = allocateBlock(alignedSize);
     }
 
     std::byte *result = current_->data + current_->used;
@@ -40,7 +40,7 @@ void *Arena::Allocate(size_t size, size_t alignment)
     return result;
 }
 
-void Arena::Reset()
+void Arena::reset()
 {
     Block *block = head_;
     while (block != nullptr)
@@ -58,7 +58,7 @@ size_t Arena::bytesAllocated() const
     return bytesAllocated_;
 }
 
-Arena::Block *Arena::AllocateBlock(size_t minSize)
+Arena::Block *Arena::allocateBlock(size_t minSize)
 {
     size_t size = blockSize_;
     if (size < minSize)
@@ -94,7 +94,7 @@ Arena::Block *Arena::AllocateBlock(size_t minSize)
     return block;
 }
 
-size_t Arena::AlignUp(size_t value, size_t alignment)
+size_t Arena::alignUp(size_t value, size_t alignment)
 {
     return (value + alignment - 1) & ~(alignment - 1);
 }
