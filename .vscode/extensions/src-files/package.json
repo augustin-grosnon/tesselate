@@ -1,0 +1,29 @@
+{
+  "name": "src-files-support",
+  "displayName": "SRC Files Support",
+  "description": "Syntax highlighting for .src files",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "src",
+        "aliases": ["SRC", "src"],
+        "extensions": [".src"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "src",
+        "scopeName": "source.src",
+        "path": "./syntaxes/src.tmLanguage.json"
+      }
+    ]
+  }
+}
