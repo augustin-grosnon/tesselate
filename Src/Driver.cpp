@@ -7,8 +7,19 @@
 #include <iostream>
 #include <array>
 #include <algorithm>
+#include <format>
 
 namespace fs = std::filesystem;
+
+template<typename Predicate, typename Func>
+void forEachFile(const fs::path& dir, Predicate&& pred, Func&& func)
+{
+    for (const auto& entry : fs::directory_iterator(dir))
+    {
+        if (entry.is_regular_file() and pred(entry))
+            func(entry.path());
+    }
+}
 
 struct ErrorDescriptionEntry
 {
@@ -91,9 +102,8 @@ static void writeErrorToFile(std::ofstream &errorsOut, const fs::path &filePath,
     auto lexeme = removeCarriageReturns(token->lexeme, token->length);
     if (needsEscaping(token->type)) lexeme = escapeString(lexeme.c_str(), lexeme.size());
 
-    errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
-              << "Lexical error: " << getErrorDescription(token->type) << ": \""
-              << lexeme << "\"\n";
+    errorsOut << std::format("{}:{}:{}: Lexical error: {}: \"{}\"\n",
+        filePath.string(), token->line, token->column, getErrorDescription(token->type), lexeme);
 }
 
 static std::string formatTokenOutput(const Token *token)
@@ -101,8 +111,8 @@ static std::string formatTokenOutput(const Token *token)
     auto lexeme = removeCarriageReturns(token->lexeme, token->length);
     if (needsEscaping(token->type)) lexeme = escapeString(lexeme.c_str(), lexeme.size());
 
-    return "[" + tokenTypeToString(token->type) + ", " + lexeme + ", "
-            + std::to_string(token->line) + ":" + std::to_string(token->column) + "]";
+    return std::format("[{}, {}, {}:{}]",
+        tokenTypeToString(token->type), lexeme, token->line, token->column);
 }
 
 static void writeTokenToFile(std::ofstream &tokensOut, const Token *token, size_t &currentLine, bool &firstInLine)
@@ -127,9 +137,9 @@ static void writeFlaciToken(std::ofstream &flaciOut, const Token *token)
 
 static fs::path getOutputDirectory(const fs::path &filePath, bool hasParent)
 {
-    std::string sourceName = filePath.stem().string();
-    std::string parentDirName = hasParent ? filePath.parent_path().filename().string() : "";
-    return fs::path("Test/Output/Lexer") / parentDirName / sourceName;
+    return fs::path("Test/Output/Lexer") /
+           (hasParent ? filePath.parent_path().filename().string() : "") /
+           filePath.stem().string();
 }
 
 static std::string readSourceFile(const fs::path &filePath)
@@ -173,24 +183,16 @@ void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
 int main()
 {
     Arena arena;
-    fs::path testDir = "Test/Src";
+    const fs::path testDir = "Test/Src";
 
-    for (const auto &entry : fs::directory_iterator(testDir))
+    auto isSrcFile = [](const auto& entry) { return entry.path().extension() == ".src"; };
+
+    forEachFile(testDir, isSrcFile, [&](const auto& path) { processFile(path, arena); });
+
+    for (const auto& entry : fs::directory_iterator(testDir))
     {
-        if (entry.is_regular_file() and entry.path().extension() == ".src")
-        {
-            processFile(entry.path(), arena);
-        }
-        else if (entry.is_directory())
-        {
-            for (const auto &subEntry : fs::directory_iterator(entry.path()))
-            {
-                if (subEntry.is_regular_file() and subEntry.path().extension() == ".src")
-                {
-                    processFile(subEntry.path(), arena, true);
-                }
-            }
-        }
+        if (entry.is_directory())
+            forEachFile(entry.path(), isSrcFile, [&](const auto& path) { processFile(path, arena, true); });
     }
 
     return 0;

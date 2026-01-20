@@ -68,19 +68,17 @@ Token *Lexer::skipComments()
         auto [startCmt, startLine, startCol] = std::tuple{current_, line_, column_};
         advance(2);
 
-        const char *c = current_;
-        while (*c != '\n' and *c != '\0') c++;
-        size_t length = c - startCmt;
+        const char *end = current_;
+        while (*end != '\n' and *end != '\0') ++end;
 
-        if (length > 0 and startCmt[length - 1] == '\r') length--;
-
+        size_t length = end - startCmt - (end > startCmt and *(end - 1) == '\r' ? 1 : 0);
         Token *token = makeToken(TokenType::InlineComment, startCmt, length);
         token->line = startLine;
         token->column = startCol;
 
-        if (*c == '\n')
+        if (*end == '\n')
         {
-            current_ = c + 1;
+            current_ = end + 1;
             line_++;
             resetColumn();
         }
@@ -94,28 +92,30 @@ Token *Lexer::skipComments()
         int depth = 1;
         advance(2);
 
+        auto matchDelim = [this](char c1, char c2) { return peek() == c1 and peekNext() == c2; };
+
         while (depth > 0 and not isAtEnd())
         {
-            if (peek() == '/' and peekNext() == '*')
+            if (matchDelim('/', '*'))
             {
                 depth++;
                 advance(2);
-                continue;
             }
-            if (peek() == '*' and peekNext() == '/')
+            else if (matchDelim('*', '/'))
             {
                 depth--;
                 advance(2);
-                continue;
             }
-            if (peek() == '\n')
+            else if (peek() == '\n')
             {
                 line_++;
                 advance();
                 resetColumn();
-                continue;
             }
-            advance();
+            else
+            {
+                advance();
+            }
         }
 
         TokenType type = (isAtEnd() and depth > 0) ? TokenType::UnterminatedBlockComment : TokenType::BlockComment;
@@ -190,9 +190,7 @@ Token *Lexer::makeNumber()
                 invalid = true;
                 type = TokenType::InvalidNumLeadingZeroInFloat;
             }
-
-            size_t fracLen = fracEnd - fracStart;
-            if (fracLen > 1 and *(fracEnd - 1) == '0')
+            else if (size_t fracLen = fracEnd - fracStart; fracLen > 1 and *(fracEnd - 1) == '0')
             {
                 invalid = true;
                 type = TokenType::InvalidNumTrailingZeroInFloat;
@@ -218,20 +216,19 @@ Token *Lexer::makeNumber()
                 break;
             }
 
-            const char *expStart = current_;
-            while (isdigit(peek())) advance();
-            size_t expLen = current_ - expStart;
-
-            if (expLen > 1 and expStart[0] == '0')
+            if (const char *expStart = current_; true) // TODO: fix, bad
             {
-                invalid = true;
-                type = TokenType::InvalidNumLeadingZeroInFloatExponent;
+                while (isdigit(peek())) advance();
+                if (size_t expLen = current_ - expStart; expLen > 1 and expStart[0] == '0')
+                {
+                    invalid = true;
+                    type = TokenType::InvalidNumLeadingZeroInFloatExponent;
+                }
             }
 
             if (hasDot and fracStart and fracEnd)
             {
-                size_t fracLen = fracEnd - fracStart;
-                if (fracLen > 1 and *(fracEnd - 1) == '0')
+                if (size_t fracLen = fracEnd - fracStart; fracLen > 1 and *(fracEnd - 1) == '0')
                 {
                     invalid = true;
                     type = TokenType::InvalidNumTrailingZeroInFloat;
@@ -264,10 +261,11 @@ Token *Lexer::makeIdentifier()
     const char *idStart = start_;
     while (isalnum(peek()) or peek() == '_') advance();
 
-    if (*idStart == '_')
-        return makeToken(TokenType::InvalidIdStartingWithUnderscore, idStart, current_ - idStart);
-
-    return makeToken(keywords_.lookup({idStart, static_cast<size_t>(current_ - idStart)}), idStart, current_ - idStart);
+    const std::string_view lexeme{idStart, static_cast<size_t>(current_ - idStart)};
+    return makeToken(
+        (*idStart == '_') ? TokenType::InvalidIdStartingWithUnderscore : keywords_.lookup(lexeme),
+        idStart, lexeme.size()
+    );
 }
 
 void Lexer::resetColumn()

@@ -1,7 +1,7 @@
 #include "Arena.hpp"
 
 #include <cstdlib>
-#include <cstring>
+#include <algorithm>
 
 Arena::Arena(size_t blockSize)
     : head_(nullptr),
@@ -60,41 +60,24 @@ size_t Arena::bytesAllocated() const
 
 Arena::Block *Arena::allocateBlock(size_t minSize)
 {
-    size_t size = blockSize_;
-    if (size < minSize)
-    {
-        size = minSize;
-    }
+    const size_t size = std::max(blockSize_, minSize);
 
-    Block *block = static_cast<Block *>(std::malloc(sizeof(Block)));
-    if (block == nullptr)
-    {
-        std::abort();
-    }
+    auto *block = static_cast<Block *>(std::malloc(sizeof(Block)));
+    if (not block) std::abort();
 
     block->data = static_cast<std::byte *>(std::aligned_alloc(alignof(std::max_align_t), size));
-    if (block->data == nullptr)
+    if (not block->data)
     {
+        std::free(block);
         std::abort();
     }
 
-    block->used = 0;
-    block->size = size;
-    block->next = nullptr;
+    *block = {block->data, 0, size, nullptr};
 
-    if (head_ == nullptr)
-    {
+    if (not head_)
         head_ = block;
-    }
     else
-    {
         current_->next = block;
-    }
 
     return block;
-}
-
-size_t Arena::alignUp(size_t value, size_t alignment)
-{
-    return (value + alignment - 1) & ~(alignment - 1);
 }

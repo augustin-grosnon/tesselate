@@ -44,7 +44,10 @@ class Arena final
 
         Block *allocateBlock(size_t minSize);
 
-        static size_t alignUp(size_t value, size_t alignment);
+        static constexpr size_t alignUp(size_t value, size_t alignment) noexcept
+        {
+            return (value + alignment - 1) & ~(alignment - 1);
+        }
 };
 
 #endif  /* COMPILER_MEMORY_ARENA_HPP_ */
