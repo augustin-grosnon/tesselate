@@ -252,9 +252,10 @@ Token *Lexer::makeNumber()
         }
         else if (isalpha(c))
         {
-            advance();
+            while (isalnum(peek())) advance();
             type = TokenType::InvalidNumAlphabeticCharacterInNumber;
             invalid = true;
+            break;
         }
         else
         {

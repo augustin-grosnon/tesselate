@@ -20,6 +20,9 @@
 
 // number - alphabetic character in number
 4a2
+12abc456
+42e15a7
+0x123
 
 // invalid characters rejected as lexical errors
 @ # $ ' \ ~ |
