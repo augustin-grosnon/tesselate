@@ -4,11 +4,14 @@
 #include "Token.hpp"
 #include <array>
 #include <algorithm>
+#include <ranges>
 
 struct ErrorDescriptionEntry
 {
     TokenType type;
     const char *description;
+
+    constexpr bool operator==(TokenType t) const noexcept { return type == t; }
 };
 
 inline constexpr std::array ERROR_DESCRIPTIONS
@@ -28,7 +31,7 @@ inline constexpr std::array ERROR_DESCRIPTIONS
 
 inline constexpr bool isErrorToken(TokenType type)
 {
-    return std::ranges::any_of(ERROR_DESCRIPTIONS, [type](const auto &e) { return e.type == type; });
+    return std::ranges::contains(ERROR_DESCRIPTIONS, type, &ErrorDescriptionEntry::type);
 }
 
 inline const char *getErrorDescription(TokenType type)

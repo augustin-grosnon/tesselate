@@ -9,6 +9,8 @@
 #include <array>
 #include <algorithm>
 #include <format>
+#include <span>
+#include <ranges>
 
 namespace fs = std::filesystem;
 
@@ -22,31 +24,37 @@ void forEachFile(const fs::path &dir, Predicate &&pred, Func &&func)
     }
 }
 
-static std::string escapeString(const char *text, size_t length)
+template<size_t N>
+static std::string transformString(std::span<const char> text, const std::array<std::pair<char, const char*>, N> &mappings)
 {
     std::string out;
-    out.reserve(length * 2);
+    out.reserve(text.size() * 2);
 
+    for (const char c : text)
+    {
+        if (auto it = std::ranges::find_if(mappings, [c](const auto& p) { return p.first == c; });
+            it != mappings.end())
+            out += it->second;
+        else
+            out += c;
+    }
+    return out;
+}
+
+static std::string escapeString(const char *text, size_t length)
+{
     constexpr std::array<std::pair<char, const char*>, 5> escapes{{
         {'\n', "\\n"}, {'\r', "\\r"}, {'\t', "\\t"}, {'\\', "\\\\"}, {'"', "\\\""}
     }};
-
-    for (size_t i{}; i < length; ++i)
-    {
-        if (auto it = std::ranges::find_if(escapes, [c = text[i]](auto p) { return p.first == c; });
-            it != escapes.end())
-            out += it->second;
-        else
-            out += text[i];
-    }
-    return out;
+    return transformString(std::span{text, length}, escapes);
 }
 
 static std::string removeCarriageReturns(const char *text, size_t length)
 {
     std::string result;
     result.reserve(length);
-    std::ranges::copy_if(text, text + length, std::back_inserter(result), [](char c) { return c != '\r'; });
+    auto view = std::span{text, length} | std::views::filter([](char c) { return c != '\r'; });
+    std::ranges::copy(view, std::back_inserter(result));
     return result;
 }
 

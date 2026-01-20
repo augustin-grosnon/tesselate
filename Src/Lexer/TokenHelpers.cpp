@@ -1,5 +1,6 @@
 #include "TokenHelpers.hpp"
 #include <array>
+#include <utility>
 
 std::string tokenTypeToString(TokenType type)
 {
@@ -23,6 +24,6 @@ std::string tokenTypeToString(TokenType type)
         "unknown"
     };
 
-    const auto idx = static_cast<size_t>(type);
+    const auto idx = static_cast<size_t>(std::to_underlying(type));
     return (idx < TOKEN_STRINGS.size()) ? TOKEN_STRINGS[idx] : "unknown";
 }

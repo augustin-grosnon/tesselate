@@ -15,19 +15,17 @@ Arena::Arena(size_t blockSize)
 
 Arena::~Arena()
 {
-    Block *block = head_;
-    while (block != nullptr)
+    for (Block *block = head_, *next{}; block != nullptr; block = next)
     {
-        Block *next = block->next;
+        next = block->next;
         std::free(block->data);
         std::free(block);
-        block = next;
     }
 }
 
 void *Arena::allocate(size_t size, size_t alignment)
 {
-    size_t alignedSize = alignUp(size, alignment);
+    const size_t alignedSize = alignUp(size, alignment);
 
     if (current_->used + alignedSize > current_->size)
     {

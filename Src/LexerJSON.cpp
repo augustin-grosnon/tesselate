@@ -8,33 +8,35 @@
 #include <sstream>
 #include <array>
 #include <algorithm>
+#include <span>
+#include <ranges>
 
-static void escapeJsonString(std::ostream &out, const char *text, size_t length)
+static void escapeJsonString(std::ostream &out, std::span<const char> text)
 {
     constexpr std::array<std::pair<char, const char*>, 7> escapes{{
         {'"', "\\\""}, {'\\', "\\\\"}, {'\b', "\\b"}, {'\f', "\\f"},
         {'\n', "\\n"}, {'\r', "\\r"}, {'\t', "\\t"}
     }};
 
-    for (size_t i{}; i < length; ++i)
+    for (const char c : text)
     {
-        if (auto it = std::ranges::find_if(escapes, [c = text[i]](auto p) { return p.first == c; });
+        if (auto it = std::ranges::find_if(escapes, [c](const auto& p) { return p.first == c; });
             it != escapes.end())
             out << it->second;
-        else if (static_cast<unsigned char>(text[i]) < 0x20)
+        else if (static_cast<unsigned char>(c) < 0x20)
         {
             constexpr auto hex = "0123456789abcdef";
-            out << "\\u00" << hex[text[i] >> 4] << hex[text[i] & 0x0F];
+            out << "\\u00" << hex[c >> 4] << hex[c & 0x0F];
         }
         else
-            out << text[i];
+            out << c;
     }
 }
 
 static std::string escapeJsonString(const std::string &text)
 {
     std::ostringstream out;
-    escapeJsonString(out, text.c_str(), text.size());
+    escapeJsonString(out, std::span{text.data(), text.size()});
     return out.str();
 }
 
@@ -72,7 +74,7 @@ static void outputTokensArray(std::ostream &out, Lexer &lexer)
             << "\"type\":\"" << tokenTypeToString(token->type) << "\","
             << "\"lexeme\":\"";
 
-        escapeJsonString(out, token->lexeme, token->length);
+        escapeJsonString(out, std::span{token->lexeme, token->length});
 
         out << "\","
             << "\"line\":" << token->line << ","

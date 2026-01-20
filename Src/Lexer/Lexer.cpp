@@ -1,6 +1,7 @@
 #include "Lexer.hpp"
 #include <cctype>
 #include <iostream>
+#include <utility>
 
 Lexer::Lexer(const char *source, Arena &arena)
     : start_(source), current_(source), line_(1), column_(1), startColumn_(1), arena_(arena), keywords_()
@@ -65,14 +66,14 @@ Token *Lexer::skipComments()
 {
     if (peek() == '/' and peekNext() == '/')
     {
-        auto [startCmt, startLine, startCol] = std::tuple{current_, line_, column_};
+        const auto [startCmt, startLine, startCol] = std::tuple{current_, line_, column_};
         advance(2);
 
         const char *end = current_;
         while (*end != '\n' and *end != '\0') ++end;
 
-        size_t length = end - startCmt - (end > startCmt and *(end - 1) == '\r' ? 1 : 0);
-        Token *token = makeToken(TokenType::InlineComment, startCmt, length);
+        const size_t length = end - startCmt - (end > startCmt and *(end - 1) == '\r' ? 1 : 0);
+        auto *token = makeToken(TokenType::InlineComment, startCmt, length);
         token->line = startLine;
         token->column = startCol;
 
@@ -88,11 +89,11 @@ Token *Lexer::skipComments()
 
     if (peek() == '/' and peekNext() == '*')
     {
-        auto [startCmt, startLine, startCol] = std::tuple{current_, line_, column_};
+        const auto [startCmt, startLine, startCol] = std::tuple{current_, line_, column_};
         int depth = 1;
         advance(2);
 
-        auto matchDelim = [this](char c1, char c2) { return peek() == c1 and peekNext() == c2; };
+        const auto matchDelim = [this](char c1, char c2) noexcept { return peek() == c1 and peekNext() == c2; };
 
         while (depth > 0 and not isAtEnd())
         {
@@ -118,8 +119,8 @@ Token *Lexer::skipComments()
             }
         }
 
-        TokenType type = (isAtEnd() and depth > 0) ? TokenType::UnterminatedBlockComment : TokenType::BlockComment;
-        Token *token = makeToken(type, startCmt, current_ - startCmt);
+        const TokenType type = (isAtEnd() and depth > 0) ? TokenType::UnterminatedBlockComment : TokenType::BlockComment;
+        auto *token = makeToken(type, startCmt, current_ - startCmt);
         token->line = startLine;
         token->column = startCol;
         return token;
