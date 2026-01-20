@@ -65,8 +65,9 @@ std::string tokenTypeToString(TokenType type)
         case TokenType::InvalidNumLeadingZeroInFloatExponent:
         case TokenType::InvalidNumNoDigitAfterDecimalPoint:
         case TokenType::InvalidNumNoDigitOrSignAfterExponent:
+        case TokenType::InvalidNumExponentRequiresFraction:
         case TokenType::InvalidNumAlphabeticCharacterInNumber:
-            return "invalidnum"; // TODO: check if we output something different per case
+            return "invalidnum"; // TODO: check if we should output something different per case
         case TokenType::InvalidIdStartingWithUnderscore: return "invalidid";
         case TokenType::UnterminatedBlockComment: return "unterminatedblockcomment";
 

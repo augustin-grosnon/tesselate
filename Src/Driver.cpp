@@ -52,6 +52,7 @@ static bool isValidTokenForFlaci(TokenType type)
         case TokenType::InvalidNumLeadingZeroInFloatExponent:
         case TokenType::InvalidNumNoDigitAfterDecimalPoint:
         case TokenType::InvalidNumNoDigitOrSignAfterExponent:
+        case TokenType::InvalidNumExponentRequiresFraction:
         case TokenType::InvalidNumAlphabeticCharacterInNumber:
         case TokenType::InvalidIdStartingWithUnderscore:
         case TokenType::UnterminatedBlockComment:
@@ -123,6 +124,10 @@ void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
         else if (token->type == TokenType::InvalidNumNoDigitOrSignAfterExponent)
             errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
                       << "Lexical error: Invalid number (no digit or sign after exponent): \""
+                      << std::string(token->lexeme, token->length) << "\"\n";
+        else if (token->type == TokenType::InvalidNumExponentRequiresFraction)
+            errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
+                      << "Lexical error: Invalid number (exponent requires fraction): \""
                       << std::string(token->lexeme, token->length) << "\"\n";
         else if (token->type == TokenType::InvalidNumAlphabeticCharacterInNumber)
             errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "

@@ -161,27 +161,31 @@ Token *Lexer::makeNumber()
     bool hasExp = false;
     bool invalid = false;
     TokenType type = TokenType::Unknown;
+    const char *intEnd = nullptr;
+    const char *fracStart = nullptr;
     const char *fracEnd = nullptr;
 
-    // TODO: check why we check both isdigit and peek, might be redundant
     if (*start_ == '0' and isdigit(peek()) and peek() != '.')
     {
         invalid = true;
         type = TokenType::InvalidNumLeadingZeroInInteger;
     }
 
+    while (isdigit(peek()))
+    {
+        advance();
+    }
+    intEnd = current_;
+
     while (not isAtEnd())
     {
         char c = peek();
 
-        if (isdigit(c))
-        {
-            advance();
-        }
-        else if (c == '.' and not hasDot)
+        if (c == '.' and not hasDot)
         {
             hasDot = true;
             advance();
+
             if (not isdigit(peek()))
             {
                 invalid = true;
@@ -189,18 +193,31 @@ Token *Lexer::makeNumber()
                 break;
             }
 
+            fracStart = current_;
             while (isdigit(peek())) advance();
             fracEnd = current_;
 
-            // TODO: check why this case is necessary and what error should be triggered
-            if (numStart[0] == '0' and (current_ - numStart) > 1 and numStart[1] != '.')
+            if (numStart[0] == '0' and intEnd - numStart > 1)
             {
                 invalid = true;
-                type = TokenType::InvalidNumLeadingZeroInInteger;
+                type = TokenType::InvalidNumLeadingZeroInFloat;
+            }
+
+            size_t fracLen = fracEnd - fracStart;
+            if (fracLen > 1 and *(fracEnd - 1) == '0')
+            {
+                invalid = true;
+                type = TokenType::InvalidNumTrailingZeroInFloat;
             }
         }
         else if ((c == 'e' or c == 'E') and not hasExp)
         {
+            if (not hasDot)
+            {
+                invalid = true;
+                type = TokenType::InvalidNumExponentRequiresFraction;
+            }
+
             hasExp = true;
             advance();
 
@@ -222,6 +239,16 @@ Token *Lexer::makeNumber()
                 invalid = true;
                 type = TokenType::InvalidNumLeadingZeroInFloatExponent;
             }
+
+            if (hasDot and fracStart and fracEnd)
+            {
+                size_t fracLen = fracEnd - fracStart;
+                if (fracLen > 1 and *(fracEnd - 1) == '0')
+                {
+                    invalid = true;
+                    type = TokenType::InvalidNumTrailingZeroInFloat;
+                }
+            }
         }
         else if (isalpha(c))
         {
@@ -236,33 +263,6 @@ Token *Lexer::makeNumber()
     }
 
     size_t length = current_ - numStart;
-
-    if (length > 1 and numStart[0] == '0')
-    {
-        invalid = true;
-        if (not hasDot and not hasExp)
-        {
-            type = TokenType::InvalidNumLeadingZeroInInteger;
-        }
-        else
-        {
-            type = TokenType::InvalidNumLeadingZeroInFloat;
-        }
-    }
-
-    if (hasDot and not hasExp and fracEnd)
-    {
-        size_t fracLen = fracEnd - (fracEnd - (current_ - numStart - (hasExp ? 0 : 0)));
-        const char *dotPos = numStart;
-        while (*dotPos != '.') dotPos++;
-        const char *fracStart = dotPos + 1;
-        fracLen = fracEnd - fracStart;
-        if (fracLen > 1 and *(fracEnd - 1) == '0')
-        {
-            invalid = true;
-            type = TokenType::InvalidNumTrailingZeroInFloat;
-        }
-    }
 
     if (invalid)
     {

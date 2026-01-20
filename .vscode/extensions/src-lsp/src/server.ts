@@ -224,13 +224,13 @@ class SemanticAnalyzer {
     }
 
     getSemanticTokenType(token: Token, prevToken: Token | null, nextToken: Token | null): number | null {
-        if (['invalidchar', 'invalidnum', 'invalidid', 'unterminatedblockcomment'].includes(token.type)) {
+        if (['invalidchar', 'invalidnum', 'invalidid'].includes(token.type)) {
             return 10;
         }
 
-        if (token.type === 'inlinecmt' || token.type === 'blockcmt') return 8;
+        if (['inlinecmt', 'blockcmt', 'unterminatedblockcomment'].includes(token.type)) return 8;
 
-        if (token.type === 'intnum' || token.type === 'floatnum') return 6;
+        if (['intnum', 'floatnum'].includes(token.type)) return 6;
 
         if (['if', 'then', 'else', 'while', 'do', 'end', 'return', 'public', 'private', 'local', 'inherits', 'and', 'or', 'not', 'read', 'write', 'main'].includes(token.type)) return 0;
 
@@ -287,7 +287,25 @@ class SemanticAnalyzer {
             const semanticType = this.getSemanticTokenType(token, prevToken, nextToken);
 
             if (semanticType !== null) {
-                builder.push(line, column, token.length, semanticType, 0);
+                if ((token.type === 'blockcmt' || token.type === 'unterminatedblockcomment') && token.lexeme.includes('\n')) {
+                    const lines = token.lexeme.split('\n');
+                    let currentLine = line;
+                    let currentColumn = column;
+
+                    for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+                        const lineContent = lines[lineIdx];
+                        const lineLength = lineContent.length;
+
+                        if (lineLength > 0) {
+                            builder.push(currentLine, currentColumn, lineLength, semanticType, 0);
+                        }
+
+                        currentLine++;
+                        currentColumn = 0;
+                    }
+                } else {
+                    builder.push(line, column, token.length, semanticType, 0);
+                }
             }
         }
 

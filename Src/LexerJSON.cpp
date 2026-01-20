@@ -90,6 +90,9 @@ static void outputJSON(const std::string &source)
             case TokenType::InvalidNumNoDigitOrSignAfterExponent:
                 errorMsg = "Invalid number (no digit or sign after exponent): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
                 break;
+            case TokenType::InvalidNumExponentRequiresFraction:
+                errorMsg = "Invalid number (exponent requires fraction): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
+                break;
             case TokenType::InvalidNumAlphabeticCharacterInNumber:
                 errorMsg = "Invalid number (alphabetic character in number): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
                 break;

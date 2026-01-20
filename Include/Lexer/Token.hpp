@@ -67,7 +67,7 @@ enum class TokenType
 
     EndOfFile,
 
-    // TODO: define if we want a separate token type for errors (with optionals)? or just keep all errors here
+    // * we could also have a separate token type for errors (with optionals)?
     InvalidChar,
     /*
         InvalidNum:
@@ -87,6 +87,7 @@ enum class TokenType
     InvalidNumLeadingZeroInFloatExponent,
     InvalidNumNoDigitAfterDecimalPoint,
     InvalidNumNoDigitOrSignAfterExponent,
+    InvalidNumExponentRequiresFraction,
     InvalidNumAlphabeticCharacterInNumber,
     /*
         InvalidId:

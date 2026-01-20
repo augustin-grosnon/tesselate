@@ -1,5 +1,8 @@
-// integers - leading zeros not accepted
+// integer - leading zeros not accepted
 042
+
+// integer - integer with exponent
+42e15
 
 // float - leading zeros not accepted
 04.2
