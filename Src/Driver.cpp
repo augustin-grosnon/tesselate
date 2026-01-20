@@ -5,36 +5,59 @@
 #include <fstream>
 #include <string>
 #include <iostream>
+#include <array>
+#include <algorithm>
 
 namespace fs = std::filesystem;
+
+struct ErrorDescriptionEntry
+{
+    TokenType type;
+    const char *description;
+};
+
+static constexpr std::array ERROR_DESCRIPTIONS
+{
+    ErrorDescriptionEntry{TokenType::InvalidChar, "Invalid character"},
+    ErrorDescriptionEntry{TokenType::InvalidNumLeadingZeroInInteger, "Invalid number (leading zero in integer)"},
+    ErrorDescriptionEntry{TokenType::InvalidNumLeadingZeroInFloat, "Invalid number (leading zero in float)"},
+    ErrorDescriptionEntry{TokenType::InvalidNumTrailingZeroInFloat, "Invalid number (trailing zero in float)"},
+    ErrorDescriptionEntry{TokenType::InvalidNumLeadingZeroInFloatExponent, "Invalid number (leading zero in float exponent)"},
+    ErrorDescriptionEntry{TokenType::InvalidNumNoDigitAfterDecimalPoint, "Invalid number (no digit after decimal point)"},
+    ErrorDescriptionEntry{TokenType::InvalidNumNoDigitOrSignAfterExponent, "Invalid number (no digit or sign after exponent)"},
+    ErrorDescriptionEntry{TokenType::InvalidNumExponentRequiresFraction, "Invalid number (exponent requires fraction)"},
+    ErrorDescriptionEntry{TokenType::InvalidNumAlphabeticCharacterInNumber, "Invalid number (alphabetic character in number)"},
+    ErrorDescriptionEntry{TokenType::InvalidIdStartingWithUnderscore, "Invalid identifier (starting with '_')"},
+    ErrorDescriptionEntry{TokenType::UnterminatedBlockComment, "Unterminated block comment"}
+};
+
+static constexpr bool isErrorToken(TokenType type)
+{
+    return std::ranges::any_of(ERROR_DESCRIPTIONS, [type](const auto& e) { return e.type == type; });
+}
+
+static const char* getErrorDescription(TokenType type)
+{
+    auto it = std::ranges::find_if(ERROR_DESCRIPTIONS, [type](const auto& e) { return e.type == type; });
+    return (it != ERROR_DESCRIPTIONS.end()) ? it->description : "Unknown error";
+}
 
 static std::string escapeString(const char *text, size_t length)
 {
     std::string out;
     out.reserve(length * 2);
-    for (size_t i = 0; i < length; ++i)
+
+    constexpr std::array<std::pair<char, const char*>, 5> escapes{{
+        {'\n', "\\n"}, {'\r', "\\r"}, {'\t', "\\t"}, {'\\', "\\\\"}, {'"', "\\\""}
+    }};
+
+    for (size_t i{}; i < length; ++i)
     {
-        switch (text[i])
-        {
-            case '\n':
-                out += "\\n";
-                break;
-            case '\r':
-                out += "\\r";
-                break;
-            case '\t':
-                out += "\\t";
-                break;
-            case '\\':
-                out += "\\\\";
-                break;
-            case '"':
-                out += "\\\"";
-                break;
-            default:
-                out += text[i];
-                break;
-        }
+        if (auto it = std::ranges::find_if(escapes, [c = text[i]](auto p) { return p.first == c; });
+            it != escapes.end())
+            out += it->second;
+        else
+            out += text[i];
     }
     return out;
 }
@@ -43,97 +66,30 @@ static std::string removeCarriageReturns(const char *text, size_t length)
 {
     std::string result;
     result.reserve(length);
-    for (size_t i = 0; i < length; ++i)
-    {
-        if (text[i] != '\r')
-        {
-            result += text[i];
-        }
-    }
+    std::ranges::copy_if(text, text + length, std::back_inserter(result), [](char c) { return c != '\r'; });
     return result;
 }
 
-static bool isErrorToken(TokenType type)
+static constexpr bool isValidTokenForFlaci(TokenType type)
 {
-    switch (type)
-    {
-        case TokenType::InvalidChar:
-        case TokenType::InvalidNumLeadingZeroInInteger:
-        case TokenType::InvalidNumLeadingZeroInFloat:
-        case TokenType::InvalidNumTrailingZeroInFloat:
-        case TokenType::InvalidNumLeadingZeroInFloatExponent:
-        case TokenType::InvalidNumNoDigitAfterDecimalPoint:
-        case TokenType::InvalidNumNoDigitOrSignAfterExponent:
-        case TokenType::InvalidNumExponentRequiresFraction:
-        case TokenType::InvalidNumAlphabeticCharacterInNumber:
-        case TokenType::InvalidIdStartingWithUnderscore:
-        case TokenType::UnterminatedBlockComment:
-            return true;
-        default:
-            return false;
-    }
+    return not isErrorToken(type) and
+           type != TokenType::InlineComment and
+           type != TokenType::BlockComment and
+           type != TokenType::EndOfFile and
+           type != TokenType::Unknown;
 }
 
-static bool isValidTokenForFlaci(TokenType type)
-{
-    if (isErrorToken(type)) return false;
-
-    switch (type)
-    {
-        case TokenType::InlineComment:
-        case TokenType::BlockComment:
-        case TokenType::EndOfFile:
-        case TokenType::Unknown:
-            return false;
-        default:
-            return true;
-    }
-}
-
-static bool needsEscaping(TokenType type)
+static constexpr bool needsEscaping(TokenType type)
 {
     return type == TokenType::BlockComment or type == TokenType::UnterminatedBlockComment;
-}
-
-static const struct ErrorDescriptionEntry
-{
-    TokenType type;
-    const char *description;
-} ERROR_DESCRIPTIONS[] =
-{
-    {TokenType::InvalidChar, "Invalid character"},
-    {TokenType::InvalidNumLeadingZeroInInteger, "Invalid number (leading zero in integer)"},
-    {TokenType::InvalidNumLeadingZeroInFloat, "Invalid number (leading zero in float)"},
-    {TokenType::InvalidNumTrailingZeroInFloat, "Invalid number (trailing zero in float)"},
-    {TokenType::InvalidNumLeadingZeroInFloatExponent, "Invalid number (leading zero in float exponent)"},
-    {TokenType::InvalidNumNoDigitAfterDecimalPoint, "Invalid number (no digit after decimal point)"},
-    {TokenType::InvalidNumNoDigitOrSignAfterExponent, "Invalid number (no digit or sign after exponent)"},
-    {TokenType::InvalidNumExponentRequiresFraction, "Invalid number (exponent requires fraction)"},
-    {TokenType::InvalidNumAlphabeticCharacterInNumber, "Invalid number (alphabetic character in number)"},
-    {TokenType::InvalidIdStartingWithUnderscore, "Invalid identifier (starting with '_')"},
-    {TokenType::UnterminatedBlockComment, "Unterminated block comment"}
-};
-
-static std::string getErrorDescription(TokenType type)
-{
-    for (const auto& entry : ERROR_DESCRIPTIONS)
-    {
-        if (entry.type == type)
-            return entry.description;
-    }
-    return "Unknown error";
 }
 
 static void writeErrorToFile(std::ofstream &errorsOut, const fs::path &filePath, const Token *token)
 {
     if (not isErrorToken(token->type)) return;
 
-    std::string lexeme = removeCarriageReturns(token->lexeme, token->length);
-
-    if (needsEscaping(token->type))
-    {
-        lexeme = escapeString(lexeme.c_str(), lexeme.size());
-    }
+    auto lexeme = removeCarriageReturns(token->lexeme, token->length);
+    if (needsEscaping(token->type)) lexeme = escapeString(lexeme.c_str(), lexeme.size());
 
     errorsOut << filePath.string() << ":" << token->line << ":" << token->column << ": "
               << "Lexical error: " << getErrorDescription(token->type) << ": \""
@@ -142,12 +98,8 @@ static void writeErrorToFile(std::ofstream &errorsOut, const fs::path &filePath,
 
 static std::string formatTokenOutput(const Token *token)
 {
-    std::string lexeme = removeCarriageReturns(token->lexeme, token->length);
-
-    if (needsEscaping(token->type))
-    {
-        lexeme = escapeString(lexeme.c_str(), lexeme.size());
-    }
+    auto lexeme = removeCarriageReturns(token->lexeme, token->length);
+    if (needsEscaping(token->type)) lexeme = escapeString(lexeme.c_str(), lexeme.size());
 
     return "[" + tokenTypeToString(token->type) + ", " + lexeme + ", "
             + std::to_string(token->line) + ":" + std::to_string(token->column) + "]";
@@ -163,7 +115,6 @@ static void writeTokenToFile(std::ofstream &tokensOut, const Token *token, size_
     }
 
     if (not firstInLine) tokensOut << " ";
-
     tokensOut << formatTokenOutput(token);
     firstInLine = false;
 }
@@ -171,9 +122,7 @@ static void writeTokenToFile(std::ofstream &tokensOut, const Token *token, size_
 static void writeFlaciToken(std::ofstream &flaciOut, const Token *token)
 {
     if (not isValidTokenForFlaci(token->type)) return;
-
-    std::string lexeme = removeCarriageReturns(token->lexeme, token->length);
-    flaciOut << lexeme << "\n";
+    flaciOut << removeCarriageReturns(token->lexeme, token->length) << "\n";
 }
 
 static fs::path getOutputDirectory(const fs::path &filePath, bool hasParent)

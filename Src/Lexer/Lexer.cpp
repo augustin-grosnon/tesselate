@@ -65,9 +65,7 @@ Token *Lexer::skipComments()
 {
     if (peek() == '/' and peekNext() == '/')
     {
-        const char *startCmt = current_;
-        size_t startLine = line_;
-        size_t startCol = column_;
+        auto [startCmt, startLine, startCol] = std::tuple{current_, line_, column_};
         advance(2);
 
         const char *c = current_;
@@ -92,13 +90,11 @@ Token *Lexer::skipComments()
 
     if (peek() == '/' and peekNext() == '*')
     {
-        const char *startCmt = current_;
-        size_t startLine = line_;
-        size_t startCol = column_;
+        auto [startCmt, startLine, startCol] = std::tuple{current_, line_, column_};
         int depth = 1;
         advance(2);
 
-        while (depth > 0 and !isAtEnd())
+        while (depth > 0 and not isAtEnd())
         {
             if (peek() == '/' and peekNext() == '*')
             {
@@ -122,18 +118,10 @@ Token *Lexer::skipComments()
             advance();
         }
 
-        if (isAtEnd() and depth > 0)
-        {
-            Token *token = makeToken(TokenType::UnterminatedBlockComment, startCmt, current_ - startCmt);
-            token->line = startLine;
-            token->column = startCol;
-            return token;
-        }
-
-        Token *token = makeToken(TokenType::BlockComment, startCmt, current_ - startCmt);
+        TokenType type = (isAtEnd() and depth > 0) ? TokenType::UnterminatedBlockComment : TokenType::BlockComment;
+        Token *token = makeToken(type, startCmt, current_ - startCmt);
         token->line = startLine;
         token->column = startCol;
-
         return token;
     }
 
@@ -161,9 +149,9 @@ Token *Lexer::makeNumber()
     bool hasExp = false;
     bool invalid = false;
     TokenType type = TokenType::Unknown;
-    const char *intEnd = nullptr;
-    const char *fracStart = nullptr;
-    const char *fracEnd = nullptr;
+    const char *intEnd{};
+    const char *fracStart{};
+    const char *fracEnd{};
 
     if (*start_ == '0' and isdigit(peek()) and peek() != '.')
     {
@@ -265,35 +253,21 @@ Token *Lexer::makeNumber()
 
     size_t length = current_ - numStart;
 
-    if (invalid)
-    {
-        return makeToken(type, numStart, length);
-    }
+    if (invalid) return makeToken(type, numStart, length);
 
-    if (hasDot or hasExp)
-    {
-        type = TokenType::FloatNum;
-        return makeToken(type, numStart, length);
-    }
-
-    type = TokenType::IntNum;
+    type = (hasDot or hasExp) ? TokenType::FloatNum : TokenType::IntNum;
     return makeToken(type, numStart, length);
 }
 
 Token *Lexer::makeIdentifier()
 {
     const char *idStart = start_;
-    if (*start_ == '_')
-    {
-        while (isalnum(peek()) or peek() == '_') advance();
-        return makeToken(TokenType::InvalidIdStartingWithUnderscore, idStart, current_ - idStart);
-    }
-
     while (isalnum(peek()) or peek() == '_') advance();
-    size_t length = current_ - idStart;
-    std::string_view text(idStart, length);
-    TokenType type = keywords_.lookup(text);
-    return makeToken(type, idStart, length);
+
+    if (*idStart == '_')
+        return makeToken(TokenType::InvalidIdStartingWithUnderscore, idStart, current_ - idStart);
+
+    return makeToken(keywords_.lookup({idStart, static_cast<size_t>(current_ - idStart)}), idStart, current_ - idStart);
 }
 
 void Lexer::resetColumn()

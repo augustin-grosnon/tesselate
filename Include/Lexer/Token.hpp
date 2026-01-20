@@ -109,14 +109,10 @@ struct Token
     size_t line;
     size_t column;
 
-    static Token *create(Arena &arena, TokenType type, const char *lexeme, size_t length, size_t line, size_t column)
+    [[nodiscard]] static Token *create(Arena &arena, TokenType type, const char *lexeme, size_t length, size_t line, size_t column)
     {
-        Token *token = arena.create<Token>();
-        token->type = type;
-        token->lexeme = lexeme;
-        token->length = length;
-        token->line = line;
-        token->column = column;
+        auto *token = arena.create<Token>();
+        *token = {type, lexeme, length, line, column};
         return token;
     }
 };
