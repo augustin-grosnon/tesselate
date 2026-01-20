@@ -1,6 +1,7 @@
 #include "Lexer.hpp"
 #include "Arena.hpp"
 #include "TokenHelpers.hpp"
+#include "ErrorDescriptions.hpp"
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -35,38 +36,6 @@ static std::string escapeJsonString(const std::string &text)
     std::ostringstream out;
     escapeJsonString(out, text.c_str(), text.size());
     return out.str();
-}
-
-struct ErrorDescriptionEntry
-{
-    TokenType type;
-    const char *description;
-};
-
-static constexpr std::array ERROR_DESCRIPTIONS
-{
-    ErrorDescriptionEntry{TokenType::InvalidChar, "Invalid character"},
-    ErrorDescriptionEntry{TokenType::InvalidNumLeadingZeroInInteger, "Invalid number (leading zero in integer)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumLeadingZeroInFloat, "Invalid number (leading zero in float)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumTrailingZeroInFloat, "Invalid number (trailing zero in float)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumLeadingZeroInFloatExponent, "Invalid number (leading zero in float exponent)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumNoDigitAfterDecimalPoint, "Invalid number (no digit after decimal point)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumNoDigitOrSignAfterExponent, "Invalid number (no digit or sign after exponent)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumExponentRequiresFraction, "Invalid number (exponent requires fraction)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumAlphabeticCharacterInNumber, "Invalid number (alphabetic character in number)"},
-    ErrorDescriptionEntry{TokenType::InvalidIdStartingWithUnderscore, "Invalid identifier (starting with '_')"},
-    ErrorDescriptionEntry{TokenType::UnterminatedBlockComment, "Unterminated block comment"}
-};
-
-static constexpr bool isErrorToken(TokenType type)
-{
-    return std::ranges::any_of(ERROR_DESCRIPTIONS, [type](const auto& e) { return e.type == type; });
-}
-
-static const char* getErrorDescription(TokenType type)
-{
-    auto it = std::ranges::find_if(ERROR_DESCRIPTIONS, [type](const auto& e) { return e.type == type; });
-    return (it != ERROR_DESCRIPTIONS.end()) ? it->description : "Unknown error";
 }
 
 static std::string formatErrorMessage(const Token *token)

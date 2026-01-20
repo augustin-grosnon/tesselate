@@ -12,7 +12,7 @@ class Lexer
     public:
         Lexer(const char *source, Arena &arena);
 
-        Token *nextToken();
+        [[nodiscard]] Token *nextToken();
 
     private:
         const char *start_;
@@ -23,21 +23,21 @@ class Lexer
         Arena &arena_;
         KeywordTable keywords_;
 
-        char advance(size_t n = 1);
-        constexpr char peek() const;
-        constexpr char peekNext() const;
-        bool match(char expected);
-        constexpr bool isAtEnd() const;
+        char advance(size_t n = 1) noexcept;
+        [[nodiscard]] constexpr char peek() const noexcept;
+        [[nodiscard]] constexpr char peekNext() const noexcept;
+        bool match(char expected) noexcept;
+        [[nodiscard]] constexpr bool isAtEnd() const noexcept;
 
-        void skipWhitespace();
-        Token *skipComments();
+        void skipWhitespace() noexcept;
+        [[nodiscard]] Token *skipComments();
 
-        Token *makeToken(TokenType type);
-        Token *makeToken(TokenType type, const char *lexStart, size_t length);
-        Token *makeNumber();
-        Token *makeIdentifier();
+        [[nodiscard]] Token *makeToken(TokenType type);
+        [[nodiscard]] Token *makeToken(TokenType type, const char *lexStart, size_t length);
+        [[nodiscard]] Token *makeNumber();
+        [[nodiscard]] Token *makeIdentifier();
 
-        void resetColumn();
+        void resetColumn() noexcept;
 };
 
 #endif /* COMPILER_LEXER_LEXER_HPP_ */

@@ -1,6 +1,7 @@
 #include "Lexer.hpp"
 #include "Arena.hpp"
 #include "TokenHelpers.hpp"
+#include "ErrorDescriptions.hpp"
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -12,45 +13,13 @@
 namespace fs = std::filesystem;
 
 template<typename Predicate, typename Func>
-void forEachFile(const fs::path& dir, Predicate&& pred, Func&& func)
+void forEachFile(const fs::path &dir, Predicate &&pred, Func &&func)
 {
-    for (const auto& entry : fs::directory_iterator(dir))
+    for (const auto &entry : fs::directory_iterator(dir))
     {
         if (entry.is_regular_file() and pred(entry))
             func(entry.path());
     }
-}
-
-struct ErrorDescriptionEntry
-{
-    TokenType type;
-    const char *description;
-};
-
-static constexpr std::array ERROR_DESCRIPTIONS
-{
-    ErrorDescriptionEntry{TokenType::InvalidChar, "Invalid character"},
-    ErrorDescriptionEntry{TokenType::InvalidNumLeadingZeroInInteger, "Invalid number (leading zero in integer)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumLeadingZeroInFloat, "Invalid number (leading zero in float)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumTrailingZeroInFloat, "Invalid number (trailing zero in float)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumLeadingZeroInFloatExponent, "Invalid number (leading zero in float exponent)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumNoDigitAfterDecimalPoint, "Invalid number (no digit after decimal point)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumNoDigitOrSignAfterExponent, "Invalid number (no digit or sign after exponent)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumExponentRequiresFraction, "Invalid number (exponent requires fraction)"},
-    ErrorDescriptionEntry{TokenType::InvalidNumAlphabeticCharacterInNumber, "Invalid number (alphabetic character in number)"},
-    ErrorDescriptionEntry{TokenType::InvalidIdStartingWithUnderscore, "Invalid identifier (starting with '_')"},
-    ErrorDescriptionEntry{TokenType::UnterminatedBlockComment, "Unterminated block comment"}
-};
-
-static constexpr bool isErrorToken(TokenType type)
-{
-    return std::ranges::any_of(ERROR_DESCRIPTIONS, [type](const auto& e) { return e.type == type; });
-}
-
-static const char* getErrorDescription(TokenType type)
-{
-    auto it = std::ranges::find_if(ERROR_DESCRIPTIONS, [type](const auto& e) { return e.type == type; });
-    return (it != ERROR_DESCRIPTIONS.end()) ? it->description : "Unknown error";
 }
 
 static std::string escapeString(const char *text, size_t length)
@@ -144,34 +113,31 @@ static fs::path getOutputDirectory(const fs::path &filePath, bool hasParent)
 
 static std::string readSourceFile(const fs::path &filePath)
 {
-    std::ifstream input(filePath);
-    if (not input) return "";
-    return std::string((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    if (std::ifstream input{filePath}; input)
+        return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+    return {};
 }
 
 void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
 {
-    std::string source = readSourceFile(filePath);
+    auto source = readSourceFile(filePath);
     if (source.empty()) return;
 
     Lexer lexer(source.c_str(), arena);
 
-    fs::path baseDir = getOutputDirectory(filePath, hasParent);
+    const fs::path baseDir = getOutputDirectory(filePath, hasParent);
     fs::create_directories(baseDir);
 
-    std::string sourceName = filePath.stem().string();
+    const auto sourceName = filePath.stem().string();
     std::ofstream tokensOut(baseDir / (sourceName + ".outlextokens"), std::ios::trunc);
     std::ofstream errorsOut(baseDir / (sourceName + ".outlexerrors"), std::ios::trunc);
     std::ofstream flaciOut(baseDir / (sourceName + ".outlextokensflaci"), std::ios::trunc);
 
-    size_t currentLine = 0;
-    bool firstInLine = true;
+    size_t currentLine{};
+    bool firstInLine{true};
 
-    while (true)
+    for (Token *token = lexer.nextToken(); token->type != TokenType::EndOfFile; token = lexer.nextToken())
     {
-        Token *token = lexer.nextToken();
-        if (token->type == TokenType::EndOfFile) break;
-
         writeErrorToFile(errorsOut, filePath, token);
         writeTokenToFile(tokensOut, token, currentLine, firstInLine);
         writeFlaciToken(flaciOut, token);
@@ -185,14 +151,14 @@ int main()
     Arena arena;
     const fs::path testDir = "Test/Src";
 
-    auto isSrcFile = [](const auto& entry) { return entry.path().extension() == ".src"; };
+    auto isSrcFile = [](const auto &entry) { return entry.path().extension() == ".src"; };
 
-    forEachFile(testDir, isSrcFile, [&](const auto& path) { processFile(path, arena); });
+    forEachFile(testDir, isSrcFile, [&](const auto &path) { processFile(path, arena); });
 
-    for (const auto& entry : fs::directory_iterator(testDir))
+    for (const auto &entry : fs::directory_iterator(testDir))
     {
         if (entry.is_directory())
-            forEachFile(entry.path(), isSrcFile, [&](const auto& path) { processFile(path, arena, true); });
+            forEachFile(entry.path(), isSrcFile, [&](const auto &path) { processFile(path, arena, true); });
     }
 
     return 0;

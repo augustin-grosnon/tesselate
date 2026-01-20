@@ -7,7 +7,7 @@ Lexer::Lexer(const char *source, Arena &arena)
 {
 }
 
-char Lexer::advance(size_t n)
+char Lexer::advance(size_t n) noexcept
 {
     char c = *current_;
     current_ += n;
@@ -15,17 +15,17 @@ char Lexer::advance(size_t n)
     return c;
 }
 
-constexpr char Lexer::peek() const
+constexpr char Lexer::peek() const noexcept
 {
     return *current_;
 }
 
-constexpr char Lexer::peekNext() const
+constexpr char Lexer::peekNext() const noexcept
 {
     return *(current_ + 1);
 }
 
-bool Lexer::match(char expected)
+bool Lexer::match(char expected) noexcept
 {
     if (isAtEnd() or *current_ != expected) return false;
     current_++;
@@ -33,12 +33,12 @@ bool Lexer::match(char expected)
     return true;
 }
 
-constexpr bool Lexer::isAtEnd() const
+constexpr bool Lexer::isAtEnd() const noexcept
 {
     return *current_ == '\0';
 }
 
-void Lexer::skipWhitespace()
+void Lexer::skipWhitespace() noexcept
 {
     while (not isAtEnd())
     {
@@ -153,6 +153,16 @@ Token *Lexer::makeNumber()
     const char *fracStart{};
     const char *fracEnd{};
 
+    auto hasLeadingZero = [](const char* start, const char* end) constexpr -> bool
+    {
+        return end - start > 1 and start[0] == '0';
+    };
+
+    auto hasTrailingZero = [](const char* start, const char* end) constexpr -> bool
+    {
+        return end - start > 1 and *(end - 1) == '0';
+    };
+
     if (*start_ == '0' and isdigit(peek()) and peek() != '.')
     {
         invalid = true;
@@ -185,12 +195,12 @@ Token *Lexer::makeNumber()
             while (isdigit(peek())) advance();
             fracEnd = current_;
 
-            if (numStart[0] == '0' and intEnd - numStart > 1)
+            if (hasLeadingZero(numStart, intEnd))
             {
                 invalid = true;
                 type = TokenType::InvalidNumLeadingZeroInFloat;
             }
-            else if (size_t fracLen = fracEnd - fracStart; fracLen > 1 and *(fracEnd - 1) == '0')
+            else if (hasTrailingZero(fracStart, fracEnd))
             {
                 invalid = true;
                 type = TokenType::InvalidNumTrailingZeroInFloat;
@@ -216,23 +226,19 @@ Token *Lexer::makeNumber()
                 break;
             }
 
-            if (const char *expStart = current_; true) // TODO: fix, bad
+            const char *expStart = current_;
+            while (isdigit(peek())) advance();
+
+            if (hasLeadingZero(expStart, current_))
             {
-                while (isdigit(peek())) advance();
-                if (size_t expLen = current_ - expStart; expLen > 1 and expStart[0] == '0')
-                {
-                    invalid = true;
-                    type = TokenType::InvalidNumLeadingZeroInFloatExponent;
-                }
+                invalid = true;
+                type = TokenType::InvalidNumLeadingZeroInFloatExponent;
             }
 
-            if (hasDot and fracStart and fracEnd)
+            if (hasDot and fracStart and fracEnd and hasTrailingZero(fracStart, fracEnd))
             {
-                if (size_t fracLen = fracEnd - fracStart; fracLen > 1 and *(fracEnd - 1) == '0')
-                {
-                    invalid = true;
-                    type = TokenType::InvalidNumTrailingZeroInFloat;
-                }
+                invalid = true;
+                type = TokenType::InvalidNumTrailingZeroInFloat;
             }
         }
         else if (isalpha(c))
@@ -268,7 +274,7 @@ Token *Lexer::makeIdentifier()
     );
 }
 
-void Lexer::resetColumn()
+void Lexer::resetColumn() noexcept
 {
     column_ = 1;
 }
