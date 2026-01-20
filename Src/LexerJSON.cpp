@@ -4,118 +4,187 @@
 #include <iostream>
 #include <fstream>
 #include <string>
-#include <utility>
+#include <sstream>
 
-static void outputJSON(const std::string &source)
+static void escapeJsonString(std::ostream &out, const char *text, size_t length)
 {
-    Arena arena;
-    Lexer lexer(source.c_str(), arena);
+    for (size_t i = 0; i < length; ++i)
+    {
+        char c = text[i];
+        switch (c)
+        {
+            case '"':
+                out << "\\\"";
+                break;
+            case '\\':
+                out << "\\\\";
+                break;
+            case '\b':
+                out << "\\b";
+                break;
+            case '\f':
+                out << "\\f";
+                break;
+            case '\n':
+                out << "\\n";
+                break;
+            case '\r':
+                out << "\\r";
+                break;
+            case '\t':
+                out << "\\t";
+                break;
+            default:
+                if (static_cast<unsigned char>(c) < 0x20)
+                {
+                    out << "\\u00" << "0123456789abcdef"[c >> 4] << "0123456789abcdef"[c & 0x0F];
+                }
+                else
+                {
+                    out << c;
+                }
+                break;
+        }
+    }
+}
 
-    std::cout << "{\"tokens\":[";
+static std::string escapeJsonString(const std::string &text)
+{
+    std::ostringstream out;
+    escapeJsonString(out, text.c_str(), text.size());
+    return out.str();
+}
 
+static bool isErrorToken(TokenType type)
+{
+    switch (type)
+    {
+        case TokenType::InvalidChar:
+        case TokenType::InvalidNumLeadingZeroInInteger:
+        case TokenType::InvalidNumLeadingZeroInFloat:
+        case TokenType::InvalidNumTrailingZeroInFloat:
+        case TokenType::InvalidNumLeadingZeroInFloatExponent:
+        case TokenType::InvalidNumNoDigitAfterDecimalPoint:
+        case TokenType::InvalidNumNoDigitOrSignAfterExponent:
+        case TokenType::InvalidNumExponentRequiresFraction:
+        case TokenType::InvalidNumAlphabeticCharacterInNumber:
+        case TokenType::InvalidIdStartingWithUnderscore:
+        case TokenType::UnterminatedBlockComment:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static const struct ErrorDescriptionEntry
+{
+    TokenType type;
+    const char *description;
+} ERROR_DESCRIPTIONS[] =
+{
+    {TokenType::InvalidChar, "Invalid character"},
+    {TokenType::InvalidNumLeadingZeroInInteger, "Invalid number (leading zero in integer)"},
+    {TokenType::InvalidNumLeadingZeroInFloat, "Invalid number (leading zero in float)"},
+    {TokenType::InvalidNumTrailingZeroInFloat, "Invalid number (trailing zero in float)"},
+    {TokenType::InvalidNumLeadingZeroInFloatExponent, "Invalid number (leading zero in float exponent)"},
+    {TokenType::InvalidNumNoDigitAfterDecimalPoint, "Invalid number (no digit after decimal point)"},
+    {TokenType::InvalidNumNoDigitOrSignAfterExponent, "Invalid number (no digit or sign after exponent)"},
+    {TokenType::InvalidNumExponentRequiresFraction, "Invalid number (exponent requires fraction)"},
+    {TokenType::InvalidNumAlphabeticCharacterInNumber, "Invalid number (alphabetic character in number)"},
+    {TokenType::InvalidIdStartingWithUnderscore, "Invalid identifier (starting with '_')"},
+    {TokenType::UnterminatedBlockComment, "Unterminated block comment"}
+};
+
+static std::string getErrorDescription(TokenType type)
+{
+    for (const auto& entry : ERROR_DESCRIPTIONS)
+    {
+        if (entry.type == type)
+            return entry.description;
+    }
+    return "Unknown error";
+}
+
+static std::string formatErrorMessage(const Token *token)
+{
+    std::string lexeme(token->lexeme, token->length);
+    std::string description = getErrorDescription(token->type);
+
+    if (token->type == TokenType::InvalidChar and token->lexeme[0] == '\\')
+    {
+        return "Invalid identifier: \\\"" + escapeJsonString(lexeme) + "\\\"";
+    }
+
+    if (token->type == TokenType::UnterminatedBlockComment)
+    {
+        return description;
+    }
+
+    return description + ": \\\"" + escapeJsonString(lexeme) + "\\\"";
+}
+
+static void outputTokensArray(std::ostream &out, Lexer &lexer)
+{
     bool first = true;
+
     while (true)
     {
         Token *token = lexer.nextToken();
         if (token->type == TokenType::EndOfFile) break;
 
-        if (!first) std::cout << ",";
+        if (not first) out << ",";
         first = false;
 
-        std::cout << "{";
-        std::cout << "\"type\":\"" << tokenTypeToString(token->type) << "\",";
-        std::cout << "\"lexeme\":\"";
+        out << "{"
+            << "\"type\":\"" << tokenTypeToString(token->type) << "\","
+            << "\"lexeme\":\"";
 
-        for (size_t i = 0; i < token->length; ++i)
-        {
-            char c = token->lexeme[i];
-            switch (c)
-            {
-                case '"': std::cout << "\\\""; break;
-                case '\\': std::cout << "\\\\"; break;
-                case '\n': std::cout << "\\n"; break;
-                case '\r': std::cout << "\\r"; break;
-                case '\t': std::cout << "\\t"; break;
-                default: std::cout << c; break;
-            }
-        }
+        escapeJsonString(out, token->lexeme, token->length);
 
-        std::cout << "\",";
-        std::cout << "\"line\":" << token->line << ",";
-        std::cout << "\"column\":" << token->column << ",";
-        std::cout << "\"length\":" << token->length;
-        std::cout << "}";
+        out << "\","
+            << "\"line\":" << token->line << ","
+            << "\"column\":" << token->column << ","
+            << "\"length\":" << token->length
+            << "}";
     }
+}
+
+static void outputErrorsArray(std::ostream &out, Lexer &lexer)
+{
+    bool first = true;
+
+    while (true)
+    {
+        Token *token = lexer.nextToken();
+        if (token->type == TokenType::EndOfFile) break;
+
+        if (not isErrorToken(token->type)) continue;
+
+        if (not first) out << ",";
+        first = false;
+
+        out << "{"
+            << "\"message\":\"" << formatErrorMessage(token) << "\","
+            << "\"line\":" << token->line << ","
+            << "\"column\":" << token->column << ","
+            << "\"length\":" << token->length
+            << "}";
+    }
+}
+
+static void outputJSON(const std::string &source)
+{
+    Arena arena;
+
+    std::cout << "{\"tokens\":[";
+
+    Lexer tokenLexer(source.c_str(), arena);
+    outputTokensArray(std::cout, tokenLexer);
 
     std::cout << "],\"errors\":[";
 
     Lexer errorLexer(source.c_str(), arena);
-    first = true;
-
-    while (true)
-    {
-        Token *token = errorLexer.nextToken();
-        if (token->type == TokenType::EndOfFile) break;
-
-        // TODO: handle error printing in a cleaner way
-        std::string errorMsg{};
-        // TODO: handle string cleanup to make sure we avoid breaking chars like `'` or `"`, among others
-        switch (token->type)
-        {
-            case TokenType::InvalidChar:
-                if (token->lexeme[0] == '\\')
-                {
-                    errorMsg = "Invalid identifier: \\\"\\" + std::string(token->lexeme, token->length) + "\\\"";
-                }
-                else
-                {
-                    errorMsg = "Invalid character: \\\"" + std::string(token->lexeme, token->length) + "\\\"";
-                }
-                break;
-            case TokenType::InvalidNumLeadingZeroInInteger:
-                errorMsg = "Invalid number (leading zero in integer): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
-                break;
-            case TokenType::InvalidNumLeadingZeroInFloat:
-                errorMsg = "Invalid number (leading zero in float): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
-                break;
-            case TokenType::InvalidNumTrailingZeroInFloat:
-                errorMsg = "Invalid number (trailing zero in float): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
-                break;
-            case TokenType::InvalidNumLeadingZeroInFloatExponent:
-                errorMsg = "Invalid number (leading zero in float exponent): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
-                break;
-            case TokenType::InvalidNumNoDigitAfterDecimalPoint:
-                errorMsg = "Invalid number (no digit after decimal point): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
-                break;
-            case TokenType::InvalidNumNoDigitOrSignAfterExponent:
-                errorMsg = "Invalid number (no digit or sign after exponent): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
-                break;
-            case TokenType::InvalidNumExponentRequiresFraction:
-                errorMsg = "Invalid number (exponent requires fraction): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
-                break;
-            case TokenType::InvalidNumAlphabeticCharacterInNumber:
-                errorMsg = "Invalid number (alphabetic character in number): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
-                break;
-            case TokenType::InvalidIdStartingWithUnderscore:
-                errorMsg = "Invalid identifier (starting with '_'): \\\"" + std::string(token->lexeme, token->length) + "\\\"";
-                break;
-            case TokenType::UnterminatedBlockComment:
-                errorMsg = "Unterminated block comment";
-                break;
-            default:
-                continue;
-        }
-
-        if (!first) std::cout << ",";
-        first = false;
-
-        std::cout << "{";
-        std::cout << "\"message\":\"" << errorMsg << "\",";
-        std::cout << "\"line\":" << token->line << ",";
-        std::cout << "\"column\":" << token->column << ",";
-        std::cout << "\"length\":" << token->length;
-        std::cout << "}";
-    }
+    outputErrorsArray(std::cout, errorLexer);
 
     std::cout << "]}" << std::endl;
 }

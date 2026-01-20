@@ -79,6 +79,7 @@ enum class TokenType
         leading zero in float exponent
         no digit after decimal point
         no digit or sign after exponent
+        exponent requires fraction
         alphabetic character in number
     */
     InvalidNumLeadingZeroInInteger,
@@ -96,8 +97,6 @@ enum class TokenType
     */
     InvalidIdStartingWithUnderscore,
     UnterminatedBlockComment,
-
-    // TODO: complete error sets
 
     Unknown,
 };
