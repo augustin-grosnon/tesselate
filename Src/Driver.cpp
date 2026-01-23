@@ -106,10 +106,17 @@ static void writeTokenToFile(std::ofstream &tokensOut, const Token *token, size_
     firstInLine = false;
 }
 
-static void writeFlaciToken(std::ofstream &flaciOut, const Token *token)
+static void writeFlaciToken(std::ofstream &flaciOut, const Token *token, bool &firstInLine)
 {
-    if (not isValidTokenForFlaci(token->type)) return;
-    flaciOut << removeCarriageReturns(token->lexeme, token->length) << "\n";
+    // if (not isValidTokenForFlaci(token->type)) return; // * we want all tokens including errors
+    // flaciOut << removeCarriageReturns(token->lexeme, token->length) << "\n";
+
+    if (firstInLine)
+        firstInLine = false;
+    else
+        flaciOut << " ";
+
+    flaciOut << tokenTypeToString(token->type);
 }
 
 static fs::path getOutputDirectory(const fs::path &filePath, bool hasParent)
@@ -142,13 +149,14 @@ void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
     std::ofstream flaciOut(baseDir / (sourceName + ".outlextokensflaci"), std::ios::trunc);
 
     size_t currentLine{};
-    bool firstInLine{true};
+    bool firstInLineToken{true};
+    bool firstInLineFlaci{true};
 
-    for (Token *token = lexer.nextToken(); token->type != TokenType::EndOfFile; token = lexer.nextToken())
+    for (Token *token = lexer.nextToken(); token->type != TokenType::EndOfFile; token = lexer.nextToken()) // TODO: update lexer to be able to use new for loop format
     {
         writeErrorToFile(errorsOut, filePath, token);
-        writeTokenToFile(tokensOut, token, currentLine, firstInLine);
-        writeFlaciToken(flaciOut, token);
+        writeTokenToFile(tokensOut, token, currentLine, firstInLineToken);
+        writeFlaciToken(flaciOut, token, firstInLineFlaci);
     }
 
     tokensOut << "\n";

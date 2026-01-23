@@ -26,7 +26,7 @@ comments
 // float literals
 1.23
 12.34
-120.340e10
+120.34e10
 12345.6789e-123
 12345.6789e456
 12345.6789e+789
@@ -59,3 +59,5 @@ while(1){write(42)}
 <=	=	[	::	class	or	local
 >=		]		integer	and	void
 				float	not	main
+
+x=x+1;
