@@ -103,7 +103,7 @@ enum class TokenType
 
 struct Token
 {
-    TokenType type;
+    TokenType type = TokenType::Unknown;
     const char *lexeme;
     size_t length;
     size_t line;

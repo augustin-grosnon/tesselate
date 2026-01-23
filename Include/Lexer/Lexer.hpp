@@ -10,9 +10,28 @@
 class Lexer
 {
     public:
+        class Iterator
+        {
+            public:
+                Iterator(Lexer *lexer, Token *token);
+
+                Token *operator*() const;
+                Token *operator->() const;
+
+                Iterator &operator++();
+                bool operator!=(const Iterator &other) const;
+
+            private:
+                Lexer *lexer_;
+                Token *current_;
+        };
+
         Lexer(const char *source, Arena &arena);
 
         [[nodiscard]] Token *nextToken();
+
+        Iterator begin();
+        Iterator end();
 
     private:
         const char *start_;
@@ -22,6 +41,7 @@ class Lexer
         size_t startColumn_;
         Arena &arena_;
         KeywordTable keywords_;
+        Token endToken_;
 
         char advance(size_t n = 1) noexcept;
         [[nodiscard]] constexpr char peek() const noexcept;

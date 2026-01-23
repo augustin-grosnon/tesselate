@@ -4,7 +4,8 @@
 #include <utility>
 
 Lexer::Lexer(const char *source, Arena &arena)
-    : start_(source), current_(source), line_(1), column_(1), startColumn_(1), arena_(arena), keywords_()
+    : start_(source), current_(source), line_(1), column_(1), startColumn_(1), arena_(arena), keywords_(),
+      endToken_{TokenType::EndOfFile, nullptr, 0, 0, 0}
 {
 }
 
@@ -327,4 +328,41 @@ Token *Lexer::nextToken()
                 return makeToken(TokenType::InvalidChar, current_ - 1, 1);
         }
     }
+}
+
+Lexer::Iterator::Iterator(Lexer *lexer, Token *token)
+    : lexer_(lexer), current_(token)
+{
+}
+
+Token *Lexer::Iterator::operator*() const
+{
+    return current_;
+}
+
+Token *Lexer::Iterator::operator->() const
+{
+    return current_;
+}
+
+Lexer::Iterator &Lexer::Iterator::operator++()
+{
+    if (current_ && current_->type != TokenType::EndOfFile)
+        current_ = lexer_->nextToken();
+    return *this;
+}
+
+bool Lexer::Iterator::operator!=(const Iterator &other) const
+{
+    return current_->type != other.current_->type;
+}
+
+Lexer::Iterator Lexer::begin()
+{
+    return Iterator(this, nextToken());
+}
+
+Lexer::Iterator Lexer::end()
+{
+    return Iterator(this, &endToken_);
 }

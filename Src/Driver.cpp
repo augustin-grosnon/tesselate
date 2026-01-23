@@ -152,7 +152,7 @@ void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
     bool firstInLineToken{true};
     bool firstInLineFlaci{true};
 
-    for (Token *token = lexer.nextToken(); token->type != TokenType::EndOfFile; token = lexer.nextToken()) // TODO: update lexer to be able to use new for loop format
+    for (Token *token : lexer)
     {
         writeErrorToFile(errorsOut, filePath, token);
         writeTokenToFile(tokensOut, token, currentLine, firstInLineToken);

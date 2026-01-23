@@ -62,11 +62,8 @@ static void outputTokensArray(std::ostream &out, Lexer &lexer)
 {
     bool first = true;
 
-    while (true)
+    for (Token *token : lexer)
     {
-        Token *token = lexer.nextToken();
-        if (token->type == TokenType::EndOfFile) break;
-
         if (not first) out << ",";
         first = false;
 
@@ -88,11 +85,8 @@ static void outputErrorsArray(std::ostream &out, Lexer &lexer)
 {
     bool first = true;
 
-    while (true)
+    for (Token *token : lexer)
     {
-        Token *token = lexer.nextToken();
-        if (token->type == TokenType::EndOfFile) break;
-
         if (not isErrorToken(token->type)) continue;
 
         if (not first) out << ",";

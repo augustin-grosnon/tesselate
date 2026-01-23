@@ -42,12 +42,12 @@ $(JSONNAME): $(BUILDDIR)/Src/LexerJSON.o $(LEXER_OBJECTS)
 	@$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
 
 clean:
-	@echo -e "$(RED)[CLEAN]$(RESET) Removing build ies $(NAME) and $(JSONNAME)"
-	@rm -f $(NAME) $(JSON(BUILDDIR)
+	@echo -e "$(RED)[CLEAN]$(RESET) Removing build directories"
+	@rm -rf $(BUILDDIR)
 
 fclean: clean
-	@echo -e "$(RED)[FCLEAN]$(RESET) Removing binary $(NAME)"
-	@rm -f $(NAME)
+	@echo -e "$(RED)[FCLEAN]$(RESET) Removing binaries $(NAME) and $(JSONNAME)"
+	@rm -f $(NAME) $(JSONNAME)
 
 re: fclean all
 
