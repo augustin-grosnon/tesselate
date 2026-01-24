@@ -3,3 +3,4 @@ build
 LexerDriver
 LexerJSON
 Test/Output
+Performance

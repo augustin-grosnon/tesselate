@@ -11,6 +11,7 @@
 #include <format>
 #include <span>
 #include <ranges>
+#include <chrono>
 
 namespace fs = std::filesystem;
 
@@ -133,11 +134,12 @@ static std::string readSourceFile(const fs::path &filePath)
     return {};
 }
 
-void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
+void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bool hasParent = false)
 {
     auto source = readSourceFile(filePath);
     if (source.empty()) return;
 
+    auto start = std::chrono::high_resolution_clock::now();
     Lexer lexer(source.c_str(), arena);
 
     const fs::path baseDir = getOutputDirectory(filePath, hasParent);
@@ -151,31 +153,46 @@ void processFile(const fs::path &filePath, Arena &arena, bool hasParent = false)
     size_t currentLine{};
     bool firstInLineToken{true};
     bool firstInLineFlaci{true};
+    size_t tokenCount{};
 
     for (Token *token : lexer)
     {
         writeErrorToFile(errorsOut, filePath, token);
         writeTokenToFile(tokensOut, token, currentLine, firstInLineToken);
         writeFlaciToken(flaciOut, token, firstInLineFlaci);
+        ++tokenCount;
     }
 
     tokensOut << "\n";
+
+    auto end = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
+    totalTokens += tokenCount;
+    std::cout << std::format("{:>8} tokens in {:>7.2f} ms: {}\n",
+        tokenCount, duration.count() / 1000.0, filePath.string());
 }
 
 int main()
 {
     Arena arena;
     const fs::path testDir = "Test/Src";
+    size_t totalTokens{};
 
+    auto start = std::chrono::high_resolution_clock::now();
     auto isSrcFile = [](const auto &entry) { return entry.path().extension() == ".src"; };
 
-    forEachFile(testDir, isSrcFile, [&](const auto &path) { processFile(path, arena); });
+    forEachFile(testDir, isSrcFile, [&](const auto &path) { processFile(path, arena, totalTokens); });
 
     for (const auto &entry : fs::directory_iterator(testDir))
     {
         if (entry.is_directory())
-            forEachFile(entry.path(), isSrcFile, [&](const auto &path) { processFile(path, arena, true); });
+            forEachFile(entry.path(), isSrcFile, [&](const auto &path) { processFile(path, arena, totalTokens, true); });
     }
+
+    auto end = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
+    std::cout << std::format("\nTotal: {} tokens in {:.2f} seconds\n",
+        totalTokens, duration.count() / 1000.0);
 
     return 0;
 }
