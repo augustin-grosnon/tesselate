@@ -20,16 +20,19 @@ static void escapeJsonString(std::ostream &out, std::span<const char> text)
 
     for (const char c : text)
     {
-        if (auto it = std::ranges::find_if(escapes, [c](const auto& p) { return p.first == c; });
-            it != escapes.end())
+        if (auto it = std::ranges::find_if(escapes, [c](const auto& p) { return p.first == c; }); it != escapes.end())
+        {
             out << it->second;
+        }
         else if (static_cast<unsigned char>(c) < 0x20)
         {
             constexpr auto hex = "0123456789abcdef";
             out << "\\u00" << hex[c >> 4] << hex[c & 0x0F];
         }
         else
+        {
             out << c;
+        }
     }
 }
 

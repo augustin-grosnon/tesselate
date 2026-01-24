@@ -12,8 +12,36 @@
 #include <span>
 #include <ranges>
 #include <chrono>
+#include <cstring>
 
 namespace fs = std::filesystem;
+
+static inline void appendInt(std::string &buffer, size_t value)
+{
+    if (value == 0)
+    {
+        buffer += '0';
+        return;
+    }
+
+    size_t temp = value;
+    int numDigits = 0;
+    while (temp > 0)
+    {
+        ++numDigits;
+        temp /= 10;
+    }
+
+    size_t oldSize = buffer.size();
+    buffer.resize(oldSize + numDigits);
+    char *ptr = &buffer[oldSize + numDigits - 1];
+
+    while (value > 0)
+    {
+        *ptr-- = '0' + (value % 10);
+        value /= 10;
+    }
+}
 
 template<typename Predicate, typename Func>
 void forEachFile(const fs::path &dir, Predicate &&pred, Func &&func)
@@ -25,37 +53,41 @@ void forEachFile(const fs::path &dir, Predicate &&pred, Func &&func)
     }
 }
 
-template<size_t N>
-static std::string transformString(std::span<const char> text, const std::array<std::pair<char, const char*>, N> &mappings)
+static inline std::string escapeString(const char *text, size_t length)
 {
     std::string out;
-    out.reserve(text.size() * 2);
+    out.reserve(length * 2);
 
-    for (const char c : text)
+    for (size_t i = 0; i < length; ++i)
     {
-        if (auto it = std::ranges::find_if(mappings, [c](const auto& p) { return p.first == c; });
-            it != mappings.end())
-            out += it->second;
-        else
-            out += c;
+        switch (text[i])
+        {
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            case '\\': out += "\\\\"; break;
+            case '"': out += "\\\""; break;
+            default: out += text[i]; break;
+        }
     }
     return out;
 }
 
-static std::string escapeString(const char *text, size_t length)
+static inline std::string removeCarriageReturns(const char *text, size_t length)
 {
-    constexpr std::array<std::pair<char, const char*>, 5> escapes{{
-        {'\n', "\\n"}, {'\r', "\\r"}, {'\t', "\\t"}, {'\\', "\\\\"}, {'"', "\\\""}
-    }};
-    return transformString(std::span{text, length}, escapes);
-}
+    const char *firstCR = static_cast<const char*>(std::memchr(text, '\r', length));
+    if (!firstCR)
+    {
+        return std::string(text, length);
+    }
 
-static std::string removeCarriageReturns(const char *text, size_t length)
-{
     std::string result;
     result.reserve(length);
-    auto view = std::span{text, length} | std::views::filter([](char c) { return c != '\r'; });
-    std::ranges::copy(view, std::back_inserter(result));
+    for (size_t i = 0; i < length; ++i)
+    {
+        if (text[i] != '\r')
+            result.push_back(text[i]);
+    }
     return result;
 }
 
@@ -68,56 +100,79 @@ static constexpr bool isValidTokenForFlaci(TokenType type)
            type != TokenType::Unknown;
 }
 
-static constexpr bool needsEscaping(TokenType type)
+__attribute__((always_inline)) static inline constexpr bool needsEscaping(TokenType type)
 {
     return type == TokenType::BlockComment or type == TokenType::UnterminatedBlockComment;
 }
 
-static void writeErrorToFile(std::ofstream &errorsOut, const fs::path &filePath, const Token *token)
+static void writeErrorToBuffer(std::string &errorsBuffer, const std::string &filePath, const Token *token)
 {
     if (not isErrorToken(token->type)) return;
 
     auto lexeme = removeCarriageReturns(token->lexeme, token->length);
     if (needsEscaping(token->type)) lexeme = escapeString(lexeme.c_str(), lexeme.size());
 
-    errorsOut << std::format("{}:{}:{}: Lexical error: {}: \"{}\"\n",
-        filePath.string(), token->line, token->column, getErrorDescription(token->type), lexeme);
+    errorsBuffer += filePath;
+    errorsBuffer += ':';
+    appendInt(errorsBuffer, token->line);
+    errorsBuffer += ':';
+    appendInt(errorsBuffer, token->column);
+    errorsBuffer += ": Lexical error: ";
+    errorsBuffer += getErrorDescription(token->type);
+    errorsBuffer += ": \"";
+    errorsBuffer += lexeme;
+    errorsBuffer += "\"\n";
 }
 
-static std::string formatTokenOutput(const Token *token)
-{
-    auto lexeme = removeCarriageReturns(token->lexeme, token->length);
-    if (needsEscaping(token->type)) lexeme = escapeString(lexeme.c_str(), lexeme.size());
-
-    return std::format("[{}, {}, {}:{}]",
-        tokenTypeToString(token->type), lexeme, token->line, token->column);
-}
-
-static void writeTokenToFile(std::ofstream &tokensOut, const Token *token, size_t &currentLine, bool &firstInLine)
+static void writeTokenToBuffer(std::string &tokensBuffer, const Token *token, size_t &currentLine, bool &firstInLine)
 {
     if (token->line != currentLine)
     {
-        if (not firstInLine) tokensOut << "\n";
+        if (not firstInLine) tokensBuffer += '\n';
         currentLine = token->line;
         firstInLine = true;
     }
 
-    if (not firstInLine) tokensOut << " ";
-    tokensOut << formatTokenOutput(token);
+    if (not firstInLine) tokensBuffer += ' ';
+
+    tokensBuffer += '[';
+    tokensBuffer += tokenTypeToString(token->type);
+    tokensBuffer += ", ";
+
+    if (needsEscaping(token->type))
+    {
+        auto lexeme = removeCarriageReturns(token->lexeme, token->length);
+        lexeme = escapeString(lexeme.c_str(), lexeme.size());
+        tokensBuffer += lexeme;
+    }
+    else if (std::memchr(token->lexeme, '\r', token->length))
+    {
+        tokensBuffer += removeCarriageReturns(token->lexeme, token->length);
+    }
+    else
+    {
+        tokensBuffer.append(token->lexeme, token->length);
+    }
+
+    tokensBuffer += ", ";
+    appendInt(tokensBuffer, token->line);
+    tokensBuffer += ':';
+    appendInt(tokensBuffer, token->column);
+    tokensBuffer += ']';
     firstInLine = false;
 }
 
-static void writeFlaciToken(std::ofstream &flaciOut, const Token *token, bool &firstInLine)
+static void writeFlaciToken(std::string &flaciBuffer, const Token *token, bool &firstInLine)
 {
     // if (not isValidTokenForFlaci(token->type)) return; // * we want all tokens including errors
-    // flaciOut << removeCarriageReturns(token->lexeme, token->length) << "\n";
+    // flaciBuffer += removeCarriageReturns(token->lexeme, token->length) + "\n";
 
     if (firstInLine)
         firstInLine = false;
     else
-        flaciOut << " ";
+        flaciBuffer += ' ';
 
-    flaciOut << tokenTypeToString(token->type);
+    flaciBuffer += tokenTypeToString(token->type);
 }
 
 static fs::path getOutputDirectory(const fs::path &filePath, bool hasParent)
@@ -142,14 +197,14 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
     auto start = std::chrono::high_resolution_clock::now();
     Lexer lexer(source.c_str(), arena);
 
-    const fs::path baseDir = getOutputDirectory(filePath, hasParent);
-    fs::create_directories(baseDir);
+    std::string tokensBuffer;
+    std::string errorsBuffer;
+    std::string flaciBuffer;
+    tokensBuffer.reserve(source.size() * 2);
+    errorsBuffer.reserve(1024);
+    flaciBuffer.reserve(source.size() / 2);
 
-    const auto sourceName = filePath.stem().string();
-    std::ofstream tokensOut(baseDir / (sourceName + ".outlextokens"), std::ios::trunc);
-    std::ofstream errorsOut(baseDir / (sourceName + ".outlexerrors"), std::ios::trunc);
-    std::ofstream flaciOut(baseDir / (sourceName + ".outlextokensflaci"), std::ios::trunc);
-
+    const std::string filePathStr = filePath.string();
     size_t currentLine{};
     bool firstInLineToken{true};
     bool firstInLineFlaci{true};
@@ -157,42 +212,75 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
 
     for (Token *token : lexer)
     {
-        writeErrorToFile(errorsOut, filePath, token);
-        writeTokenToFile(tokensOut, token, currentLine, firstInLineToken);
-        writeFlaciToken(flaciOut, token, firstInLineFlaci);
+        writeErrorToBuffer(errorsBuffer, filePathStr, token);
+        writeTokenToBuffer(tokensBuffer, token, currentLine, firstInLineToken);
+        writeFlaciToken(flaciBuffer, token, firstInLineFlaci);
         ++tokenCount;
     }
 
-    tokensOut << "\n";
+    tokensBuffer += '\n';
+
+    const fs::path baseDir = getOutputDirectory(filePath, hasParent);
+    fs::create_directories(baseDir);
+    const auto sourceName = filePath.stem().string();
+
+    std::ofstream(baseDir / (sourceName + ".outlextokens"), std::ios::trunc).write(tokensBuffer.data(), tokensBuffer.size());
+    std::ofstream(baseDir / (sourceName + ".outlexerrors"), std::ios::trunc).write(errorsBuffer.data(), errorsBuffer.size());
+    std::ofstream(baseDir / (sourceName + ".outlextokensflaci"), std::ios::trunc).write(flaciBuffer.data(), flaciBuffer.size());
 
     auto end = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
     totalTokens += tokenCount;
-    std::cout << std::format("{:>8} tokens in {:>7.2f} ms: {}\n",
-        tokenCount, duration.count() / 1000.0, filePath.string());
+    std::cout.width(8);
+    std::cout << std::right << tokenCount << " tokens in ";
+    std::cout.width(7);
+    std::cout.precision(2);
+    std::cout << std::fixed << std::right << (duration.count() / 1000.0) << " ms: " << filePath.string() << '\n';
 }
 
-int main()
+int main(int argc, char *argv[])
 {
     Arena arena;
-    const fs::path testDir = "Test/Src";
     size_t totalTokens{};
-
     auto start = std::chrono::high_resolution_clock::now();
-    auto isSrcFile = [](const auto &entry) { return entry.path().extension() == ".src"; };
 
-    forEachFile(testDir, isSrcFile, [&](const auto &path) { processFile(path, arena, totalTokens); });
-
-    for (const auto &entry : fs::directory_iterator(testDir))
+    if (argc > 1)
     {
-        if (entry.is_directory())
-            forEachFile(entry.path(), isSrcFile, [&](const auto &path) { processFile(path, arena, totalTokens, true); });
+        fs::path inputFile(argv[1]);
+
+        if (!fs::exists(inputFile))
+        {
+            std::cerr << "Error: File '" << inputFile << "' does not exist\n";
+            return 1;
+        }
+
+        if (!fs::is_regular_file(inputFile))
+        {
+            std::cerr << "Error: '" << inputFile << "' is not a regular file\n";
+            return 1;
+        }
+
+        processFile(inputFile, arena, totalTokens);
+    }
+    else
+    {
+        const fs::path testDir = "Test/Src";
+        auto isSrcFile = [](const auto &entry) { return entry.path().extension() == ".src"; };
+
+        forEachFile(testDir, isSrcFile, [&](const auto &path) { processFile(path, arena, totalTokens); });
+
+        for (const auto &entry : fs::directory_iterator(testDir))
+        {
+            if (entry.is_directory())
+                forEachFile(entry.path(), isSrcFile, [&](const auto &path) { processFile(path, arena, totalTokens, true); });
+        }
     }
 
     auto end = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-    std::cout << std::format("\nTotal: {} tokens in {:.2f} seconds\n",
-        totalTokens, duration.count() / 1000.0);
+    std::cout << "\nTotal: " << totalTokens << " tokens in ";
+    std::cout.precision(2);
+    std::cout << std::fixed << (duration.count() / 1000.0) << " seconds\n";
 
     return 0;
 }

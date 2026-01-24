@@ -3,13 +3,28 @@
 #include <iostream>
 #include <utility>
 
+static inline constexpr bool isAlpha(char c) noexcept
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+static inline constexpr bool isDigit(char c) noexcept
+{
+    return c >= '0' && c <= '9';
+}
+
+static inline constexpr bool isAlnum(char c) noexcept
+{
+    return isAlpha(c) || isDigit(c);
+}
+
 Lexer::Lexer(const char *source, Arena &arena)
     : start_(source), current_(source), line_(1), column_(1), startColumn_(1), arena_(arena), keywords_(),
       endToken_{TokenType::EndOfFile, nullptr, 0, 0, 0}
 {
 }
 
-char Lexer::advance(size_t n) noexcept
+__attribute__((always_inline)) inline char Lexer::advance(size_t n) noexcept
 {
     char c = *current_;
     current_ += n;
@@ -17,17 +32,17 @@ char Lexer::advance(size_t n) noexcept
     return c;
 }
 
-constexpr char Lexer::peek() const noexcept
+__attribute__((always_inline)) inline constexpr char Lexer::peek() const noexcept
 {
     return *current_;
 }
 
-constexpr char Lexer::peekNext() const noexcept
+__attribute__((always_inline)) inline constexpr char Lexer::peekNext() const noexcept
 {
     return *(current_ + 1);
 }
 
-bool Lexer::match(char expected) noexcept
+__attribute__((always_inline)) inline bool Lexer::match(char expected) noexcept
 {
     if (isAtEnd() or *current_ != expected) return false;
     current_++;
@@ -35,7 +50,7 @@ bool Lexer::match(char expected) noexcept
     return true;
 }
 
-constexpr bool Lexer::isAtEnd() const noexcept
+__attribute__((always_inline)) inline constexpr bool Lexer::isAtEnd() const noexcept
 {
     return *current_ == '\0';
 }
@@ -165,13 +180,13 @@ Token *Lexer::makeNumber()
         return end - start > 1 and *(end - 1) == '0';
     };
 
-    if (*start_ == '0' and isdigit(peek()) and peek() != '.')
+    if (*start_ == '0' and isDigit(peek()) and peek() != '.')
     {
         invalid = true;
         type = TokenType::InvalidNumLeadingZeroInInteger;
     }
 
-    while (isdigit(peek()))
+    while (isDigit(peek()))
     {
         advance();
     }
@@ -186,7 +201,7 @@ Token *Lexer::makeNumber()
             hasDot = true;
             advance();
 
-            if (not isdigit(peek()))
+            if (not isDigit(peek()))
             {
                 invalid = true;
                 type = TokenType::InvalidNumNoDigitAfterDecimalPoint;
@@ -194,7 +209,7 @@ Token *Lexer::makeNumber()
             }
 
             fracStart = current_;
-            while (isdigit(peek())) advance();
+            while (isDigit(peek())) advance();
             fracEnd = current_;
 
             if (hasLeadingZero(numStart, intEnd))
@@ -221,7 +236,7 @@ Token *Lexer::makeNumber()
 
             if (peek() == '+' or peek() == '-') advance();
 
-            if (not isdigit(peek()))
+            if (not isDigit(peek()))
             {
                 invalid = true;
                 type = TokenType::InvalidNumNoDigitOrSignAfterExponent;
@@ -229,7 +244,7 @@ Token *Lexer::makeNumber()
             }
 
             const char *expStart = current_;
-            while (isdigit(peek())) advance();
+            while (isDigit(peek())) advance();
 
             if (hasLeadingZero(expStart, current_))
             {
@@ -243,9 +258,9 @@ Token *Lexer::makeNumber()
                 type = TokenType::InvalidNumTrailingZeroInFloat;
             }
         }
-        else if (isalpha(c))
+        else if (isAlpha(c))
         {
-            while (isalnum(peek())) advance();
+            while (isAlnum(peek())) advance();
             type = TokenType::InvalidNumAlphabeticCharacterInNumber;
             invalid = true;
             break;
@@ -267,7 +282,7 @@ Token *Lexer::makeNumber()
 Token *Lexer::makeIdentifier()
 {
     const char *idStart = start_;
-    while (isalnum(peek()) or peek() == '_') advance();
+    while (isAlnum(peek()) or peek() == '_') advance();
 
     const std::string_view lexeme{idStart, static_cast<size_t>(current_ - idStart)};
     return makeToken(
@@ -276,7 +291,7 @@ Token *Lexer::makeIdentifier()
     );
 }
 
-void Lexer::resetColumn() noexcept
+__attribute__((always_inline)) inline void Lexer::resetColumn() noexcept
 {
     column_ = 1;
 }
@@ -293,8 +308,8 @@ Token *Lexer::nextToken()
 
         startColumn_ = column_;
         char c = advance();
-        if (isalpha(c) or c == '_') return makeIdentifier();
-        if (isdigit(c)) return makeNumber();
+        if (isAlpha(c) or c == '_') return makeIdentifier();
+        if (isDigit(c)) return makeNumber();
 
         switch (c)
         {

@@ -4,3 +4,4 @@ LexerDriver
 LexerJSON
 Test/Output
 Performance
+perf.*

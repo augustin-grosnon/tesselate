@@ -2,7 +2,7 @@
 #include <array>
 #include <utility>
 
-std::string tokenTypeToString(TokenType type)
+const char *tokenTypeToString(TokenType type)
 {
     static constexpr std::array<const char*, 67> TOKEN_STRINGS = {
         "id", "intnum", "floatnum",
