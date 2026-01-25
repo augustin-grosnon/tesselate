@@ -4,4 +4,10 @@ LexerDriver
 LexerJSON
 Test/Output
 Performance
-perf.*
+
+# perf
+perf.data
+perf.data.old
+out.folded
+out.perf
+flame.svg

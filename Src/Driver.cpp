@@ -13,35 +13,142 @@
 #include <ranges>
 #include <chrono>
 #include <cstring>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 namespace fs = std::filesystem;
 
-static inline void appendInt(std::string &buffer, size_t value)
+struct MappedFile
 {
-    if (value == 0)
+    char *data;
+    size_t size;
+
+    MappedFile() : data(nullptr), size(0) {}
+
+    MappedFile(char *d, size_t s) : data(d), size(s) {}
+
+    ~MappedFile()
     {
-        buffer += '0';
-        return;
+        if (data && data != MAP_FAILED)
+        {
+            munmap(data, size + 1);
+        }
     }
 
-    size_t temp = value;
-    int numDigits = 0;
-    while (temp > 0)
+    MappedFile(const MappedFile&) = delete;
+    MappedFile &operator=(const MappedFile&) = delete;
+
+    MappedFile(MappedFile &&other) noexcept : data(other.data), size(other.size)
     {
-        ++numDigits;
-        temp /= 10;
+        other.data = nullptr;
+        other.size = 0;
     }
 
-    size_t oldSize = buffer.size();
-    buffer.resize(oldSize + numDigits);
-    char *ptr = &buffer[oldSize + numDigits - 1];
-
-    while (value > 0)
+    MappedFile &operator=(MappedFile &&other) noexcept
     {
-        *ptr-- = '0' + (value % 10);
-        value /= 10;
+        if (this != &other)
+        {
+            if (data && data != MAP_FAILED)
+            {
+                munmap(data, size + 1);
+            }
+            data = other.data;
+            size = other.size;
+            other.data = nullptr;
+            other.size = 0;
+        }
+        return *this;
     }
-}
+
+    explicit operator bool() const { return data && data != MAP_FAILED; }
+};
+
+class FastFileWriter
+{
+    private:
+        int fd_;
+        static constexpr size_t BUF_SIZE = 1 << 20;
+        std::unique_ptr<char[]> buf_;
+        size_t pos_;
+
+    public:
+        FastFileWriter(const fs::path &path) : fd_(-1), pos_(0)
+        {
+            fd_ = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd_ >= 0)
+            {
+                buf_ = std::make_unique<char[]>(BUF_SIZE);
+            }
+        }
+
+        ~FastFileWriter()
+        {
+            flush();
+            if (fd_ >= 0) close(fd_);
+        }
+
+        explicit operator bool() const { return fd_ >= 0; }
+
+        __attribute__((always_inline)) inline void append(const char *p, size_t n)
+        {
+            if (pos_ + n > BUF_SIZE)
+            {
+                flush();
+                if (n > BUF_SIZE)
+                {
+                    ::write(fd_, p, n);
+                    return;
+                }
+            }
+            std::memcpy(buf_.get() + pos_, p, n);
+            pos_ += n;
+        }
+
+        __attribute__((always_inline)) inline void append(char c)
+        {
+            if (pos_ >= BUF_SIZE) flush();
+            buf_[pos_++] = c;
+        }
+
+        __attribute__((always_inline)) inline void appendInt(size_t value)
+        {
+            if (value < 10)
+            {
+                append(static_cast<char>('0' + value));
+                return;
+            }
+            if (value < 100)
+            {
+                append(static_cast<char>('0' + value / 10));
+                append(static_cast<char>('0' + value % 10));
+                return;
+            }
+
+            char temp[20];
+            int digits = 0;
+            size_t v = value;
+            while (v > 0)
+            {
+                temp[digits++] = '0' + (v % 10);
+                v /= 10;
+            }
+            while (digits > 0)
+            {
+                append(temp[--digits]);
+            }
+        }
+
+        void flush()
+        {
+            if (pos_ > 0 && fd_ >= 0)
+            {
+                ::write(fd_, buf_.get(), pos_);
+                pos_ = 0;
+            }
+        }
+};
 
 template<typename Predicate, typename Func>
 void forEachFile(const fs::path &dir, Predicate &&pred, Func &&func)
@@ -51,44 +158,6 @@ void forEachFile(const fs::path &dir, Predicate &&pred, Func &&func)
         if (entry.is_regular_file() and pred(entry))
             func(entry.path());
     }
-}
-
-static inline std::string escapeString(const char *text, size_t length)
-{
-    std::string out;
-    out.reserve(length * 2);
-
-    for (size_t i = 0; i < length; ++i)
-    {
-        switch (text[i])
-        {
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
-            case '\t': out += "\\t"; break;
-            case '\\': out += "\\\\"; break;
-            case '"': out += "\\\""; break;
-            default: out += text[i]; break;
-        }
-    }
-    return out;
-}
-
-static inline std::string removeCarriageReturns(const char *text, size_t length)
-{
-    const char *firstCR = static_cast<const char*>(std::memchr(text, '\r', length));
-    if (!firstCR)
-    {
-        return std::string(text, length);
-    }
-
-    std::string result;
-    result.reserve(length);
-    for (size_t i = 0; i < length; ++i)
-    {
-        if (text[i] != '\r')
-            result.push_back(text[i]);
-    }
-    return result;
 }
 
 static constexpr bool isValidTokenForFlaci(TokenType type)
@@ -105,74 +174,109 @@ __attribute__((always_inline)) static inline constexpr bool needsEscaping(TokenT
     return type == TokenType::BlockComment or type == TokenType::UnterminatedBlockComment;
 }
 
-static void writeErrorToBuffer(std::string &errorsBuffer, const std::string &filePath, const Token *token)
+static void writeErrorToFile(FastFileWriter &errorsOut, const std::string &filePath, const Token *token)
 {
     if (not isErrorToken(token->type)) return;
 
-    auto lexeme = removeCarriageReturns(token->lexeme, token->length);
-    if (needsEscaping(token->type)) lexeme = escapeString(lexeme.c_str(), lexeme.size());
+    errorsOut.append(filePath.c_str(), filePath.size());
+    errorsOut.append(':');
+    errorsOut.appendInt(token->line);
+    errorsOut.append(':');
+    errorsOut.appendInt(token->column);
+    errorsOut.append(": Lexical error: ", 17);
 
-    errorsBuffer += filePath;
-    errorsBuffer += ':';
-    appendInt(errorsBuffer, token->line);
-    errorsBuffer += ':';
-    appendInt(errorsBuffer, token->column);
-    errorsBuffer += ": Lexical error: ";
-    errorsBuffer += getErrorDescription(token->type);
-    errorsBuffer += ": \"";
-    errorsBuffer += lexeme;
-    errorsBuffer += "\"\n";
+    const char* desc = getErrorDescription(token->type);
+    errorsOut.append(desc, std::strlen(desc));
+    errorsOut.append(": \"", 3);
+
+    const char *text = token->lexeme;
+    size_t length = token->length;
+    bool escapeNeeded = needsEscaping(token->type);
+
+    for (size_t i = 0; i < length; ++i)
+    {
+        char c = text[i];
+        if (escapeNeeded)
+        {
+            switch (c)
+            {
+                case '\n': errorsOut.append("\\n", 2); break;
+                case '\r': break;
+                case '\t': errorsOut.append("\\t", 2); break;
+                case '\\': errorsOut.append("\\\\", 2); break;
+                case '"':  errorsOut.append("\\\"", 2); break;
+                default: errorsOut.append(c); break;
+            }
+        }
+        else
+        {
+            if (c == '\r') continue;
+            errorsOut.append(c);
+        }
+    }
+
+    errorsOut.append("\"\n", 2);
 }
 
-static void writeTokenToBuffer(std::string &tokensBuffer, const Token *token, size_t &currentLine, bool &firstInLine)
+static void writeTokenToFile(FastFileWriter &tokensOut, const Token *token, size_t &currentLine, bool &firstInLine)
 {
     if (token->line != currentLine)
     {
-        if (not firstInLine) tokensBuffer += '\n';
+        if (not firstInLine) tokensOut.append('\n');
         currentLine = token->line;
         firstInLine = true;
     }
 
-    if (not firstInLine) tokensBuffer += ' ';
+    if (not firstInLine) tokensOut.append(' ');
 
-    tokensBuffer += '[';
-    tokensBuffer += tokenTypeToString(token->type);
-    tokensBuffer += ", ";
+    tokensOut.append('[');
+    auto tokenStr = tokenTypeToStringView(token->type);
+    tokensOut.append(tokenStr.str, tokenStr.len);
+    tokensOut.append(", ", 2);
 
-    if (needsEscaping(token->type))
+    const char *text = token->lexeme;
+    size_t length = token->length;
+    bool escapeNeeded = needsEscaping(token->type);
+
+    for (size_t i = 0; i < length; ++i)
     {
-        auto lexeme = removeCarriageReturns(token->lexeme, token->length);
-        lexeme = escapeString(lexeme.c_str(), lexeme.size());
-        tokensBuffer += lexeme;
-    }
-    else if (std::memchr(token->lexeme, '\r', token->length))
-    {
-        tokensBuffer += removeCarriageReturns(token->lexeme, token->length);
-    }
-    else
-    {
-        tokensBuffer.append(token->lexeme, token->length);
+        char c = text[i];
+        if (escapeNeeded)
+        {
+            switch (c)
+            {
+                case '\n': tokensOut.append("\\n", 2); break;
+                case '\r': break;
+                case '\t': tokensOut.append("\\t", 2); break;
+                case '\\': tokensOut.append("\\\\", 2); break;
+                case '"':  tokensOut.append("\\\"", 2); break;
+                default: tokensOut.append(c); break;
+            }
+        }
+        else
+        {
+            if (c == '\r') continue;
+            tokensOut.append(c);
+        }
     }
 
-    tokensBuffer += ", ";
-    appendInt(tokensBuffer, token->line);
-    tokensBuffer += ':';
-    appendInt(tokensBuffer, token->column);
-    tokensBuffer += ']';
+    tokensOut.append(", ", 2);
+    tokensOut.appendInt(token->line);
+    tokensOut.append(':');
+    tokensOut.appendInt(token->column);
+    tokensOut.append(']');
     firstInLine = false;
 }
 
-static void writeFlaciToken(std::string &flaciBuffer, const Token *token, bool &firstInLine)
+static void writeFlaciToken(FastFileWriter &flaciOut, const Token *token, bool &firstInLine)
 {
-    // if (not isValidTokenForFlaci(token->type)) return; // * we want all tokens including errors
-    // flaciBuffer += removeCarriageReturns(token->lexeme, token->length) + "\n";
-
     if (firstInLine)
         firstInLine = false;
     else
-        flaciBuffer += ' ';
+        flaciOut.append(' ');
 
-    flaciBuffer += tokenTypeToString(token->type);
+    auto tokenStr = tokenTypeToStringView(token->type);
+    flaciOut.append(tokenStr.str, tokenStr.len);
 }
 
 static fs::path getOutputDirectory(const fs::path &filePath, bool hasParent)
@@ -182,27 +286,55 @@ static fs::path getOutputDirectory(const fs::path &filePath, bool hasParent)
            filePath.stem().string();
 }
 
-static std::string readSourceFile(const fs::path &filePath)
+static MappedFile mmapSourceFile(const fs::path &filePath)
 {
-    if (std::ifstream input{filePath}; input)
-        return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
-    return {};
+    int fd = open(filePath.c_str(), O_RDONLY);
+    if (fd < 0) return {};
+
+    struct stat st;
+    if (fstat(fd, &st) < 0)
+    {
+        close(fd);
+        return {};
+    }
+
+    size_t size = st.st_size;
+    if (size == 0)
+    {
+        close(fd);
+        return {};
+    }
+
+    char *addr = (char*)mmap(nullptr, size + 1, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
+    close(fd);
+
+    if (addr == MAP_FAILED)
+    {
+        return {};
+    }
+
+    addr[size] = '\0';
+
+    return MappedFile(addr, size);
 }
 
 void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bool hasParent = false)
 {
-    auto source = readSourceFile(filePath);
-    if (source.empty()) return;
+    auto source = mmapSourceFile(filePath);
+    if (!source) return;
 
     auto start = std::chrono::high_resolution_clock::now();
-    Lexer lexer(source.c_str(), arena);
+    Lexer lexer(source.data, arena);
 
-    std::string tokensBuffer;
-    std::string errorsBuffer;
-    std::string flaciBuffer;
-    tokensBuffer.reserve(source.size() * 2);
-    errorsBuffer.reserve(1024);
-    flaciBuffer.reserve(source.size() / 2);
+    const fs::path baseDir = getOutputDirectory(filePath, hasParent);
+    fs::create_directories(baseDir);
+    const auto sourceName = filePath.stem().string();
+
+    FastFileWriter tokensOut(baseDir / (sourceName + ".outlextokens"));
+    FastFileWriter errorsOut(baseDir / (sourceName + ".outlexerrors"));
+    FastFileWriter flaciOut(baseDir / (sourceName + ".outlextokensflaci"));
+
+    if (!tokensOut || !errorsOut || !flaciOut) return;
 
     const std::string filePathStr = filePath.string();
     size_t currentLine{};
@@ -212,21 +344,13 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
 
     for (Token *token : lexer)
     {
-        writeErrorToBuffer(errorsBuffer, filePathStr, token);
-        writeTokenToBuffer(tokensBuffer, token, currentLine, firstInLineToken);
-        writeFlaciToken(flaciBuffer, token, firstInLineFlaci);
+        writeErrorToFile(errorsOut, filePathStr, token);
+        writeTokenToFile(tokensOut, token, currentLine, firstInLineToken);
+        writeFlaciToken(flaciOut, token, firstInLineFlaci);
         ++tokenCount;
     }
 
-    tokensBuffer += '\n';
-
-    const fs::path baseDir = getOutputDirectory(filePath, hasParent);
-    fs::create_directories(baseDir);
-    const auto sourceName = filePath.stem().string();
-
-    std::ofstream(baseDir / (sourceName + ".outlextokens"), std::ios::trunc).write(tokensBuffer.data(), tokensBuffer.size());
-    std::ofstream(baseDir / (sourceName + ".outlexerrors"), std::ios::trunc).write(errorsBuffer.data(), errorsBuffer.size());
-    std::ofstream(baseDir / (sourceName + ".outlextokensflaci"), std::ios::trunc).write(flaciBuffer.data(), flaciBuffer.size());
+    tokensOut.append('\n');
 
     auto end = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);

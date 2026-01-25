@@ -71,7 +71,7 @@ static void outputTokensArray(std::ostream &out, Lexer &lexer)
         first = false;
 
         out << "{"
-            << "\"type\":\"" << tokenTypeToString(token->type) << "\","
+            << "\"type\":\"" << tokenTypeToStringView(token->type).str << "\","
             << "\"lexeme\":\"";
 
         escapeJsonString(out, std::span{token->lexeme, token->length});

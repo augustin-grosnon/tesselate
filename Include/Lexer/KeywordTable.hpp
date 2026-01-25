@@ -20,6 +20,7 @@ class KeywordTable final
             TokenType type;
         };
 
+        // TODO: remove the now useless parts
         static constexpr std::array<Entry, 21> kKeywords =
         {{
             {"if", TokenType::If},
@@ -52,17 +53,46 @@ class KeywordTable final
 
 constexpr TokenType KeywordTable::lookup(std::string_view text) const
 {
-    size_t index = hash(text);
-    size_t startIndex = index;
-    do
+    if (text.empty() || text.length() > 8) return TokenType::Identifier;
+
+    switch (text.length())
     {
-        const auto &entry = kKeywords[index];
-        if (entry.keyword == text)
-        {
-            return entry.type;
-        }
-        index = (index + 1) % kKeywords.size();
-    } while (index != startIndex);
+        case 2:
+            if (text == "if") return TokenType::If;
+            if (text == "do") return TokenType::Do;
+            if (text == "or") return TokenType::Or;
+            break;
+        case 3:
+            if (text == "end") return TokenType::End;
+            if (text == "and") return TokenType::And;
+            if (text == "not") return TokenType::Not;
+            break;
+        case 4:
+            if (text == "then") return TokenType::Then;
+            if (text == "else") return TokenType::Else;
+            if (text == "read") return TokenType::Read;
+            if (text == "void") return TokenType::Void;
+            if (text == "main") return TokenType::Main;
+            break;
+        case 5:
+            if (text == "while") return TokenType::While;
+            if (text == "class") return TokenType::Class;
+            if (text == "float") return TokenType::Float;
+            if (text == "write") return TokenType::Write;
+            if (text == "local") return TokenType::Local;
+            break;
+        case 6:
+            if (text == "public") return TokenType::Public;
+            if (text == "return") return TokenType::Return;
+            break;
+        case 7:
+            if (text == "integer") return TokenType::Integer;
+            if (text == "private") return TokenType::Private;
+            break;
+        case 8:
+            if (text == "inherits") return TokenType::Inherits;
+            break;
+    }
     return TokenType::Identifier;
 }
 
