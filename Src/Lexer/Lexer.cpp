@@ -18,9 +18,9 @@ static inline constexpr bool isAlnum(char c) noexcept
     return isAlpha(c) || isDigit(c);
 }
 
-Lexer::Lexer(const char *source, Arena &arena)
+Lexer::Lexer(const char *source, Arena &arena, bool enableTiming)
     : start_(source), current_(source), line_(1), column_(1), startColumn_(1), arena_(arena), keywords_(),
-      endToken_{TokenType::EndOfFile, nullptr, 0, 0, 0}
+      endToken_{TokenType::EndOfFile, nullptr, 0, 0, 0}, enableTiming_(enableTiming), accumulatedLexingTime_(0)
 {
 }
 
@@ -310,51 +310,117 @@ inline void Lexer::resetColumn() noexcept
 
 inline Token *Lexer::nextToken()
 {
+    auto start = enableTiming_ ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+
+    Token *token = nullptr;
     while (true)
     {
         skipWhitespace();
         Token *comment = skipComments();
-        if (comment) return comment;
+        if (comment)
+        {
+            token = comment;
+            break;
+        }
         start_ = current_;
-        if (isAtEnd()) return makeToken(TokenType::EndOfFile);
+        if (isAtEnd())
+        {
+            token = makeToken(TokenType::EndOfFile);
+            break;
+        }
 
         startColumn_ = column_;
         char c = advance();
-        if (isAlpha(c) or c == '_') return makeIdentifier();
-        if (isDigit(c)) return makeNumber();
+        if (isAlpha(c) or c == '_')
+        {
+            token = makeIdentifier();
+            break;
+        }
+        if (isDigit(c))
+        {
+            token = makeNumber();
+            break;
+        }
 
         switch (c)
         {
-            case '+': return makeToken(TokenType::Plus);
-            case '-': return makeToken(TokenType::Minus);
-            case '*': return makeToken(TokenType::Mult);
-            case '/': return makeToken(TokenType::Div);
+            case '+':
+                token = makeToken(TokenType::Plus);
+                break;
+            case '-':
+                token = makeToken(TokenType::Minus);
+                break;
+            case '*':
+                token = makeToken(TokenType::Mult);
+                break;
+            case '/':
+                token = makeToken(TokenType::Div);
+                break;
             case '=':
-                if (match('=')) return makeToken(TokenType::Eq);
-                return makeToken(TokenType::Assign);
+                if (match('='))
+                    token = makeToken(TokenType::Eq);
+                else
+                    token = makeToken(TokenType::Assign);
+                break;
             case '<':
-                if (match('=')) return makeToken(TokenType::Leq);
-                if (match('>')) return makeToken(TokenType::NotEq);
-                return makeToken(TokenType::Lt);
+                if (match('='))
+                    token = makeToken(TokenType::Leq);
+                else if (match('>'))
+                    token = makeToken(TokenType::NotEq);
+                else
+                    token = makeToken(TokenType::Lt);
+                break;
             case '>':
-                if (match('=')) return makeToken(TokenType::Geq);
-                return makeToken(TokenType::Gt);
+                if (match('='))
+                    token = makeToken(TokenType::Geq);
+                else
+                    token = makeToken(TokenType::Gt);
+                break;
             case ':':
-                if (match(':')) return makeToken(TokenType::ColonColon);
-                return makeToken(TokenType::Colon);
-            case '(': return makeToken(TokenType::OpenPar);
-            case ')': return makeToken(TokenType::ClosePar);
-            case '{': return makeToken(TokenType::OpenCubr);
-            case '}': return makeToken(TokenType::CloseCubr);
-            case '[': return makeToken(TokenType::OpenSqBr);
-            case ']': return makeToken(TokenType::CloseSqBr);
-            case ';': return makeToken(TokenType::Semi);
-            case ',': return makeToken(TokenType::Comma);
-            case '.': return makeToken(TokenType::Dot);
+                if (match(':')) token = makeToken(TokenType::ColonColon);
+                else token = makeToken(TokenType::Colon);
+                break;
+            case '(':
+                token = makeToken(TokenType::OpenPar);
+                break;
+            case ')':
+                token = makeToken(TokenType::ClosePar);
+                break;
+            case '{':
+                token = makeToken(TokenType::OpenCubr);
+                break;
+            case '}':
+                token = makeToken(TokenType::CloseCubr);
+                break;
+            case '[':
+                token = makeToken(TokenType::OpenSqBr);
+                break;
+            case ']':
+                token = makeToken(TokenType::CloseSqBr);
+                break;
+            case ';':
+                token = makeToken(TokenType::Semi);
+                break;
+            case ',':
+                token = makeToken(TokenType::Comma);
+                break;
+            case '.':
+                token = makeToken(TokenType::Dot);
+                break;
             default:
-                return makeToken(TokenType::InvalidChar, current_ - 1, 1);
+                token = makeToken(TokenType::InvalidChar, current_ - 1, 1);
+                break;
         }
+        break;
     }
+
+    if (enableTiming_)
+    {
+        auto end = std::chrono::high_resolution_clock::now();
+        accumulatedLexingTime_ += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start);
+    }
+
+    return token;
 }
 
 Lexer::Iterator::Iterator(Lexer *lexer, Token *token)
@@ -392,4 +458,9 @@ Lexer::Iterator Lexer::begin()
 Lexer::Iterator Lexer::end()
 {
     return Iterator(this, &endToken_);
+}
+
+std::chrono::nanoseconds Lexer::getLexingTime() const
+{
+    return accumulatedLexingTime_;
 }

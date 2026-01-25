@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <span>
 #include <ranges>
+#include <vector>
 
 static void escapeJsonString(std::ostream &out, std::span<const char> text)
 {
@@ -61,62 +62,55 @@ static std::string formatErrorMessage(const Token *token)
     return description + ": \\\"" + escapeJsonString(lexeme) + "\\\"";
 }
 
-static void outputTokensArray(std::ostream &out, Lexer &lexer)
+static void outputJSON(const std::string &source)
 {
-    bool first = true;
+    Arena arena;
+    Lexer lexer(source.c_str(), arena, true);
 
+    std::vector<Token*> tokens;
     for (Token *token : lexer)
     {
-        if (not first) out << ",";
+        tokens.push_back(token);
+    }
+
+    std::cout << "{\"tokens\":[";
+
+    bool first = true;
+    for (Token *token : tokens)
+    {
+        if (not first) std::cout << ",";
         first = false;
 
-        out << "{"
+        std::cout << "{"
             << "\"type\":\"" << tokenTypeToStringView(token->type).str << "\","
             << "\"lexeme\":\"";
 
-        escapeJsonString(out, std::span{token->lexeme, token->length});
+        escapeJsonString(std::cout, std::span{token->lexeme, token->length});
 
-        out << "\","
+        std::cout << "\","
             << "\"line\":" << token->line << ","
             << "\"column\":" << token->column << ","
             << "\"length\":" << token->length
             << "}";
     }
-}
 
-static void outputErrorsArray(std::ostream &out, Lexer &lexer)
-{
-    bool first = true;
+    std::cout << "],\"errors\":[";
 
-    for (Token *token : lexer)
+    first = true;
+    for (Token *token : tokens)
     {
         if (not isErrorToken(token->type)) continue;
 
-        if (not first) out << ",";
+        if (not first) std::cout << ",";
         first = false;
 
-        out << "{"
+        std::cout << "{"
             << "\"message\":\"" << formatErrorMessage(token) << "\","
             << "\"line\":" << token->line << ","
             << "\"column\":" << token->column << ","
             << "\"length\":" << token->length
             << "}";
     }
-}
-
-static void outputJSON(const std::string &source)
-{
-    Arena arena;
-
-    std::cout << "{\"tokens\":[";
-
-    Lexer tokenLexer(source.c_str(), arena);
-    outputTokensArray(std::cout, tokenLexer);
-
-    std::cout << "],\"errors\":[";
-
-    Lexer errorLexer(source.c_str(), arena);
-    outputErrorsArray(std::cout, errorLexer);
 
     std::cout << "]}" << std::endl;
 }
