@@ -282,13 +282,20 @@ Token *Lexer::makeNumber()
 Token *Lexer::makeIdentifier()
 {
     const char *idStart = start_;
-    while (isAlnum(peek()) or peek() == '_') advance();
 
-    const std::string_view lexeme{idStart, static_cast<size_t>(current_ - idStart)};
-    return makeToken(
-        (*idStart == '_') ? TokenType::InvalidIdStartingWithUnderscore : keywords_.lookup(lexeme),
-        idStart, lexeme.size()
-    );
+    const char *p = current_;
+    while (isAlnum(static_cast<unsigned char>(*p)) || *p == '_')
+        ++p;
+
+    size_t length = p - idStart;
+    column_ += (p - current_);
+    current_ = p;
+
+    TokenType type = (*idStart == '_')
+        ? TokenType::InvalidIdStartingWithUnderscore
+        : keywords_.lookup(idStart, length);
+
+    return makeToken(type, idStart, length);
 }
 
 __attribute__((always_inline)) inline void Lexer::resetColumn() noexcept

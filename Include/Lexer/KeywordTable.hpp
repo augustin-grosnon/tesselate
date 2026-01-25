@@ -11,104 +11,52 @@ class KeywordTable final
     public:
         constexpr KeywordTable() = default;
 
-        constexpr TokenType lookup(std::string_view text) const;
-
-    private:
-        struct Entry
-        {
-            std::string_view keyword;
-            TokenType type;
-        };
-
-        // TODO: remove the now useless parts
-        static constexpr std::array<Entry, 21> kKeywords =
-        {{
-            {"if", TokenType::If},
-            {"then", TokenType::Then},
-            {"else", TokenType::Else},
-            {"while", TokenType::While},
-            {"class", TokenType::Class},
-            {"integer", TokenType::Integer},
-            {"float", TokenType::Float},
-            {"do", TokenType::Do},
-            {"end", TokenType::End},
-            {"public", TokenType::Public},
-            {"private", TokenType::Private},
-            {"or", TokenType::Or},
-            {"and", TokenType::And},
-            {"not", TokenType::Not},
-            {"read", TokenType::Read},
-            {"write", TokenType::Write},
-            {"return", TokenType::Return},
-            {"inherits", TokenType::Inherits},
-            {"local", TokenType::Local},
-            {"void", TokenType::Void},
-            {"main", TokenType::Main},
-        }};
-
-        static constexpr size_t hash(std::string_view text);
-
-        static constexpr size_t probeStep(size_t i);
+        constexpr TokenType lookup(const char *text, size_t length) const;
 };
 
-constexpr TokenType KeywordTable::lookup(std::string_view text) const
+constexpr TokenType KeywordTable::lookup(const char *text, size_t length) const
 {
-    if (text.empty() || text.length() > 8) return TokenType::Identifier;
+    if (!text || length == 0 || length > 8) return TokenType::Identifier;
 
-    switch (text.length())
+    switch (length)
     {
         case 2:
-            if (text == "if") return TokenType::If;
-            if (text == "do") return TokenType::Do;
-            if (text == "or") return TokenType::Or;
+            if (text[0] == 'i' && text[1] == 'f') return TokenType::If;
+            if (text[0] == 'd' && text[1] == 'o') return TokenType::Do;
+            if (text[0] == 'o' && text[1] == 'r') return TokenType::Or;
             break;
         case 3:
-            if (text == "end") return TokenType::End;
-            if (text == "and") return TokenType::And;
-            if (text == "not") return TokenType::Not;
+            if (text[0] == 'e' && text[1] == 'n' && text[2] == 'd') return TokenType::End;
+            if (text[0] == 'a' && text[1] == 'n' && text[2] == 'd') return TokenType::And;
+            if (text[0] == 'n' && text[1] == 'o' && text[2] == 't') return TokenType::Not;
             break;
         case 4:
-            if (text == "then") return TokenType::Then;
-            if (text == "else") return TokenType::Else;
-            if (text == "read") return TokenType::Read;
-            if (text == "void") return TokenType::Void;
-            if (text == "main") return TokenType::Main;
+            if (__builtin_memcmp(text, "then", 4) == 0) return TokenType::Then;
+            if (__builtin_memcmp(text, "else", 4) == 0) return TokenType::Else;
+            if (__builtin_memcmp(text, "read", 4) == 0) return TokenType::Read;
+            if (__builtin_memcmp(text, "void", 4) == 0) return TokenType::Void;
+            if (__builtin_memcmp(text, "main", 4) == 0) return TokenType::Main;
             break;
         case 5:
-            if (text == "while") return TokenType::While;
-            if (text == "class") return TokenType::Class;
-            if (text == "float") return TokenType::Float;
-            if (text == "write") return TokenType::Write;
-            if (text == "local") return TokenType::Local;
+            if (__builtin_memcmp(text, "while", 5) == 0) return TokenType::While;
+            if (__builtin_memcmp(text, "class", 5) == 0) return TokenType::Class;
+            if (__builtin_memcmp(text, "float", 5) == 0) return TokenType::Float;
+            if (__builtin_memcmp(text, "write", 5) == 0) return TokenType::Write;
+            if (__builtin_memcmp(text, "local", 5) == 0) return TokenType::Local;
             break;
         case 6:
-            if (text == "public") return TokenType::Public;
-            if (text == "return") return TokenType::Return;
+            if (__builtin_memcmp(text, "public", 6) == 0) return TokenType::Public;
+            if (__builtin_memcmp(text, "return", 6) == 0) return TokenType::Return;
             break;
         case 7:
-            if (text == "integer") return TokenType::Integer;
-            if (text == "private") return TokenType::Private;
+            if (__builtin_memcmp(text, "integer", 7) == 0) return TokenType::Integer;
+            if (__builtin_memcmp(text, "private", 7) == 0) return TokenType::Private;
             break;
         case 8:
-            if (text == "inherits") return TokenType::Inherits;
+            if (__builtin_memcmp(text, "inherits", 8) == 0) return TokenType::Inherits;
             break;
     }
     return TokenType::Identifier;
-}
-
-constexpr size_t KeywordTable::hash(std::string_view text)
-{
-    size_t hash = 0;
-    for (char c : text)
-    {
-        hash = hash * 31 + static_cast<unsigned char>(c);
-    }
-    return hash % kKeywords.size();
-}
-
-constexpr size_t KeywordTable::probeStep(size_t i)
-{
-    return i + 1;
 }
 
 #endif /* COMPILER_LEXER_KEYWORDTABLE_HPP_ */

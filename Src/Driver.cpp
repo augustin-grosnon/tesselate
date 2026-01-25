@@ -93,14 +93,16 @@ class FastFileWriter
 
         __attribute__((always_inline)) inline void append(const char *p, size_t n)
         {
+            if (n >= BUF_SIZE / 2)
+            {
+                flush();
+                ::write(fd_, p, n);
+                return;
+            }
+
             if (pos_ + n > BUF_SIZE)
             {
                 flush();
-                if (n > BUF_SIZE)
-                {
-                    ::write(fd_, p, n);
-                    return;
-                }
             }
             std::memcpy(buf_.get() + pos_, p, n);
             pos_ += n;
@@ -114,6 +116,7 @@ class FastFileWriter
 
         __attribute__((always_inline)) inline void appendInt(size_t value)
         {
+            // TODO: cleanup this part
             if (value < 10)
             {
                 append(static_cast<char>('0' + value));
@@ -125,15 +128,87 @@ class FastFileWriter
                 append(static_cast<char>('0' + value % 10));
                 return;
             }
+            if (value < 1000)
+            {
+                append(static_cast<char>('0' + value / 100));
+                append(static_cast<char>('0' + (value / 10) % 10));
+                append(static_cast<char>('0' + value % 10));
+                return;
+            }
+            if (value < 10000)
+            {
+                append(static_cast<char>('0' + value / 1000));
+                append(static_cast<char>('0' + (value / 100) % 10));
+                append(static_cast<char>('0' + (value / 10) % 10));
+                append(static_cast<char>('0' + value % 10));
+                return;
+            }
+            if (value < 100000)
+            {
+                append(static_cast<char>('0' + value / 10000));
+                append(static_cast<char>('0' + (value / 1000) % 10));
+                append(static_cast<char>('0' + (value / 100) % 10));
+                append(static_cast<char>('0' + (value / 10) % 10));
+                append(static_cast<char>('0' + value % 10));
+                return;
+            }
+            if (value < 1000000)
+            {
+                append(static_cast<char>('0' + value / 100000));
+                append(static_cast<char>('0' + (value / 10000) % 10));
+                append(static_cast<char>('0' + (value / 1000) % 10));
+                append(static_cast<char>('0' + (value / 100) % 10));
+                append(static_cast<char>('0' + (value / 10) % 10));
+                append(static_cast<char>('0' + value % 10));
+                return;
+            }
+            if (value < 10000000)
+            {
+                append(static_cast<char>('0' + value / 1000000));
+                append(static_cast<char>('0' + (value / 100000) % 10));
+                append(static_cast<char>('0' + (value / 10000) % 10));
+                append(static_cast<char>('0' + (value / 1000) % 10));
+                append(static_cast<char>('0' + (value / 100) % 10));
+                append(static_cast<char>('0' + (value / 10) % 10));
+                append(static_cast<char>('0' + value % 10));
+                return;
+            }
+            if (value < 100000000)
+            {
+                append(static_cast<char>('0' + value / 10000000));
+                append(static_cast<char>('0' + (value / 1000000) % 10));
+                append(static_cast<char>('0' + (value / 100000) % 10));
+                append(static_cast<char>('0' + (value / 10000) % 10));
+                append(static_cast<char>('0' + (value / 1000) % 10));
+                append(static_cast<char>('0' + (value / 100) %  10));
+                append(static_cast<char>('0' + (value / 10) % 10));
+                append(static_cast<char>('0' + value % 10));
+                return;
+            }
+            if (value < 1000000000)
+            {
+                append(static_cast<char>('0' + value / 100000000));
+                append(static_cast<char>('0' + (value / 10000000) % 10));
+                append(static_cast<char>('0' + (value / 1000000) % 10));
+                append(static_cast<char>('0' + (value / 100000) % 10));
+                append(static_cast<char>('0' + (value / 10000) % 10));
+                append(static_cast<char>('0' + (value / 1000) % 10));
+                append(static_cast<char>('0' + (value / 100) % 10));
+                append(static_cast<char>('0' + (value / 10) % 10));
+                append(static_cast<char>('0' + value % 10));
+                return;
+            }
 
             char temp[20];
             int digits = 0;
             size_t v = value;
-            while (v > 0)
+            do
             {
                 temp[digits++] = '0' + (v % 10);
                 v /= 10;
             }
+            while (v > 0);
+
             while (digits > 0)
             {
                 append(temp[--digits]);
@@ -185,7 +260,7 @@ static void writeErrorToFile(FastFileWriter &errorsOut, const std::string &fileP
     errorsOut.appendInt(token->column);
     errorsOut.append(": Lexical error: ", 17);
 
-    const char* desc = getErrorDescription(token->type);
+    const char *desc = getErrorDescription(token->type);
     errorsOut.append(desc, std::strlen(desc));
     errorsOut.append(": \"", 3);
 
@@ -193,11 +268,50 @@ static void writeErrorToFile(FastFileWriter &errorsOut, const std::string &fileP
     size_t length = token->length;
     bool escapeNeeded = needsEscaping(token->type);
 
-    for (size_t i = 0; i < length; ++i)
+    if (!escapeNeeded)
     {
-        char c = text[i];
-        if (escapeNeeded)
+        if (!std::memchr(text, '\r', length))
         {
+            errorsOut.append(text, length);
+        }
+        else
+        {
+            const char *it = text;
+            const char *end = text + length;
+            while (it < end)
+            {
+                const char *cr = static_cast<const char*>(std::memchr(it, '\r', end - it));
+                if (!cr)
+                {
+                    errorsOut.append(it, end - it);
+                    break;
+                }
+                if (cr > it) errorsOut.append(it, cr - it);
+                it = cr + 1;
+            }
+        }
+    }
+    else
+    {
+        const char *it = text;
+        const char *end = text + length;
+        while (it < end)
+        {
+            const char *special = it;
+            while (special < end)
+            {
+                char c = *special;
+                if (c == '\n' || c == '\r' || c == '\t' || c == '\\' || c == '"')
+                    break;
+                ++special;
+            }
+
+            if (special > it)
+                errorsOut.append(it, special - it);
+
+            if (special >= end) break;
+
+            char c = *special;
             switch (c)
             {
                 case '\n': errorsOut.append("\\n", 2); break;
@@ -205,13 +319,8 @@ static void writeErrorToFile(FastFileWriter &errorsOut, const std::string &fileP
                 case '\t': errorsOut.append("\\t", 2); break;
                 case '\\': errorsOut.append("\\\\", 2); break;
                 case '"':  errorsOut.append("\\\"", 2); break;
-                default: errorsOut.append(c); break;
             }
-        }
-        else
-        {
-            if (c == '\r') continue;
-            errorsOut.append(c);
+            it = special + 1;
         }
     }
 
@@ -238,11 +347,50 @@ static void writeTokenToFile(FastFileWriter &tokensOut, const Token *token, size
     size_t length = token->length;
     bool escapeNeeded = needsEscaping(token->type);
 
-    for (size_t i = 0; i < length; ++i)
+    if (!escapeNeeded)
     {
-        char c = text[i];
-        if (escapeNeeded)
+        if (!std::memchr(text, '\r', length))
         {
+            tokensOut.append(text, length);
+        }
+        else
+        {
+            const char *it = text;
+            const char *end = text + length;
+            while (it < end)
+            {
+                const char *cr = static_cast<const char*>(std::memchr(it, '\r', end - it));
+                if (!cr)
+                {
+                    tokensOut.append(it, end - it);
+                    break;
+                }
+                if (cr > it) tokensOut.append(it, cr - it);
+                it = cr + 1;
+            }
+        }
+    }
+    else
+    {
+        const char *it = text;
+        const char *end = text + length;
+        while (it < end)
+        {
+            const char *special = it;
+            while (special < end)
+            {
+                char c = *special;
+                if (c == '\n' || c == '\r' || c == '\t' || c == '\\' || c == '"')
+                    break;
+                ++special;
+            }
+
+            if (special > it)
+                tokensOut.append(it, special - it);
+
+            if (special >= end) break;
+
+            char c = *special;
             switch (c)
             {
                 case '\n': tokensOut.append("\\n", 2); break;
@@ -250,13 +398,8 @@ static void writeTokenToFile(FastFileWriter &tokensOut, const Token *token, size
                 case '\t': tokensOut.append("\\t", 2); break;
                 case '\\': tokensOut.append("\\\\", 2); break;
                 case '"':  tokensOut.append("\\\"", 2); break;
-                default: tokensOut.append(c); break;
             }
-        }
-        else
-        {
-            if (c == '\r') continue;
-            tokensOut.append(c);
+            it = special + 1;
         }
     }
 
