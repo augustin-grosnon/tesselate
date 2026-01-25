@@ -55,7 +55,7 @@ inline constexpr bool Lexer::isAtEnd() const noexcept
     return *current_ == '\0';
 }
 
-void Lexer::skipWhitespace() noexcept
+inline void Lexer::skipWhitespace() noexcept
 {
     while (not isAtEnd())
     {
@@ -78,7 +78,7 @@ void Lexer::skipWhitespace() noexcept
     }
 }
 
-Token *Lexer::skipComments()
+inline Token *Lexer::skipComments()
 {
     if (peek() == '/' and peekNext() == '/')
     {
@@ -145,12 +145,12 @@ Token *Lexer::skipComments()
     return nullptr;
 }
 
-Token *Lexer::makeToken(TokenType type)
+inline Token *Lexer::makeToken(TokenType type)
 {
     return makeToken(type, start_, current_ - start_);
 }
 
-Token *Lexer::makeToken(TokenType type, const char *lexStart, size_t length)
+inline Token *Lexer::makeToken(TokenType type, const char *lexStart, size_t length)
 {
     if (not lexStart) lexStart = start_;
     if (length == 0) length = current_ - start_;
@@ -159,7 +159,7 @@ Token *Lexer::makeToken(TokenType type, const char *lexStart, size_t length)
     return token;
 }
 
-Token *Lexer::makeNumber()
+inline Token *Lexer::makeNumber()
 {
     const char *numStart = start_;
     bool hasDot = false;
@@ -279,7 +279,7 @@ Token *Lexer::makeNumber()
     return makeToken(type, numStart, length);
 }
 
-Token *Lexer::makeIdentifier()
+inline Token *Lexer::makeIdentifier()
 {
     const char *idStart = start_;
 
@@ -308,7 +308,7 @@ inline void Lexer::resetColumn() noexcept
     column_ = 1;
 }
 
-Token *Lexer::nextToken()
+inline Token *Lexer::nextToken()
 {
     while (true)
     {
