@@ -3,7 +3,6 @@
 
 #include <cstddef>
 #include <string_view>
-#include <chrono>
 #include "Token.hpp"
 #include "Arena.hpp"
 #include "KeywordTable.hpp"
@@ -27,14 +26,12 @@ class Lexer
                 Token *current_;
         };
 
-        Lexer(const char *source, Arena &arena, bool enableTiming);
+        Lexer(const char *source, Arena &arena);
 
         [[nodiscard]] inline Token *nextToken();
 
         Iterator begin();
         Iterator end();
-
-        std::chrono::nanoseconds getLexingTime() const;
 
     private:
         const char *start_;
@@ -45,8 +42,6 @@ class Lexer
         Arena &arena_;
         KeywordTable keywords_;
         Token endToken_;
-        bool enableTiming_;
-        std::chrono::nanoseconds accumulatedLexingTime_;
 
         inline char advance(size_t n = 1) noexcept;
         [[nodiscard]] constexpr inline char peek() const noexcept;

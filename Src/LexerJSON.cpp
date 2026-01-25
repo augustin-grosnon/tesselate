@@ -65,7 +65,7 @@ static std::string formatErrorMessage(const Token *token)
 static void outputJSON(const std::string &source)
 {
     Arena arena;
-    Lexer lexer(source.c_str(), arena, true);
+    Lexer lexer(source.c_str(), arena);
 
     std::vector<Token*> tokens;
     for (Token *token : lexer)

@@ -392,14 +392,14 @@ static MappedFile mmapSourceFile(const fs::path &filePath)
     return MappedFile(addr, size);
 }
 
-void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bool hasParent = false)
+void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bool hasParent = false, bool enableTiming = true)
 {
-    auto totalStart = std::chrono::high_resolution_clock::now();
+    auto totalStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
     auto source = mmapSourceFile(filePath);
     if (!source) return;
 
-    Lexer lexer(source.data, arena, true);
+    Lexer lexer(source.data, arena);
 
     const fs::path baseDir = getOutputDirectory(filePath, hasParent);
     fs::create_directories(baseDir);
@@ -425,24 +425,42 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
 
     tokensOut.append('\n');
 
-    auto totalEnd = std::chrono::high_resolution_clock::now();
-    auto totalDuration = std::chrono::duration_cast<std::chrono::microseconds>(totalEnd - totalStart);
-    auto lexingDuration = std::chrono::duration_cast<std::chrono::microseconds>(lexer.getLexingTime());
     totalTokens += tokenCount;
-    std::cout.width(8);
-    std::cout << std::right << tokenCount << " tokens in ";
-    std::cout.width(7);
-    std::cout.precision(2);
-    std::cout << std::fixed << std::right << (totalDuration.count() / 1000.0) << " ms (lexing: ";
-    std::cout.width(7);
-    std::cout << std::fixed << std::right << (lexingDuration.count() / 1000.0) << " ms): " << filePath.string() << '\n';
+
+    if (enableTiming)
+    {
+        auto totalEnd = std::chrono::high_resolution_clock::now();
+        auto totalDuration = std::chrono::duration_cast<std::chrono::microseconds>(totalEnd - totalStart);
+
+        std::cout.width(8);
+        std::cout << std::right << tokenCount << " tokens in ";
+        std::cout.width(7);
+        std::cout.precision(2);
+        std::cout << std::fixed << std::right << (totalDuration.count() / 1000.0) << " ms";
+
+        Lexer timingLexer(source.data, arena);
+        auto timingStart = std::chrono::high_resolution_clock::now();
+        size_t count = 0;
+        for (auto _ : timingLexer)
+        {
+            ++count;
+        }
+        auto timingEnd = std::chrono::high_resolution_clock::now();
+        auto pureLexingDuration = std::chrono::duration_cast<std::chrono::microseconds>(timingEnd - timingStart);
+
+        std::cout << " (lexing: ";
+        std::cout.width(7);
+        std::cout << std::fixed << std::right << (pureLexingDuration.count() / 1000.0) << " ms)";
+        std::cout << ": " << filePath.string() << '\n';
+    }
 }
 
 int main(int argc, char *argv[])
 {
     Arena arena;
     size_t totalTokens{};
-    auto start = std::chrono::high_resolution_clock::now();
+
+    bool enableTiming = true;
 
     if (argc > 1)
     {
@@ -460,27 +478,32 @@ int main(int argc, char *argv[])
             return 1;
         }
 
-        processFile(inputFile, arena, totalTokens);
+        processFile(inputFile, arena, totalTokens, false, enableTiming);
     }
     else
     {
+        auto start = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+
         const fs::path testDir = "Test/Src";
         auto isSrcFile = [](const auto &entry) { return entry.path().extension() == ".src"; };
 
-        forEachFile(testDir, isSrcFile, [&](const auto &path) { processFile(path, arena, totalTokens); });
+        forEachFile(testDir, isSrcFile, [&](const auto &path) { processFile(path, arena, totalTokens, false, enableTiming); });
 
         for (const auto &entry : fs::directory_iterator(testDir))
         {
             if (entry.is_directory())
-                forEachFile(entry.path(), isSrcFile, [&](const auto &path) { processFile(path, arena, totalTokens, true); });
+                forEachFile(entry.path(), isSrcFile, [&](const auto &path) { processFile(path, arena, totalTokens, true, enableTiming); });
+        }
+
+        if (enableTiming)
+        {
+            auto end = std::chrono::high_resolution_clock::now();
+            auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
+            std::cout << "\nTotal: " << totalTokens << " tokens in ";
+            std::cout.precision(2);
+            std::cout << std::fixed << (duration.count() / 1000.0) << " seconds\n";
         }
     }
-
-    auto end = std::chrono::high_resolution_clock::now();
-    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-    std::cout << "\nTotal: " << totalTokens << " tokens in ";
-    std::cout.precision(2);
-    std::cout << std::fixed << (duration.count() / 1000.0) << " seconds\n";
 
     return 0;
 }
