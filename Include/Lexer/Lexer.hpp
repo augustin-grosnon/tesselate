@@ -28,7 +28,7 @@ class Lexer
 
         Lexer(const char *source, Arena &arena);
 
-        [[nodiscard]] Token *nextToken();
+        [[nodiscard]] inline Token *nextToken();
 
         Iterator begin();
         Iterator end();
@@ -43,21 +43,21 @@ class Lexer
         KeywordTable keywords_;
         Token endToken_;
 
-        char advance(size_t n = 1) noexcept;
-        [[nodiscard]] constexpr char peek() const noexcept;
-        [[nodiscard]] constexpr char peekNext() const noexcept;
-        bool match(char expected) noexcept;
-        [[nodiscard]] constexpr bool isAtEnd() const noexcept;
+        inline char advance(size_t n = 1) noexcept;
+        [[nodiscard]] constexpr inline char peek() const noexcept;
+        [[nodiscard]] constexpr inline char peekNext() const noexcept;
+        inline bool match(char expected) noexcept;
+        [[nodiscard]] constexpr inline bool isAtEnd() const noexcept;
 
-        void skipWhitespace() noexcept;
-        [[nodiscard]] Token *skipComments();
+        inline void skipWhitespace() noexcept;
+        [[nodiscard]] inline Token *skipComments();
 
-        [[nodiscard]] Token *makeToken(TokenType type);
-        [[nodiscard]] Token *makeToken(TokenType type, const char *lexStart, size_t length);
-        [[nodiscard]] Token *makeNumber();
-        [[nodiscard]] Token *makeIdentifier();
+        [[nodiscard]] inline Token *makeToken(TokenType type);
+        [[nodiscard]] inline Token *makeToken(TokenType type, const char *lexStart, size_t length);
+        [[nodiscard]] inline Token *makeNumber();
+        [[nodiscard]] inline Token *makeIdentifier();
 
-        void resetColumn() noexcept;
+        inline void resetColumn() noexcept;
 };
 
 #endif /* COMPILER_LEXER_LEXER_HPP_ */

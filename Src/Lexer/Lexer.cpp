@@ -24,7 +24,7 @@ Lexer::Lexer(const char *source, Arena &arena)
 {
 }
 
-__attribute__((always_inline)) inline char Lexer::advance(size_t n) noexcept
+inline char Lexer::advance(size_t n) noexcept
 {
     char c = *current_;
     current_ += n;
@@ -32,17 +32,17 @@ __attribute__((always_inline)) inline char Lexer::advance(size_t n) noexcept
     return c;
 }
 
-__attribute__((always_inline)) inline constexpr char Lexer::peek() const noexcept
+inline constexpr char Lexer::peek() const noexcept
 {
     return *current_;
 }
 
-__attribute__((always_inline)) inline constexpr char Lexer::peekNext() const noexcept
+inline constexpr char Lexer::peekNext() const noexcept
 {
     return *(current_ + 1);
 }
 
-__attribute__((always_inline)) inline bool Lexer::match(char expected) noexcept
+inline bool Lexer::match(char expected) noexcept
 {
     if (isAtEnd() or *current_ != expected) return false;
     current_++;
@@ -50,7 +50,7 @@ __attribute__((always_inline)) inline bool Lexer::match(char expected) noexcept
     return true;
 }
 
-__attribute__((always_inline)) inline constexpr bool Lexer::isAtEnd() const noexcept
+inline constexpr bool Lexer::isAtEnd() const noexcept
 {
     return *current_ == '\0';
 }
@@ -170,12 +170,12 @@ Token *Lexer::makeNumber()
     const char *fracStart{};
     const char *fracEnd{};
 
-    auto hasLeadingZero = [](const char* start, const char* end) constexpr -> bool
+    auto hasLeadingZero = [](const char *start, const char *end) constexpr -> bool
     {
         return end - start > 1 and start[0] == '0';
     };
 
-    auto hasTrailingZero = [](const char* start, const char* end) constexpr -> bool
+    auto hasTrailingZero = [](const char *start, const char *end) constexpr -> bool
     {
         return end - start > 1 and *(end - 1) == '0';
     };
@@ -284,8 +284,13 @@ Token *Lexer::makeIdentifier()
     const char *idStart = start_;
 
     const char *p = current_;
-    while (isAlnum(static_cast<unsigned char>(*p)) || *p == '_')
+
+    while (true)
+    {
+        unsigned char c = *p;
+        if (!isAlnum(c) && c != '_') break;
         ++p;
+    }
 
     size_t length = p - idStart;
     column_ += (p - current_);
@@ -298,7 +303,7 @@ Token *Lexer::makeIdentifier()
     return makeToken(type, idStart, length);
 }
 
-__attribute__((always_inline)) inline void Lexer::resetColumn() noexcept
+inline void Lexer::resetColumn() noexcept
 {
     column_ = 1;
 }

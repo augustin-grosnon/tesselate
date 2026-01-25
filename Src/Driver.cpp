@@ -91,7 +91,7 @@ class FastFileWriter
 
         explicit operator bool() const { return fd_ >= 0; }
 
-        __attribute__((always_inline)) inline void append(const char *p, size_t n)
+        inline void append(const char *p, size_t n)
         {
             if (n >= BUF_SIZE / 2)
             {
@@ -108,110 +108,96 @@ class FastFileWriter
             pos_ += n;
         }
 
-        __attribute__((always_inline)) inline void append(char c)
+        inline void append(char c)
         {
             if (pos_ >= BUF_SIZE) flush();
             buf_[pos_++] = c;
         }
 
-        __attribute__((always_inline)) inline void appendInt(size_t value)
+        inline void append(char c1, char c2)
         {
-            // TODO: cleanup this part
-            if (value < 10)
-            {
-                append(static_cast<char>('0' + value));
-                return;
-            }
+            if (pos_ + 2 > BUF_SIZE) flush();
+            buf_[pos_++] = c1;
+            buf_[pos_++] = c2;
+        }
+
+        inline void appendInt(size_t value)
+        {
+            static constexpr char digits[200] = {
+                '0','0','0','1','0','2','0','3','0','4','0','5','0','6','0','7','0','8','0','9',
+                '1','0','1','1','1','2','1','3','1','4','1','5','1','6','1','7','1','8','1','9',
+                '2','0','2','1','2','2','2','3','2','4','2','5','2','6','2','7','2','8','2','9',
+                '3','0','3','1','3','2','3','3','3','4','3','5','3','6','3','7','3','8','3','9',
+                '4','0','4','1','4','2','4','3','4','4','4','5','4','6','4','7','4','8','4','9',
+                '5','0','5','1','5','2','5','3','5','4','5','5','5','6','5','7','5','8','5','9',
+                '6','0','6','1','6','2','6','3','6','4','6','5','6','6','6','7','6','8','6','9',
+                '7','0','7','1','7','2','7','3','7','4','7','5','7','6','7','7','7','8','7','9',
+                '8','0','8','1','8','2','8','3','8','4','8','5','8','6','8','7','8','8','8','9',
+                '9','0','9','1','9','2','9','3','9','4','9','5','9','6','9','7','9','8','9','9'
+            };
+
             if (value < 100)
             {
-                append(static_cast<char>('0' + value / 10));
-                append(static_cast<char>('0' + value % 10));
+                if (value < 10)
+                {
+                    append(static_cast<char>('0' + value));
+                    return;
+                }
+                append(digits[value * 2], digits[value * 2 + 1]);
                 return;
             }
-            if (value < 1000)
-            {
-                append(static_cast<char>('0' + value / 100));
-                append(static_cast<char>('0' + (value / 10) % 10));
-                append(static_cast<char>('0' + value % 10));
-                return;
-            }
+
             if (value < 10000)
             {
+                if (value < 1000)
+                {
+                    append(static_cast<char>('0' + value / 100));
+                    append(digits[(value % 100) * 2], digits[(value % 100) * 2 + 1]);
+                    return;
+                }
                 append(static_cast<char>('0' + value / 1000));
-                append(static_cast<char>('0' + (value / 100) % 10));
-                append(static_cast<char>('0' + (value / 10) % 10));
-                append(static_cast<char>('0' + value % 10));
+                value %= 1000;
+                append(static_cast<char>('0' + value / 100));
+                append(digits[(value % 100) * 2], digits[(value % 100) * 2 + 1]);
                 return;
             }
-            if (value < 100000)
-            {
-                append(static_cast<char>('0' + value / 10000));
-                append(static_cast<char>('0' + (value / 1000) % 10));
-                append(static_cast<char>('0' + (value / 100) % 10));
-                append(static_cast<char>('0' + (value / 10) % 10));
-                append(static_cast<char>('0' + value % 10));
-                return;
-            }
+
             if (value < 1000000)
             {
+                if (value < 100000)
+                {
+                    append(static_cast<char>('0' + value / 10000));
+                    value %= 10000;
+                    append(static_cast<char>('0' + value / 1000));
+                    value %= 1000;
+                    append(static_cast<char>('0' + value / 100));
+                    append(digits[(value % 100) * 2], digits[(value % 100) * 2 + 1]);
+                    return;
+                }
                 append(static_cast<char>('0' + value / 100000));
-                append(static_cast<char>('0' + (value / 10000) % 10));
-                append(static_cast<char>('0' + (value / 1000) % 10));
-                append(static_cast<char>('0' + (value / 100) % 10));
-                append(static_cast<char>('0' + (value / 10) % 10));
-                append(static_cast<char>('0' + value % 10));
-                return;
-            }
-            if (value < 10000000)
-            {
-                append(static_cast<char>('0' + value / 1000000));
-                append(static_cast<char>('0' + (value / 100000) % 10));
-                append(static_cast<char>('0' + (value / 10000) % 10));
-                append(static_cast<char>('0' + (value / 1000) % 10));
-                append(static_cast<char>('0' + (value / 100) % 10));
-                append(static_cast<char>('0' + (value / 10) % 10));
-                append(static_cast<char>('0' + value % 10));
-                return;
-            }
-            if (value < 100000000)
-            {
-                append(static_cast<char>('0' + value / 10000000));
-                append(static_cast<char>('0' + (value / 1000000) % 10));
-                append(static_cast<char>('0' + (value / 100000) % 10));
-                append(static_cast<char>('0' + (value / 10000) % 10));
-                append(static_cast<char>('0' + (value / 1000) % 10));
-                append(static_cast<char>('0' + (value / 100) %  10));
-                append(static_cast<char>('0' + (value / 10) % 10));
-                append(static_cast<char>('0' + value % 10));
-                return;
-            }
-            if (value < 1000000000)
-            {
-                append(static_cast<char>('0' + value / 100000000));
-                append(static_cast<char>('0' + (value / 10000000) % 10));
-                append(static_cast<char>('0' + (value / 1000000) % 10));
-                append(static_cast<char>('0' + (value / 100000) % 10));
-                append(static_cast<char>('0' + (value / 10000) % 10));
-                append(static_cast<char>('0' + (value / 1000) % 10));
-                append(static_cast<char>('0' + (value / 100) % 10));
-                append(static_cast<char>('0' + (value / 10) % 10));
-                append(static_cast<char>('0' + value % 10));
+                value %= 100000;
+                append(static_cast<char>('0' + value / 10000));
+                value %= 10000;
+                append(static_cast<char>('0' + value / 1000));
+                value %= 1000;
+                append(static_cast<char>('0' + value / 100));
+                append(digits[(value % 100) * 2], digits[(value % 100) * 2 + 1]);
                 return;
             }
 
             char temp[20];
-            int digits = 0;
+            int numDigits = 0;
             size_t v = value;
             do
             {
-                temp[digits++] = '0' + (v % 10);
+                temp[numDigits++] = '0' + (v % 10);
                 v /= 10;
             }
             while (v > 0);
 
-            while (digits > 0)
+            while (numDigits > 0)
             {
-                append(temp[--digits]);
+                append(temp[--numDigits]);
             }
         }
 
@@ -235,44 +221,19 @@ void forEachFile(const fs::path &dir, Predicate &&pred, Func &&func)
     }
 }
 
-static constexpr bool isValidTokenForFlaci(TokenType type)
-{
-    return not isErrorToken(type) and
-           type != TokenType::InlineComment and
-           type != TokenType::BlockComment and
-           type != TokenType::EndOfFile and
-           type != TokenType::Unknown;
-}
-
-__attribute__((always_inline)) static inline constexpr bool needsEscaping(TokenType type)
+static inline constexpr bool needsEscaping(TokenType type)
 {
     return type == TokenType::BlockComment or type == TokenType::UnterminatedBlockComment;
 }
 
-static void writeErrorToFile(FastFileWriter &errorsOut, const std::string &filePath, const Token *token)
+static inline void appendEscapedText(FastFileWriter &out, const char *text, size_t length, bool escapeNeeded)
 {
-    if (not isErrorToken(token->type)) return;
-
-    errorsOut.append(filePath.c_str(), filePath.size());
-    errorsOut.append(':');
-    errorsOut.appendInt(token->line);
-    errorsOut.append(':');
-    errorsOut.appendInt(token->column);
-    errorsOut.append(": Lexical error: ", 17);
-
-    const char *desc = getErrorDescription(token->type);
-    errorsOut.append(desc, std::strlen(desc));
-    errorsOut.append(": \"", 3);
-
-    const char *text = token->lexeme;
-    size_t length = token->length;
-    bool escapeNeeded = needsEscaping(token->type);
-
     if (!escapeNeeded)
     {
-        if (!std::memchr(text, '\r', length))
+        const char *cr = static_cast<const char*>(std::memchr(text, '\r', length));
+        if (!cr)
         {
-            errorsOut.append(text, length);
+            out.append(text, length);
         }
         else
         {
@@ -280,13 +241,13 @@ static void writeErrorToFile(FastFileWriter &errorsOut, const std::string &fileP
             const char *end = text + length;
             while (it < end)
             {
-                const char *cr = static_cast<const char*>(std::memchr(it, '\r', end - it));
+                cr = static_cast<const char*>(std::memchr(it, '\r', end - it));
                 if (!cr)
                 {
-                    errorsOut.append(it, end - it);
+                    out.append(it, end - it);
                     break;
                 }
-                if (cr > it) errorsOut.append(it, cr - it);
+                if (cr > it) out.append(it, cr - it);
                 it = cr + 1;
             }
         }
@@ -307,118 +268,74 @@ static void writeErrorToFile(FastFileWriter &errorsOut, const std::string &fileP
             }
 
             if (special > it)
-                errorsOut.append(it, special - it);
+                out.append(it, special - it);
 
             if (special >= end) break;
 
             char c = *special;
             switch (c)
             {
-                case '\n': errorsOut.append("\\n", 2); break;
+                case '\n': out.append("\\n", 2); break;
                 case '\r': break;
-                case '\t': errorsOut.append("\\t", 2); break;
-                case '\\': errorsOut.append("\\\\", 2); break;
-                case '"':  errorsOut.append("\\\"", 2); break;
+                case '\t': out.append("\\t", 2); break;
+                case '\\': out.append("\\\\", 2); break;
+                case '"':  out.append("\\\"", 2); break;
             }
             it = special + 1;
         }
     }
-
-    errorsOut.append("\"\n", 2);
 }
 
-static void writeTokenToFile(FastFileWriter &tokensOut, const Token *token, size_t &currentLine, bool &firstInLine)
+static inline void writeToken(FastFileWriter &tokensOut, FastFileWriter &flaciOut, FastFileWriter &errorsOut, const Token *token, const std::string &filePath, size_t &currentLine, bool &firstInLineToken, bool &firstInLineFlaci)
 {
-    if (token->line != currentLine)
+    auto tokenStr = tokenTypeToStringView(token->type);
+    bool escapeNeeded = needsEscaping(token->type);
+
+    if (isErrorToken(token->type))
     {
-        if (not firstInLine) tokensOut.append('\n');
-        currentLine = token->line;
-        firstInLine = true;
+        errorsOut.append(filePath.c_str(), filePath.size());
+        errorsOut.append(':');
+        errorsOut.appendInt(token->line);
+        errorsOut.append(':');
+        errorsOut.appendInt(token->column);
+        errorsOut.append(": Lexical error: ", 17);
+
+        const char *desc = getErrorDescription(token->type);
+        errorsOut.append(desc, std::strlen(desc));
+        errorsOut.append(": \"", 3);
+
+        appendEscapedText(errorsOut, token->lexeme, token->length, escapeNeeded);
+
+        errorsOut.append("\"\n", 2);
     }
 
-    if (not firstInLine) tokensOut.append(' ');
+    if (token->line != currentLine)
+    {
+        if (!firstInLineToken) tokensOut.append('\n');
+        currentLine = token->line;
+        firstInLineToken = true;
+    }
+
+    if (!firstInLineToken) tokensOut.append(' ');
 
     tokensOut.append('[');
-    auto tokenStr = tokenTypeToStringView(token->type);
     tokensOut.append(tokenStr.str, tokenStr.len);
     tokensOut.append(", ", 2);
 
-    const char *text = token->lexeme;
-    size_t length = token->length;
-    bool escapeNeeded = needsEscaping(token->type);
-
-    if (!escapeNeeded)
-    {
-        if (!std::memchr(text, '\r', length))
-        {
-            tokensOut.append(text, length);
-        }
-        else
-        {
-            const char *it = text;
-            const char *end = text + length;
-            while (it < end)
-            {
-                const char *cr = static_cast<const char*>(std::memchr(it, '\r', end - it));
-                if (!cr)
-                {
-                    tokensOut.append(it, end - it);
-                    break;
-                }
-                if (cr > it) tokensOut.append(it, cr - it);
-                it = cr + 1;
-            }
-        }
-    }
-    else
-    {
-        const char *it = text;
-        const char *end = text + length;
-        while (it < end)
-        {
-            const char *special = it;
-            while (special < end)
-            {
-                char c = *special;
-                if (c == '\n' || c == '\r' || c == '\t' || c == '\\' || c == '"')
-                    break;
-                ++special;
-            }
-
-            if (special > it)
-                tokensOut.append(it, special - it);
-
-            if (special >= end) break;
-
-            char c = *special;
-            switch (c)
-            {
-                case '\n': tokensOut.append("\\n", 2); break;
-                case '\r': break;
-                case '\t': tokensOut.append("\\t", 2); break;
-                case '\\': tokensOut.append("\\\\", 2); break;
-                case '"':  tokensOut.append("\\\"", 2); break;
-            }
-            it = special + 1;
-        }
-    }
+    appendEscapedText(tokensOut, token->lexeme, token->length, escapeNeeded);
 
     tokensOut.append(", ", 2);
     tokensOut.appendInt(token->line);
     tokensOut.append(':');
     tokensOut.appendInt(token->column);
     tokensOut.append(']');
-    firstInLine = false;
-}
+    firstInLineToken = false;
 
-static void writeFlaciToken(FastFileWriter &flaciOut, const Token *token, bool &firstInLine)
-{
-    if (firstInLine)
-        firstInLine = false;
-    else
+    if (!firstInLineFlaci)
         flaciOut.append(' ');
+    else
+        firstInLineFlaci = false;
 
-    auto tokenStr = tokenTypeToStringView(token->type);
     flaciOut.append(tokenStr.str, tokenStr.len);
 }
 
@@ -487,9 +404,7 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
 
     for (Token *token : lexer)
     {
-        writeErrorToFile(errorsOut, filePathStr, token);
-        writeTokenToFile(tokensOut, token, currentLine, firstInLineToken);
-        writeFlaciToken(flaciOut, token, firstInLineFlaci);
+        writeToken(tokensOut, flaciOut, errorsOut, token, filePathStr, currentLine, firstInLineToken, firstInLineFlaci);
         ++tokenCount;
     }
 

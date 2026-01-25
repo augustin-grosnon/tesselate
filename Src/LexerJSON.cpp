@@ -20,7 +20,7 @@ static void escapeJsonString(std::ostream &out, std::span<const char> text)
 
     for (const char c : text)
     {
-        if (auto it = std::ranges::find_if(escapes, [c](const auto& p) { return p.first == c; }); it != escapes.end())
+        if (auto it = std::ranges::find_if(escapes, [c](const auto &p) { return p.first == c; }); it != escapes.end())
         {
             out << it->second;
         }
