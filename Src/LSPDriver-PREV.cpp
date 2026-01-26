@@ -1,7 +1,7 @@
 #include "Lexer.hpp"
 #include "Arena.hpp"
 #include "TokenHelpers.hpp"
-#include "ErrorDescriptions.hpp"
+#include "LexerErrorDescriptions.hpp"
 #include <iostream>
 #include <fstream>
 #include <string>

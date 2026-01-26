@@ -47,9 +47,9 @@ interface SymbolInfo {
 
 function findLexerBinary(): string | null {
     const possiblePaths = [
-        path.join(__dirname, '../../../../../LexerJSON'),
-        path.join(__dirname, '../../../../LexerJSON'),
-        path.join(process.cwd(), 'LexerJSON')
+        path.join(__dirname, '../../../../../LSPDriver'),
+        path.join(__dirname, '../../../../LSPDriver'),
+        path.join(process.cwd(), 'LSPDriver')
     ];
     for (const p of possiblePaths) {
         if (fs.existsSync(p)) return p;
@@ -60,7 +60,7 @@ function findLexerBinary(): string | null {
 async function runLexer(filePath: string): Promise<LexerOutput | null> {
     const lexerPath = findLexerBinary();
     if (!lexerPath) {
-        connection.console.error('LexerJSON binary not found. Run: make');
+        connection.console.error('LSPDriver binary not found. Run: make');
         return null;
     }
     connection.console.log(`Running lexer: ${lexerPath} ${filePath}`);
@@ -319,9 +319,9 @@ connection.onInitialize((params: InitializeParams) => {
     connection.console.log('SRC Language Server initializing...');
     const lexerPath = findLexerBinary();
     if (lexerPath) {
-        connection.console.log(`Found LexerJSON at: ${lexerPath}`);
+        connection.console.log(`Found LSPDriver at: ${lexerPath}`);
     } else {
-        connection.console.error('LexerJSON binary not found! Run: make');
+        connection.console.error('LSPDriver binary not found! Run: make');
     }
 
     const result: InitializeResult = {
