@@ -16,6 +16,7 @@ LEXER_OBJECTS := $(patsubst %.cpp,$(BUILDDIR)/%.o,$(LEXER_SOURCES))
 
 NAME = LexerDriver
 JSONNAME = LexerJSON
+LEXDRIVER = lexdriver
 
 GREEN  = \033[0;32m
 BLUE   = \033[0;34m
@@ -23,7 +24,7 @@ YELLOW = \033[1;33m
 RED    = \033[0;31m
 RESET  = \033[0m
 
-all: dirs $(NAME) $(JSONNAME)
+all: dirs $(NAME) $(JSONNAME) $(LEXDRIVER)
 
 dirs:
 	@echo -e "$(BLUE)[DIRS]$(RESET) Creating build directories..."
@@ -42,13 +43,17 @@ $(JSONNAME): $(BUILDDIR)/Src/LexerJSON.o $(LEXER_OBJECTS)
 	@echo -e "$(GREEN)[LINK]$(RESET) Linking $(JSONNAME)"
 	@$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
 
+$(LEXDRIVER): $(NAME)
+	@echo -e "$(GREEN)[COPY]$(RESET) Creating $(LEXDRIVER)"
+	@cp $(NAME) $(LEXDRIVER)
+
 clean:
 	@echo -e "$(RED)[CLEAN]$(RESET) Removing build directories"
 	@rm -rf $(BUILDDIR)
 
 fclean: clean
-	@echo -e "$(RED)[FCLEAN]$(RESET) Removing binaries $(NAME) and $(JSONNAME)"
-	@rm -f $(NAME) $(JSONNAME)
+	@echo -e "$(RED)[FCLEAN]$(RESET) Removing binaries $(NAME), $(JSONNAME), and $(LEXDRIVER)"
+	@rm -f $(NAME) $(JSONNAME) $(LEXDRIVER)
 
 re: fclean all
 

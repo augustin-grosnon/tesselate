@@ -1,7 +1,7 @@
-.vscode/c_cpp_properties.json
 build
 LexerDriver
 LexerJSON
+lexdriver
 Test/Output
 Performance
 

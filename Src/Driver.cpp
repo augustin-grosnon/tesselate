@@ -8,7 +8,6 @@
 #include <iostream>
 #include <array>
 #include <algorithm>
-#include <format>
 #include <span>
 #include <ranges>
 #include <chrono>
@@ -435,7 +434,7 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
         std::cout.width(8);
         std::cout << std::right << tokenCount << " tokens in ";
         std::cout.width(7);
-        std::cout.precision(2);
+        std::cout.precision(3);
         std::cout << std::fixed << std::right << (totalDuration.count() / 1000.0) << " ms";
 
         Lexer timingLexer(source.data, arena);
