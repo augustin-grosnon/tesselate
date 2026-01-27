@@ -28,7 +28,7 @@ class Lexer
 
         Lexer(const char *source, Arena &arena);
 
-        [[nodiscard]] inline Token *nextToken();
+        [[nodiscard]] Token *nextToken();
 
         Iterator begin();
         Iterator end();

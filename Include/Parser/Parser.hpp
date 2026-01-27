@@ -4,8 +4,6 @@
 #include <vector>
 #include <string>
 #include <fstream>
-#include <functional>
-#include <initializer_list>
 #include "Token.hpp"
 
 class Parser
@@ -20,66 +18,69 @@ class Parser
         size_t index_;
         std::ofstream derivation_;
         std::ofstream errors_;
+        bool hasError_;
 
-        Token *Current() const;
-        bool IsAtEnd() const;
-        bool Match(TokenType type);
-        bool Expect(TokenType type, const std::string &msg);
-        void Error(const std::string &msg, Token *token);
-        void WriteDerivation(const std::string &text);
-
-        using TokenSet = std::initializer_list<TokenType>;
-
-        Parser &operator|(TokenType type);
-        Parser &operator+(TokenType type);
-        Parser &operator>>(void(Parser::*func)());
-        Parser &operator%(void(Parser::*func)());
-        Parser &operator%(const std::pair<TokenSet, void(Parser::*)()> &pair);
-        Parser &operator[](void(Parser::*func)());
-        Parser &operator[](const std::pair<TokenSet, void(Parser::*)()> &pair);
-
-        Parser &Loop(void(Parser::*func)());
-        Parser &Loop(const TokenSet &first, void(Parser::*func)());
-        Parser &Opt(void(Parser::*func)());
-        Parser &Opt(const TokenSet &first, void(Parser::*func)());
-
-        Parser &Consume(TokenType type);
-        Parser &OptConsume(TokenType type);
-        Parser &Call(void(Parser::*func)());
+        Token *lookahead() const;
+        void skipErrors(const std::initializer_list<TokenType> &syncSet);
+        bool match(TokenType type);
+        bool matchOneOf(const std::initializer_list<TokenType> &types);
+        void writeDerivation(const std::string &production);
+        void syntaxError(const std::string &message);
 
         void START();
         void prog();
-        void classOrImplOrFunc();
         void classDecl();
-        void implDef();
         void funcDef();
         void funcHead();
-        void returnType();
-        void fParams();
-        void fParamsTail();
-        void type();
         void funcBody();
-        void localVarDeclOrStat();
-        void localVarDecl();
+        void varDecl();
         void memberDecl();
         void funcDecl();
-        void attributeDecl();
-        void visibility();
+        void type();
         void arraySize();
+        void fParams();
+        void fParamsTail();
+        void aParams();
+        void aParamsTail();
         void statement();
         void statBlock();
         void assignStat();
-        void functionCall();
-        void aParams();
-        void aParamsTail();
         void expr();
+        void relExpr();
         void arithExpr();
         void term();
         void factor();
-        void relExpr();
         void variable();
-        void indice();
+        void functionCall();
         void idnest();
+        void indice();
+        void visibility();
+        void sign();
+        void addOp();
+        void multOp();
+        void relOp();
+
+        void prog0();
+        void prog1();
+        void classDecl4();
+        void classDecl22();
+        void classDecl2();
+        void funcHead0();
+        void funcBody0();
+        void funcBody01();
+        void funcBody2();
+        void statBlock1();
+        void fParams2();
+        void fParams3();
+        void fParamsTail3();
+        void varDecl2();
+        void aParams1();
+        void variable0();
+        void variable2();
+        void functionCall0();
+        void idnest1();
+        void arithExpr0();
+        void term0();
 };
 
 #endif /* COMPILER_PARSER_PARSER_HPP */

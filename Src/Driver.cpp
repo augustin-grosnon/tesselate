@@ -5,13 +5,20 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <iostream>
 
 namespace fs = std::filesystem;
 
 void ProcessFile(const fs::path &filePath, Arena &arena)
 {
     std::ifstream input(filePath);
-    if (not input) return;
+    if (not input)
+    {
+        std::cerr << "Error: Could not open file: " << filePath << '\n';
+        return;
+    }
+
+    std::cout << "Processing: " << filePath << '\n';
 
     std::string source((std::istreambuf_iterator<char>(input)),
                         std::istreambuf_iterator<char>());
@@ -20,28 +27,68 @@ void ProcessFile(const fs::path &filePath, Arena &arena)
     std::vector<Token*> tokens;
     while (true)
     {
-        Token* token = lexer.NextToken();
+        Token* token = lexer.nextToken();
         tokens.push_back(token);
         if (token->type == TokenType::EndOfFile) break;
     }
 
-    fs::path baseOut = filePath.parent_path().parent_path() / "OutParser" / filePath.stem();
-    fs::create_directories(baseOut.parent_path());
+    fs::path outputDir = "Test/Output/Parser";
+    fs::path relativePath = fs::relative(filePath.parent_path(), "Test/Src");
+    fs::path outDir = outputDir / relativePath / filePath.stem();
+    fs::create_directories(outDir.parent_path());
 
-    Parser parser(tokens, baseOut.string());
+    Parser parser(tokens, outDir.string());
     parser.Parse();
+
+    std::cout << "Output written to: " << outDir.string() << ".outderivation and .outsyntaxerrors\n\n";
 }
 
-int main()
+void ProcessDirectory(const fs::path &dirPath, Arena &arena)
 {
-    Arena arena;
-    fs::path testDir = "Test/Src";
-
-    for (const auto &entry : fs::directory_iterator(testDir))
+    for (const auto &entry : fs::recursive_directory_iterator(dirPath))
     {
-        if (entry.is_regular_file() and entry.path().extension() == ".src")
+        if (entry.is_regular_file() && entry.path().extension() == ".src")
         {
             ProcessFile(entry.path(), arena);
+        }
+    }
+}
+
+int main(int argc, char *argv[])
+{
+    Arena arena;
+
+    if (argc > 1)
+    {
+        for (int i = 1; i < argc; ++i)
+        {
+            fs::path path(argv[i]);
+
+            if (fs::is_directory(path))
+            {
+                ProcessDirectory(path, arena);
+            }
+            else if (fs::is_regular_file(path))
+            {
+                ProcessFile(path, arena);
+            }
+            else
+            {
+                std::cerr << "Error: Invalid path: " << path << '\n';
+            }
+        }
+    }
+    else
+    {
+        fs::path testDir = "Test/Src/Parser";
+        if (fs::exists(testDir) && fs::is_directory(testDir))
+        {
+            ProcessDirectory(testDir, arena);
+        }
+        else
+        {
+            std::cerr << "Error: Test directory not found: " << testDir << '\n';
+            return 1;
         }
     }
 

@@ -31,9 +31,15 @@ interface LexerError {
     length: number;
 }
 
+interface SyntaxError {
+    message: string;
+}
+
 interface LexerOutput {
     tokens: Token[];
     errors: LexerError[];
+    syntaxErrors?: SyntaxError[];
+    derivation?: string[];
 }
 
 interface SymbolInfo {
@@ -385,6 +391,26 @@ connection.languages.semanticTokens.on(async (params: SemanticTokensParams) => {
         message: err.message,
         source: 'lexer'
     }));
+
+    if (lexerOutput.syntaxErrors && lexerOutput.syntaxErrors.length > 0) {
+        connection.console.log(`Processing ${lexerOutput.syntaxErrors.length} syntax errors`);
+        for (const syntaxErr of lexerOutput.syntaxErrors) {
+            const lineMatch = syntaxErr.message.match(/line (\d+):/);
+            if (lineMatch) {
+                const line = parseInt(lineMatch[1], 10);
+                const messageWithoutPrefix = syntaxErr.message.replace(/^Syntax error at line \d+:\s*/, '');
+                diagnostics.push({
+                    severity: DiagnosticSeverity.Error,
+                    range: {
+                        start: { line: line - 1, character: 0 },
+                        end: { line: line - 1, character: Number.MAX_VALUE }
+                    },
+                    message: messageWithoutPrefix,
+                    source: 'parser'
+                });
+            }
+        }
+    }
 
     if (diagnostics.length > 0) {
         connection.console.log(`Sending ${diagnostics.length} diagnostics`);

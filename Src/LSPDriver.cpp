@@ -1,4 +1,5 @@
 #include "Lexer.hpp"
+#include "Parser.hpp"
 #include "Arena.hpp"
 #include "TokenHelpers.hpp"
 #include "LexerErrorDescriptions.hpp"
@@ -44,12 +45,12 @@ static std::string escapeJsonString(const std::string &text)
     return out.str();
 }
 
-static std::string formatErrorMessage(const Token *token)
+static std::string formatLexerErrorMessage(const Token *token)
 {
     std::string lexeme(token->lexeme, token->length);
     std::string description = getErrorDescription(token->type);
 
-    if (token->type == TokenType::InvalidChar and token->lexeme[0] == '\\')
+    if (token->type == TokenType::InvalidChar && token->lexeme[0] == '\\')
     {
         return "Invalid identifier: \\\"" + escapeJsonString(lexeme) + "\\\"";
     }
@@ -73,12 +74,13 @@ static void outputJSON(const std::string &source)
         tokens.push_back(token);
     }
 
-    std::cout << "{\"tokens\":[";
+    std::cout << "{";
 
+    std::cout << "\"tokens\":[";
     bool first = true;
     for (Token *token : tokens)
     {
-        if (not first) std::cout << ",";
+        if (!first) std::cout << ",";
         first = false;
 
         std::cout << "{"
@@ -93,26 +95,71 @@ static void outputJSON(const std::string &source)
             << "\"length\":" << token->length
             << "}";
     }
+    std::cout << "],";
 
-    std::cout << "],\"errors\":[";
-
+    std::cout << "\"errors\":[";
     first = true;
     for (Token *token : tokens)
     {
-        if (not isErrorToken(token->type)) continue;
+        if (!isErrorToken(token->type)) continue;
 
-        if (not first) std::cout << ",";
+        if (!first) std::cout << ",";
         first = false;
 
         std::cout << "{"
-            << "\"message\":\"" << formatErrorMessage(token) << "\","
+            << "\"message\":\"" << formatLexerErrorMessage(token) << "\","
             << "\"line\":" << token->line << ","
             << "\"column\":" << token->column << ","
             << "\"length\":" << token->length
             << "}";
     }
+    std::cout << "],";
 
-    std::cout << "]}" << std::endl;
+    std::ostringstream syntaxErrorStream;
+    std::ostringstream derivationStream;
+
+    std::string tempBase = "/tmp/lsp_parser_temp";
+    Parser parser(tokens, tempBase);
+    parser.Parse();
+
+    std::cout << "\"syntaxErrors\":[";
+    std::ifstream syntaxErrorFile(tempBase + ".outsyntaxerrors");
+    if (syntaxErrorFile)
+    {
+        first = true;
+        std::string line;
+        while (std::getline(syntaxErrorFile, line))
+        {
+            if (!first) std::cout << ",";
+            first = false;
+
+            std::cout << "{\"message\":\"" << escapeJsonString(line) << "\"}";
+        }
+        syntaxErrorFile.close();
+    }
+    std::cout << "],";
+
+    std::cout << "\"derivation\":[";
+    std::ifstream derivationFile(tempBase + ".outderivation");
+    if (derivationFile)
+    {
+        first = true;
+        std::string line;
+        while (std::getline(derivationFile, line))
+        {
+            if (!first) std::cout << ",";
+            first = false;
+
+            std::cout << "\"" << escapeJsonString(line) << "\"";
+        }
+        derivationFile.close();
+    }
+    std::cout << "]";
+
+    std::remove((tempBase + ".outsyntaxerrors").c_str());
+    std::remove((tempBase + ".outderivation").c_str());
+
+    std::cout << "}" << std::endl;
 }
 
 int main(int argc, char **argv)

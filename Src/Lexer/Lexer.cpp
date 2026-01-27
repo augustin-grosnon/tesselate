@@ -308,7 +308,7 @@ inline void Lexer::resetColumn() noexcept
     column_ = 1;
 }
 
-inline Token *Lexer::nextToken()
+Token *Lexer::nextToken()
 {
     while (true)
     {

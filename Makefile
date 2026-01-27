@@ -3,8 +3,8 @@ CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -f
 # CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -ffast-math -DNDEBUG -fno-omit-frame-pointer -g
 DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address -fsanitize=undefined
 
-INCLUDE_DIRS := Include Include/Lexer Include/Memory
-SRC_DIRS     := Src Src/Lexer Src/Memory
+INCLUDE_DIRS := Include Include/Lexer Include/Parser Include/Memory
+SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory
 BUILDDIR     = build
 
 INCLUDES := $(addprefix -I,$(INCLUDE_DIRS))
@@ -39,13 +39,13 @@ $(NAME): $(BUILDDIR)/Src/Driver.o $(PARSER_OBJECTS)
 	@echo -e "$(GREEN)[LINK]$(RESET) Linking $(NAME)"
 	@$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
 
-$(LSP_DRIVER_NAME): $(BUILDDIR)/Src/LSPDriver.o $(PARSER_OBJECTS)
-	@echo -e "$(GREEN)[LINK]$(RESET) Linking $(LSP_DRIVER_NAME)"
-	@$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
-
 $(ADDITIONAL_NAME): $(NAME)
 	@echo -e "$(GREEN)[COPY]$(RESET) Creating $(ADDITIONAL_NAME)"
 	@cp $(NAME) $(ADDITIONAL_NAME)
+
+$(LSP_DRIVER_NAME): $(BUILDDIR)/Src/LSPDriver.o $(PARSER_OBJECTS)
+	@echo -e "$(GREEN)[LINK]$(RESET) Linking $(LSP_DRIVER_NAME)"
+	@$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
 
 clean:
 	@echo -e "$(RED)[CLEAN]$(RESET) Removing build directories"

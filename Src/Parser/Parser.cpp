@@ -1,721 +1,1470 @@
 #include "Parser.hpp"
-#include <algorithm>
 #include <iostream>
+#include <string_view>
 
 Parser::Parser(const std::vector<Token*> &tokens, const std::string &outBase)
-    : tokens_(tokens), index_(0)
+    : tokens_(tokens), index_(0), hasError_(false)
 {
     derivation_.open(outBase + ".outderivation");
     errors_.open(outBase + ".outsyntaxerrors");
 }
 
-static constexpr const char *TokenTypeToString(TokenType type)
-{
-    switch (type)
-    {
-        case TokenType::Identifier: return "Identifier";
-        case TokenType::Integer: return "Integer";
-        case TokenType::Float: return "Float";
-        case TokenType::Fraction: return "Fraction";
-        case TokenType::Letter: return "Letter";
-        case TokenType::Digit: return "Digit";
-        case TokenType::NonZero: return "NonZero";
-        case TokenType::Plus: return "Plus";
-        case TokenType::Minus: return "Minus";
-        case TokenType::Mult: return "Mult";
-        case TokenType::Div: return "Div";
-        case TokenType::Eq: return "Eq";
-        case TokenType::NotEq: return "NotEq";
-        case TokenType::Lt: return "Lt";
-        case TokenType::Leq: return "Leq";
-        case TokenType::Gt: return "Gt";
-        case TokenType::Geq: return "Geq";
-        case TokenType::Assign: return "Assign";
-        case TokenType::Arrow: return "Arrow";
-        case TokenType::OpenPar: return "OpenPar";
-        case TokenType::ClosePar: return "ClosePar";
-        case TokenType::OpenCubr: return "OpenCubr";
-        case TokenType::CloseCubr: return "CloseCubr";
-        case TokenType::OpenSqBr: return "OpenSqBr";
-        case TokenType::CloseSqBr: return "CloseSqBr";
-        case TokenType::Semi: return "Semi";
-        case TokenType::Comma: return "Comma";
-        case TokenType::Dot: return "Dot";
-        case TokenType::Colon: return "Colon";
-        case TokenType::Int: return "Int";
-        case TokenType::FloatKw: return "FloatKw";
-        case TokenType::Void: return "Void";
-        case TokenType::Class: return "Class";
-        case TokenType::Self: return "Self";
-        case TokenType::Isa: return "Isa";
-        case TokenType::Implementation: return "Implementation";
-        case TokenType::While: return "While";
-        case TokenType::If: return "If";
-        case TokenType::Then: return "Then";
-        case TokenType::Else: return "Else";
-        case TokenType::And: return "And";
-        case TokenType::Or: return "Or";
-        case TokenType::Not: return "Not";
-        case TokenType::Read: return "Read";
-        case TokenType::Write: return "Write";
-        case TokenType::Return: return "Return";
-        case TokenType::Local: return "Local";
-        case TokenType::Constructor: return "Constructor";
-        case TokenType::Attribute: return "Attribute";
-        case TokenType::Function: return "Function";
-        case TokenType::Public: return "Public";
-        case TokenType::Private: return "Private";
-        case TokenType::InlineComment: return "InlineComment";
-        case TokenType::BlockComment: return "BlockComment";
-        case TokenType::EndOfFile: return "EndOfFile";
-        case TokenType::InvalidChar: return "InvalidChar";
-        case TokenType::InvalidNum: return "InvalidNum";
-        case TokenType::InvalidId: return "InvalidId";
-        case TokenType::Unknown: return "Unknown";
-        default: return "UnrecognizedTokenType";
-    }
-}
-
-Token *Parser::Current() const
-{
-    size_t idx = index_;
-    while (idx < tokens_.size() and (tokens_[idx]->type == TokenType::InlineComment or tokens_[idx]->type == TokenType::BlockComment))
-    {
-        std::clog << "[DEBUG] Skipping comment token at index " << idx << " line " << tokens_[idx]->line << '\n';
-        idx++;
-    }
-    return idx < tokens_.size() ? tokens_[idx] : nullptr;
-}
-
-bool Parser::IsAtEnd() const
-{
-    return index_ >= tokens_.size() or Current()->type == TokenType::EndOfFile;
-}
-
-bool Parser::Match(TokenType type)
-{
-    while (not IsAtEnd() and (tokens_[index_]->type == TokenType::InlineComment or tokens_[index_]->type == TokenType::BlockComment))
-    {
-        std::clog << "[DEBUG] Match(): skipping comment token at index " << index_ << " line " << tokens_[index_]->line << '\n';
-        index_++;
-    }
-    if (not IsAtEnd() and tokens_[index_]->type == type)
-    {
-        std::clog << "[DEBUG] Match(): matched token " << TokenTypeToString(type) << " at index " << index_ << " line " << tokens_[index_]->line << '\n';
-        index_++;
-        return true;
-    }
-    std::clog << "[DEBUG] Match(): did not match token " << TokenTypeToString(type) << " at index " << index_ << '\n';
-    return false;
-}
-
-bool Parser::Expect(TokenType type, const std::string &msg)
-{
-    if (Match(type)) return true;
-
-    std::clog << "[DEBUG] Expect(): expected token " << TokenTypeToString(type) << " but did not find it at index " << index_ << ". Logged error: " << msg << "\n";
-    Error(msg, Current());
-    return false;
-}
-
-void Parser::Error(const std::string &msg, Token *token)
-{
-    std::string lex = token ? std::string(token->lexeme, token->length) : "EOF";
-    size_t line = token ? token->line : 0;
-    errors_ << "[line " << line << "] Syntax error: " << msg << " near '" << lex << "'\n";
-}
-
-void Parser::WriteDerivation(const std::string &text)
-{
-    derivation_ << text << "\n";
-}
-
-Parser &Parser::operator|(TokenType type)
-{
-    Match(type);
-    return *this;
-}
-
-Parser &Parser::operator+(TokenType type)
-{
-    Expect(type, "Expected token");
-    return *this;
-}
-
-Parser &Parser::operator>>(void(Parser::*func)())
-{
-    (this->*func)();
-    return *this;
-}
-
-Parser &Parser::operator%(void(Parser::*func)())
-{
-    if (not IsAtEnd()) (this->*func)();
-    return *this;
-}
-
-Parser &Parser::operator%(const std::pair<TokenSet, void(Parser::*)()> &pair)
-{
-    TokenType current = Current()->type;
-    if (not IsAtEnd() and std::ranges::find(pair.first, current) != pair.first.end())
-        (this->*pair.second)();
-    return *this;
-}
-
-Parser &Parser::operator[](void(Parser::*func)())
-{
-    while (not IsAtEnd())
-    {
-        size_t before = index_;
-        (this->*func)();
-        if (index_ == before) break;
-    }
-    return *this;
-}
-
-Parser &Parser::operator[](const std::pair<TokenSet, void(Parser::*)()> &pair)
-{
-    while (not IsAtEnd())
-    {
-        TokenType current = Current()->type;
-        if (std::ranges::find(pair.first, current) == pair.first.end()) break;
-        size_t before = index_;
-        (this->*pair.second)();
-        if (index_ == before) break;
-    }
-    return *this;
-}
-
-Parser &Parser::Loop(void(Parser::*func)())
-{
-    return (*this)[func];
-}
-
-Parser &Parser::Loop(const TokenSet &first, void(Parser::*func)())
-{
-    return (*this)[std::pair<TokenSet, void(Parser::*)()>(first, func)];
-}
-
-Parser &Parser::Opt(void(Parser::*func)())
-{
-    return (*this)%func;
-}
-
-Parser &Parser::Opt(const TokenSet &first, void(Parser::*func)())
-{
-    return (*this)%std::pair<TokenSet, void(Parser::*)()>(first, func);
-}
-
-Parser &Parser::Consume(TokenType type)
-{
-    Expect(type, "Expected token");
-    return *this;
-}
-
-Parser &Parser::OptConsume(TokenType type)
-{
-    Match(type);
-    return *this;
-}
-
-Parser &Parser::Call(void(Parser::*func)())
-{
-    (this->*func)();
-    return *this;
-}
-
 void Parser::Parse()
 {
     START();
-    if (not IsAtEnd()) Error("Unexpected tokens after program end", Current());
+
+    Token *current = lookahead();
+    if (current && current->type != TokenType::EndOfFile)
+    {
+        syntaxError("Unexpected tokens after end of program");
+    }
+
+    derivation_.close();
+    errors_.close();
+}
+
+Token *Parser::lookahead() const
+{
+    size_t idx = index_;
+
+    while (idx < tokens_.size())
+    {
+        Token *token = tokens_[idx];
+        if (token->type != TokenType::InlineComment &&
+            token->type != TokenType::BlockComment)
+        {
+            return token;
+        }
+        idx++;
+    }
+
+    return tokens_.empty() ? nullptr : tokens_.back();
+}
+
+void Parser::skipErrors(const std::initializer_list<TokenType> &syncSet)
+{
+    Token *current = lookahead();
+
+    while (current && current->type != TokenType::EndOfFile)
+    {
+        for (TokenType type : syncSet)
+        {
+            if (current->type == type)
+                return;
+        }
+
+        index_++;
+        current = lookahead();
+    }
+}
+
+bool Parser::match(TokenType type)
+{
+    Token *current = lookahead();
+
+    if (current && current->type == type)
+    {
+        while (index_ < tokens_.size() &&
+               (tokens_[index_]->type == TokenType::InlineComment ||
+                tokens_[index_]->type == TokenType::BlockComment))
+        {
+            index_++;
+        }
+
+        if (index_ < tokens_.size() && tokens_[index_]->type == type)
+        {
+            index_++;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool Parser::matchOneOf(const std::initializer_list<TokenType> &types)
+{
+    Token *current = lookahead();
+
+    if (!current)
+        return false;
+
+    for (TokenType type : types)
+    {
+        if (current->type == type)
+        {
+            match(type);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void Parser::writeDerivation(const std::string &production)
+{
+    derivation_ << production << "\n";
+}
+
+void Parser::syntaxError(const std::string &message)
+{
+    hasError_ = true;
+    Token *current = lookahead();
+
+    if (current)
+    {
+        std::string_view lexeme(current->lexeme, current->length);
+        errors_ << "Syntax error at line " << current->line
+                << ": " << message
+                << " (found: \"" << lexeme << "\")\n";
+    }
+    else
+    {
+        errors_ << "Syntax error: " << message << " (at end of file)\n";
+    }
 }
 
 void Parser::START()
 {
+    writeDerivation("<START> ::= <prog>");
     prog();
 }
 
 void Parser::prog()
 {
-    WriteDerivation("<prog>");
-    Loop({ TokenType::Class, TokenType::Implementation, TokenType::Function, TokenType::Constructor }, &Parser::classOrImplOrFunc);
-}
+    writeDerivation("<prog> ::= <rept-prog0> <rept-prog1> 'main' <funcBody>");
 
-void Parser::classOrImplOrFunc()
-{
-    switch (Current()->type)
+    prog0();
+    prog1();
+
+    if (!match(TokenType::Main))
     {
-        case TokenType::Class:
-            classDecl();
-            break;
-        case TokenType::Implementation:
-            implDef();
-            break;
-        case TokenType::Function:
-        case TokenType::Constructor:
-            funcDef();
-            break;
-        default:
-            Error("Expected class, implementation, or function", Current());
-            index_++;
-            break;
+        syntaxError("Expected 'main'");
+        skipErrors({TokenType::Do, TokenType::Local, TokenType::EndOfFile});
     }
+
+    funcBody();
 }
 
 void Parser::classDecl()
 {
-    WriteDerivation("<classDecl>");
-    Consume(TokenType::Class).Consume(TokenType::Identifier);
-    if (Match(TokenType::Isa))
-    {
-        Expect(TokenType::Identifier, "Expected base class name");
-        while (Match(TokenType::Comma))
-            Expect(TokenType::Identifier, "Expected base class name");
-    }
-    Consume(TokenType::OpenCubr)
-        .Loop({ TokenType::Public, TokenType::Private }, &Parser::memberDecl)
-        .Consume(TokenType::CloseCubr).Consume(TokenType::Semi);
-}
+    writeDerivation("<classDecl> ::= 'class' 'id' <opt-classDecl2> '{' <rept-classDecl4> '}' ';'");
 
-void Parser::implDef()
-{
-    WriteDerivation("<implDef>");
-    Consume(TokenType::Implementation);
-    Expect(TokenType::Identifier, "Expected identifier");
-    Consume(TokenType::OpenCubr)
-        .Loop({ TokenType::Function, TokenType::Constructor }, &Parser::funcDef)
-        .Consume(TokenType::CloseCubr);
+    if (!match(TokenType::Class))
+    {
+        syntaxError("Expected 'class'");
+        return;
+    }
+
+    if (!match(TokenType::Identifier))
+    {
+        syntaxError("Expected identifier after 'class'");
+        skipErrors({TokenType::OpenCubr, TokenType::Semi});
+    }
+
+    classDecl2();
+
+    if (!match(TokenType::OpenCubr))
+    {
+        syntaxError("Expected '{' after class declaration");
+        skipErrors({TokenType::Public, TokenType::Private, TokenType::CloseCubr});
+    }
+
+    classDecl4();
+
+    if (!match(TokenType::CloseCubr))
+    {
+        syntaxError("Expected '}' after class members");
+        skipErrors({TokenType::Semi});
+    }
+
+    if (!match(TokenType::Semi))
+    {
+        syntaxError("Expected ';' after class declaration");
+    }
 }
 
 void Parser::funcDef()
 {
-    WriteDerivation("<funcDef>");
-    Call(&Parser::funcHead).Call(&Parser::funcBody);
+    writeDerivation("<funcDef> ::= <funcHead> <funcBody> ';'");
+
+    funcHead();
+    funcBody();
+
+    // TODO: remove
+    if (!match(TokenType::Semi))
+    {
+        syntaxError("Expected ';' after function definition");
+    }
 }
 
 void Parser::funcHead()
 {
-    WriteDerivation("<funcHead>");
-    TokenType t = Current()->type;
-    if (t == TokenType::Function)
+    writeDerivation("<funcHead> ::= <opt-funcHead0> 'id' '(' <fParams> ')' ':' <type>");
+
+    funcHead0();
+
+    if (!match(TokenType::Identifier))
     {
-        Consume(TokenType::Function).Consume(TokenType::Identifier).Consume(TokenType::OpenPar)
-            .Call(&Parser::fParams)
-            .Consume(TokenType::ClosePar).Consume(TokenType::Arrow)
-            .Call(&Parser::returnType);
+        syntaxError("Expected function identifier");
+        skipErrors({TokenType::OpenPar, TokenType::Colon});
     }
-    else if (t == TokenType::Constructor)
+
+    if (!match(TokenType::OpenPar))
     {
-        Consume(TokenType::Constructor).Consume(TokenType::OpenPar)
-            .Call(&Parser::fParams)
-            .Consume(TokenType::ClosePar);
+        syntaxError("Expected '(' after function identifier");
+        skipErrors({TokenType::ClosePar, TokenType::Colon});
     }
-    else Error("Expected function or constructor", Current());
-}
 
-void Parser::returnType()
-{
-    WriteDerivation("<returnType>");
-    if (TokenType t = Current()->type; t == TokenType::Int or t == TokenType::FloatKw or t == TokenType::Identifier) Match(t);
-    else if (t == TokenType::Void) Match(TokenType::Void);
-    else Error("Expected return type", Current());
-}
+    fParams();
 
-void Parser::fParams()
-{
-    WriteDerivation("<fParams>");
-    if (Current()->type != TokenType::Identifier) return;
-    Consume(TokenType::Identifier).Consume(TokenType::Colon)
-        .Call(&Parser::type)
-        .Loop({ TokenType::OpenSqBr }, &Parser::arraySize);
-    while (Match(TokenType::Comma))
+    if (!match(TokenType::ClosePar))
     {
-        Consume(TokenType::Identifier).Consume(TokenType::Colon)
-            .Call(&Parser::type)
-            .Loop({ TokenType::OpenSqBr }, &Parser::arraySize);
+        syntaxError("Expected ')' after function parameters");
+        skipErrors({TokenType::Colon});
     }
-}
 
-void Parser::fParamsTail()
-{
-    WriteDerivation("<fParamsTail>");
-    Consume(TokenType::Comma).Consume(TokenType::Identifier).Consume(TokenType::Colon)
-        .Call(&Parser::type)
-        .Loop({ TokenType::OpenSqBr }, &Parser::arraySize);
-}
+    if (!match(TokenType::Colon))
+    {
+        syntaxError("Expected ':' after function parameters");
+        skipErrors({TokenType::Integer, TokenType::Float, TokenType::Void, TokenType::Identifier});
+    }
 
-void Parser::type()
-{
-    WriteDerivation("<type>");
-    TokenType t = Current()->type;
-    if (t == TokenType::Int) Match(TokenType::Int);
-    else if (t == TokenType::FloatKw) Match(TokenType::FloatKw);
-    else if (t == TokenType::Identifier) Match(TokenType::Identifier);
-    else Error("Expected type", Current());
+    if (!match(TokenType::Void))
+    {
+        type();
+    }
 }
 
 void Parser::funcBody()
 {
-    WriteDerivation("<funcBody>");
-    Consume(TokenType::OpenCubr)
-        .Loop({ TokenType::Local, TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::Self }, &Parser::localVarDeclOrStat)
-        .Consume(TokenType::CloseCubr);
+    writeDerivation("<funcBody> ::= <opt-funcBody0> 'do' <rept-funcBody2> 'end'");
+
+    funcBody0();
+
+    if (!match(TokenType::Do))
+    {
+        syntaxError("Expected 'do' at start of function body");
+        skipErrors({TokenType::If, TokenType::While, TokenType::Read, TokenType::Write,
+                    TokenType::Return, TokenType::Identifier, TokenType::End});
+    }
+
+    funcBody2();
+
+    if (!match(TokenType::End))
+    {
+        syntaxError("Expected 'end' at end of function body");
+    }
 }
 
-void Parser::localVarDeclOrStat()
+void Parser::varDecl()
 {
-    WriteDerivation("<localVarDeclOrStat>");
-    if (Current()->type == TokenType::Local) localVarDecl();
-    else statement();
-}
+    writeDerivation("<varDecl> ::= <type> 'id' <rept-varDecl2> ';'");
 
-void Parser::localVarDecl()
-{
-    WriteDerivation("<localVarDecl>");
-    Consume(TokenType::Local).Consume(TokenType::Identifier).Consume(TokenType::Colon)
-        .Call(&Parser::type)
-        .Loop({ TokenType::OpenSqBr }, &Parser::arraySize)
-        .Consume(TokenType::Semi);
+    type();
+
+    if (!match(TokenType::Identifier))
+    {
+        syntaxError("Expected identifier in variable declaration");
+        skipErrors({TokenType::Semi, TokenType::OpenSqBr});
+    }
+
+    varDecl2();
+
+    if (!match(TokenType::Semi))
+    {
+        syntaxError("Expected ';' after variable declaration");
+    }
 }
 
 void Parser::memberDecl()
 {
-    WriteDerivation("<memberDecl>");
-    visibility();
-    if (Current()->type == TokenType::Function or Current()->type == TokenType::Constructor)
-        funcDecl();
-    else if (Current()->type == TokenType::Attribute)
-        attributeDecl();
-    else Error("Expected member declaration", Current());
+    writeDerivation("<memberDecl> ::= <funcDecl> | <varDecl>");
+
+    Token *current = lookahead();
+    if (!current)
+    {
+        syntaxError("Expected member declaration");
+        return;
+    }
+
+    size_t saved = index_;
+
+    if (current->type == TokenType::Integer ||
+        current->type == TokenType::Float ||
+        current->type == TokenType::Identifier)
+    {
+        match(current->type);
+
+        Token *next = lookahead();
+
+        index_ = saved;
+
+        if (next && next->type == TokenType::OpenPar)
+        {
+            funcDecl();
+        }
+        else
+        {
+            varDecl();
+        }
+    }
+    else
+    {
+        syntaxError("Expected type in member declaration");
+        skipErrors({TokenType::Public, TokenType::Private, TokenType::CloseCubr});
+    }
 }
 
 void Parser::funcDecl()
 {
-    WriteDerivation("<funcDecl>");
-    funcHead();
-    Consume(TokenType::Semi);
+    writeDerivation("<funcDecl> ::= 'id' '(' <fParams> ')' ':' <type> ';'");
+
+    if (!match(TokenType::Identifier))
+    {
+        syntaxError("Expected identifier in function declaration");
+        skipErrors({TokenType::OpenPar});
+    }
+
+    if (!match(TokenType::OpenPar))
+    {
+        syntaxError("Expected '(' after function identifier");
+        skipErrors({TokenType::ClosePar, TokenType::Colon});
+    }
+
+    fParams();
+
+    if (!match(TokenType::ClosePar))
+    {
+        syntaxError("Expected ')' after function parameters");
+        skipErrors({TokenType::Colon});
+    }
+
+    if (!match(TokenType::Colon))
+    {
+        syntaxError("Expected ':' after function parameters");
+        skipErrors({TokenType::Integer, TokenType::Float, TokenType::Void, TokenType::Identifier});
+    }
+
+    if (!match(TokenType::Void))
+    {
+        type();
+    }
+
+    if (!match(TokenType::Semi))
+    {
+        syntaxError("Expected ';' after function declaration");
+    }
 }
 
-void Parser::attributeDecl()
+void Parser::type()
 {
-    WriteDerivation("<attributeDecl>");
-    Consume(TokenType::Attribute).Consume(TokenType::Identifier).Consume(TokenType::Colon)
-        .Call(&Parser::type)
-        .Loop({ TokenType::OpenSqBr }, &Parser::arraySize)
-        .Consume(TokenType::Semi);
-}
+    writeDerivation("<type> ::= 'integer' | 'float' | 'id'");
 
-void Parser::visibility()
-{
-    WriteDerivation("<visibility>");
-    if (Match(TokenType::Public)) return;
-    if (Match(TokenType::Private)) return;
-    Error("Expected visibility specifier", Current());
+    if (!matchOneOf({TokenType::Integer, TokenType::Float, TokenType::Identifier}))
+    {
+        syntaxError("Expected type (integer, float, or identifier)");
+        skipErrors({TokenType::Identifier, TokenType::Semi, TokenType::Colon});
+    }
 }
 
 void Parser::arraySize()
 {
-    WriteDerivation("<arraySize>");
-    Consume(TokenType::OpenSqBr);
-    if (Current()->type == TokenType::Integer) Match(TokenType::Integer);
-    Consume(TokenType::CloseSqBr);
-}
+    writeDerivation("<arraySize> ::= '[' 'intNum' ']' | '[' ']'");
 
-void Parser::statement()
-{
-    WriteDerivation("<statement>");
-    TokenType t = Current()->type;
-
-    if (t == TokenType::If)
+    if (!match(TokenType::OpenSqBr))
     {
-        Consume(TokenType::If).Consume(TokenType::OpenPar)
-            .Call(&Parser::relExpr)
-            .Consume(TokenType::ClosePar).Consume(TokenType::Then)
-            .Call(&Parser::statBlock);
-        Consume(TokenType::Else)
-            .Call(&Parser::statBlock);
-        Consume(TokenType::Semi);
-    }
-    else if (t == TokenType::While)
-    {
-        Consume(TokenType::While).Consume(TokenType::OpenPar)
-            .Call(&Parser::relExpr)
-            .Consume(TokenType::ClosePar)
-            .Call(&Parser::statBlock);
-        Consume(TokenType::Semi);
-    }
-    else if (t == TokenType::Read)
-    {
-        Consume(TokenType::Read).Consume(TokenType::OpenPar)
-            .Call(&Parser::variable)
-            .Consume(TokenType::ClosePar).Consume(TokenType::Semi);
-    }
-    else if (t == TokenType::Write)
-    {
-        Consume(TokenType::Write).Consume(TokenType::OpenPar)
-            .Call(&Parser::expr)
-            .Consume(TokenType::ClosePar).Consume(TokenType::Semi);
-    }
-    else if (t == TokenType::Return)
-    {
-        Consume(TokenType::Return).Consume(TokenType::OpenPar)
-            .Call(&Parser::expr)
-            .Consume(TokenType::ClosePar).Consume(TokenType::Semi);
-    }
-    else if (t == TokenType::Identifier or t == TokenType::Self)
-    {
-        size_t save = index_;
-        bool isAssign = false;
-
-        while (not IsAtEnd())
-        {
-            if (Current()->type == TokenType::Assign)
-            {
-                isAssign = true;
-                break;
-            }
-            if (Current()->type == TokenType::Semi or Current()->type == TokenType::CloseCubr)
-                break;
-            index_++;
-        }
-
-        index_ = save;
-
-        if (isAssign)
-        {
-            Call(&Parser::variable).Consume(TokenType::Assign)
-                .Call(&Parser::expr)
-                .Consume(TokenType::Semi);
-        }
-        else
-        {
-            Call(&Parser::functionCall).Consume(TokenType::Semi);
-        }
-    }
-    else Error("Unknown statement", Current());
-}
-
-void Parser::statBlock()
-{
-    WriteDerivation("<statBlock>");
-    TokenType t = Current()->type;
-    if (t == TokenType::OpenCubr)
-        Consume(TokenType::OpenCubr)
-            .Loop({ TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::Self }, &Parser::statement)
-            .Consume(TokenType::CloseCubr);
-    else if (t == TokenType::Semi)
+        syntaxError("Expected '[' in array size");
         return;
-    else
-        statement();
-}
-
-void Parser::assignStat()
-{
-    WriteDerivation("<assignStat>");
-    Call(&Parser::variable).Consume(TokenType::Assign)
-        .Call(&Parser::expr);
-}
-
-
-
-void Parser::functionCall()
-{
-    WriteDerivation("<functionCall>");
-    while (true)
-    {
-        TokenType t = Current()->type;
-        if (t != TokenType::Identifier and t != TokenType::Self)
-        {
-            Error("Expected identifier or self", Current());
-            return;
-        }
-        size_t save = index_;
-        Match(t);
-        Loop({ TokenType::OpenSqBr }, &Parser::indice);
-        if (not Match(TokenType::Dot))
-        {
-            Consume(TokenType::OpenPar)
-                .Call(&Parser::aParams)
-                .Consume(TokenType::ClosePar);
-            return;
-        }
-        if (Current()->type == TokenType::OpenPar)
-        {
-            index_ = save;
-            idnest();
-        }
     }
+
+    match(TokenType::IntNum);
+
+    if (!match(TokenType::CloseSqBr))
+    {
+        syntaxError("Expected ']' after array size");
+    }
+}
+
+void Parser::fParams()
+{
+    writeDerivation("<fParams> ::= <type> 'id' <rept-fParams2> <rept-fParams3> | EPSILON");
+
+    Token *current = lookahead();
+
+    if (!current ||
+        (current->type != TokenType::Integer &&
+         current->type != TokenType::Float &&
+         current->type != TokenType::Identifier))
+    {
+        return;
+    }
+
+    type();
+
+    if (!match(TokenType::Identifier))
+    {
+        syntaxError("Expected identifier in parameter declaration");
+        skipErrors({TokenType::OpenSqBr, TokenType::Comma, TokenType::ClosePar});
+    }
+
+    fParams2();
+    fParams3();
+}
+
+void Parser::fParamsTail()
+{
+    writeDerivation("<fParamsTail> ::= ',' <type> 'id' <rept-fParamsTail3>");
+
+    if (!match(TokenType::Comma))
+    {
+        syntaxError("Expected ',' in parameter list");
+        return;
+    }
+
+    type();
+
+    if (!match(TokenType::Identifier))
+    {
+        syntaxError("Expected identifier in parameter declaration");
+        skipErrors({TokenType::OpenSqBr, TokenType::Comma, TokenType::ClosePar});
+    }
+
+    fParamsTail3();
 }
 
 void Parser::aParams()
 {
-    WriteDerivation("<aParams>");
-    if (Current()->type == TokenType::ClosePar) return;
+    writeDerivation("<aParams> ::= <expr> <rept-aParams1> | EPSILON");
+
+    Token *current = lookahead();
+
+    if (!current ||
+        (current->type != TokenType::IntNum &&
+         current->type != TokenType::FloatNum &&
+         current->type != TokenType::OpenPar &&
+         current->type != TokenType::Identifier &&
+         current->type != TokenType::Plus &&
+         current->type != TokenType::Minus &&
+         current->type != TokenType::Not))
+    {
+        return;
+    }
+
     expr();
-    while (Match(TokenType::Comma))
-        expr();
+    aParams1();
 }
 
 void Parser::aParamsTail()
 {
-    WriteDerivation("<aParamsTail>");
-    Consume(TokenType::Comma)
-        .Call(&Parser::expr);
+    writeDerivation("<aParamsTail> ::= ',' <expr>");
+
+    if (!match(TokenType::Comma))
+    {
+        syntaxError("Expected ',' in argument list");
+        return;
+    }
+
+    expr();
+}
+
+void Parser::statement()
+{
+    Token *current = lookahead();
+    if (!current)
+    {
+        syntaxError("Expected statement");
+        return;
+    }
+
+    switch (current->type)
+    {
+        case TokenType::If:
+            writeDerivation("<statement> ::= 'if' '(' <relExpr> ')' 'then' <statBlock> 'else' <statBlock> ';'");
+            match(TokenType::If);
+
+            if (!match(TokenType::OpenPar))
+            {
+                syntaxError("Expected '(' after 'if'");
+                skipErrors({TokenType::ClosePar, TokenType::Then});
+            }
+
+            relExpr();
+
+            if (!match(TokenType::ClosePar))
+            {
+                syntaxError("Expected ')' after if condition");
+                skipErrors({TokenType::Then});
+            }
+
+            if (!match(TokenType::Then))
+            {
+                syntaxError("Expected 'then' after if condition");
+                skipErrors({TokenType::Do, TokenType::If, TokenType::While, TokenType::Read,
+                           TokenType::Write, TokenType::Return, TokenType::Identifier});
+            }
+
+            statBlock();
+
+            if (!match(TokenType::Else))
+            {
+                syntaxError("Expected 'else' after then block");
+                skipErrors({TokenType::Semi});
+            }
+
+            statBlock();
+
+            if (!match(TokenType::Semi))
+            {
+                syntaxError("Expected ';' after if statement");
+            }
+            break;
+
+        case TokenType::While:
+            writeDerivation("<statement> ::= 'while' '(' <relExpr> ')' <statBlock> ';'");
+            match(TokenType::While);
+
+            if (!match(TokenType::OpenPar))
+            {
+                syntaxError("Expected '(' after 'while'");
+                skipErrors({TokenType::ClosePar});
+            }
+
+            relExpr();
+
+            if (!match(TokenType::ClosePar))
+            {
+                syntaxError("Expected ')' after while condition");
+                skipErrors({TokenType::Do, TokenType::If, TokenType::While, TokenType::Read,
+                           TokenType::Write, TokenType::Return, TokenType::Identifier});
+            }
+
+            statBlock();
+
+            if (!match(TokenType::Semi))
+            {
+                syntaxError("Expected ';' after while statement");
+            }
+            break;
+
+        case TokenType::Read:
+            writeDerivation("<statement> ::= 'read' '(' <variable> ')' ';'");
+            match(TokenType::Read);
+
+            if (!match(TokenType::OpenPar))
+            {
+                syntaxError("Expected '(' after 'read'");
+                skipErrors({TokenType::Identifier, TokenType::ClosePar});
+            }
+
+            variable();
+
+            if (!match(TokenType::ClosePar))
+            {
+                syntaxError("Expected ')' after read variable");
+                skipErrors({TokenType::Semi});
+            }
+
+            if (!match(TokenType::Semi))
+            {
+                syntaxError("Expected ';' after read statement");
+            }
+            break;
+
+        case TokenType::Write:
+            writeDerivation("<statement> ::= 'write' '(' <expr> ')' ';'");
+            match(TokenType::Write);
+
+            if (!match(TokenType::OpenPar))
+            {
+                syntaxError("Expected '(' after 'write'");
+                skipErrors({TokenType::ClosePar});
+            }
+
+            expr();
+
+            if (!match(TokenType::ClosePar))
+            {
+                syntaxError("Expected ')' after write expression");
+                skipErrors({TokenType::Semi});
+            }
+
+            if (!match(TokenType::Semi))
+            {
+                syntaxError("Expected ';' after write statement");
+            }
+            break;
+
+        case TokenType::Return:
+            writeDerivation("<statement> ::= 'return' '(' <expr> ')' ';'");
+            match(TokenType::Return);
+
+            if (!match(TokenType::OpenPar))
+            {
+                syntaxError("Expected '(' after 'return'");
+                skipErrors({TokenType::ClosePar});
+            }
+
+            expr();
+
+            if (!match(TokenType::ClosePar))
+            {
+                syntaxError("Expected ')' after return expression");
+                skipErrors({TokenType::Semi});
+            }
+
+            if (!match(TokenType::Semi))
+            {
+                syntaxError("Expected ';' after return statement");
+            }
+            break;
+
+        case TokenType::Identifier:
+        {
+            size_t saved = index_;
+
+            int depth = 0;
+            bool foundAssign = false;
+
+            while (index_ < tokens_.size())
+            {
+                Token *t = lookahead();
+                if (!t || t->type == TokenType::EndOfFile) break;
+
+                if (t->type == TokenType::Semi && depth == 0) break;
+
+                if (t->type == TokenType::OpenPar || t->type == TokenType::OpenSqBr)
+                    depth++;
+                else if (t->type == TokenType::ClosePar || t->type == TokenType::CloseSqBr)
+                    depth--;
+                else if (t->type == TokenType::Assign && depth == 0)
+                {
+                    foundAssign = true;
+                    break;
+                }
+
+                index_++;
+            }
+
+            index_ = saved;
+
+            if (foundAssign)
+            {
+                writeDerivation("<statement> ::= <assignStat> ';'");
+                assignStat();
+
+                if (!match(TokenType::Semi))
+                {
+                    syntaxError("Expected ';' after assignment");
+                }
+            }
+            else
+            {
+                writeDerivation("<statement> ::= <functionCall> ';'");
+                functionCall();
+
+                if (!match(TokenType::Semi))
+                {
+                    syntaxError("Expected ';' after function call");
+                }
+            }
+            break;
+        }
+
+        default:
+            syntaxError("Expected statement");
+            skipErrors({TokenType::Semi, TokenType::End, TokenType::Else});
+            break;
+    }
+}
+
+void Parser::statBlock()
+{
+    writeDerivation("<statBlock> ::= 'do' <rept-statBlock1> 'end' | <statement> | EPSILON");
+
+    Token *current = lookahead();
+
+    if (!current)
+    {
+        return;
+    }
+
+    if (current->type == TokenType::Do)
+    {
+        match(TokenType::Do);
+        statBlock1();
+
+        if (!match(TokenType::End))
+        {
+            syntaxError("Expected 'end' after statement block");
+        }
+    }
+    else if (current->type == TokenType::If ||
+             current->type == TokenType::While ||
+             current->type == TokenType::Read ||
+             current->type == TokenType::Write ||
+             current->type == TokenType::Return ||
+             current->type == TokenType::Identifier)
+    {
+        statement();
+    }
+}
+
+void Parser::assignStat()
+{
+    writeDerivation("<assignStat> ::= <variable> <assignOp> <expr>");
+
+    variable();
+
+    if (!match(TokenType::Assign))
+    {
+        syntaxError("Expected ':=' in assignment");
+        skipErrors({TokenType::Semi});
+    }
+
+    expr();
 }
 
 void Parser::expr()
 {
-    WriteDerivation("<expr>");
+    writeDerivation("<expr> ::= <arithExpr> | <relExpr>");
+
     arithExpr();
-    if (Current()->type == TokenType::Eq or Current()->type == TokenType::NotEq or
-        Current()->type == TokenType::Lt or Current()->type == TokenType::Leq or
-        Current()->type == TokenType::Gt or Current()->type == TokenType::Geq)
+
+    Token *current = lookahead();
+    if (current &&
+        (current->type == TokenType::Eq ||
+         current->type == TokenType::NotEq ||
+         current->type == TokenType::Lt ||
+         current->type == TokenType::Gt ||
+         current->type == TokenType::Leq ||
+         current->type == TokenType::Geq))
     {
-        Match(Current()->type);
+        relOp();
         arithExpr();
     }
-}
-
-void Parser::arithExpr()
-{
-    WriteDerivation("<arithExpr>");
-    term();
-    while (Current()->type == TokenType::Plus or Current()->type == TokenType::Minus or Current()->type == TokenType::Or)
-    {
-        Match(Current()->type);
-        term();
-    }
-}
-
-void Parser::term()
-{
-    WriteDerivation("<term>");
-    factor();
-    while (Current()->type == TokenType::Mult or Current()->type == TokenType::Div or Current()->type == TokenType::And)
-    {
-        Match(Current()->type);
-        factor();
-    }
-}
-
-void Parser::factor()
-{
-    WriteDerivation("<factor>");
-    if (TokenType t = Current()->type; t == TokenType::Integer or t == TokenType::Float) Match(t);
-    else if (t == TokenType::OpenPar)
-        Consume(TokenType::OpenPar)
-            .Call(&Parser::arithExpr)
-            .Consume(TokenType::ClosePar);
-    else if (t == TokenType::Not)
-    {
-        Match(TokenType::Not);
-        factor();
-    }
-    else if (t == TokenType::Plus or t == TokenType::Minus)
-    {
-        Match(t);
-        factor();
-    }
-    else if (t == TokenType::Identifier or t == TokenType::Self)
-    {
-        size_t save = index_;
-        bool isFuncCall = false;
-
-        while (not IsAtEnd())
-        {
-            TokenType ct = Current()->type;
-            if (ct == TokenType::OpenPar)
-            {
-                isFuncCall = true;
-                break;
-            }
-            if (ct == TokenType::Plus or ct == TokenType::Minus or
-                ct == TokenType::Mult or ct == TokenType::Div or
-                ct == TokenType::And or ct == TokenType::Or or
-                ct == TokenType::Eq or ct == TokenType::NotEq or
-                ct == TokenType::Lt or ct == TokenType::Leq or
-                ct == TokenType::Gt or ct == TokenType::Geq or
-                ct == TokenType::Semi or ct == TokenType::ClosePar or
-                ct == TokenType::Comma or ct == TokenType::CloseSqBr)
-                break;
-            index_++;
-        }
-
-        index_ = save;
-
-        if (isFuncCall)
-            functionCall();
-        else
-            variable();
-    }
-    else Error("Expected factor", Current());
 }
 
 void Parser::relExpr()
 {
-    WriteDerivation("<relExpr>");
+    writeDerivation("<relExpr> ::= <arithExpr> <relOp> <arithExpr>");
+
     arithExpr();
-    TokenType t = Current()->type;
-    if (t == TokenType::Eq or t == TokenType::NotEq or
-        t == TokenType::Lt or t == TokenType::Leq or
-        t == TokenType::Gt or t == TokenType::Geq)
+    relOp();
+    arithExpr();
+}
+
+void Parser::arithExpr()
+{
+    writeDerivation("<arithExpr> ::= <term> <rightrec-arithExpr>");
+
+    term();
+    arithExpr0();
+}
+
+void Parser::term()
+{
+    writeDerivation("<term> ::= <factor> <rightrec-term>");
+
+    factor();
+    term0();
+}
+
+void Parser::factor()
+{
+    Token *current = lookahead();
+
+    if (!current)
     {
-        Match(t);
-        arithExpr();
+        syntaxError("Expected factor");
+        return;
     }
-    else Error("Expected relational operator", Current());
+
+    switch (current->type)
+    {
+        case TokenType::IntNum:
+            writeDerivation("<factor> ::= 'intNum'");
+            match(TokenType::IntNum);
+            break;
+
+        case TokenType::FloatNum:
+            writeDerivation("<factor> ::= 'floatNum'");
+            match(TokenType::FloatNum);
+            break;
+
+        case TokenType::OpenPar:
+            writeDerivation("<factor> ::= '(' <arithExpr> ')'");
+            match(TokenType::OpenPar);
+            arithExpr();
+
+            if (!match(TokenType::ClosePar))
+            {
+                syntaxError("Expected ')' after expression");
+            }
+            break;
+
+        case TokenType::Not:
+            writeDerivation("<factor> ::= 'not' <factor>");
+            match(TokenType::Not);
+            factor();
+            break;
+
+        case TokenType::Plus:
+        case TokenType::Minus:
+            writeDerivation("<factor> ::= <sign> <factor>");
+            sign();
+            factor();
+            break;
+
+        case TokenType::Identifier:
+        {
+            size_t saved = index_;
+
+            bool foundParen = false;
+            int depth = 0;
+
+            while (index_ < tokens_.size())
+            {
+                Token *t = lookahead();
+                if (!t) break;
+
+                if (t->type == TokenType::OpenPar && depth == 0)
+                {
+                    foundParen = true;
+                    break;
+                }
+
+                if (depth == 0 &&
+                    (t->type == TokenType::Plus || t->type == TokenType::Minus ||
+                     t->type == TokenType::Mult || t->type == TokenType::Div ||
+                     t->type == TokenType::And || t->type == TokenType::Or ||
+                     t->type == TokenType::Eq || t->type == TokenType::NotEq ||
+                     t->type == TokenType::Lt || t->type == TokenType::Gt ||
+                     t->type == TokenType::Leq || t->type == TokenType::Geq ||
+                     t->type == TokenType::Semi || t->type == TokenType::Comma ||
+                     t->type == TokenType::ClosePar || t->type == TokenType::Assign))
+                {
+                    break;
+                }
+
+                if (t->type == TokenType::OpenSqBr) depth++;
+                else if (t->type == TokenType::CloseSqBr) depth--;
+
+                index_++;
+            }
+
+            index_ = saved;
+
+            if (foundParen)
+            {
+                writeDerivation("<factor> ::= <functionCall>");
+                functionCall();
+            }
+            else
+            {
+                writeDerivation("<factor> ::= <variable>");
+                variable();
+            }
+            break;
+        }
+
+        default:
+            syntaxError("Expected factor");
+            skipErrors({TokenType::Plus, TokenType::Minus, TokenType::Mult, TokenType::Div,
+                       TokenType::Semi, TokenType::ClosePar, TokenType::Comma});
+            break;
+    }
 }
 
 void Parser::variable()
 {
-    WriteDerivation("<variable>");
-    while (true)
+    writeDerivation("<variable> ::= <rept-variable0> 'id' <rept-variable2>");
+
+    variable0();
+
+    if (!match(TokenType::Identifier))
     {
-        TokenType t = Current()->type;
-        if (t != TokenType::Identifier and t != TokenType::Self)
+        syntaxError("Expected identifier in variable");
+        skipErrors({TokenType::OpenSqBr, TokenType::Assign, TokenType::Semi});
+    }
+
+    variable2();
+}
+
+void Parser::functionCall()
+{
+    writeDerivation("<functionCall> ::= <rept-functionCall0> 'id' '(' <aParams> ')'");
+
+    functionCall0();
+
+    if (!match(TokenType::Identifier))
+    {
+        syntaxError("Expected identifier in function call");
+        skipErrors({TokenType::OpenPar});
+    }
+
+    if (!match(TokenType::OpenPar))
+    {
+        syntaxError("Expected '(' after function identifier");
+        skipErrors({TokenType::ClosePar});
+    }
+
+    aParams();
+
+    if (!match(TokenType::ClosePar))
+    {
+        syntaxError("Expected ')' after function arguments");
+    }
+}
+
+void Parser::idnest()
+{
+    writeDerivation("<idnest> ::= 'id' <rept-idnest1> '.' | 'id' '(' <aParams> ')' '.'");
+
+    if (!match(TokenType::Identifier))
+    {
+        syntaxError("Expected identifier in nested identifier");
+        return;
+    }
+
+    Token *current = lookahead();
+
+    if (current && current->type == TokenType::OpenPar)
+    {
+        match(TokenType::OpenPar);
+        aParams();
+
+        if (!match(TokenType::ClosePar))
         {
-            Error("Expected identifier or self", Current());
-            return;
+            syntaxError("Expected ')' after arguments");
+            skipErrors({TokenType::Dot});
         }
-        size_t save = index_;
-        Match(t);
-        Loop({ TokenType::OpenSqBr }, &Parser::indice);
-        if (not Match(TokenType::Dot))
-            return;
-        if (Current()->type == TokenType::OpenPar)
-        {
-            index_ = save;
-            idnest();
-        }
+    }
+    else
+    {
+        idnest1();
+    }
+
+    if (!match(TokenType::Dot))
+    {
+        syntaxError("Expected '.' after nested identifier");
     }
 }
 
 void Parser::indice()
 {
-    WriteDerivation("<indice>");
-    Consume(TokenType::OpenSqBr)
-        .Call(&Parser::arithExpr)
-        .Consume(TokenType::CloseSqBr);
-}
+    writeDerivation("<indice> ::= '[' <arithExpr> ']'");
 
-void Parser::idnest()
-{
-    WriteDerivation("<idnest>");
-    if (TokenType t = Current()->type; t == TokenType::Identifier or t == TokenType::Self)
+    if (!match(TokenType::OpenSqBr))
     {
-        Error("Expected identifier or self", Current());
+        syntaxError("Expected '[' in array index");
         return;
     }
-    Match(Current()->type);
-    if (Current()->type == TokenType::OpenPar)
+
+    arithExpr();
+
+    if (!match(TokenType::CloseSqBr))
     {
-        Consume(TokenType::OpenPar)
-            .Call(&Parser::aParams)
-            .Consume(TokenType::ClosePar).Consume(TokenType::Dot);
+        syntaxError("Expected ']' after array index");
+    }
+}
+
+void Parser::visibility()
+{
+    writeDerivation("<visibility> ::= 'public' | 'private'");
+
+    if (!matchOneOf({TokenType::Public, TokenType::Private}))
+    {
+        syntaxError("Expected visibility specifier (public or private)");
+        skipErrors({TokenType::Integer, TokenType::Float, TokenType::Identifier});
+    }
+}
+
+void Parser::sign()
+{
+    writeDerivation("<sign> ::= '+' | '-'");
+
+    if (!matchOneOf({TokenType::Plus, TokenType::Minus}))
+    {
+        syntaxError("Expected sign (+ or -)");
+    }
+}
+
+void Parser::addOp()
+{
+    writeDerivation("<addOp> ::= '+' | '-' | 'or'");
+
+    if (!matchOneOf({TokenType::Plus, TokenType::Minus, TokenType::Or}))
+    {
+        syntaxError("Expected additive operator (+, -, or)");
+    }
+}
+
+void Parser::multOp()
+{
+    writeDerivation("<multOp> ::= '*' | '/' | 'and'");
+
+    if (!matchOneOf({TokenType::Mult, TokenType::Div, TokenType::And}))
+    {
+        syntaxError("Expected multiplicative operator (*, /, and)");
+    }
+}
+
+void Parser::relOp()
+{
+    writeDerivation("<relOp> ::= 'eq' | 'neq' | 'lt' | 'gt' | 'leq' | 'geq'");
+
+    if (!matchOneOf({TokenType::Eq, TokenType::NotEq, TokenType::Lt,
+                     TokenType::Gt, TokenType::Leq, TokenType::Geq}))
+    {
+        syntaxError("Expected relational operator (==, <>, <, >, <=, >=)");
+    }
+}
+
+void Parser::prog0()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::Class)
+        {
+            return;
+        }
+
+        classDecl();
+    }
+}
+
+void Parser::prog1()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::Identifier)
+        {
+            return;
+        }
+
+        funcDef();
+    }
+}
+
+void Parser::classDecl4()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current ||
+            (current->type != TokenType::Public && current->type != TokenType::Private))
+        {
+            return;
+        }
+
+        visibility();
+        memberDecl();
+    }
+}
+
+void Parser::classDecl22()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::Comma)
+        {
+            return;
+        }
+
+        match(TokenType::Comma);
+
+        if (!match(TokenType::Identifier))
+        {
+            syntaxError("Expected identifier after ',' in inheritance list");
+            skipErrors({TokenType::Comma, TokenType::OpenCubr});
+        }
+    }
+}
+
+void Parser::classDecl2()
+{
+    Token *current = lookahead();
+
+    if (!current || current->type != TokenType::Inherits)
+    {
+        return;
+    }
+
+    writeDerivation("<opt-classDecl2> ::= 'inherits' 'id' <rept-opt-classDecl22>");
+    match(TokenType::Inherits);
+
+    if (!match(TokenType::Identifier))
+    {
+        syntaxError("Expected identifier after 'inherits'");
+        skipErrors({TokenType::Comma, TokenType::OpenCubr});
+    }
+
+    classDecl22();
+}
+
+void Parser::funcHead0()
+{
+    Token *current = lookahead();
+
+    if (!current || current->type != TokenType::Identifier)
+    {
+        return;
+    }
+
+    size_t saved = index_;
+    match(TokenType::Identifier);
+
+    Token *next = lookahead();
+
+    if (next && next->type == TokenType::ColonColon)
+    {
+        writeDerivation("<opt-funcHead0> ::= 'id' 'sr'");
+        match(TokenType::ColonColon);
     }
     else
     {
-        Loop({ TokenType::OpenSqBr }, &Parser::indice);
-        Consume(TokenType::Dot);
+        index_ = saved;
+    }
+}
+
+void Parser::funcBody0()
+{
+    Token *current = lookahead();
+
+    if (!current || current->type != TokenType::Local)
+    {
+        return;
+    }
+
+    writeDerivation("<opt-funcBody0> ::= 'local' <rept-opt-funcBody01>");
+    match(TokenType::Local);
+    funcBody01();
+}
+
+void Parser::funcBody01()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current ||
+            (current->type != TokenType::Integer &&
+             current->type != TokenType::Float &&
+             current->type != TokenType::Identifier))
+        {
+            return;
+        }
+
+        varDecl();
+    }
+}
+
+void Parser::funcBody2()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current ||
+            (current->type != TokenType::If &&
+             current->type != TokenType::While &&
+             current->type != TokenType::Read &&
+             current->type != TokenType::Write &&
+             current->type != TokenType::Return &&
+             current->type != TokenType::Identifier))
+        {
+            return;
+        }
+
+        statement();
+    }
+}
+
+void Parser::statBlock1()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current ||
+            (current->type != TokenType::If &&
+             current->type != TokenType::While &&
+             current->type != TokenType::Read &&
+             current->type != TokenType::Write &&
+             current->type != TokenType::Return &&
+             current->type != TokenType::Identifier))
+        {
+            return;
+        }
+
+        statement();
+    }
+}
+
+void Parser::fParams2()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::OpenSqBr)
+        {
+            return;
+        }
+
+        arraySize();
+    }
+}
+
+void Parser::fParams3()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::Comma)
+        {
+            return;
+        }
+
+        fParamsTail();
+    }
+}
+
+void Parser::fParamsTail3()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::OpenSqBr)
+        {
+            return;
+        }
+
+        arraySize();
+    }
+}
+
+void Parser::varDecl2()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::OpenSqBr)
+        {
+            return;
+        }
+
+        arraySize();
+    }
+}
+
+void Parser::aParams1()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::Comma)
+        {
+            return;
+        }
+
+        aParamsTail();
+    }
+}
+
+void Parser::variable0()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::Identifier)
+        {
+            return;
+        }
+
+        size_t saved = index_;
+
+        match(TokenType::Identifier);
+
+        bool foundDot = false;
+        int depth = 0;
+
+        while (index_ < tokens_.size())
+        {
+            Token *t = lookahead();
+            if (!t) break;
+
+            if (t->type == TokenType::Dot && depth == 0)
+            {
+                foundDot = true;
+                break;
+            }
+
+            if (t->type == TokenType::OpenPar || t->type == TokenType::OpenSqBr)
+                depth++;
+            else if (t->type == TokenType::ClosePar || t->type == TokenType::CloseSqBr)
+                depth--;
+            else if (depth == 0 &&
+                     (t->type == TokenType::Assign || t->type == TokenType::Semi ||
+                      t->type == TokenType::Comma || t->type == TokenType::ClosePar ||
+                      t->type == TokenType::Plus || t->type == TokenType::Minus ||
+                      t->type == TokenType::Mult || t->type == TokenType::Div))
+            {
+                break;
+            }
+
+            index_++;
+        }
+
+        index_ = saved;
+
+        if (foundDot) // TODO: fix: we currently check dot further than necessary (e.g. outside a while, but we are only checking the variable in this while)
+        {
+            idnest();
+        }
+        else
+        {
+            return;
+        }
+    }
+}
+
+void Parser::variable2()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::OpenSqBr)
+        {
+            return;
+        }
+
+        indice();
+    }
+}
+
+void Parser::functionCall0()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::Identifier)
+        {
+            return;
+        }
+
+        size_t saved = index_;
+
+        match(TokenType::Identifier);
+
+        bool foundDot = false;
+        int depth = 0;
+
+        while (index_ < tokens_.size())
+        {
+            Token *t = lookahead();
+            if (!t) break;
+
+            if (t->type == TokenType::Dot && depth == 0)
+            {
+                foundDot = true;
+                break;
+            }
+
+            if (t->type == TokenType::OpenPar || t->type == TokenType::OpenSqBr)
+                depth++;
+            else if (t->type == TokenType::ClosePar || t->type == TokenType::CloseSqBr)
+                depth--;
+            else if (depth == 0 && t->type == TokenType::OpenPar)
+            {
+                break;
+            }
+            else if (depth == 0 &&
+                     (t->type == TokenType::Semi || t->type == TokenType::Comma ||
+                      t->type == TokenType::Plus || t->type == TokenType::Minus))
+            {
+                break;
+            }
+
+            index_++;
+        }
+
+        index_ = saved;
+
+        if (foundDot)
+        {
+            idnest();
+        }
+        else
+        {
+            return;
+        }
+    }
+}
+
+void Parser::idnest1()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != TokenType::OpenSqBr)
+        {
+            return;
+        }
+
+        indice();
+    }
+}
+
+void Parser::arithExpr0()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current ||
+            (current->type != TokenType::Plus &&
+             current->type != TokenType::Minus &&
+             current->type != TokenType::Or))
+        {
+            return;
+        }
+
+        addOp();
+        term();
+    }
+}
+
+void Parser::term0()
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current ||
+            (current->type != TokenType::Mult &&
+             current->type != TokenType::Div &&
+             current->type != TokenType::And))
+        {
+            return;
+        }
+
+        multOp();
+        factor();
     }
 }
