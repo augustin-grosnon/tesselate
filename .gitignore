@@ -4,6 +4,7 @@ LexerJSON
 lexdriver
 Test/Output
 Performance
+.mypy_cache
 
 # perf
 perf.data
