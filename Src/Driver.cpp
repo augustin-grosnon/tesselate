@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <iostream>
+#include <TokenHelpers.hpp>
 
 namespace fs = std::filesystem;
 
@@ -27,7 +28,7 @@ void ProcessFile(const fs::path &filePath, Arena &arena)
     std::vector<Token*> tokens;
     while (true)
     {
-        Token* token = lexer.nextToken();
+        Token *token = lexer.nextToken();
         tokens.push_back(token);
         if (token->type == TokenType::EndOfFile) break;
     }

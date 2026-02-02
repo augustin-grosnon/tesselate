@@ -69,10 +69,16 @@ static void outputJSON(const std::string &source)
     Lexer lexer(source.c_str(), arena);
 
     std::vector<Token*> tokens;
-    for (Token *token : lexer)
+    while (true)
     {
+        Token *token = lexer.nextToken();
         tokens.push_back(token);
+        if (token->type == TokenType::EndOfFile) break;
     }
+
+    // TODO: print very last token to check if it is an EOF
+    std::string_view lastTokenStr = tokenTypeToStringView(tokens.back() ? tokens.back()->type : TokenType::Unknown).str;
+    std::clog << "Last token: " << lastTokenStr << "\n";
 
     std::cout << "{";
 
@@ -122,6 +128,9 @@ static void outputJSON(const std::string &source)
     Parser parser(tokens, tempBase);
     parser.Parse();
 
+    // TODO: do not output in files when using LSP driver
+    // * -> especially since we write into a  file then remove it
+    // ! -> it currently happens because we output directly from the Parser, which shouldn't be the comportment
     std::cout << "\"syntaxErrors\":[";
     std::ifstream syntaxErrorFile(tempBase + ".outsyntaxerrors");
     if (syntaxErrorFile)

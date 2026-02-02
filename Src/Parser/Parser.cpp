@@ -1,6 +1,7 @@
 #include "Parser.hpp"
 #include <iostream>
 #include <string_view>
+#include <TokenHelpers.hpp>
 
 Parser::Parser(const std::vector<Token*> &tokens, const std::string &outBase)
     : tokens_(tokens), index_(0), hasError_(false)
@@ -14,8 +15,17 @@ void Parser::Parse()
     START();
 
     Token *current = lookahead();
+    if (current->type == TokenType::EndOfFile)
+    {
+        std::clog << "Current token type: END OF FILE" << "\n";
+    }
+    else
+    {
+        std::clog << "Current token type: " << tokenTypeToStringView(current ? current->type : TokenType::Unknown).str << "\n";
+    }
     if (current && current->type != TokenType::EndOfFile)
     {
+        std::clog << "Current is null: " << (current == NULL ? "true" : "false") << "\n";
         syntaxError("Unexpected tokens after end of program");
     }
 
@@ -23,7 +33,7 @@ void Parser::Parse()
     errors_.close();
 }
 
-Token *Parser::lookahead() const
+Token *Parser::lookahead() const // TODO: check if it would be interesting to pass an error to output in case the match fails
 {
     size_t idx = index_;
 
@@ -58,7 +68,7 @@ void Parser::skipErrors(const std::initializer_list<TokenType> &syncSet)
     }
 }
 
-bool Parser::match(TokenType type)
+bool Parser::match(TokenType type) // TODO: check if it would be interesting to pass an error to output in case the match fails
 {
     Token *current = lookahead();
 
@@ -81,7 +91,7 @@ bool Parser::match(TokenType type)
     return false;
 }
 
-bool Parser::matchOneOf(const std::initializer_list<TokenType> &types)
+bool Parser::matchOneOf(const std::initializer_list<TokenType> &types) // TODO: check if it would be interesting to pass an error to output in case the match fails
 {
     Token *current = lookahead();
 
@@ -203,7 +213,7 @@ void Parser::FUNCHEAD()
     FUNCHEADTAIL();
 }
 
-void Parser::FUNCHEADTAIL()
+void Parser::FUNCHEADTAIL() // TODO: check if we can update in the grammar to have an underlying element called in both branches instead of this weird unique logic
 {
     Token *current = lookahead();
 
@@ -296,7 +306,13 @@ void Parser::MEMBERDECL()
         return;
     }
 
-    if (current->type == TokenType::Integer)
+    if (current->type == TokenType::Identifier)
+    {
+        writeDerivation("MEMBERDECL -> id MEMBERDECLTAIL");
+        match(TokenType::Identifier);
+        MEMBERDECLTAIL();
+    }
+    else if (current->type == TokenType::Integer)
     {
         writeDerivation("MEMBERDECL -> integer id ARRAYSIZELIST semi");
         match(TokenType::Integer);
@@ -330,12 +346,6 @@ void Parser::MEMBERDECL()
             syntaxError("Expected ';' after member declaration");
         }
     }
-    else if (current->type == TokenType::Identifier)
-    {
-        writeDerivation("MEMBERDECL -> id MEMBERDECLTAIL");
-        match(TokenType::Identifier);
-        MEMBERDECLTAIL();
-    }
     else
     {
         syntaxError("Expected type or identifier in member declaration");
@@ -347,7 +357,7 @@ void Parser::MEMBERDECLTAIL()
 {
     Token *current = lookahead();
 
-    if (current && current->type == TokenType::OpenPar)
+    if (current && current->type == TokenType::OpenPar) // TODO: check: why don't we directly match on TokenType::OpenPar?
     {
         writeDerivation("MEMBERDECLTAIL -> lpar FPARAMS rpar colon RETURNTYPE semi");
         match(TokenType::OpenPar);
@@ -425,7 +435,7 @@ void Parser::ARRAYSIZEBODY()
 {
     Token *current = lookahead();
 
-    if (current && current->type == TokenType::IntNum)
+    if (current && current->type == TokenType::IntNum) // TODO: check: why don't we directly match on TokenType::IntNum?
     {
         writeDerivation("ARRAYSIZEBODY -> intlit rsqbr");
         match(TokenType::IntNum);
@@ -445,7 +455,7 @@ void Parser::FPARAMS()
 {
     Token *current = lookahead();
 
-    if (current ||
+    if (!current ||
         (current->type != TokenType::Integer &&
          current->type != TokenType::Float &&
          current->type != TokenType::Identifier))
@@ -491,7 +501,7 @@ void Parser::APARAMS()
 {
     Token *current = lookahead();
 
-    if (current ||
+    if (!current ||
         (current->type != TokenType::IntNum &&
          current->type != TokenType::FloatNum &&
          current->type != TokenType::OpenPar &&
@@ -534,6 +544,12 @@ void Parser::STATEMENT()
 
     switch (current->type)
     {
+        case TokenType::Identifier:
+            writeDerivation("STATEMENT -> id IDSTATEMENT");
+            match(TokenType::Identifier);
+            IDSTATEMENT();
+            break;
+
         case TokenType::If:
             writeDerivation("STATEMENT -> if lpar RELEXPR rpar then STATBLOCK else STATBLOCK semi");
             match(TokenType::If);
@@ -658,12 +674,6 @@ void Parser::STATEMENT()
             {
                 syntaxError("Expected ';' after return statement");
             }
-            break;
-
-        case TokenType::Identifier:
-            writeDerivation("STATEMENT -> id IDSTATEMENT");
-            match(TokenType::Identifier);
-            IDSTATEMENT();
             break;
 
         default:
@@ -858,6 +868,9 @@ void Parser::TERM()
 
 void Parser::FACTOR()
 {
+    // TODO: check if we could start writing at the start of a function (here, "FACTOR -> ") and finish it somewhere else.
+    // * -> That wouldn't directly work but maybe if we store the results of the derivation in some way then it would be usable, instead of dynamically writing the derivation as it massively limits us
+    // * -> we might have to build the AST for that but if that makes the rest easier we can
     Token *current = lookahead();
 
     if (!current)
@@ -868,6 +881,13 @@ void Parser::FACTOR()
 
     switch (current->type)
     {
+        case TokenType::Identifier:
+            writeDerivation("FACTOR -> id FACTORTAIL CHAINEDCALLS");
+            match(TokenType::Identifier);
+            FACTORTAIL();
+            CHAINEDCALLS();
+            break;
+
         case TokenType::IntNum:
             writeDerivation("FACTOR -> intlit");
             match(TokenType::IntNum);
@@ -900,13 +920,6 @@ void Parser::FACTOR()
             writeDerivation("FACTOR -> SIGN FACTOR");
             SIGN();
             FACTOR();
-            break;
-
-        case TokenType::Identifier:
-            writeDerivation("FACTOR -> id FACTORTAIL CHAINEDCALLS");
-            match(TokenType::Identifier);
-            FACTORTAIL();
-            CHAINEDCALLS();
             break;
 
         default:
@@ -952,7 +965,7 @@ void Parser::VARIABLE()
     VARIABLETAIL();
 }
 
-void Parser::VARIABLETAIL()
+void Parser::VARIABLETAIL() // TODO: check why we reversed the order from the BNF
 {
     Token *current = lookahead();
 
@@ -1122,7 +1135,7 @@ void Parser::INHERITCLAUSE()
 {
     Token *current = lookahead();
 
-    if (current && current->type == TokenType::Inherits)
+    if (current && current->type == TokenType::Inherits) // TODO: check: why don't we directly match on TokenType::Inherits?
     {
         writeDerivation("INHERITCLAUSE -> inherits id INHERITLIST");
         match(TokenType::Inherits);
@@ -1162,7 +1175,7 @@ void Parser::CLASSDECLLIST()
     {
         Token *current = lookahead();
 
-        if (current || current->type != TokenType::Class)
+        if (!current || current->type != TokenType::Class)
         {
             writeDerivation("CLASSDECLLIST -> EPSILON");
             break;
@@ -1179,27 +1192,30 @@ void Parser::FUNCDEFLIST()
     {
         Token *current = lookahead();
 
-        if (current || current->type != TokenType::Identifier)
+        if (!current || current->type != TokenType::Identifier)
         {
             writeDerivation("FUNCDEFLIST -> EPSILON");
             break;
         }
 
-        size_t saved = index_;
-        match(TokenType::Identifier);
-        Token *next = lookahead();
-        index_ = saved;
+        writeDerivation("FUNCDEFLIST -> FUNCDEF FUNCDEFLIST");
+        FUNCDEF();
 
-        if (next && (next->type == TokenType::ColonColon || next->type == TokenType::OpenPar))
-        {
-            writeDerivation("FUNCDEFLIST -> FUNCDEF FUNCDEFLIST");
-            FUNCDEF();
-        }
-        else
-        {
-            writeDerivation("FUNCDEFLIST -> EPSILON");
-            break;
-        }
+        // size_t saved = index_;
+        // match(TokenType::Identifier);
+        // Token *next = lookahead();
+        // index_ = saved;
+
+        // if (next && (next->type == TokenType::ColonColon || next->type == TokenType::OpenPar))
+        // {
+        //     writeDerivation("FUNCDEFLIST -> FUNCDEF FUNCDEFLIST");
+        //     FENCDEF();
+        // }
+        // else
+        // {
+        //     writeDerivation("FUNCDEFLIST -> EPSILON");
+        //     break;
+        // }
     }
 }
 
@@ -1209,9 +1225,9 @@ void Parser::MEMBERDECLLIST()
     {
         Token *current = lookahead();
 
-        if (current ||
+        if (!current ||
             (current->type != TokenType::Public &&
-             current->type != TokenType::Private))
+             current->type != TokenType::Private)) // TODO: check: why don't we directly check visibility?
         {
             writeDerivation("MEMBERDECLLIST -> EPSILON");
             break;
@@ -1229,7 +1245,7 @@ void Parser::INHERITLIST()
     {
         Token *current = lookahead();
 
-        if (current || current->type != TokenType::Comma)
+        if (!current || current->type != TokenType::Comma) // TODO: check: why don't we directly match on TokenType::Comma?
         {
             writeDerivation("INHERITLIST -> EPSILON");
             break;
@@ -1251,7 +1267,7 @@ void Parser::VARDECLLIST()
     {
         Token *current = lookahead();
 
-        if (current ||
+        if (!current ||
             (current->type != TokenType::Integer &&
              current->type != TokenType::Float &&
              current->type != TokenType::Identifier))
@@ -1271,7 +1287,7 @@ void Parser::ARRAYSIZELIST()
     {
         Token *current = lookahead();
 
-        if (current || current->type != TokenType::OpenSqBr)
+        if (!current || current->type != TokenType::OpenSqBr)
         {
             writeDerivation("ARRAYSIZELIST -> EPSILON");
             break;
@@ -1288,7 +1304,7 @@ void Parser::FPARAMSLIST()
     {
         Token *current = lookahead();
 
-        if (current || current->type != TokenType::Comma)
+        if (!current || current->type != TokenType::Comma) // TODO: check why we check that, we should handle it from FPARAMSTAIL -> but there is no indicator of if it failed, maybe return some bool, and do the same in other places?
         {
             writeDerivation("FPARAMSLIST -> EPSILON");
             break;
@@ -1305,7 +1321,7 @@ void Parser::APARAMSLIST()
     {
         Token *current = lookahead();
 
-        if (current || current->type != TokenType::Comma)
+        if (!current || current->type != TokenType::Comma)
         {
             writeDerivation("APARAMSLIST -> EPSILON");
             break;
@@ -1322,7 +1338,7 @@ void Parser::STATEMENTLIST()
     {
         Token *current = lookahead();
 
-        if (current ||
+        if (!current ||
             (current->type != TokenType::If &&
              current->type != TokenType::While &&
              current->type != TokenType::Read &&
@@ -1345,7 +1361,7 @@ void Parser::STATBLOCKLIST()
     {
         Token *current = lookahead();
 
-        if (current ||
+        if (!current ||
             (current->type != TokenType::If &&
              current->type != TokenType::While &&
              current->type != TokenType::Read &&
@@ -1368,7 +1384,7 @@ void Parser::INDICELIST()
     {
         Token *current = lookahead();
 
-        if (current || current->type != TokenType::OpenSqBr)
+        if (!current || current->type != TokenType::OpenSqBr)
         {
             writeDerivation("INDICELIST -> EPSILON");
             break;
@@ -1385,7 +1401,7 @@ void Parser::CHAINEDCALLS()
     {
         Token *current = lookahead();
 
-        if (current || current->type != TokenType::Dot)
+        if (!current || current->type != TokenType::Dot)
         {
             writeDerivation("CHAINEDCALLS -> EPSILON");
             break;
@@ -1402,7 +1418,7 @@ void Parser::DOTCHAIN()
     {
         Token *current = lookahead();
 
-        if (current || current->type != TokenType::Dot)
+        if (!current || current->type != TokenType::Dot)
         {
             writeDerivation("DOTCHAIN -> EPSILON");
             break;
@@ -1419,7 +1435,7 @@ void Parser::ARITHEXPRTAIL()
     {
         Token *current = lookahead();
 
-        if (current ||
+        if (!current ||
             (current->type != TokenType::Plus &&
              current->type != TokenType::Minus &&
              current->type != TokenType::Or))
@@ -1440,7 +1456,7 @@ void Parser::TERMTAIL()
     {
         Token *current = lookahead();
 
-        if (current ||
+        if (!current ||
             (current->type != TokenType::Mult &&
              current->type != TokenType::Div &&
              current->type != TokenType::And))

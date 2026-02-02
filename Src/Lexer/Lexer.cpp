@@ -393,3 +393,6 @@ Lexer::Iterator Lexer::end()
 {
     return Iterator(this, &endToken_);
 }
+
+// TODO: fix the issue where the iterator does not add an EOF
+// * -> make a helper function on the lexer, as this is only used for DEBUG anyway?
