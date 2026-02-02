@@ -15,11 +15,11 @@ struct TokenStringView
 constexpr TokenStringView tokenTypeToStringView(TokenType type)
 {
     static constexpr std::array<TokenStringView, 67> TOKEN_STRINGS = {{
-        {"id", 2}, {"intnum", 6}, {"floatnum", 8},
-        {"eq", 2}, {"noteq", 5}, {"lt", 2}, {"gt", 2}, {"leq", 3}, {"geq", 3},
-        {"plus", 4}, {"minus", 5}, {"mult", 4}, {"div", 3}, {"assign", 6},
-        {"openpar", 7}, {"closepar", 8}, {"opencubr", 8}, {"closecubr", 9}, {"opensqbr", 8}, {"closesqbr", 9},
-        {"semi", 4}, {"comma", 5}, {"dot", 3}, {"colon", 5}, {"coloncolon", 10},
+        {"id", 2}, {"intlit", 6}, {"floatlit", 8},
+        {"eq", 2}, {"neq", 3}, {"lt", 2}, {"gt", 2}, {"leq", 3}, {"geq", 3},
+        {"plus", 4}, {"minus", 5}, {"mult", 4}, {"div", 3}, {"equal", 5},
+        {"lpar", 4}, {"rpar", 4}, {"lcubr", 5}, {"rcubr", 5}, {"lsqbr", 5}, {"rsqbr", 5},
+        {"semi", 4}, {"comma", 5}, {"dot", 3}, {"colon", 5}, {"sr", 2},
         {"if", 2}, {"then", 4}, {"else", 4}, {"while", 5}, {"class", 5}, {"integer", 7}, {"float", 5},
         {"do", 2}, {"end", 3}, {"public", 6}, {"private", 7},
         {"or", 2}, {"and", 3}, {"not", 3},
