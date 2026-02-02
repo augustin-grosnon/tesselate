@@ -42,6 +42,9 @@ Token *Parser::lookahead() const // TODO: check if it would be interesting to pa
     return tokens_.empty() ? nullptr : tokens_.back();
 }
 
+// TODO: update skipErrors to skip until an element of FIRST(LHS) or FOLLOW(LHS) is encountered
+// * -> exact rule: "if lookahead is in [FIRST]" or "epsilon is in [FIRST] and lookahead is in [FOLLOW]"
+// * -> correspondance table, remembering the currently checked one and we call this version based on the values from the table
 void Parser::skipErrors(const std::initializer_list<TokenType> &syncSet)
 {
     Token *current = lookahead();
