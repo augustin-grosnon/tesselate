@@ -76,10 +76,6 @@ static void outputJSON(const std::string &source)
         if (token->type == TokenType::EndOfFile) break;
     }
 
-    // TODO: print very last token to check if it is an EOF
-    std::string_view lastTokenStr = tokenTypeToStringView(tokens.back() ? tokens.back()->type : TokenType::Unknown).str;
-    std::clog << "Last token: " << lastTokenStr << "\n";
-
     std::cout << "{";
 
     std::cout << "\"tokens\":[";

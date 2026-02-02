@@ -15,17 +15,8 @@ void Parser::Parse()
     START();
 
     Token *current = lookahead();
-    if (current->type == TokenType::EndOfFile)
-    {
-        std::clog << "Current token type: END OF FILE" << "\n";
-    }
-    else
-    {
-        std::clog << "Current token type: " << tokenTypeToStringView(current ? current->type : TokenType::Unknown).str << "\n";
-    }
     if (current && current->type != TokenType::EndOfFile)
     {
-        std::clog << "Current is null: " << (current == NULL ? "true" : "false") << "\n";
         syntaxError("Unexpected tokens after end of program");
     }
 
