@@ -3,8 +3,8 @@
 #include <string_view>
 #include <TokenHelpers.hpp>
 
-Parser::Parser(const std::vector<Token*> &tokens, const std::string &outBase)
-    : tokens_(tokens), index_(0), hasError_(false)
+Parser::Parser(Lexer &lexer, const std::string &outBase)
+    : lexer_(lexer), next_(nullptr), hasError_(false)
 {
     derivation_.open(outBase + ".outderivation");
     errors_.open(outBase + ".outsyntaxerrors");
@@ -24,22 +24,22 @@ void Parser::Parse()
     errors_.close();
 }
 
-Token *Parser::lookahead() const // TODO: check if it would be interesting to pass an error to output in case the match fails
+Token *Parser::lookahead() // TODO: check if it would be interesting to pass an error to output in case the match fails
 {
-    size_t idx = index_;
-
-    while (idx < tokens_.size())
+    if (next_)
     {
-        Token *token = tokens_[idx];
-        if (token->type != TokenType::InlineComment &&
-            token->type != TokenType::BlockComment)
-        {
-            return token;
-        }
-        idx++;
+        std::clog << "Returning already parsed token: " << tokenTypeToStringView(next_->type).str << std::endl;
+        return next_;
     }
 
-    return tokens_.empty() ? nullptr : tokens_.back();
+    do
+    {
+        next_ = lexer_.nextToken();
+    }
+    while (next_->type == TokenType::InlineComment || next_->type == TokenType::BlockComment);
+
+    std::clog << "Parsed new token: " << tokenTypeToStringView(next_->type).str << std::endl;
+    return next_;
 }
 
 // TODO: update skipErrors to skip until an element of FIRST(LHS) or FOLLOW(LHS) is encountered
@@ -47,56 +47,44 @@ Token *Parser::lookahead() const // TODO: check if it would be interesting to pa
 // * -> correspondance table, remembering the currently checked one and we call this version based on the values from the table
 void Parser::skipErrors(const std::initializer_list<TokenType> &syncSet)
 {
-    Token *current = lookahead();
+    Token *current = nullptr;
 
-    while (current && current->type != TokenType::EndOfFile)
+    do
     {
-        for (TokenType type : syncSet)
+        current = lookahead();
+
+        for (TokenType type : syncSet) // TODO: add a "contains" to std::initializer_list if possible, maybe with operator overloading or something like that
         {
             if (current->type == type)
                 return;
         }
 
-        index_++;
-        current = lookahead();
+        next_ = nullptr;
     }
+    while (current && current->type != TokenType::EndOfFile);
 }
 
 bool Parser::match(TokenType type) // TODO: check if it would be interesting to pass an error to output in case the match fails
 {
     Token *current = lookahead();
-
     if (current && current->type == type)
     {
-        while (index_ < tokens_.size() &&
-               (tokens_[index_]->type == TokenType::InlineComment ||
-                tokens_[index_]->type == TokenType::BlockComment))
-        {
-            index_++;
-        }
-
-        if (index_ < tokens_.size() && tokens_[index_]->type == type)
-        {
-            index_++;
-            return true;
-        }
+        std::clog << "Matched token: " << tokenTypeToStringView(current->type).str << std::endl;
+        next_ = nullptr;
+        return true;
     }
-
-    return false;
+    else
+    {
+        return false;
+    }
 }
 
 bool Parser::matchOneOf(const std::initializer_list<TokenType> &types) // TODO: check if it would be interesting to pass an error to output in case the match fails
 {
-    Token *current = lookahead();
-
-    if (!current)
-        return false;
-
     for (TokenType type : types)
     {
-        if (current->type == type)
+        if (match(type))
         {
-            match(type);
             return true;
         }
     }

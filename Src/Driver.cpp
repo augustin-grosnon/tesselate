@@ -25,20 +25,13 @@ void ProcessFile(const fs::path &filePath, Arena &arena)
                         std::istreambuf_iterator<char>());
 
     Lexer lexer(source.c_str(), arena);
-    std::vector<Token*> tokens;
-    while (true)
-    {
-        Token *token = lexer.nextToken();
-        tokens.push_back(token);
-        if (token->type == TokenType::EndOfFile) break;
-    }
 
     fs::path outputDir = "Test/Output/Parser";
     fs::path relativePath = fs::relative(filePath.parent_path(), "Test/Src");
     fs::path outDir = outputDir / relativePath / filePath.stem();
     fs::create_directories(outDir.parent_path());
 
-    Parser parser(tokens, outDir.string());
+    Parser parser(lexer, outDir.string());
     parser.Parse();
 
     std::cout << "Output written to: " << outDir.string() << ".outderivation and .outsyntaxerrors\n\n";

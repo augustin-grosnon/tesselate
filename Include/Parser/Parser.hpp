@@ -5,22 +5,24 @@
 #include <string>
 #include <fstream>
 #include "Token.hpp"
+#include <Lexer.hpp>
 
 class Parser
 {
     public:
-        Parser(const std::vector<Token*> &tokens, const std::string &outBase);
+        Parser(Lexer &lexer, const std::string &outBase);
 
         void Parse();
 
     private:
-        std::vector<Token*> tokens_;
-        size_t index_;
+        Lexer lexer_;
+        // Token *current_; // TODO: add current? Or no need to store it
+        Token *next_;
         std::ofstream derivation_;
         std::ofstream errors_;
         bool hasError_;
 
-        Token *lookahead() const;
+        Token *lookahead();
         void skipErrors(const std::initializer_list<TokenType> &syncSet);
         bool match(TokenType type);
         bool matchOneOf(const std::initializer_list<TokenType> &types);

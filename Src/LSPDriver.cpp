@@ -121,7 +121,8 @@ static void outputJSON(const std::string &source)
     std::ostringstream derivationStream;
 
     std::string tempBase = "/tmp/lsp_parser_temp";
-    Parser parser(tokens, tempBase);
+    Lexer parserLexer(source.c_str(), arena);
+    Parser parser(parserLexer, tempBase);
     parser.Parse();
 
     // TODO: do not output in files when using LSP driver
