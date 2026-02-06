@@ -12,6 +12,7 @@
 #include <span>
 #include <ranges>
 #include <vector>
+#include <cstring>
 
 static void escapeJsonString(std::ostream &out, std::span<const char> text)
 {
@@ -63,6 +64,47 @@ static std::string formatLexerErrorMessage(const Token *token)
     return description + ": \\\"" + escapeJsonString(lexeme) + "\\\"";
 }
 
+static bool parseSyntaxError(const std::string &errorLine, size_t &line, size_t &column, size_t &size, std::string &message)
+{
+    const char *ptr = errorLine.c_str();
+
+    if (std::strncmp(ptr, "Syntax error at line ", 21) != 0)
+    {
+        message = errorLine;
+        line = 0;
+        column = 0;
+        size = 0;
+        return false;
+    }
+
+    ptr += 21;
+
+    char *end;
+    line = std::strtoul(ptr, &end, 10);
+    if (end == ptr) return false;
+    ptr = end;
+
+    if (std::strncmp(ptr, ", column ", 9) != 0) return false;
+    ptr += 9;
+
+    column = std::strtoul(ptr, &end, 10);
+    if (end == ptr) return false;
+    ptr = end;
+
+    if (std::strncmp(ptr, ", size ", 7) != 0) return false;
+    ptr += 7;
+
+    size = std::strtoul(ptr, &end, 10);
+    if (end == ptr) return false;
+    ptr = end;
+
+    if (std::strncmp(ptr, ": ", 2) != 0) return false;
+    ptr += 2;
+
+    message = ptr;
+    return true;
+}
+
 static void outputJSON(const std::string &source)
 {
     Arena arena;
@@ -99,7 +141,7 @@ static void outputJSON(const std::string &source)
     }
     std::cout << "],";
 
-    std::cout << "\"errors\":[";
+    std::cout << "\"lexingErrors\":[";
     first = true;
     for (Token *token : tokens)
     {
@@ -139,26 +181,24 @@ static void outputJSON(const std::string &source)
             if (!first) std::cout << ",";
             first = false;
 
-            std::cout << "{\"message\":\"" << escapeJsonString(line) << "\"}";
+            size_t errorLine, errorColumn, errorSize;
+            std::string errorMessage;
+
+            if (parseSyntaxError(line, errorLine, errorColumn, errorSize, errorMessage))
+            {
+                std::cout << "{"
+                    << "\"message\":\"" << escapeJsonString(errorMessage) << "\","
+                    << "\"line\":" << errorLine << ","
+                    << "\"column\":" << errorColumn << ","
+                    << "\"length\":" << errorSize
+                    << "}";
+            }
+            else
+            {
+                std::cout << "{\"message\":\"" << escapeJsonString(line) << "\"}";
+            }
         }
         syntaxErrorFile.close();
-    }
-    std::cout << "],";
-
-    std::cout << "\"derivation\":[";
-    std::ifstream derivationFile(tempBase + ".outderivation");
-    if (derivationFile)
-    {
-        first = true;
-        std::string line;
-        while (std::getline(derivationFile, line))
-        {
-            if (!first) std::cout << ",";
-            first = false;
-
-            std::cout << "\"" << escapeJsonString(line) << "\"";
-        }
-        derivationFile.close();
     }
     std::cout << "]";
 

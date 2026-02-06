@@ -33,11 +33,14 @@ interface LexerError {
 
 interface SyntaxError {
     message: string;
+    line?: number;
+    column?: number;
+    length?: number;
 }
 
 interface LexerOutput {
     tokens: Token[];
-    errors: LexerError[];
+    lexingErrors: LexerError[];
     syntaxErrors?: SyntaxError[];
     derivation?: string[];
 }
@@ -87,7 +90,7 @@ async function runLexer(filePath: string): Promise<LexerOutput | null> {
             connection.console.log(`Lexer stdout length: ${stdout.length}`);
             try {
                 const result = JSON.parse(stdout);
-                connection.console.log(`Parsed ${result.tokens?.length || 0} tokens, ${result.errors?.length || 0} errors`);
+                connection.console.log(`Parsed ${result.tokens?.length || 0} tokens, ${result.lexingErrors?.length || 0} lexing errors`);
                 resolve(result);
             } catch (e) {
                 connection.console.error(`JSON parse error: ${e}\nOutput was: ${stdout.substring(0, 200)}`);
@@ -382,7 +385,7 @@ connection.languages.semanticTokens.on(async (params: SemanticTokensParams) => {
 
     connection.console.log(`Processing ${lexerOutput.tokens.length} tokens`);
 
-    const diagnostics: Diagnostic[] = lexerOutput.errors.map(err => ({
+    const diagnostics: Diagnostic[] = lexerOutput.lexingErrors.map(err => ({
         severity: DiagnosticSeverity.Error,
         range: {
             start: { line: err.line - 1, character: err.column - 1 },
@@ -395,19 +398,31 @@ connection.languages.semanticTokens.on(async (params: SemanticTokensParams) => {
     if (lexerOutput.syntaxErrors && lexerOutput.syntaxErrors.length > 0) {
         connection.console.log(`Processing ${lexerOutput.syntaxErrors.length} syntax errors`);
         for (const syntaxErr of lexerOutput.syntaxErrors) {
-            const lineMatch = syntaxErr.message.match(/line (\d+):/);
-            if (lineMatch) {
-                const line = parseInt(lineMatch[1], 10);
-                const messageWithoutPrefix = syntaxErr.message.replace(/^Syntax error at line \d+:\s*/, '');
+            if (syntaxErr.line !== undefined && syntaxErr.column !== undefined && syntaxErr.length !== undefined) {
                 diagnostics.push({
                     severity: DiagnosticSeverity.Error,
                     range: {
-                        start: { line: line - 1, character: 0 },
-                        end: { line: line - 1, character: Number.MAX_VALUE }
+                        start: { line: syntaxErr.line - 1, character: syntaxErr.column - 1 },
+                        end: { line: syntaxErr.line - 1, character: syntaxErr.column - 1 + syntaxErr.length }
                     },
-                    message: messageWithoutPrefix,
+                    message: syntaxErr.message,
                     source: 'parser'
                 });
+            } else {
+                const lineMatch = syntaxErr.message.match(/line (\d+):/);
+                if (lineMatch) {
+                    const line = parseInt(lineMatch[1], 10);
+                    const messageWithoutPrefix = syntaxErr.message.replace(/^Syntax error at line \d+:\s*/, '');
+                    diagnostics.push({
+                        severity: DiagnosticSeverity.Error,
+                        range: {
+                            start: { line: line - 1, character: 0 },
+                            end: { line: line - 1, character: Number.MAX_VALUE }
+                        },
+                        message: messageWithoutPrefix,
+                        source: 'parser'
+                    });
+                }
             }
         }
     }
@@ -519,3 +534,5 @@ connection.onInitialized(() => {
 });
 
 connection.listen();
+
+// TODO: massively update based on new architecture

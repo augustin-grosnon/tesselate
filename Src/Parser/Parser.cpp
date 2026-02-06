@@ -4,7 +4,7 @@
 #include <TokenHelpers.hpp>
 
 Parser::Parser(Lexer &lexer, const std::string &outBase)
-    : lexer_(lexer), next_(nullptr), hasError_(false)
+    : lexer_(lexer), previous_(nullptr), next_(nullptr), hasError_(false)
 {
     derivation_.open(outBase + ".outderivation");
     errors_.open(outBase + ".outsyntaxerrors");
@@ -28,7 +28,7 @@ Token *Parser::lookahead() // TODO: check if it would be interesting to pass an 
 {
     if (next_)
     {
-        std::clog << "Returning already parsed token: " << tokenTypeToStringView(next_->type).str << std::endl;
+        // std::clog << "Returning already parsed token: " << tokenTypeToStringView(next_->type).str << std::endl;
         return next_;
     }
 
@@ -38,7 +38,7 @@ Token *Parser::lookahead() // TODO: check if it would be interesting to pass an 
     }
     while (next_->type == TokenType::InlineComment || next_->type == TokenType::BlockComment);
 
-    std::clog << "Parsed new token: " << tokenTypeToStringView(next_->type).str << std::endl;
+    // std::clog << "Parsed new token: " << tokenTypeToStringView(next_->type).str << std::endl;
     return next_;
 }
 
@@ -69,7 +69,8 @@ bool Parser::match(TokenType type) // TODO: check if it would be interesting to 
     Token *current = lookahead();
     if (current && current->type == type)
     {
-        std::clog << "Matched token: " << tokenTypeToStringView(current->type).str << std::endl;
+        // std::clog << "Matched token: " << tokenTypeToStringView(current->type).str << std::endl;
+        previous_ = current;
         next_ = nullptr;
         return true;
     }
@@ -97,15 +98,17 @@ void Parser::writeDerivation(const std::string &production)
     derivation_ << production << "\n";
 }
 
-void Parser::syntaxError(const std::string &message)
+void Parser::syntaxError(const std::string &message, bool usePrevious)
 {
     hasError_ = true;
-    Token *current = lookahead();
+    Token *errorToken = usePrevious ? previous_ : lookahead();
 
-    if (current)
+    if (errorToken)
     {
-        std::string_view lexeme(current->lexeme, current->length);
-        errors_ << "Syntax error at line " << current->line
+        std::string_view lexeme(errorToken->lexeme, errorToken->length);
+        errors_ << "Syntax error at line " << errorToken->line
+                << ", column " << errorToken->column
+                << ", size " << errorToken->length
                 << ": " << message
                 << " (found: \"" << lexeme << "\")\n";
     }
@@ -157,7 +160,7 @@ void Parser::CLASSDECL()
 
     if (!match(TokenType::OpenCubr))
     {
-        syntaxError("Expected '{' after class declaration");
+        syntaxError("Expected '{' after class declaration", true);
         skipErrors({TokenType::Public, TokenType::Private, TokenType::CloseCubr});
     }
 
@@ -171,7 +174,7 @@ void Parser::CLASSDECL()
 
     if (!match(TokenType::Semi))
     {
-        syntaxError("Expected ';' after class declaration");
+        syntaxError("Expected ';' after class declaration", true);
     }
 }
 
@@ -224,13 +227,13 @@ void Parser::FUNCHEADTAIL() // TODO: check if we can update in the grammar to ha
 
     if (!match(TokenType::ClosePar))
     {
-        syntaxError("Expected ')' after parameters");
+        syntaxError("Expected ')' after parameters", true);
         skipErrors({TokenType::Colon});
     }
 
     if (!match(TokenType::Colon))
     {
-        syntaxError("Expected ':' before return type");
+        syntaxError("Expected ':' before return type", true);
         skipErrors({TokenType::Integer, TokenType::Float, TokenType::Void, TokenType::Identifier});
     }
 
@@ -254,7 +257,7 @@ void Parser::FUNCBODY()
 
     if (!match(TokenType::End))
     {
-        syntaxError("Expected 'end' at end of function body");
+        syntaxError("Expected 'end' at end of function body", true);
     }
 }
 
@@ -274,7 +277,7 @@ void Parser::VARDECL()
 
     if (!match(TokenType::Semi))
     {
-        syntaxError("Expected ';' after variable declaration");
+        syntaxError("Expected ';' after variable declaration", true);
     }
 }
 
@@ -309,7 +312,7 @@ void Parser::MEMBERDECL()
 
             if (!match(TokenType::Semi))
             {
-                syntaxError("Expected ';' after member declaration");
+                syntaxError("Expected ';' after member declaration", true);
             }
             break;
 
@@ -326,7 +329,7 @@ void Parser::MEMBERDECL()
 
             if (!match(TokenType::Semi))
             {
-                syntaxError("Expected ';' after member declaration");
+                syntaxError("Expected ';' after member declaration", true);
             }
             break;
 
@@ -349,19 +352,19 @@ void Parser::MEMBERDECLTAIL()
 
         if (!match(TokenType::ClosePar))
         {
-            syntaxError("Expected ')' after parameters");
+            syntaxError("Expected ')' after parameters", true);
         }
 
         if (!match(TokenType::Colon))
         {
-            syntaxError("Expected ':' before return type");
+            syntaxError("Expected ':' before return type", true);
         }
 
         RETURNTYPE();
 
         if (!match(TokenType::Semi))
         {
-            syntaxError("Expected ';' after member function declaration");
+            syntaxError("Expected ';' after member function declaration", true);
         }
     }
     else
@@ -371,7 +374,7 @@ void Parser::MEMBERDECLTAIL()
 
         if (!match(TokenType::Semi))
         {
-            syntaxError("Expected ';' after member variable declaration");
+            syntaxError("Expected ';' after member variable declaration", true);
         }
     }
 }
@@ -552,21 +555,21 @@ void Parser::STATEMENT()
 
             if (!match(TokenType::Then))
             {
-                syntaxError("Expected 'then'");
+                syntaxError("Expected 'then'", true);
             }
 
             STATBLOCK();
 
             if (!match(TokenType::Else))
             {
-                syntaxError("Expected 'else'");
+                syntaxError("Expected 'else'", true);
             }
 
             STATBLOCK();
 
             if (!match(TokenType::Semi))
             {
-                syntaxError("Expected ';' after if statement");
+                syntaxError("Expected ';' after if statement", true);
             }
             break;
 
@@ -583,14 +586,14 @@ void Parser::STATEMENT()
 
             if (!match(TokenType::ClosePar))
             {
-                syntaxError("Expected ')' after condition");
+                syntaxError("Expected ')' after condition", true);
             }
 
             STATBLOCK();
 
             if (!match(TokenType::Semi))
             {
-                syntaxError("Expected ';' after while statement");
+                syntaxError("Expected ';' after while statement", true);
             }
             break;
 
@@ -607,12 +610,12 @@ void Parser::STATEMENT()
 
             if (!match(TokenType::ClosePar))
             {
-                syntaxError("Expected ')' after variable");
+                syntaxError("Expected ')' after variable", true);
             }
 
             if (!match(TokenType::Semi))
             {
-                syntaxError("Expected ';' after read statement");
+                syntaxError("Expected ';' after read statement", true);
             }
             break;
 
@@ -629,12 +632,12 @@ void Parser::STATEMENT()
 
             if (!match(TokenType::ClosePar))
             {
-                syntaxError("Expected ')' after expression");
+                syntaxError("Expected ')' after expression", true);
             }
 
             if (!match(TokenType::Semi))
             {
-                syntaxError("Expected ';' after write statement");
+                syntaxError("Expected ';' after write statement", true);
             }
             break;
 
@@ -651,12 +654,12 @@ void Parser::STATEMENT()
 
             if (!match(TokenType::ClosePar))
             {
-                syntaxError("Expected ')' after expression");
+                syntaxError("Expected ')' after expression", true);
             }
 
             if (!match(TokenType::Semi))
             {
-                syntaxError("Expected ';' after return statement");
+                syntaxError("Expected ';' after return statement", true);
             }
             break;
 
@@ -693,7 +696,7 @@ void Parser::IDSTATEMENTTAIL()
 
             if (!match(TokenType::Semi))
             {
-                syntaxError("Expected ';' after assignment");
+                syntaxError("Expected ';' after assignment", true);
             }
             break;
 
@@ -704,7 +707,7 @@ void Parser::IDSTATEMENTTAIL()
 
             if (!match(TokenType::ClosePar))
             {
-                syntaxError("Expected ')' after arguments");
+                syntaxError("Expected ')' after arguments", true);
             }
 
             CALLORSCHAIN();
@@ -723,7 +726,7 @@ void Parser::IDSTATEMENTTAIL()
             break;
 
         default:
-            syntaxError("Expected '=', '(', or '.' after identifier");
+            syntaxError("Expected '=', '(', or '.' after identifier", true);
             skipErrors({TokenType::Semi});
             break;
     }
@@ -752,7 +755,7 @@ void Parser::CALLORSCHAIN()
     }
     else
     {
-        syntaxError("Expected ';' or '.' after function call");
+        syntaxError("Expected ';' or '.' after function call", true);
         skipErrors({TokenType::Semi});
     }
 }
@@ -783,7 +786,7 @@ void Parser::STATBLOCK()
 
             if (!match(TokenType::End))
             {
-                syntaxError("Expected 'end' after statement block");
+                syntaxError("Expected 'end' after statement block", true);
             }
             break;
 
@@ -930,7 +933,7 @@ void Parser::FACTORTAIL()
 
         if (!match(TokenType::ClosePar))
         {
-            syntaxError("Expected ')' after arguments");
+            syntaxError("Expected ')' after arguments", true);
         }
     }
     else
@@ -984,7 +987,7 @@ void Parser::VARDOTID()
 
     if (!match(TokenType::Dot))
     {
-        syntaxError("Expected '.'");
+        syntaxError("Expected '.'", true);
         return;
     }
 
@@ -1027,7 +1030,7 @@ void Parser::IDNEST()
 
     if (!match(TokenType::Dot))
     {
-        syntaxError("Expected '.'");
+        syntaxError("Expected '.'", true);
         return;
     }
 
@@ -1178,22 +1181,6 @@ void Parser::FUNCDEFLIST()
 
         writeDerivation("FUNCDEFLIST -> FUNCDEF FUNCDEFLIST");
         FUNCDEF();
-
-        // size_t saved = index_;
-        // match(TokenType::Identifier);
-        // Token *next = lookahead();
-        // index_ = saved;
-
-        // if (next && (next->type == TokenType::ColonColon || next->type == TokenType::OpenPar))
-        // {
-        //     writeDerivation("FUNCDEFLIST -> FUNCDEF FUNCDEFLIST");
-        //     FENCDEF();
-        // }
-        // else
-        // {
-        //     writeDerivation("FUNCDEFLIST -> EPSILON");
-        //     break;
-        // }
     }
 }
 
@@ -1234,7 +1221,7 @@ void Parser::INHERITLIST()
 
         if (!match(TokenType::Identifier))
         {
-            syntaxError("Expected identifier after ','");
+            syntaxError("Expected identifier after ','", true);
         }
     }
 }

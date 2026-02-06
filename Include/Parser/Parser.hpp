@@ -16,7 +16,7 @@ class Parser
 
     private:
         Lexer lexer_;
-        // Token *current_; // TODO: add current? Or no need to store it
+        Token *previous_;
         Token *next_;
         std::ofstream derivation_;
         std::ofstream errors_;
@@ -27,7 +27,7 @@ class Parser
         bool match(TokenType type);
         bool matchOneOf(const std::initializer_list<TokenType> &types);
         void writeDerivation(const std::string &production);
-        void syntaxError(const std::string &message);
+        void syntaxError(const std::string &message, bool usePrevious = false);
 
         void START();
         void PROGRAM();
