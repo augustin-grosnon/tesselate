@@ -118,6 +118,27 @@ void Parser::syntaxError(const std::string &message, bool usePrevious)
     }
 }
 
+bool Parser::expect(TokenType type, const std::string &message, bool usePrevious)
+{
+    if (match(type))
+    {
+        return true;
+    }
+    syntaxError(message, usePrevious);
+    return false;
+}
+
+bool Parser::expectWithSkip(TokenType type, const std::string &message, const std::initializer_list<TokenType> &syncSet, bool usePrevious)
+{
+    if (match(type))
+    {
+        return true;
+    }
+    syntaxError(message, usePrevious);
+    skipErrors(syncSet);
+    return false;
+}
+
 void Parser::START()
 {
     writeDerivation("START -> PROGRAM eof");
@@ -130,13 +151,7 @@ void Parser::PROGRAM()
 
     CLASSDECLLIST();
     FUNCDEFLIST();
-
-    if (!match(TokenType::Main))
-    {
-        syntaxError("Expected 'main'");
-        skipErrors({TokenType::Do, TokenType::Local, TokenType::EndOfFile});
-    }
-
+    expectWithSkip(TokenType::Main, "Expected 'main'", {TokenType::Do, TokenType::Local, TokenType::EndOfFile});
     FUNCBODY();
 }
 
@@ -150,32 +165,12 @@ void Parser::CLASSDECL()
         return;
     }
 
-    if (!match(TokenType::Identifier))
-    {
-        syntaxError("Expected identifier after 'class'");
-        skipErrors({TokenType::OpenCubr, TokenType::Semi});
-    }
-
+    expectWithSkip(TokenType::Identifier, "Expected identifier after 'class'", {TokenType::OpenCubr, TokenType::Semi});
     INHERITCLAUSE();
-
-    if (!match(TokenType::OpenCubr))
-    {
-        syntaxError("Expected '{' after class declaration", true);
-        skipErrors({TokenType::Public, TokenType::Private, TokenType::CloseCubr});
-    }
-
+    expectWithSkip(TokenType::OpenCubr, "Expected '{' after class declaration", {TokenType::Public, TokenType::Private, TokenType::CloseCubr}, true);
     MEMBERDECLLIST();
-
-    if (!match(TokenType::CloseCubr))
-    {
-        syntaxError("Expected '}' after class members");
-        skipErrors({TokenType::Semi});
-    }
-
-    if (!match(TokenType::Semi))
-    {
-        syntaxError("Expected ';' after class declaration", true);
-    }
+    expectWithSkip(TokenType::CloseCubr, "Expected '}' after class members", {TokenType::Semi});
+    expect(TokenType::Semi, "Expected ';' after class declaration", true);
 }
 
 void Parser::FUNCDEF()
@@ -188,13 +183,7 @@ void Parser::FUNCDEF()
 void Parser::FUNCHEAD()
 {
     writeDerivation("FUNCHEAD -> id FUNCHEADTAIL");
-
-    if (!match(TokenType::Identifier))
-    {
-        syntaxError("Expected function identifier");
-        skipErrors({TokenType::ColonColon, TokenType::OpenPar});
-    }
-
+    expectWithSkip(TokenType::Identifier, "Expected function identifier", {TokenType::ColonColon, TokenType::OpenPar});
     FUNCHEADTAIL();
 }
 
@@ -206,37 +195,17 @@ void Parser::FUNCHEADTAIL() // TODO: check if we can update in the grammar to ha
     {
         writeDerivation("FUNCHEADTAIL -> sr id lpar FPARAMS rpar colon RETURNTYPE");
         match(TokenType::ColonColon);
-
-        if (!match(TokenType::Identifier))
-        {
-            syntaxError("Expected method identifier after '::'");
-        }
+        expect(TokenType::Identifier, "Expected method identifier after '::'");
     }
     else
     {
         writeDerivation("FUNCHEADTAIL -> lpar FPARAMS rpar colon RETURNTYPE");
     }
 
-    if (!match(TokenType::OpenPar))
-    {
-        syntaxError("Expected '(' in function header");
-        skipErrors({TokenType::ClosePar, TokenType::Colon});
-    }
-
+    expectWithSkip(TokenType::OpenPar, "Expected '(' in function header", {TokenType::ClosePar, TokenType::Colon});
     FPARAMS();
-
-    if (!match(TokenType::ClosePar))
-    {
-        syntaxError("Expected ')' after parameters", true);
-        skipErrors({TokenType::Colon});
-    }
-
-    if (!match(TokenType::Colon))
-    {
-        syntaxError("Expected ':' before return type", true);
-        skipErrors({TokenType::Integer, TokenType::Float, TokenType::Void, TokenType::Identifier});
-    }
-
+    expectWithSkip(TokenType::ClosePar, "Expected ')' after parameters", {TokenType::Colon}, true);
+    expectWithSkip(TokenType::Colon, "Expected ':' before return type", {TokenType::Integer, TokenType::Float, TokenType::Void, TokenType::Identifier}, true);
     RETURNTYPE();
 }
 
@@ -245,20 +214,9 @@ void Parser::FUNCBODY()
     writeDerivation("FUNCBODY -> LOCALVARS do STATEMENTLIST end");
 
     LOCALVARS();
-
-    if (!match(TokenType::Do))
-    {
-        syntaxError("Expected 'do' at start of function body");
-        skipErrors({TokenType::If, TokenType::While, TokenType::Read, TokenType::Write,
-                    TokenType::Return, TokenType::Identifier, TokenType::End});
-    }
-
+    expectWithSkip(TokenType::Do, "Expected 'do' at start of function body", {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::End});
     STATEMENTLIST();
-
-    if (!match(TokenType::End))
-    {
-        syntaxError("Expected 'end' at end of function body", true);
-    }
+    expect(TokenType::End, "Expected 'end' at end of function body", true);
 }
 
 void Parser::VARDECL()
@@ -266,19 +224,9 @@ void Parser::VARDECL()
     writeDerivation("VARDECL -> TYPE id ARRAYSIZELIST semi");
 
     TYPE();
-
-    if (!match(TokenType::Identifier))
-    {
-        syntaxError("Expected identifier in variable declaration");
-        skipErrors({TokenType::Semi, TokenType::OpenSqBr});
-    }
-
+    expectWithSkip(TokenType::Identifier, "Expected identifier in variable declaration", {TokenType::Semi, TokenType::OpenSqBr});
     ARRAYSIZELIST();
-
-    if (!match(TokenType::Semi))
-    {
-        syntaxError("Expected ';' after variable declaration", true);
-    }
+    expect(TokenType::Semi, "Expected ';' after variable declaration", true);
 }
 
 void Parser::MEMBERDECL()
@@ -302,35 +250,17 @@ void Parser::MEMBERDECL()
         case TokenType::Integer:
             writeDerivation("MEMBERDECL -> integer id ARRAYSIZELIST semi");
             match(TokenType::Integer);
-
-            if (!match(TokenType::Identifier))
-            {
-                syntaxError("Expected identifier after 'integer'");
-            }
-
+            expect(TokenType::Identifier, "Expected identifier after 'integer'");
             ARRAYSIZELIST();
-
-            if (!match(TokenType::Semi))
-            {
-                syntaxError("Expected ';' after member declaration", true);
-            }
+            expect(TokenType::Semi, "Expected ';' after member declaration", true);
             break;
 
         case TokenType::Float:
             writeDerivation("MEMBERDECL -> float id ARRAYSIZELIST semi");
             match(TokenType::Float);
-
-            if (!match(TokenType::Identifier))
-            {
-                syntaxError("Expected identifier after 'float'");
-            }
-
+            expect(TokenType::Identifier, "Expected identifier after 'float'");
             ARRAYSIZELIST();
-
-            if (!match(TokenType::Semi))
-            {
-                syntaxError("Expected ';' after member declaration", true);
-            }
+            expect(TokenType::Semi, "Expected ';' after member declaration", true);
             break;
 
         default:
@@ -349,33 +279,16 @@ void Parser::MEMBERDECLTAIL()
         writeDerivation("MEMBERDECLTAIL -> lpar FPARAMS rpar colon RETURNTYPE semi");
         match(TokenType::OpenPar);
         FPARAMS();
-
-        if (!match(TokenType::ClosePar))
-        {
-            syntaxError("Expected ')' after parameters", true);
-        }
-
-        if (!match(TokenType::Colon))
-        {
-            syntaxError("Expected ':' before return type", true);
-        }
-
+        expect(TokenType::ClosePar, "Expected ')' after parameters", true);
+        expect(TokenType::Colon, "Expected ':' before return type", true);
         RETURNTYPE();
-
-        if (!match(TokenType::Semi))
-        {
-            syntaxError("Expected ';' after member function declaration", true);
-        }
+        expect(TokenType::Semi, "Expected ';' after member function declaration", true);
     }
     else
     {
         writeDerivation("MEMBERDECLTAIL -> ARRAYSIZELIST semi");
         ARRAYSIZELIST();
-
-        if (!match(TokenType::Semi))
-        {
-            syntaxError("Expected ';' after member variable declaration", true);
-        }
+        expect(TokenType::Semi, "Expected ';' after member variable declaration", true);
     }
 }
 
@@ -475,12 +388,7 @@ void Parser::FPARAMSTAIL()
     }
 
     TYPE();
-
-    if (!match(TokenType::Identifier))
-    {
-        syntaxError("Expected parameter identifier");
-    }
-
+    expect(TokenType::Identifier, "Expected parameter identifier");
     ARRAYSIZELIST();
 }
 
@@ -540,127 +448,51 @@ void Parser::STATEMENT()
         case TokenType::If:
             writeDerivation("STATEMENT -> if lpar RELEXPR rpar then STATBLOCK else STATBLOCK semi");
             match(TokenType::If);
-
-            if (!match(TokenType::OpenPar))
-            {
-                syntaxError("Expected '(' after 'if'");
-            }
-
+            expect(TokenType::OpenPar, "Expected '(' after 'if'");
             RELEXPR();
-
-            if (!match(TokenType::ClosePar))
-            {
-                syntaxError("Expected ')' after condition");
-            }
-
-            if (!match(TokenType::Then))
-            {
-                syntaxError("Expected 'then'", true);
-            }
-
+            expect(TokenType::ClosePar, "Expected ')' after condition");
+            expect(TokenType::Then, "Expected 'then'", true);
             STATBLOCK();
-
-            if (!match(TokenType::Else))
-            {
-                syntaxError("Expected 'else'", true);
-            }
-
+            expect(TokenType::Else, "Expected 'else'", true);
             STATBLOCK();
-
-            if (!match(TokenType::Semi))
-            {
-                syntaxError("Expected ';' after if statement", true);
-            }
+            expect(TokenType::Semi, "Expected ';' after if statement", true);
             break;
 
         case TokenType::While:
             writeDerivation("STATEMENT -> while lpar RELEXPR rpar STATBLOCK semi");
             match(TokenType::While);
-
-            if (!match(TokenType::OpenPar))
-            {
-                syntaxError("Expected '(' after 'while'");
-            }
-
+            expect(TokenType::OpenPar, "Expected '(' after 'while'");
             RELEXPR();
-
-            if (!match(TokenType::ClosePar))
-            {
-                syntaxError("Expected ')' after condition", true);
-            }
-
+            expect(TokenType::ClosePar, "Expected ')' after condition", true);
             STATBLOCK();
-
-            if (!match(TokenType::Semi))
-            {
-                syntaxError("Expected ';' after while statement", true);
-            }
+            expect(TokenType::Semi, "Expected ';' after while statement", true);
             break;
 
         case TokenType::Read:
             writeDerivation("STATEMENT -> read lpar VARIABLE rpar semi");
             match(TokenType::Read);
-
-            if (!match(TokenType::OpenPar))
-            {
-                syntaxError("Expected '(' after 'read'");
-            }
-
+            expect(TokenType::OpenPar, "Expected '(' after 'read'");
             VARIABLE();
-
-            if (!match(TokenType::ClosePar))
-            {
-                syntaxError("Expected ')' after variable", true);
-            }
-
-            if (!match(TokenType::Semi))
-            {
-                syntaxError("Expected ';' after read statement", true);
-            }
+            expect(TokenType::ClosePar, "Expected ')' after variable", true);
+            expect(TokenType::Semi, "Expected ';' after read statement", true);
             break;
 
         case TokenType::Write:
             writeDerivation("STATEMENT -> write lpar EXPR rpar semi");
             match(TokenType::Write);
-
-            if (!match(TokenType::OpenPar))
-            {
-                syntaxError("Expected '(' after 'write'");
-            }
-
+            expect(TokenType::OpenPar, "Expected '(' after 'write'");
             EXPR();
-
-            if (!match(TokenType::ClosePar))
-            {
-                syntaxError("Expected ')' after expression", true);
-            }
-
-            if (!match(TokenType::Semi))
-            {
-                syntaxError("Expected ';' after write statement", true);
-            }
+            expect(TokenType::ClosePar, "Expected ')' after expression", true);
+            expect(TokenType::Semi, "Expected ';' after write statement", true);
             break;
 
         case TokenType::Return:
             writeDerivation("STATEMENT -> return lpar EXPR rpar semi");
             match(TokenType::Return);
-
-            if (!match(TokenType::OpenPar))
-            {
-                syntaxError("Expected '(' after 'return'");
-            }
-
+            expect(TokenType::OpenPar, "Expected '(' after 'return'");
             EXPR();
-
-            if (!match(TokenType::ClosePar))
-            {
-                syntaxError("Expected ')' after expression", true);
-            }
-
-            if (!match(TokenType::Semi))
-            {
-                syntaxError("Expected ';' after return statement", true);
-            }
+            expect(TokenType::ClosePar, "Expected ')' after expression", true);
+            expect(TokenType::Semi, "Expected ';' after return statement", true);
             break;
 
         default:
@@ -693,35 +525,21 @@ void Parser::IDSTATEMENTTAIL()
             writeDerivation("IDSTATEMENTTAIL -> assign EXPR semi");
             match(TokenType::Assign);
             EXPR();
-
-            if (!match(TokenType::Semi))
-            {
-                syntaxError("Expected ';' after assignment", true);
-            }
+            expect(TokenType::Semi, "Expected ';' after assignment", true);
             break;
 
         case TokenType::OpenPar:
             writeDerivation("IDSTATEMENTTAIL -> lpar APARAMS rpar CALLORSCHAIN");
             match(TokenType::OpenPar);
             APARAMS();
-
-            if (!match(TokenType::ClosePar))
-            {
-                syntaxError("Expected ')' after arguments", true);
-            }
-
+            expect(TokenType::ClosePar, "Expected ')' after arguments", true);
             CALLORSCHAIN();
             break;
 
         case TokenType::Dot:
             writeDerivation("IDSTATEMENTTAIL -> dot id IDSTATEMENT");
             match(TokenType::Dot);
-
-            if (!match(TokenType::Identifier))
-            {
-                syntaxError("Expected identifier after '.'");
-            }
-
+            expect(TokenType::Identifier, "Expected identifier after '.'");
             IDSTATEMENT();
             break;
 
@@ -745,12 +563,7 @@ void Parser::CALLORSCHAIN()
     {
         writeDerivation("CALLORSCHAIN -> dot id IDSTATEMENT");
         match(TokenType::Dot);
-
-        if (!match(TokenType::Identifier))
-        {
-            syntaxError("Expected identifier after '.'");
-        }
-
+        expect(TokenType::Identifier, "Expected identifier after '.'");
         IDSTATEMENT();
     }
     else
@@ -783,11 +596,7 @@ void Parser::STATBLOCK()
             writeDerivation("STATBLOCK -> do STATBLOCKLIST end");
             match(TokenType::Do);
             STATBLOCKLIST();
-
-            if (!match(TokenType::End))
-            {
-                syntaxError("Expected 'end' after statement block", true);
-            }
+            expect(TokenType::End, "Expected 'end' after statement block", true);
             break;
 
         case TokenType::If:
@@ -893,11 +702,7 @@ void Parser::FACTOR()
             writeDerivation("FACTOR -> lpar ARITHEXPR rpar");
             match(TokenType::OpenPar);
             ARITHEXPR();
-
-            if (!match(TokenType::ClosePar))
-            {
-                syntaxError("Expected ')' after expression");
-            }
+            expect(TokenType::ClosePar, "Expected ')' after expression");
             break;
 
         case TokenType::Not:
@@ -946,13 +751,7 @@ void Parser::FACTORTAIL()
 void Parser::VARIABLE()
 {
     writeDerivation("VARIABLE -> id VARIABLETAIL");
-
-    if (!match(TokenType::Identifier))
-    {
-        syntaxError("Expected identifier");
-        return;
-    }
-
+    expect(TokenType::Identifier, "Expected identifier");
     VARIABLETAIL();
 }
 
@@ -965,12 +764,7 @@ void Parser::VARIABLETAIL() // TODO: check why we reversed the order from the BN
         writeDerivation("VARIABLETAIL -> lpar APARAMS rpar VARDOTID");
         match(TokenType::OpenPar);
         APARAMS();
-
-        if (!match(TokenType::ClosePar))
-        {
-            syntaxError("Expected ')' after arguments");
-        }
-
+        expect(TokenType::ClosePar, "Expected ')' after arguments");
         VARDOTID();
     }
     else
@@ -991,12 +785,7 @@ void Parser::VARDOTID()
         return;
     }
 
-    if (!match(TokenType::Identifier))
-    {
-        syntaxError("Expected identifier after '.'");
-        return;
-    }
-
+    expect(TokenType::Identifier, "Expected identifier after '.'");
     VARDOTIDTAIL();
 }
 
@@ -1009,12 +798,7 @@ void Parser::VARDOTIDTAIL()
         writeDerivation("VARDOTIDTAIL -> lpar APARAMS rpar VARDOTID");
         match(TokenType::OpenPar);
         APARAMS();
-
-        if (!match(TokenType::ClosePar))
-        {
-            syntaxError("Expected ')' after arguments");
-        }
-
+        expect(TokenType::ClosePar, "Expected ')' after arguments");
         VARDOTID();
     }
     else
@@ -1034,12 +818,7 @@ void Parser::IDNEST()
         return;
     }
 
-    if (!match(TokenType::Identifier))
-    {
-        syntaxError("Expected identifier after '.'");
-        return;
-    }
-
+    expect(TokenType::Identifier, "Expected identifier after '.'");
     FACTORTAIL();
 }
 
@@ -1120,12 +899,7 @@ void Parser::INHERITCLAUSE()
     {
         writeDerivation("INHERITCLAUSE -> inherits id INHERITLIST");
         match(TokenType::Inherits);
-
-        if (!match(TokenType::Identifier))
-        {
-            syntaxError("Expected identifier after 'inherits'");
-        }
-
+        expect(TokenType::Identifier, "Expected identifier after 'inherits'");
         INHERITLIST();
     }
     else
@@ -1218,11 +992,7 @@ void Parser::INHERITLIST()
 
         writeDerivation("INHERITLIST -> comma id INHERITLIST");
         match(TokenType::Comma);
-
-        if (!match(TokenType::Identifier))
-        {
-            syntaxError("Expected identifier after ','", true);
-        }
+        expect(TokenType::Identifier, "Expected identifier after ','", true);
     }
 }
 

@@ -29,6 +29,9 @@ class Parser
         void writeDerivation(const std::string &production);
         void syntaxError(const std::string &message, bool usePrevious = false);
 
+        bool expect(TokenType type, const std::string &message, bool usePrevious = false);
+        bool expectWithSkip(TokenType type, const std::string &message, const std::initializer_list<TokenType> &syncSet, bool usePrevious = false);
+
         void START();
         void PROGRAM();
         void CLASSDECL();
