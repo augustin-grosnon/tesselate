@@ -288,50 +288,52 @@ void Parser::MEMBERDECL()
         return;
     }
 
-    if (current->type == TokenType::Identifier)
+    switch (current->type)
     {
-        writeDerivation("MEMBERDECL -> id MEMBERDECLTAIL");
-        match(TokenType::Identifier);
-        MEMBERDECLTAIL();
-    }
-    else if (current->type == TokenType::Integer)
-    {
-        writeDerivation("MEMBERDECL -> integer id ARRAYSIZELIST semi");
-        match(TokenType::Integer);
+        case TokenType::Identifier:
+            writeDerivation("MEMBERDECL -> id MEMBERDECLTAIL");
+            match(TokenType::Identifier);
+            MEMBERDECLTAIL();
+            break;
 
-        if (!match(TokenType::Identifier))
-        {
-            syntaxError("Expected identifier after 'integer'");
-        }
+        case TokenType::Integer:
+            writeDerivation("MEMBERDECL -> integer id ARRAYSIZELIST semi");
+            match(TokenType::Integer);
 
-        ARRAYSIZELIST();
+            if (!match(TokenType::Identifier))
+            {
+                syntaxError("Expected identifier after 'integer'");
+            }
 
-        if (!match(TokenType::Semi))
-        {
-            syntaxError("Expected ';' after member declaration");
-        }
-    }
-    else if (current->type == TokenType::Float)
-    {
-        writeDerivation("MEMBERDECL -> float id ARRAYSIZELIST semi");
-        match(TokenType::Float);
+            ARRAYSIZELIST();
 
-        if (!match(TokenType::Identifier))
-        {
-            syntaxError("Expected identifier after 'float'");
-        }
+            if (!match(TokenType::Semi))
+            {
+                syntaxError("Expected ';' after member declaration");
+            }
+            break;
 
-        ARRAYSIZELIST();
+        case TokenType::Float:
+            writeDerivation("MEMBERDECL -> float id ARRAYSIZELIST semi");
+            match(TokenType::Float);
 
-        if (!match(TokenType::Semi))
-        {
-            syntaxError("Expected ';' after member declaration");
-        }
-    }
-    else
-    {
-        syntaxError("Expected type or identifier in member declaration");
-        skipErrors({TokenType::Public, TokenType::Private, TokenType::CloseCubr});
+            if (!match(TokenType::Identifier))
+            {
+                syntaxError("Expected identifier after 'float'");
+            }
+
+            ARRAYSIZELIST();
+
+            if (!match(TokenType::Semi))
+            {
+                syntaxError("Expected ';' after member declaration");
+            }
+            break;
+
+        default:
+            syntaxError("Expected type or identifier in member declaration");
+            skipErrors({TokenType::Public, TokenType::Private, TokenType::CloseCubr});
+            break;
     }
 }
 
@@ -682,46 +684,48 @@ void Parser::IDSTATEMENTTAIL()
         return;
     }
 
-    if (current->type == TokenType::Assign)
+    switch (current->type)
     {
-        writeDerivation("IDSTATEMENTTAIL -> ASSIGNOP EXPR semi");
-        match(TokenType::Assign);
-        EXPR();
+        case TokenType::Assign:
+            writeDerivation("IDSTATEMENTTAIL -> assign EXPR semi");
+            match(TokenType::Assign);
+            EXPR();
 
-        if (!match(TokenType::Semi))
-        {
-            syntaxError("Expected ';' after assignment");
-        }
-    }
-    else if (current->type == TokenType::OpenPar)
-    {
-        writeDerivation("IDSTATEMENTTAIL -> lpar APARAMS rpar CALLORSCHAIN");
-        match(TokenType::OpenPar);
-        APARAMS();
+            if (!match(TokenType::Semi))
+            {
+                syntaxError("Expected ';' after assignment");
+            }
+            break;
 
-        if (!match(TokenType::ClosePar))
-        {
-            syntaxError("Expected ')' after arguments");
-        }
+        case TokenType::OpenPar:
+            writeDerivation("IDSTATEMENTTAIL -> lpar APARAMS rpar CALLORSCHAIN");
+            match(TokenType::OpenPar);
+            APARAMS();
 
-        CALLORSCHAIN();
-    }
-    else if (current->type == TokenType::Dot)
-    {
-        writeDerivation("IDSTATEMENTTAIL -> dot id IDSTATEMENT");
-        match(TokenType::Dot);
+            if (!match(TokenType::ClosePar))
+            {
+                syntaxError("Expected ')' after arguments");
+            }
 
-        if (!match(TokenType::Identifier))
-        {
-            syntaxError("Expected identifier after '.'");
-        }
+            CALLORSCHAIN();
+            break;
 
-        IDSTATEMENT();
-    }
-    else
-    {
-        syntaxError("Expected '=', '(', or '.' after identifier");
-        skipErrors({TokenType::Semi});
+        case TokenType::Dot:
+            writeDerivation("IDSTATEMENTTAIL -> dot id IDSTATEMENT");
+            match(TokenType::Dot);
+
+            if (!match(TokenType::Identifier))
+            {
+                syntaxError("Expected identifier after '.'");
+            }
+
+            IDSTATEMENT();
+            break;
+
+        default:
+            syntaxError("Expected '=', '(', or '.' after identifier");
+            skipErrors({TokenType::Semi});
+            break;
     }
 }
 
@@ -770,30 +774,32 @@ void Parser::STATBLOCK()
         return;
     }
 
-    if (current->type == TokenType::Do)
+    switch (current->type)
     {
-        writeDerivation("STATBLOCK -> do STATBLOCKLIST end");
-        match(TokenType::Do);
-        STATBLOCKLIST();
+        case TokenType::Do:
+            writeDerivation("STATBLOCK -> do STATBLOCKLIST end");
+            match(TokenType::Do);
+            STATBLOCKLIST();
 
-        if (!match(TokenType::End))
-        {
-            syntaxError("Expected 'end' after statement block");
-        }
-    }
-    else if (current->type == TokenType::If ||
-             current->type == TokenType::While ||
-             current->type == TokenType::Read ||
-             current->type == TokenType::Write ||
-             current->type == TokenType::Return ||
-             current->type == TokenType::Identifier)
-    {
-        writeDerivation("STATBLOCK -> STATEMENT");
-        STATEMENT();
-    }
-    else
-    {
-        writeDerivation("STATBLOCK -> EPSILON");
+            if (!match(TokenType::End))
+            {
+                syntaxError("Expected 'end' after statement block");
+            }
+            break;
+
+        case TokenType::If:
+        case TokenType::While:
+        case TokenType::Read:
+        case TokenType::Write:
+        case TokenType::Return:
+        case TokenType::Identifier:
+            writeDerivation("STATBLOCK -> STATEMENT");
+            STATEMENT();
+            break;
+
+        default:
+            writeDerivation("STATBLOCK -> EPSILON");
+            break;
     }
 }
 
@@ -1100,16 +1106,6 @@ void Parser::RELOP()
                      TokenType::Gt, TokenType::Leq, TokenType::Geq}))
     {
         syntaxError("Expected relational operator");
-    }
-}
-
-void Parser::ASSIGNOP()
-{
-    writeDerivation("ASSIGNOP -> equal");
-
-    if (!match(TokenType::Assign))
-    {
-        syntaxError("Expected '='");
     }
 }
 

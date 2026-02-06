@@ -71,7 +71,6 @@ class Parser
         void ADDOP();
         void MULTOP();
         void RELOP();
-        void ASSIGNOP();
         void INHERITCLAUSE();
         void LOCALVARS();
 
