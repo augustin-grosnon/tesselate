@@ -32,6 +32,14 @@ class Parser
         bool expect(TokenType type, const std::string &message, bool usePrevious = false);
         bool expectWithSkip(TokenType type, const std::string &message, const std::initializer_list<TokenType> &syncSet, bool usePrevious = false);
 
+        template<typename Func>
+        void parseList(TokenType triggerToken, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser);
+        template<typename Func>
+        void parseListMultiToken(const std::initializer_list<TokenType> &triggerTokens, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser);
+        void matchTerminal(const std::initializer_list<TokenType> &types, const std::string &production, const std::string &errorMessage);
+        bool checkToken(TokenType type);
+        bool checkOneOf(const std::initializer_list<TokenType> &types);
+
         void START();
         void PROGRAM();
         void CLASSDECL();

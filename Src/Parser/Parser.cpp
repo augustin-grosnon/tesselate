@@ -139,6 +139,70 @@ bool Parser::expectWithSkip(TokenType type, const std::string &message, const st
     return false;
 }
 
+template<typename Func>
+void Parser::parseList(TokenType triggerToken, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser)
+{
+    while (true)
+    {
+        Token *current = lookahead();
+
+        if (!current || current->type != triggerToken)
+        {
+            writeDerivation(epsilonProduction);
+            break;
+        }
+
+        writeDerivation(recursiveProduction);
+        elementParser();
+    }
+}
+
+template<typename Func>
+void Parser::parseListMultiToken(const std::initializer_list<TokenType> &triggerTokens, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser)
+{
+    while (true)
+    {
+        if (!checkOneOf(triggerTokens))
+        {
+            writeDerivation(epsilonProduction);
+            break;
+        }
+
+        writeDerivation(recursiveProduction);
+        elementParser();
+    }
+}
+
+void Parser::matchTerminal(const std::initializer_list<TokenType> &types, const std::string &production, const std::string &errorMessage)
+{
+    writeDerivation(production);
+
+    if (!matchOneOf(types))
+    {
+        syntaxError(errorMessage);
+    }
+}
+
+bool Parser::checkToken(TokenType type)
+{
+    Token *current = lookahead();
+    return current && current->type == type;
+}
+
+bool Parser::checkOneOf(const std::initializer_list<TokenType> &types)
+{
+    Token *current = lookahead();
+    if (!current)
+        return false;
+
+    for (TokenType type : types)
+    {
+        if (current->type == type)
+            return true;
+    }
+    return false;
+}
+
 void Parser::START()
 {
     writeDerivation("START -> PROGRAM eof");
@@ -189,9 +253,7 @@ void Parser::FUNCHEAD()
 
 void Parser::FUNCHEADTAIL() // TODO: check if we can update in the grammar to have an underlying element called in both branches instead of this weird unique logic
 {
-    Token *current = lookahead();
-
-    if (current && current->type == TokenType::ColonColon)
+    if (checkToken(TokenType::ColonColon))
     {
         writeDerivation("FUNCHEADTAIL -> sr id lpar FPARAMS rpar colon RETURNTYPE");
         match(TokenType::ColonColon);
@@ -205,7 +267,12 @@ void Parser::FUNCHEADTAIL() // TODO: check if we can update in the grammar to ha
     expectWithSkip(TokenType::OpenPar, "Expected '(' in function header", {TokenType::ClosePar, TokenType::Colon});
     FPARAMS();
     expectWithSkip(TokenType::ClosePar, "Expected ')' after parameters", {TokenType::Colon}, true);
-    expectWithSkip(TokenType::Colon, "Expected ':' before return type", {TokenType::Integer, TokenType::Float, TokenType::Void, TokenType::Identifier}, true);
+    expectWithSkip(
+        TokenType::Colon,
+        "Expected ':' before return type",
+        {TokenType::Integer, TokenType::Float, TokenType::Void, TokenType::Identifier},
+        true
+    );
     RETURNTYPE();
 }
 
@@ -214,7 +281,11 @@ void Parser::FUNCBODY()
     writeDerivation("FUNCBODY -> LOCALVARS do STATEMENTLIST end");
 
     LOCALVARS();
-    expectWithSkip(TokenType::Do, "Expected 'do' at start of function body", {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::End});
+    expectWithSkip(
+        TokenType::Do,
+        "Expected 'do' at start of function body",
+        {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::End}
+    );
     STATEMENTLIST();
     expect(TokenType::End, "Expected 'end' at end of function body", true);
 }
@@ -272,9 +343,7 @@ void Parser::MEMBERDECL()
 
 void Parser::MEMBERDECLTAIL()
 {
-    Token *current = lookahead();
-
-    if (current && current->type == TokenType::OpenPar) // TODO: check: why don't we directly match on TokenType::OpenPar?
+    if (checkToken(TokenType::OpenPar))
     {
         writeDerivation("MEMBERDECLTAIL -> lpar FPARAMS rpar colon RETURNTYPE semi");
         match(TokenType::OpenPar);
@@ -294,19 +363,12 @@ void Parser::MEMBERDECLTAIL()
 
 void Parser::TYPE()
 {
-    writeDerivation("TYPE -> integer | float | id");
-
-    if (!matchOneOf({TokenType::Integer, TokenType::Float, TokenType::Identifier}))
-    {
-        syntaxError("Expected type");
-    }
+    matchTerminal({TokenType::Integer, TokenType::Float, TokenType::Identifier}, "TYPE -> integer | float | id", "Expected type");
 }
 
 void Parser::RETURNTYPE()
 {
-    Token *current = lookahead();
-
-    if (current && current->type == TokenType::Void)
+    if (checkToken(TokenType::Void))
     {
         writeDerivation("RETURNTYPE -> void");
         match(TokenType::Void);
@@ -333,9 +395,7 @@ void Parser::ARRAYSIZE()
 
 void Parser::ARRAYSIZEBODY()
 {
-    Token *current = lookahead();
-
-    if (current && current->type == TokenType::IntNum) // TODO: check: why don't we directly match on TokenType::IntNum?
+    if (checkToken(TokenType::IntNum))
     {
         writeDerivation("ARRAYSIZEBODY -> intlit rsqbr");
         match(TokenType::IntNum);
@@ -353,12 +413,7 @@ void Parser::ARRAYSIZEBODY()
 
 void Parser::FPARAMS()
 {
-    Token *current = lookahead();
-
-    if (!current ||
-        (current->type != TokenType::Integer &&
-         current->type != TokenType::Float &&
-         current->type != TokenType::Identifier))
+    if (!checkOneOf({TokenType::Integer, TokenType::Float, TokenType::Identifier}))
     {
         writeDerivation("FPARAMS -> EPSILON");
         return;
@@ -394,16 +449,7 @@ void Parser::FPARAMSTAIL()
 
 void Parser::APARAMS()
 {
-    Token *current = lookahead();
-
-    if (!current ||
-        (current->type != TokenType::IntNum &&
-         current->type != TokenType::FloatNum &&
-         current->type != TokenType::OpenPar &&
-         current->type != TokenType::Identifier &&
-         current->type != TokenType::Plus &&
-         current->type != TokenType::Minus &&
-         current->type != TokenType::Not))
+    if (!checkOneOf({TokenType::IntNum, TokenType::FloatNum, TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::Minus, TokenType::Not}))
     {
         writeDerivation("APARAMS -> EPSILON");
         return;
@@ -552,14 +598,12 @@ void Parser::IDSTATEMENTTAIL()
 
 void Parser::CALLORSCHAIN()
 {
-    Token *current = lookahead();
-
-    if (current && current->type == TokenType::Semi)
+    if (checkToken(TokenType::Semi))
     {
         writeDerivation("CALLORSCHAIN -> semi");
         match(TokenType::Semi);
     }
-    else if (current && current->type == TokenType::Dot)
+    else if (checkToken(TokenType::Dot))
     {
         writeDerivation("CALLORSCHAIN -> dot id IDSTATEMENT");
         match(TokenType::Dot);
@@ -624,15 +668,7 @@ void Parser::EXPR()
 
 void Parser::EXPRTAIL()
 {
-    Token *current = lookahead();
-
-    if (current &&
-        (current->type == TokenType::Eq ||
-         current->type == TokenType::NotEq ||
-         current->type == TokenType::Lt ||
-         current->type == TokenType::Gt ||
-         current->type == TokenType::Leq ||
-         current->type == TokenType::Geq))
+    if (checkOneOf({TokenType::Eq, TokenType::NotEq, TokenType::Lt, TokenType::Gt, TokenType::Leq, TokenType::Geq}))
     {
         writeDerivation("EXPRTAIL -> RELOP ARITHEXPR");
         RELOP();
@@ -720,17 +756,14 @@ void Parser::FACTOR()
 
         default:
             syntaxError("Expected factor");
-            skipErrors({TokenType::Plus, TokenType::Minus, TokenType::Mult, TokenType::Div,
-                       TokenType::Semi, TokenType::ClosePar, TokenType::Comma});
+            skipErrors({TokenType::Plus, TokenType::Minus, TokenType::Mult, TokenType::Div, TokenType::Semi, TokenType::ClosePar, TokenType::Comma});
             break;
     }
 }
 
 void Parser::FACTORTAIL()
 {
-    Token *current = lookahead();
-
-    if (current && current->type == TokenType::OpenPar)
+    if (checkToken(TokenType::OpenPar))
     {
         writeDerivation("FACTORTAIL -> lpar APARAMS rpar");
         match(TokenType::OpenPar);
@@ -757,9 +790,7 @@ void Parser::VARIABLE()
 
 void Parser::VARIABLETAIL() // TODO: check why we reversed the order from the BNF
 {
-    Token *current = lookahead();
-
-    if (current && current->type == TokenType::OpenPar)
+    if (checkToken(TokenType::OpenPar))
     {
         writeDerivation("VARIABLETAIL -> lpar APARAMS rpar VARDOTID");
         match(TokenType::OpenPar);
@@ -791,9 +822,7 @@ void Parser::VARDOTID()
 
 void Parser::VARDOTIDTAIL()
 {
-    Token *current = lookahead();
-
-    if (current && current->type == TokenType::OpenPar)
+    if (checkToken(TokenType::OpenPar))
     {
         writeDerivation("VARDOTIDTAIL -> lpar APARAMS rpar VARDOTID");
         match(TokenType::OpenPar);
@@ -842,60 +871,32 @@ void Parser::INDICE()
 
 void Parser::VISIBILITY()
 {
-    writeDerivation("VISIBILITY -> public | private");
-
-    if (!matchOneOf({TokenType::Public, TokenType::Private}))
-    {
-        syntaxError("Expected 'public' or 'private'");
-    }
+    matchTerminal({TokenType::Public, TokenType::Private}, "VISIBILITY -> public | private", "Expected 'public' or 'private'");
 }
 
 void Parser::SIGN()
 {
-    writeDerivation("SIGN -> plus | minus");
-
-    if (!matchOneOf({TokenType::Plus, TokenType::Minus}))
-    {
-        syntaxError("Expected '+' or '-'");
-    }
+    matchTerminal({TokenType::Plus, TokenType::Minus}, "SIGN -> plus | minus", "Expected '+' or '-'");
 }
 
 void Parser::ADDOP()
 {
-    writeDerivation("ADDOP -> plus | minus | or");
-
-    if (!matchOneOf({TokenType::Plus, TokenType::Minus, TokenType::Or}))
-    {
-        syntaxError("Expected '+', '-', or 'or'");
-    }
+    matchTerminal({TokenType::Plus, TokenType::Minus, TokenType::Or}, "ADDOP -> plus | minus | or", "Expected '+', '-', or 'or'");
 }
 
 void Parser::MULTOP()
 {
-    writeDerivation("MULTOP -> mult | div | and");
-
-    if (!matchOneOf({TokenType::Mult, TokenType::Div, TokenType::And}))
-    {
-        syntaxError("Expected '*', '/', or 'and'");
-    }
+    matchTerminal({TokenType::Mult, TokenType::Div, TokenType::And}, "MULTOP -> mult | div | and", "Expected '*', '/', or 'and'");
 }
 
 void Parser::RELOP()
 {
-    writeDerivation("RELOP -> eq | neq | lt | gt | leq | geq");
-
-    if (!matchOneOf({TokenType::Eq, TokenType::NotEq, TokenType::Lt,
-                     TokenType::Gt, TokenType::Leq, TokenType::Geq}))
-    {
-        syntaxError("Expected relational operator");
-    }
+    matchTerminal({TokenType::Eq, TokenType::NotEq, TokenType::Lt, TokenType::Gt, TokenType::Leq, TokenType::Geq}, "RELOP -> eq | neq | lt | gt | leq | geq", "Expected relational operator");
 }
 
 void Parser::INHERITCLAUSE()
 {
-    Token *current = lookahead();
-
-    if (current && current->type == TokenType::Inherits) // TODO: check: why don't we directly match on TokenType::Inherits?
+    if (checkToken(TokenType::Inherits))
     {
         writeDerivation("INHERITCLAUSE -> inherits id INHERITLIST");
         match(TokenType::Inherits);
@@ -910,9 +911,7 @@ void Parser::INHERITCLAUSE()
 
 void Parser::LOCALVARS()
 {
-    Token *current = lookahead();
-
-    if (current && current->type == TokenType::Local)
+    if (checkToken(TokenType::Local))
     {
         writeDerivation("LOCALVARS -> local VARDECLLIST");
         match(TokenType::Local);
@@ -926,282 +925,121 @@ void Parser::LOCALVARS()
 
 void Parser::CLASSDECLLIST()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current || current->type != TokenType::Class)
-        {
-            writeDerivation("CLASSDECLLIST -> EPSILON");
-            break;
-        }
-
-        writeDerivation("CLASSDECLLIST -> CLASSDECL CLASSDECLLIST");
-        CLASSDECL();
-    }
+    parseList(TokenType::Class, "CLASSDECLLIST -> EPSILON", "CLASSDECLLIST -> CLASSDECL CLASSDECLLIST", [this]() { CLASSDECL(); });
 }
 
 void Parser::FUNCDEFLIST()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current || current->type != TokenType::Identifier)
-        {
-            writeDerivation("FUNCDEFLIST -> EPSILON");
-            break;
-        }
-
-        writeDerivation("FUNCDEFLIST -> FUNCDEF FUNCDEFLIST");
-        FUNCDEF();
-    }
+    parseList(TokenType::Identifier, "FUNCDEFLIST -> EPSILON", "FUNCDEFLIST -> FUNCDEF FUNCDEFLIST", [this]() { FUNCDEF(); });
 }
 
 void Parser::MEMBERDECLLIST()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current ||
-            (current->type != TokenType::Public &&
-             current->type != TokenType::Private)) // TODO: check: why don't we directly check visibility?
-        {
-            writeDerivation("MEMBERDECLLIST -> EPSILON");
-            break;
+    parseListMultiToken(
+        {TokenType::Public, TokenType::Private},
+        "MEMBERDECLLIST -> EPSILON", "MEMBERDECLLIST -> VISIBILITY MEMBERDECL MEMBERDECLLIST",
+        [this]() {
+            VISIBILITY();
+            MEMBERDECL();
         }
-
-        writeDerivation("MEMBERDECLLIST -> VISIBILITY MEMBERDECL MEMBERDECLLIST");
-        VISIBILITY();
-        MEMBERDECL();
-    }
+    );
 }
 
 void Parser::INHERITLIST()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current || current->type != TokenType::Comma) // TODO: check: why don't we directly match on TokenType::Comma?
-        {
-            writeDerivation("INHERITLIST -> EPSILON");
-            break;
+    parseList(
+        TokenType::Comma,
+        "INHERITLIST -> EPSILON",
+        "INHERITLIST -> comma id INHERITLIST",
+        [this]() {
+            match(TokenType::Comma);
+            expect(TokenType::Identifier, "Expected identifier after ','", true);
         }
-
-        writeDerivation("INHERITLIST -> comma id INHERITLIST");
-        match(TokenType::Comma);
-        expect(TokenType::Identifier, "Expected identifier after ','", true);
-    }
+    );
 }
 
 void Parser::VARDECLLIST()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current ||
-            (current->type != TokenType::Integer &&
-             current->type != TokenType::Float &&
-             current->type != TokenType::Identifier))
-        {
-            writeDerivation("VARDECLLIST -> EPSILON");
-            break;
-        }
-
-        writeDerivation("VARDECLLIST -> VARDECL VARDECLLIST");
-        VARDECL();
-    }
+    parseListMultiToken(
+        {TokenType::Integer, TokenType::Float, TokenType::Identifier},
+        "VARDECLLIST -> EPSILON",
+        "VARDECLLIST -> VARDECL VARDECLLIST",
+        [this]() { VARDECL(); }
+    );
 }
 
 void Parser::ARRAYSIZELIST()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current || current->type != TokenType::OpenSqBr)
-        {
-            writeDerivation("ARRAYSIZELIST -> EPSILON");
-            break;
-        }
-
-        writeDerivation("ARRAYSIZELIST -> ARRAYSIZE ARRAYSIZELIST");
-        ARRAYSIZE();
-    }
+    parseList(TokenType::OpenSqBr, "ARRAYSIZELIST -> EPSILON", "ARRAYSIZELIST -> ARRAYSIZE ARRAYSIZELIST", [this]() { ARRAYSIZE(); });
 }
 
 void Parser::FPARAMSLIST()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current || current->type != TokenType::Comma) // TODO: check why we check that, we should handle it from FPARAMSTAIL -> but there is no indicator of if it failed, maybe return some bool, and do the same in other places?
-        {
-            writeDerivation("FPARAMSLIST -> EPSILON");
-            break;
-        }
-
-        writeDerivation("FPARAMSLIST -> FPARAMSTAIL FPARAMSLIST");
-        FPARAMSTAIL();
-    }
+    parseList(TokenType::Comma, "FPARAMSLIST -> EPSILON", "FPARAMSLIST -> FPARAMSTAIL FPARAMSLIST", [this]() { FPARAMSTAIL(); });
 }
 
 void Parser::APARAMSLIST()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current || current->type != TokenType::Comma)
-        {
-            writeDerivation("APARAMSLIST -> EPSILON");
-            break;
-        }
-
-        writeDerivation("APARAMSLIST -> APARAMSTAIL APARAMSLIST");
-        APARAMSTAIL();
-    }
+    parseList(TokenType::Comma, "APARAMSLIST -> EPSILON", "APARAMSLIST -> APARAMSTAIL APARAMSLIST", [this]() { APARAMSTAIL(); });
 }
 
 void Parser::STATEMENTLIST()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current ||
-            (current->type != TokenType::If &&
-             current->type != TokenType::While &&
-             current->type != TokenType::Read &&
-             current->type != TokenType::Write &&
-             current->type != TokenType::Return &&
-             current->type != TokenType::Identifier))
-        {
-            writeDerivation("STATEMENTLIST -> EPSILON");
-            break;
-        }
-
-        writeDerivation("STATEMENTLIST -> STATEMENT STATEMENTLIST");
-        STATEMENT();
-    }
+    parseListMultiToken(
+        {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier},
+        "STATEMENTLIST -> EPSILON",
+        "STATEMENTLIST -> STATEMENT STATEMENTLIST",
+        [this]() { STATEMENT(); }
+    );
 }
 
 void Parser::STATBLOCKLIST()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current ||
-            (current->type != TokenType::If &&
-             current->type != TokenType::While &&
-             current->type != TokenType::Read &&
-             current->type != TokenType::Write &&
-             current->type != TokenType::Return &&
-             current->type != TokenType::Identifier))
-        {
-            writeDerivation("STATBLOCKLIST -> EPSILON");
-            break;
-        }
-
-        writeDerivation("STATBLOCKLIST -> STATEMENT STATBLOCKLIST");
-        STATEMENT();
-    }
+    parseListMultiToken(
+        {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier},
+        "STATBLOCKLIST -> EPSILON",
+        "STATBLOCKLIST -> STATEMENT STATBLOCKLIST",
+        [this]() { STATEMENT(); }
+    );
 }
 
 void Parser::INDICELIST()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current || current->type != TokenType::OpenSqBr)
-        {
-            writeDerivation("INDICELIST -> EPSILON");
-            break;
-        }
-
-        writeDerivation("INDICELIST -> INDICE INDICELIST");
-        INDICE();
-    }
+    parseList(TokenType::OpenSqBr, "INDICELIST -> EPSILON", "INDICELIST -> INDICE INDICELIST", [this]() { INDICE(); });
 }
 
 void Parser::CHAINEDCALLS()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current || current->type != TokenType::Dot)
-        {
-            writeDerivation("CHAINEDCALLS -> EPSILON");
-            break;
-        }
-
-        writeDerivation("CHAINEDCALLS -> IDNEST CHAINEDCALLS");
-        IDNEST();
-    }
+    parseList(TokenType::Dot, "CHAINEDCALLS -> EPSILON", "CHAINEDCALLS -> IDNEST CHAINEDCALLS", [this]() { IDNEST(); });
 }
 
 void Parser::DOTCHAIN()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current || current->type != TokenType::Dot)
-        {
-            writeDerivation("DOTCHAIN -> EPSILON");
-            break;
-        }
-
-        writeDerivation("DOTCHAIN -> VARDOTID DOTCHAIN");
-        VARDOTID();
-    }
+    parseList(TokenType::Dot, "DOTCHAIN -> EPSILON", "DOTCHAIN -> VARDOTID DOTCHAIN", [this]() { VARDOTID(); });
 }
 
 void Parser::ARITHEXPRTAIL()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current ||
-            (current->type != TokenType::Plus &&
-             current->type != TokenType::Minus &&
-             current->type != TokenType::Or))
-        {
-            writeDerivation("ARITHEXPRTAIL -> EPSILON");
-            break;
+    parseListMultiToken(
+        {TokenType::Plus, TokenType::Minus, TokenType::Or},
+        "ARITHEXPRTAIL -> EPSILON",
+        "ARITHEXPRTAIL -> ADDOP TERM ARITHEXPRTAIL",
+        [this]() {
+            ADDOP();
+            TERM();
         }
-
-        writeDerivation("ARITHEXPRTAIL -> ADDOP TERM ARITHEXPRTAIL");
-        ADDOP();
-        TERM();
-    }
+    );
 }
 
 void Parser::TERMTAIL()
 {
-    while (true)
-    {
-        Token *current = lookahead();
-
-        if (!current ||
-            (current->type != TokenType::Mult &&
-             current->type != TokenType::Div &&
-             current->type != TokenType::And))
-        {
-            writeDerivation("TERMTAIL -> EPSILON");
-            break;
+    parseListMultiToken(
+        {TokenType::Mult, TokenType::Div, TokenType::And},
+        "TERMTAIL -> EPSILON",
+        "TERMTAIL -> MULTOP FACTOR TERMTAIL",
+        [this]() {
+            MULTOP();
+            FACTOR();
         }
-
-        writeDerivation("TERMTAIL -> MULTOP FACTOR TERMTAIL");
-        MULTOP();
-        FACTOR();
-    }
+    );
 }
