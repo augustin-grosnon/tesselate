@@ -164,7 +164,7 @@ static void outputJSON(const std::string &source)
 
     std::string tempBase = "/tmp/lsp_parser_temp";
     Lexer parserLexer(source.c_str(), arena);
-    Parser parser(parserLexer, tempBase);
+    Parser parser(parserLexer, tempBase, false);
     parser.Parse();
 
     // TODO: do not output in files when using LSP driver
@@ -203,23 +203,22 @@ static void outputJSON(const std::string &source)
     std::cout << "]";
 
     std::remove((tempBase + ".outsyntaxerrors").c_str());
-    std::remove((tempBase + ".outderivation").c_str());
 
-    std::cout << "}" << std::endl;
+    std::cout << "}" << '\n';
 }
 
 int main(int argc, char **argv)
 {
     if (argc != 2)
     {
-        std::cerr << "{\"error\":\"Usage: " << argv[0] << " <file.src>\"}" << std::endl;
+        std::cerr << "{\"error\":\"Usage: " << argv[0] << " <file.src>\"}" << '\n';
         return 1;
     }
 
     std::ifstream input(argv[1]);
     if (!input)
     {
-        std::cerr << "{\"error\":\"Cannot open file: " << argv[1] << "\"}" << std::endl;
+        std::cerr << "{\"error\":\"Cannot open file: " << argv[1] << "\"}" << '\n';
         return 1;
     }
 

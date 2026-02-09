@@ -3,8 +3,8 @@ CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -f
 # CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -ffast-math -DNDEBUG -fno-omit-frame-pointer -g
 DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address -fsanitize=undefined
 
-INCLUDE_DIRS := Include Include/Lexer Include/Parser Include/Memory
-SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory
+INCLUDE_DIRS := Include Include/Lexer Include/Parser Include/Memory Include/Utils
+SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory Src/Utils
 BUILDDIR     = build
 
 INCLUDES := $(addprefix -I,$(INCLUDE_DIRS))

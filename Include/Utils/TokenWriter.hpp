@@ -1,0 +1,14 @@
+#ifndef COMPILER_UTILS_TOKENWRITER_HPP_
+#define COMPILER_UTILS_TOKENWRITER_HPP_
+
+#include "Token.hpp"
+#include "FileIO.hpp"
+#include <string>
+
+bool needsEscaping(TokenType type);
+
+void appendEscapedText(FileWriter &out, const char *text, size_t length, bool escapeNeeded);
+
+void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsOut, const Token *token, const std::string &filePath, size_t &currentLine, bool &firstInLineToken, bool &firstInLineFlaci);
+
+#endif /* COMPILER_UTILS_TOKENWRITER_HPP_ */

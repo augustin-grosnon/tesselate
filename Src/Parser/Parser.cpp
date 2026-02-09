@@ -1,13 +1,14 @@
 #include "Parser.hpp"
-#include <iostream>
 #include <string_view>
 #include <TokenHelpers.hpp>
 
-Parser::Parser(Lexer &lexer, const std::string &outBase)
-    : lexer_(lexer), previous_(nullptr), next_(nullptr), hasError_(false)
+Parser::Parser(Lexer &lexer, const std::string &outBase, bool shouldLogDerivation, bool shouldLogErrors)
+    : lexer_(lexer), previous_(nullptr), next_(nullptr), hasError_(false), shouldLogDerivation_(shouldLogDerivation), shouldLogErrors_(shouldLogErrors)
 {
-    derivation_.open(outBase + ".outderivation");
-    errors_.open(outBase + ".outsyntaxerrors");
+    if (shouldLogDerivation_)
+        derivation_.open(outBase + ".outderivation");
+    if (shouldLogErrors_)
+        errors_.open(outBase + ".outsyntaxerrors");
 }
 
 void Parser::Parse()
@@ -24,11 +25,10 @@ void Parser::Parse()
     errors_.close();
 }
 
-Token *Parser::lookahead() // TODO: check if it would be interesting to pass an error to output in case the match fails
+Token *Parser::lookahead()
 {
     if (next_)
     {
-        // std::clog << "Returning already parsed token: " << tokenTypeToStringView(next_->type).str << std::endl;
         return next_;
     }
 
@@ -38,7 +38,6 @@ Token *Parser::lookahead() // TODO: check if it would be interesting to pass an 
     }
     while (next_->type == TokenType::InlineComment || next_->type == TokenType::BlockComment);
 
-    // std::clog << "Parsed new token: " << tokenTypeToStringView(next_->type).str << std::endl;
     return next_;
 }
 
@@ -53,7 +52,7 @@ void Parser::skipErrors(const std::initializer_list<TokenType> &syncSet)
     {
         current = lookahead();
 
-        for (TokenType type : syncSet) // TODO: add a "contains" to std::initializer_list if possible, maybe with operator overloading or something like that
+        for (TokenType type : syncSet)
         {
             if (current->type == type)
                 return;
@@ -64,12 +63,11 @@ void Parser::skipErrors(const std::initializer_list<TokenType> &syncSet)
     while (current && current->type != TokenType::EndOfFile);
 }
 
-bool Parser::match(TokenType type) // TODO: check if it would be interesting to pass an error to output in case the match fails
+bool Parser::match(TokenType type)
 {
     Token *current = lookahead();
     if (current && current->type == type)
     {
-        // std::clog << "Matched token: " << tokenTypeToStringView(current->type).str << std::endl;
         previous_ = current;
         next_ = nullptr;
         return true;
@@ -80,7 +78,7 @@ bool Parser::match(TokenType type) // TODO: check if it would be interesting to 
     }
 }
 
-bool Parser::matchOneOf(const std::initializer_list<TokenType> &types) // TODO: check if it would be interesting to pass an error to output in case the match fails
+bool Parser::matchOneOf(const std::initializer_list<TokenType> &types)
 {
     for (TokenType type : types)
     {
@@ -95,12 +93,17 @@ bool Parser::matchOneOf(const std::initializer_list<TokenType> &types) // TODO: 
 
 void Parser::writeDerivation(const std::string &production)
 {
+    if (not shouldLogDerivation_) return;
+
     derivation_ << production << "\n";
 }
 
 void Parser::syntaxError(const std::string &message, bool usePrevious)
 {
     hasError_ = true;
+
+    if (not shouldLogErrors_) return;
+
     Token *errorToken = usePrevious ? previous_ : lookahead();
 
     if (errorToken)
@@ -251,7 +254,7 @@ void Parser::FUNCHEAD()
     FUNCHEADTAIL();
 }
 
-void Parser::FUNCHEADTAIL() // TODO: check if we can update in the grammar to have an underlying element called in both branches instead of this weird unique logic
+void Parser::FUNCHEADTAIL()
 {
     if (checkToken(TokenType::ColonColon))
     {
@@ -706,7 +709,6 @@ void Parser::FACTOR()
 {
     // TODO: check if we could start writing at the start of a function (here, "FACTOR -> ") and finish it somewhere else.
     // * -> That wouldn't directly work but maybe if we store the results of the derivation in some way then it would be usable, instead of dynamically writing the derivation as it massively limits us
-    // * -> we might have to build the AST for that but if that makes the rest easier we can
     Token *current = lookahead();
 
     if (!current)
@@ -788,7 +790,7 @@ void Parser::VARIABLE()
     VARIABLETAIL();
 }
 
-void Parser::VARIABLETAIL() // TODO: check why we reversed the order from the BNF
+void Parser::VARIABLETAIL()
 {
     if (checkToken(TokenType::OpenPar))
     {

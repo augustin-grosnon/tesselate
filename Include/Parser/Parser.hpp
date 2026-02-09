@@ -10,7 +10,7 @@
 class Parser
 {
     public:
-        Parser(Lexer &lexer, const std::string &outBase);
+        Parser(Lexer &lexer, const std::string &outBase, bool shouldLogDerivation = true, bool shouldLogErrors = true);
 
         void Parse();
 
@@ -21,6 +21,8 @@ class Parser
         std::ofstream derivation_;
         std::ofstream errors_;
         bool hasError_;
+        bool shouldLogDerivation_;
+        bool shouldLogErrors_;
 
         Token *lookahead();
         void skipErrors(const std::initializer_list<TokenType> &syncSet);
