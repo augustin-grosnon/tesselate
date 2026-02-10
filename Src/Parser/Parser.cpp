@@ -356,6 +356,13 @@ void Parser::MEMBERDECLTAIL()
         RETURNTYPE();
         expect(TokenType::Semi, "Expected ';' after member function declaration", true);
     }
+    else if (checkToken(TokenType::Identifier))
+    {
+        writeDerivation("MEMBERDECLTAIL -> id ARRAYSIZELIST semi");
+        match(TokenType::Identifier);
+        ARRAYSIZELIST();
+        expect(TokenType::Semi, "Expected ';' after member variable declaration", true);
+    }
     else
     {
         writeDerivation("MEMBERDECLTAIL -> ARRAYSIZELIST semi");

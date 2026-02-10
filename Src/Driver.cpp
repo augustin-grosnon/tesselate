@@ -127,6 +127,7 @@ void processFileParserMode(const fs::path &filePath, Arena &arena)
     std::cout << "Output written to: " << outDir.string() << ".outderivation and .outsyntaxerrors\n\n";
 }
 
+// TODO: keep track of directories to properly put the file in the output directory, and also to create the output directories if they don't exist
 void processDirectoryLexerMode(const fs::path &dirPath, Arena &arena, size_t &totalTokens, bool enableTiming)
 {
     for (const auto &entry : fs::recursive_directory_iterator(dirPath))
