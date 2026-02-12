@@ -1,0 +1,5 @@
+class POLYNOMIAL {
+  public evaluate(float x) : float;
+};
+
+main do end

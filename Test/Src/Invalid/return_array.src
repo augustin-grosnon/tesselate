@@ -1,0 +1,9 @@
+test() : integer[]
+  do
+  end
+
+test_2() : integer[5]
+  do
+  end
+
+main do end

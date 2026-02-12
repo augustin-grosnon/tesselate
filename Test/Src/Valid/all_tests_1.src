@@ -1,0 +1,485 @@
+class POLYNOMIAL {
+  public evaluate(float x) : float;
+};
+
+class LINEAR inherits POLYNOMIAL {
+  private float a;
+  private float b;
+
+  public build(float A, float B) : LINEAR;
+  public evaluate(float x) : float;
+};
+
+class QUADRATIC inherits POLYNOMIAL {
+  private float a;
+  private float b;
+  private float c;
+
+  public build(float A, float B, float C) : QUADRATIC;
+  public evaluate(float x) : float;
+};
+
+class MULTIPLE_INHERITANCE_TEST inherits LINEAR, QUADRATIC {
+  private float d;
+
+  public build(float A, float B, float C, float D) : MULTIPLE_INHERITANCE_TEST;
+  public evaluate(float x) : float;
+};
+
+class NO_MEMBER_FUNC_DEF_TEST {
+  private float a;
+  private float b;
+  private float c;
+};
+
+class NO_INHERITANCE_TEST {
+  private float a;
+  private float b;
+  private float c;
+
+  public build(float A, float B, float C) : NO_INHERITANCE_TEST;
+  public evaluate(float x) : float;
+};
+
+class NO_DATA_MEMBER_TEST {
+  public evaluate(float x) : float;
+};
+
+class NO_MEMBER_TEST {};
+
+LINEAR::build(float A, float B) : LINEAR
+  local
+    LINEAR new_function;
+  do
+    new_function.a = A;
+    new_function.b = B;
+    return (new_function);
+  end
+
+LINEAR::evaluate(float x) : float
+  local
+    float result;
+  do
+    result = 0.0;
+    result = a * x + b;
+    return (result);
+  end
+
+QUADRATIC::build(float A, float B, float C) : QUADRATIC
+  local
+    QUADRATIC new_function;
+  do
+    new_function.a = A;
+    new_function.b = B;
+    new_function.c = C;
+    return (new_function);
+  end
+
+QUADRATIC::evaluate(float x) : float
+  local
+    float result;
+  do
+    result = a;
+    result = result * x + b;
+    result = result * x + c;
+    return (result);
+  end
+
+bubbleSort(integer arr[], integer size) : void
+  local
+    integer n;
+    integer i;
+    integer j;
+    integer temp;
+  do
+    n = size;
+    i = 0;
+    j = 0;
+    temp = 0;
+    while (i < n-1)
+      do
+        while (j < n-i-1)
+          do
+            if (arr[j] > arr[j+1])
+              then
+                do
+                  temp = arr[j];
+                  arr[j] = arr[j+1];
+                  arr[j+1] = temp;
+                end
+              else
+          ;
+            j = j+1;
+          end;
+        i = i+1;
+      end;
+  end
+
+quickSort(integer arr[], integer low, integer high) : void
+  local
+    integer pi;
+  do
+    if (low < high)
+      then
+        do
+          pi = partition(arr, low, high);
+          quickSort(arr, low, pi - 1);
+          quickSort(arr, pi + 1, high);
+        end
+      else
+        ;
+  end
+
+partition(integer arr[], integer low, integer high) : integer
+  local
+    integer pivot;
+    integer i;
+    integer j;
+    integer temp;
+  do
+    pivot = arr[high];
+    i = low - 1;
+    j = low;
+    while (j < high)
+      do
+        if (arr[j] < pivot)
+          then
+            do
+              i = i + 1;
+              temp = arr[i];
+              arr[i] = arr[j];
+              arr[j] = temp;
+            end
+          else
+            ;
+        j = j + 1;
+      end;
+    temp = arr[i + 1];
+    arr[i + 1] = arr[high];
+    arr[high] = temp;
+    return (i + 1);
+  end
+
+printArray(integer arr[], integer size) : void
+  local
+    integer n;
+    integer i;
+  do
+    n = size;
+    i = 0;
+    while (i < n)
+      do
+        write(arr[i]);
+        i = i + 1;
+      end;
+  end
+
+sum2DArray(integer arr[][], integer rows, integer cols) : integer
+  local
+    integer sum;
+    integer i;
+    integer j;
+  do
+    sum = 0;
+    i = 0;
+    while (i < rows)
+      do
+        j = 0;
+        while (j < cols)
+          do
+            sum = sum + arr[i][j];
+            j = j + 1;
+          end;
+        i = i + 1;
+      end;
+    return (sum);
+  end
+
+sumArrayWithSize(integer arr[5], integer size) : integer
+  local
+    integer sum;
+    integer i;
+  do
+    sum = 0;
+    i = 0;
+    while (i < size)
+      do
+        sum = sum + arr[i];
+        i = i + 1;
+      end;
+    return (sum);
+  end
+
+test() : void
+  do
+    write(42);
+  end
+
+test_1(integer v) : integer
+  local
+    integer result;
+  do
+    result = v;
+    return (result);
+  end
+
+test_2() : void
+  do
+  end
+
+polynomial_builder(float a, float b, float c) : POLYNOMIAL
+  local
+    POLYNOMIAL p;
+  do
+    p = p.build(a, b, c);
+    return (p);
+  end
+
+is_42_tests(integer n) : integer
+  do
+    if (n == 42)
+      then
+      else
+    ;
+
+    if (n == 42)
+      then
+        write(42);
+      else
+        write(12);
+    ;
+    while(42 > n);
+    while(42 > n)
+      write(12);
+    ;
+    read(n);
+
+    if (n == 42)
+      then
+        do
+          return (1);
+        end
+      else
+          return (0);
+    ;
+  end
+
+test_return() : integer
+  do
+    return (42 + 12);
+  end
+
+test_id_idnest() : void
+  local
+    POLYNOMIAL p;
+    integer val;
+  do
+    // id; // TODO: check what "id" means and add corresponding test cases
+    val = id.id;
+    id.id(id);
+    val = id(id).id;
+    id(id).id();
+    val = id.id[id];
+    val = id[id].id;
+    val = id[id].id[id];
+    val = id.id[id][id];
+    val = id[id][id].id;
+    val = id[id][id].id[id][id];
+    val = id(id).id[id];
+    val = id(id).id[id][id];
+  end
+
+test_expressions() : integer
+  local
+    integer a;
+    integer b;
+    integer c;
+    integer d;
+    integer e;
+    integer f;
+    integer g;
+    integer h;
+    integer i;
+    integer j;
+    integer result;
+  do
+    result = a + b;
+    result = a * b;
+    result = a < b;
+    result = a + b * c;
+    result = a * b < c;
+    result = (not (a * 2) + b) * -c < d + +e * f;
+    result = (a + b) * (c - d) / e[f];
+    result = (a + b) * (c - d) / e[f] + test_func(g, h);
+    result = (a + b) * (c - d) / e[f] + test_func(+g, h) < i * -j;
+    return (result);
+  end
+
+func_id_param(POLYNOMIAL p) : void
+  local
+    float val;
+  do
+    val = p.evaluate(5.0);
+  end
+
+main
+  local
+    integer arr[7];
+    LINEAR f1;
+    QUADRATIC f2;
+    integer value;
+    float val_float;
+    float arr_float[5];
+    float arr_float[5][][12];
+  do
+    arr[0] = 64;
+    arr[1] = 34;
+    arr[2] = 25;
+    arr[3] = 12;
+    arr[4] = 22;
+    arr[5] = 11;
+    arr[6] = 90;
+    printArray(arr, 7);
+    bubbleSort(arr, 7);
+    f1 = f1.build(2, 3.5);
+    f2 = f2.build(-2.0, 1.0, 0.0);
+    write(f1.evaluate(5));
+    write(f2.evaluate(5));
+    test();
+    write(test_1(100));
+    // TODO: check what "array parameter" means and add more test cases for it
+    value = 42;
+    while (is_42_tests(value + 1) == 0)
+      do
+        write(12);
+        value = value + 1;
+      end;
+  end
+
+/*
+    classes
+    --------------------------------------
+|X| no class declaration
+|X| class declaration
+|X| multiple class declarations
+|X| no data member declaration
+|X| data member declaration
+|X| multiple data member declaration
+|X| no member function declaration
+|X| member function declaration
+|X| multiple member function declaration
+|X| no member
+|X| no inherited class
+|X| one inherited class
+|X| multiple inherited classes
+|X| private member specifier
+|X| public member specifier
+
+    functions: definitions
+    --------------------------------------
+|X| no main function definition
+|X| main function definition
+|X| no free function definition
+|X| free function definition
+|X| multiple free function definitions
+|X| no member function definition
+|X| member function definition
+|X| multiple member function definitions
+|X| return type: void
+|X| return type: integer
+|X| return type: float
+|X| return type: id
+|X| return type: array (not allowed)
+
+    functions: formal parameters
+    --------------------------------------
+|X| type: integer
+|X| type: float
+|X| type: id
+|X| type: 1-dim array 
+|X| type: n-dim array
+|X| type: array (with size)
+|X| type: array (without size)
+
+    functions: calls
+    --------------------------------------
+|X| free function call
+|X| member function call
+|X| parameters:0
+|X| parameters:1
+|X| parameters:n
+| | array parameter - 1-dim
+| | array parameter - n-dim
+| | array parameter - with size
+| | array parameter - without size
+|X| function call as statement
+|X| function call as expression factor
+|X| expression as parameter
+
+    variable declaration
+    --------------------------------------
+|X| type: integer
+|X| type: float
+|X| type: 1-dim array 
+|X| type: n-dim array
+|X| type: array (with size)
+|X| type: array (without size)
+
+    function body: local variable declarations
+    --------------------------------------
+|X| no local variable declarations
+|X| local variable declarations
+
+    function body: statements
+    --------------------------------------
+|X| no statement
+|X| 1 statement
+|X| n statements
+|X| if statement
+|X| if: empty then or else blocks
+|X| if: 1-statement then or else blocks
+|X| if: n-statements then or else blocks
+|X| while statement
+|X| while: empty block
+|X| while: 1-statement block
+|X| while: n-statement block
+|X| read(<variable>) statement
+|X| write(<expr>) statement
+|X| return(<expr>) statement
+|X| assignment statement
+
+    variable + idnest
+    --------------------------------------
+| | id
+|X| id.id
+|X| id.id(id)
+|X| id(id).id
+|X| id(id).id()
+|X| id.id[id]
+|X| id[id].id
+|X| id[id].id[id]
+|X| id.id[id][id]
+|X| id[id][id].id
+|X| id[id][id].id[id][id]
+|X| id(id).id[id]
+|X| id(id).id[id][id]
+|X| expression as array index
+
+    expressions
+    --------------------------------------
+| | single variable
+|X| involving addop
+|X| involving multop
+|X| involving relop
+|X| involving addop + multop
+|X| involving multop + relop
+|X| involving addop + multop + relop
+|X| involving parentheses
+|X| involving nested parenhteses
+|X| involving not
+|X| involving sign
+|X| involving literals
+|X| involving variable + idnest
+|X| involving function calls
+|X| involving all the above in one expression
+*/
