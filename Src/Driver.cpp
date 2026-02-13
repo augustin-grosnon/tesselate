@@ -62,13 +62,10 @@ void processFileLexerMode(const fs::path &filePath, Arena &arena, size_t &totalT
     bool firstInLineFlaci{true};
     size_t tokenCount{};
 
-    for (Token *token : lexer)
-    {
+    lexer.forEachToken([&](Token *token) {
         writeToken(tokensOut, flaciOut, errorsOut, token, filePathStr, currentLine, firstInLineToken, firstInLineFlaci);
         ++tokenCount;
-    }
-
-    flaciOut.append(" eof", 4);
+    });
 
     tokensOut.append('\n');
 
@@ -88,10 +85,7 @@ void processFileLexerMode(const fs::path &filePath, Arena &arena, size_t &totalT
         Lexer timingLexer(source.getData(), arena);
         auto timingStart = std::chrono::high_resolution_clock::now();
         size_t count = 0;
-        for (auto _ : timingLexer)
-        {
-            ++count;
-        }
+        timingLexer.forEachToken([&count](Token *) { ++count; });
         auto timingEnd = std::chrono::high_resolution_clock::now();
         auto pureLexingDuration = std::chrono::duration_cast<std::chrono::microseconds>(timingEnd - timingStart);
 

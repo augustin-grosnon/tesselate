@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <string_view>
+#include <functional>
 #include "Token.hpp"
 #include "Arena.hpp"
 #include "KeywordTable.hpp"
@@ -30,8 +31,12 @@ class Lexer
 
         [[nodiscard]] Token *nextToken();
 
+        // ! does not include EOF
         Iterator begin();
         Iterator end();
+
+        // * includes EOF
+        void forEachToken(const std::function<void(Token *)> &callback);
 
     private:
         const char *start_;
