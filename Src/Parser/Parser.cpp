@@ -2,8 +2,8 @@
 #include <string_view>
 #include <TokenHelpers.hpp>
 
-Parser::Parser(Lexer &lexer, const std::string &outBase, bool shouldLogDerivation, bool shouldLogErrors)
-    : lexer_(lexer), previous_(nullptr), next_(nullptr), hasError_(false), shouldLogDerivation_(shouldLogDerivation), shouldLogErrors_(shouldLogErrors)
+Parser::Parser(Lexer &lexer, const std::string &outBase, bool shouldLogDerivation, bool shouldLogErrors, std::shared_ptr<std::vector<std::string>> errorList)
+    : lexer_(lexer), previous_(nullptr), next_(nullptr), hasError_(false), shouldLogDerivation_(shouldLogDerivation), shouldLogErrors_(shouldLogErrors), errorList_(errorList)
 {
     if (shouldLogDerivation_)
         derivation_.open(outBase + ".outderivation");
@@ -102,22 +102,36 @@ void Parser::syntaxError(const std::string &message, bool usePrevious)
 {
     hasError_ = true;
 
-    if (not shouldLogErrors_) return;
-
     Token *errorToken = usePrevious ? previous_ : lookahead();
 
     if (errorToken)
     {
         std::string_view lexeme(errorToken->lexeme, errorToken->length);
-        errors_ << "Syntax error at line " << errorToken->line
-                << ", column " << errorToken->column
-                << ", size " << errorToken->length
-                << ": " << message
-                << " (found: \"" << lexeme << "\")\n";
+        std::string errorMessage = "Syntax error at line " + std::to_string(errorToken->line) +
+                                   ", column " + std::to_string(errorToken->column) +
+                                   ", size " + std::to_string(errorToken->length) +
+                                   ": " + message +
+                                   " (found: \"" + std::string(lexeme) + "\")";
+        if (shouldLogErrors_)
+        {
+            errors_ << errorMessage << "\n";
+        }
+        if (errorList_)
+        {
+            errorList_->push_back(errorMessage);
+        }
     }
     else
     {
-        errors_ << "Syntax error: " << message << " (at end of file)\n";
+        std::string errorMessage = "Syntax error at end of file: " + message;
+        if (shouldLogErrors_)
+        {
+            errors_ << errorMessage << "\n";
+        }
+        if (errorList_)
+        {
+            errorList_->push_back(errorMessage);
+        }
     }
 }
 
@@ -732,8 +746,6 @@ void Parser::TERM()
 
 void Parser::FACTOR()
 {
-    // TODO: check if we could start writing at the start of a function (here, "FACTOR -> ") and finish it somewhere else.
-    // * -> That wouldn't directly work but maybe if we store the results of the derivation in some way then it would be usable, instead of dynamically writing the derivation as it massively limits us
     Token *current = lookahead();
 
     if (!current)

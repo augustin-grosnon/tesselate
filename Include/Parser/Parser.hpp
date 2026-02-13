@@ -6,11 +6,12 @@
 #include <fstream>
 #include "Token.hpp"
 #include <Lexer.hpp>
+#include <memory>
 
 class Parser
 {
     public:
-        Parser(Lexer &lexer, const std::string &outBase, bool shouldLogDerivation = true, bool shouldLogErrors = true);
+        Parser(Lexer &lexer, const std::string &outBase, bool shouldLogDerivation = true, bool shouldLogErrors = true, std::shared_ptr<std::vector<std::string>> errorList = nullptr);
 
         void Parse();
 
@@ -23,6 +24,7 @@ class Parser
         bool hasError_;
         bool shouldLogDerivation_;
         bool shouldLogErrors_;
+        std::shared_ptr<std::vector<std::string>> errorList_;
 
         Token *lookahead();
         void skipErrors(const std::initializer_list<TokenType> &syncSet);

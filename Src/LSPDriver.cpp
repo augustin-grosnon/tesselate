@@ -164,48 +164,34 @@ static void outputJSON(const std::string &source)
 
     std::string tempBase = "/tmp/lsp_parser_temp";
     Lexer parserLexer(source.c_str(), arena);
-    Parser parser(parserLexer, tempBase, false);
+    std::shared_ptr<std::vector<std::string>> errorList = std::make_shared<std::vector<std::string>>();
+    Parser parser(parserLexer, tempBase, false, false, errorList);
     parser.Parse();
 
-    // TODO: do not output in files when using LSP driver
-    // * -> especially since we write into a  file then remove it
-    // ! -> it currently happens because we output directly from the Parser, which shouldn't be the comportment.
-    // * we could pass a stream or list and if we pass one (or with a flag) we output the errors there too (and we disable file output to fix our issue)
     std::cout << "\"syntaxErrors\":[";
-    std::ifstream syntaxErrorFile(tempBase + ".outsyntaxerrors");
-    if (syntaxErrorFile)
+    for (const std::string &line : *errorList)
     {
-        first = true;
-        std::string line;
-        while (std::getline(syntaxErrorFile, line))
+        if (!first) std::cout << ",";
+        first = false;
+
+        size_t errorLine, errorColumn, errorSize;
+        std::string errorMessage;
+
+        if (parseSyntaxError(line, errorLine, errorColumn, errorSize, errorMessage))
         {
-            if (!first) std::cout << ",";
-            first = false;
-
-            size_t errorLine, errorColumn, errorSize;
-            std::string errorMessage;
-
-            if (parseSyntaxError(line, errorLine, errorColumn, errorSize, errorMessage))
-            {
-                std::cout << "{"
-                    << "\"message\":\"" << escapeJsonString(errorMessage) << "\","
-                    << "\"line\":" << errorLine << ","
-                    << "\"column\":" << errorColumn << ","
-                    << "\"length\":" << errorSize
-                    << "}";
-            }
-            else
-            {
-                std::cout << "{\"message\":\"" << escapeJsonString(line) << "\"}";
-            }
+            std::cout << "{"
+                << "\"message\":\"" << escapeJsonString(errorMessage) << "\","
+                << "\"line\":" << errorLine << ","
+                << "\"column\":" << errorColumn << ","
+                << "\"length\":" << errorSize
+                << "}";
         }
-        syntaxErrorFile.close();
+        else
+        {
+            std::cout << "{\"message\":\"" << escapeJsonString(line) << "\"}";
+        }
     }
-    std::cout << "]";
-
-    std::remove((tempBase + ".outsyntaxerrors").c_str());
-
-    std::cout << "}" << '\n';
+    std::cout << "]}" << '\n';
 }
 
 int main(int argc, char **argv)
