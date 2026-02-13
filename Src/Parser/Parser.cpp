@@ -373,6 +373,7 @@ void Parser::MEMBERDECLTAIL()
 
 void Parser::TYPE()
 {
+    // TODO: when we match one, instead of using '|' tell which one (e.g. TYPE -> integer)
     matchTerminal({TokenType::Integer, TokenType::Float, TokenType::Identifier}, "TYPE -> integer | float | id", "Expected type");
 }
 
@@ -880,26 +881,31 @@ void Parser::INDICE()
 
 void Parser::VISIBILITY()
 {
+    // TODO: when we match one, instead of using '|' tell which one (e.g. VISIBILITY -> public)
     matchTerminal({TokenType::Public, TokenType::Private}, "VISIBILITY -> public | private", "Expected 'public' or 'private'");
 }
 
 void Parser::SIGN()
 {
+    // TODO: when we match one, instead of using '|' tell which one (e.g. SIGN -> plus)
     matchTerminal({TokenType::Plus, TokenType::Minus}, "SIGN -> plus | minus", "Expected '+' or '-'");
 }
 
 void Parser::ADDOP()
 {
+    // TODO: when we match one, instead of using '|' tell which one (e.g. ADDOP -> plus)
     matchTerminal({TokenType::Plus, TokenType::Minus, TokenType::Or}, "ADDOP -> plus | minus | or", "Expected '+', '-', or 'or'");
 }
 
 void Parser::MULTOP()
 {
+    // TODO: when we match one, instead of using '|' tell which one (e.g. MULTOP -> mult)
     matchTerminal({TokenType::Mult, TokenType::Div, TokenType::And}, "MULTOP -> mult | div | and", "Expected '*', '/', or 'and'");
 }
 
 void Parser::RELOP()
 {
+    // TODO: when we match one, instead of using '|' tell which one (e.g. RELOP -> eq)
     matchTerminal({TokenType::Eq, TokenType::NotEq, TokenType::Lt, TokenType::Gt, TokenType::Leq, TokenType::Geq}, "RELOP -> eq | neq | lt | gt | leq | geq", "Expected relational operator");
 }
 

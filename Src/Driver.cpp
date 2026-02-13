@@ -218,5 +218,3 @@ int main(int argc, char *argv[])
 
     return 0;
 }
-
-// TODO: find why executing alone doesn't work for the lexer

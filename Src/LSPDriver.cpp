@@ -169,7 +169,8 @@ static void outputJSON(const std::string &source)
 
     // TODO: do not output in files when using LSP driver
     // * -> especially since we write into a  file then remove it
-    // ! -> it currently happens because we output directly from the Parser, which shouldn't be the comportment
+    // ! -> it currently happens because we output directly from the Parser, which shouldn't be the comportment.
+    // * we could pass a stream or list and if we pass one (or with a flag) we output the errors there too (and we disable file output to fix our issue)
     std::cout << "\"syntaxErrors\":[";
     std::ifstream syntaxErrorFile(tempBase + ".outsyntaxerrors");
     if (syntaxErrorFile)
