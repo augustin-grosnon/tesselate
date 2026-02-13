@@ -39,6 +39,7 @@ class Parser
         template<typename Func>
         void parseListMultiToken(const std::initializer_list<TokenType> &triggerTokens, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser);
         void matchTerminal(const std::initializer_list<TokenType> &types, const std::string &production, const std::string &errorMessage);
+        void matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, const std::string &errorMessage);
         bool checkToken(TokenType type);
         bool checkOneOf(const std::initializer_list<TokenType> &types);
 

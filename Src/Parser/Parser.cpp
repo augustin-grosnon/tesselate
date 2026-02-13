@@ -186,6 +186,20 @@ void Parser::matchTerminal(const std::initializer_list<TokenType> &types, const 
     }
 }
 
+void Parser::matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, const std::string &errorMessage)
+{
+    for (const auto &[type, production] : typesAndProductions)
+    {
+        if (match(type))
+        {
+            writeDerivation(production);
+            return;
+        }
+    }
+
+    syntaxError(errorMessage);
+}
+
 bool Parser::checkToken(TokenType type)
 {
     Token *current = lookahead();
@@ -373,8 +387,11 @@ void Parser::MEMBERDECLTAIL()
 
 void Parser::TYPE()
 {
-    // TODO: when we match one, instead of using '|' tell which one (e.g. TYPE -> integer)
-    matchTerminal({TokenType::Integer, TokenType::Float, TokenType::Identifier}, "TYPE -> integer | float | id", "Expected type");
+    matchTerminalWithDerivation({
+        {TokenType::Integer, "TYPE -> integer"},
+        {TokenType::Float, "TYPE -> float"},
+        {TokenType::Identifier, "TYPE -> id"}
+    }, "Expected type");
 }
 
 void Parser::RETURNTYPE()
@@ -879,34 +896,51 @@ void Parser::INDICE()
     }
 }
 
+// TODO: check if we properly skip in case of error, supposedly not
 void Parser::VISIBILITY()
 {
-    // TODO: when we match one, instead of using '|' tell which one (e.g. VISIBILITY -> public)
-    matchTerminal({TokenType::Public, TokenType::Private}, "VISIBILITY -> public | private", "Expected 'public' or 'private'");
+    matchTerminalWithDerivation({
+        {TokenType::Public, "VISIBILITY -> public"},
+        {TokenType::Private, "VISIBILITY -> private"}
+    }, "Expected 'public' or 'private'");
 }
 
 void Parser::SIGN()
 {
-    // TODO: when we match one, instead of using '|' tell which one (e.g. SIGN -> plus)
-    matchTerminal({TokenType::Plus, TokenType::Minus}, "SIGN -> plus | minus", "Expected '+' or '-'");
+    matchTerminalWithDerivation({
+        {TokenType::Plus, "SIGN -> plus"},
+        {TokenType::Minus, "SIGN -> minus"}
+    }, "Expected '+' or '-'");
 }
 
 void Parser::ADDOP()
 {
-    // TODO: when we match one, instead of using '|' tell which one (e.g. ADDOP -> plus)
-    matchTerminal({TokenType::Plus, TokenType::Minus, TokenType::Or}, "ADDOP -> plus | minus | or", "Expected '+', '-', or 'or'");
+    matchTerminalWithDerivation({
+        {TokenType::Plus, "ADDOP -> plus"},
+        {TokenType::Minus, "ADDOP -> minus"},
+        {TokenType::Or, "ADDOP -> or"}
+    }, "Expected '+', '-', or 'or'");
 }
 
 void Parser::MULTOP()
 {
-    // TODO: when we match one, instead of using '|' tell which one (e.g. MULTOP -> mult)
-    matchTerminal({TokenType::Mult, TokenType::Div, TokenType::And}, "MULTOP -> mult | div | and", "Expected '*', '/', or 'and'");
+    matchTerminalWithDerivation({
+        {TokenType::Mult, "MULTOP -> mult"},
+        {TokenType::Div, "MULTOP -> div"},
+        {TokenType::And, "MULTOP -> and"}
+    }, "Expected '*', '/', or 'and'");
 }
 
 void Parser::RELOP()
 {
-    // TODO: when we match one, instead of using '|' tell which one (e.g. RELOP -> eq)
-    matchTerminal({TokenType::Eq, TokenType::NotEq, TokenType::Lt, TokenType::Gt, TokenType::Leq, TokenType::Geq}, "RELOP -> eq | neq | lt | gt | leq | geq", "Expected relational operator");
+    matchTerminalWithDerivation({
+        {TokenType::Eq, "RELOP -> eq"},
+        {TokenType::NotEq, "RELOP -> neq"},
+        {TokenType::Lt, "RELOP -> lt"},
+        {TokenType::Gt, "RELOP -> gt"},
+        {TokenType::Leq, "RELOP -> leq"},
+        {TokenType::Geq, "RELOP -> geq"}
+    }, "Expected relational operator");
 }
 
 void Parser::INHERITCLAUSE()
