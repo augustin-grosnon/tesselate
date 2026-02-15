@@ -10,53 +10,40 @@
 #include <iostream>
 #include <chrono>
 #include <algorithm>
+#include <vector>
 
 namespace fs = std::filesystem;
 
-template<typename Predicate, typename Func>
-void forEachFile(const fs::path &dir, Predicate &&pred, Func &&func)
+static fs::path getOutputDirectory(const fs::path &filePath, const std::string &subdir)
 {
-    for (const auto &entry : fs::directory_iterator(dir))
-    {
-        if (entry.is_regular_file() and pred(entry))
-            func(entry.path());
-    }
-}
-
-static fs::path getLexerOutputDirectory(const fs::path &filePath, bool hasParent)
-{
-    return fs::path("Test/Output/Lexer") /
-           (hasParent ? filePath.parent_path().filename().string() : "") /
-           filePath.stem().string();
-}
-
-static fs::path getParserOutputDirectory(const fs::path &filePath)
-{
-    fs::path outputDir = "Test/Output/Parser";
+    fs::path outputDir = "Test/Output";
     fs::path relativePath = fs::relative(filePath.parent_path(), "Test/Src");
-    return outputDir / relativePath / filePath.stem();
+    return outputDir / subdir / relativePath / filePath.stem();
 }
 
-void processFileLexerMode(const fs::path &filePath, Arena &arena, size_t &totalTokens, bool hasParent = false, bool enableTiming = true)
+void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bool enableTiming)
 {
-    auto totalStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+    auto fileStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
     auto source = mmapSourceFile(filePath);
     if (!source) return;
 
-    Lexer lexer(source.getData(), arena);
-
-    const fs::path baseDir = getLexerOutputDirectory(filePath, hasParent);
-    fs::create_directories(baseDir);
+    const std::string filePathStr = filePath.string();
     const auto sourceName = filePath.stem().string();
 
-    FileWriter tokensOut(baseDir / (sourceName + ".outlextokens"));
-    FileWriter errorsOut(baseDir / (sourceName + ".outlexerrors"));
-    FileWriter flaciOut(baseDir / (sourceName + ".outlextokensflaci"));
+    auto lexStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+
+    Lexer lexer(source.getData(), arena);
+
+    const fs::path lexerDir = getOutputDirectory(filePath, "Lexer");
+    fs::create_directories(lexerDir);
+
+    FileWriter tokensOut(lexerDir / (sourceName + ".outlextokens"));
+    FileWriter errorsOut(lexerDir / (sourceName + ".outlexerrors"));
+    FileWriter flaciOut(lexerDir / (sourceName + ".outlextokensflaci"));
 
     if (!tokensOut || !errorsOut || !flaciOut) return;
 
-    const std::string filePathStr = filePath.string();
     size_t currentLine{};
     bool firstInLineToken{true};
     bool firstInLineFlaci{true};
@@ -68,78 +55,48 @@ void processFileLexerMode(const fs::path &filePath, Arena &arena, size_t &totalT
     });
 
     tokensOut.append('\n');
-
     totalTokens += tokenCount;
+
+    auto lexEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+
+    Lexer parserLexer(source.getData(), arena);
+
+    const fs::path parserDir = getOutputDirectory(filePath, "Parser");
+    fs::create_directories(parserDir.parent_path());
+
+    auto parseStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+
+    Parser parser(parserLexer, parserDir.string());
+    parser.Parse();
+
+    auto parseEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
     if (enableTiming)
     {
-        auto totalEnd = std::chrono::high_resolution_clock::now();
-        auto totalDuration = std::chrono::duration_cast<std::chrono::microseconds>(totalEnd - totalStart);
+        auto fileDuration = std::chrono::duration_cast<std::chrono::microseconds>(parseEnd - fileStart);
+        auto lexDuration = std::chrono::duration_cast<std::chrono::microseconds>(lexEnd - lexStart);
+        auto parseDuration = std::chrono::duration_cast<std::chrono::microseconds>(parseEnd - parseStart);
 
         std::cout.width(8);
-        std::cout << std::right << tokenCount << " tokens in ";
-        std::cout.width(7);
+        std::cout << std::right << tokenCount << " tokens | ";
+        std::cout.width(8);
         std::cout.precision(3);
-        std::cout << std::fixed << std::right << (totalDuration.count() / 1000.0) << " ms";
-
-        Lexer timingLexer(source.getData(), arena);
-        auto timingStart = std::chrono::high_resolution_clock::now();
-        size_t count = 0;
-        timingLexer.forEachToken([&count](Token *) { ++count; });
-        auto timingEnd = std::chrono::high_resolution_clock::now();
-        auto pureLexingDuration = std::chrono::duration_cast<std::chrono::microseconds>(timingEnd - timingStart);
-
-        std::cout << " (lexing: ";
-        std::cout.width(7);
-        std::cout << std::fixed << std::right << (pureLexingDuration.count() / 1000.0) << " ms)";
-        std::cout << ": " << filePath.string() << '\n';
+        std::cout << std::fixed << (lexDuration.count() / 1000.0) << " ms lex | ";
+        std::cout.width(8);
+        std::cout << std::fixed << (parseDuration.count() / 1000.0) << " ms parse | ";
+        std::cout.width(8);
+        std::cout << std::fixed << (fileDuration.count() / 1000.0) << " ms total: ";
+        std::cout << filePath.string() << '\n';
     }
 }
 
-void processFileParserMode(const fs::path &filePath, Arena &arena)
-{
-    std::ifstream input(filePath);
-    if (not input)
-    {
-        std::cerr << "Error: Could not open file: " << filePath << '\n';
-        return;
-    }
-
-    std::cout << "Processing: " << filePath << '\n';
-
-    std::string source((std::istreambuf_iterator<char>(input)),
-                        std::istreambuf_iterator<char>());
-
-    Lexer lexer(source.c_str(), arena);
-
-    fs::path outDir = getParserOutputDirectory(filePath);
-    fs::create_directories(outDir.parent_path());
-
-    Parser parser(lexer, outDir.string());
-    parser.Parse();
-
-    std::cout << "Output written to: " << outDir.string() << ".outderivation and .outsyntaxerrors\n\n";
-}
-
-// TODO: keep track of directories to properly put the file in the output directory, and also to create the output directories if they don't exist
-void processDirectoryLexerMode(const fs::path &dirPath, Arena &arena, size_t &totalTokens, bool enableTiming)
+void processDirectory(const fs::path &dirPath, Arena &arena, size_t &totalTokens, bool enableTiming)
 {
     for (const auto &entry : fs::recursive_directory_iterator(dirPath))
     {
         if (entry.is_regular_file() && entry.path().extension() == ".src")
         {
-            processFileLexerMode(entry.path(), arena, totalTokens, false, enableTiming);
-        }
-    }
-}
-
-void processDirectoryParserMode(const fs::path &dirPath, Arena &arena)
-{
-    for (const auto &entry : fs::recursive_directory_iterator(dirPath))
-    {
-        if (entry.is_regular_file() && entry.path().extension() == ".src")
-        {
-            processFileParserMode(entry.path(), arena);
+            processFile(entry.path(), arena, totalTokens, enableTiming);
         }
     }
 }
@@ -148,66 +105,62 @@ int main(int argc, char *argv[])
 {
     Arena arena;
     size_t totalTokens{};
-
     bool enableTiming = true;
+
+    std::vector<fs::path> pathsToProcess;
+    bool processingBatch = false;
 
     if (argc > 1)
     {
         for (int i = 1; i < argc; ++i)
         {
-            fs::path inputFile(argv[i]);
-
-            if (!fs::exists(inputFile))
+            fs::path inputPath(argv[i]);
+            if (!fs::exists(inputPath))
             {
-                std::cerr << "Error: File '" << inputFile << "' does not exist\n";
+                std::cerr << "Error: File '" << inputPath << "' does not exist\n";
                 return 1;
             }
-
-            if (fs::is_directory(inputFile))
-            {
-                processDirectoryLexerMode(inputFile, arena, totalTokens, enableTiming);
-
-                processDirectoryParserMode(inputFile, arena);
-            }
-            else if (fs::is_regular_file(inputFile))
-            {
-                processFileLexerMode(inputFile, arena, totalTokens, false, enableTiming);
-
-                processFileParserMode(inputFile, arena);
-            }
-            else
-            {
-                std::cerr << "Error: '" << inputFile << "' is not a regular file\n";
-                return 1;
-            }
+            pathsToProcess.push_back(inputPath);
         }
     }
     else
     {
-        auto lexerStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
-
-        const fs::path lexerTestDir = "Test/Src";
-        processDirectoryLexerMode(lexerTestDir, arena, totalTokens, enableTiming);
-
-        if (enableTiming)
+        const fs::path testDir = "Test/Src";
+        if (!fs::exists(testDir) || !fs::is_directory(testDir))
         {
-            auto lexerEnd = std::chrono::high_resolution_clock::now();
-            auto lexerDuration = std::chrono::duration_cast<std::chrono::milliseconds>(lexerEnd - lexerStart);
-            std::cout << "\nTotal: " << totalTokens << " tokens in ";
-            std::cout.precision(2);
-            std::cout << std::fixed << (lexerDuration.count() / 1000.0) << " seconds\n";
+            std::cerr << "Error: Test directory not found: " << testDir << '\n';
+            return 1;
         }
+        pathsToProcess.push_back(testDir);
+        processingBatch = true;
+    }
 
-        const fs::path parserTestDir = "Test/Src";
-        if (fs::exists(parserTestDir) && fs::is_directory(parserTestDir))
+    auto start = (enableTiming && processingBatch) ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+
+    for (const auto &path : pathsToProcess)
+    {
+        if (fs::is_directory(path))
         {
-            processDirectoryParserMode(parserTestDir, arena);
+            processDirectory(path, arena, totalTokens, enableTiming);
+        }
+        else if (fs::is_regular_file(path))
+        {
+            processFile(path, arena, totalTokens, enableTiming);
         }
         else
         {
-            std::cerr << "Error: Test directory not found: " << parserTestDir << '\n';
+            std::cerr << "Error: '" << path << "' is not a regular file or directory\n";
             return 1;
         }
+    }
+
+    if (enableTiming && processingBatch)
+    {
+        auto end = std::chrono::high_resolution_clock::now();
+        auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
+        std::cout << "\nTotal: " << totalTokens << " tokens in ";
+        std::cout.precision(2);
+        std::cout << std::fixed << (duration.count() / 1000.0) << " seconds\n";
     }
 
     return 0;
