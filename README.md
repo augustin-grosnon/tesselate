@@ -1,6 +1,6 @@
 # Assignment 2 - Syntactic Analyzer
 
-The assignment specification can be found in [Documents/Subject.pdf](Documents/Subject.pdf).
+The report can be found in [Documents/Report.pdf](Documents/Report.pdf).
 
 The grammar files are available in [Documents/Grammar](Documents/Grammar).
 
