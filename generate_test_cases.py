@@ -198,26 +198,26 @@ class Generator:
         pieces = ["// Auto-generated test file\n", f"// Target tokens: ~{tokens}\n\n"]
         est = 0
 
-        num_classes = max(1, min(tokens // 200, random.randint(2, 5)))
+        num_classes = max(1, min(tokens // 1200, random.randint(2, 5)))
         for _ in range(num_classes):
             pieces.append("// ====== Class declaration ====== //\n")
             pieces.append(self.class_decl())
             pieces.append("\n")
-            est += 50
+            est += 300
 
         pieces.append("// ====== Function Definitions ====== //\n")
-        while est < tokens - 100:
+        while est < tokens - 600:
             if self.class_names and random.random() < 0.6:
                 cname = random.choice(self.class_names)
                 pieces.append(self.func_def(class_name=cname))
             else:
                 pieces.append(self.func_def())
             pieces.append("\n")
-            est += 40
+            est += 240
 
             if random.random() < 0.1:
                 pieces.append(f"/* Block comment {random.randint(1,1000)} */\n")
-                est += 5
+                est += 30
 
         pieces.append("// ====== main ====== //\n")
         pieces.append(self.main_func())
