@@ -99,6 +99,10 @@ inline Token *Lexer::skipComments()
             line_++;
             resetColumn();
         }
+        else
+        {
+            current_ = end;
+        }
 
         return token;
     }

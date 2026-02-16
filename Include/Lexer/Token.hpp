@@ -67,7 +67,6 @@ enum class TokenType
 
     EndOfFile,
 
-    // * we could also have a separate token type for errors (with optionals)?
     InvalidChar,
     /*
         InvalidNum:

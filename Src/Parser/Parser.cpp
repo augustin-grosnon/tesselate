@@ -2,6 +2,123 @@
 #include <string_view>
 #include <TokenHelpers.hpp>
 
+const std::initializer_list<TokenType> Parser::FIRST_START = {TokenType::Identifier, TokenType::Main, TokenType::Class};
+const std::initializer_list<TokenType> Parser::FIRST_PROGRAM = {TokenType::Class, TokenType::Identifier, TokenType::Main};
+const std::initializer_list<TokenType> Parser::FIRST_CLASSDECL = {TokenType::Class};
+const std::initializer_list<TokenType> Parser::FIRST_CLASSDECLLIST = {TokenType::Class};
+const std::initializer_list<TokenType> Parser::FIRST_FUNCDEF = {TokenType::Identifier};
+const std::initializer_list<TokenType> Parser::FIRST_FUNCDEFLIST = {TokenType::Identifier};
+const std::initializer_list<TokenType> Parser::FIRST_FUNCHEAD = {TokenType::Identifier};
+const std::initializer_list<TokenType> Parser::FIRST_FUNCHEADTAIL = {TokenType::OpenPar, TokenType::ColonColon};
+const std::initializer_list<TokenType> Parser::FIRST_FUNCBODY = {TokenType::Local, TokenType::Do};
+const std::initializer_list<TokenType> Parser::FIRST_MEMBERDECL = {TokenType::Identifier, TokenType::Integer, TokenType::Float};
+const std::initializer_list<TokenType> Parser::FIRST_MEMBERDECLLIST = {TokenType::Public, TokenType::Private};
+const std::initializer_list<TokenType> Parser::FIRST_MEMBERDECLTAIL = {TokenType::OpenPar, TokenType::Identifier};
+const std::initializer_list<TokenType> Parser::FIRST_VARDECL = {TokenType::Identifier, TokenType::Integer, TokenType::Float};
+const std::initializer_list<TokenType> Parser::FIRST_VARDECLLIST = {TokenType::Identifier, TokenType::Integer, TokenType::Float};
+const std::initializer_list<TokenType> Parser::FIRST_TYPE = {TokenType::Integer, TokenType::Float, TokenType::Identifier};
+const std::initializer_list<TokenType> Parser::FIRST_RETURNTYPE = {TokenType::Void, TokenType::Integer, TokenType::Float, TokenType::Identifier};
+const std::initializer_list<TokenType> Parser::FIRST_ARRAYSIZE = {TokenType::OpenSqBr};
+const std::initializer_list<TokenType> Parser::FIRST_ARRAYSIZEBODY = {TokenType::IntNum, TokenType::CloseSqBr};
+const std::initializer_list<TokenType> Parser::FIRST_ARRAYSIZELIST = {TokenType::OpenSqBr};
+const std::initializer_list<TokenType> Parser::FIRST_FPARAMS = {TokenType::Identifier, TokenType::Integer, TokenType::Float};
+const std::initializer_list<TokenType> Parser::FIRST_FPARAMSLIST = {TokenType::Comma};
+const std::initializer_list<TokenType> Parser::FIRST_FPARAMSTAIL = {TokenType::Comma};
+const std::initializer_list<TokenType> Parser::FIRST_APARAMS = {TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::IntNum, TokenType::Minus, TokenType::FloatNum, TokenType::Not};
+const std::initializer_list<TokenType> Parser::FIRST_APARAMSLIST = {TokenType::Comma};
+const std::initializer_list<TokenType> Parser::FIRST_APARAMSTAIL = {TokenType::Comma};
+const std::initializer_list<TokenType> Parser::FIRST_STATEMENT = {TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::If, TokenType::Read, TokenType::While};
+const std::initializer_list<TokenType> Parser::FIRST_STATEMENTLIST = {TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::If, TokenType::Read, TokenType::While};
+const std::initializer_list<TokenType> Parser::FIRST_STATBLOCK = {TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::If, TokenType::Do, TokenType::Read, TokenType::While};
+const std::initializer_list<TokenType> Parser::FIRST_STATBLOCKLIST = {TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::If, TokenType::Read, TokenType::While};
+const std::initializer_list<TokenType> Parser::FIRST_IDSTATEMENT = {TokenType::OpenPar, TokenType::OpenSqBr, TokenType::Assign, TokenType::Dot};
+const std::initializer_list<TokenType> Parser::FIRST_IDSTATEMENTTAIL = {TokenType::OpenPar, TokenType::Assign, TokenType::Dot};
+const std::initializer_list<TokenType> Parser::FIRST_CALLORSCHAIN = {TokenType::Semi, TokenType::Dot};
+const std::initializer_list<TokenType> Parser::FIRST_EXPR = {TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::IntNum, TokenType::Minus, TokenType::FloatNum, TokenType::Not};
+const std::initializer_list<TokenType> Parser::FIRST_EXPRTAIL = {TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq};
+const std::initializer_list<TokenType> Parser::FIRST_RELEXPR = {TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::IntNum, TokenType::Minus, TokenType::FloatNum, TokenType::Not};
+const std::initializer_list<TokenType> Parser::FIRST_ARITHEXPR = {TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::IntNum, TokenType::Minus, TokenType::FloatNum, TokenType::Not};
+const std::initializer_list<TokenType> Parser::FIRST_ARITHEXPRTAIL = {TokenType::Or, TokenType::Plus, TokenType::Minus};
+const std::initializer_list<TokenType> Parser::FIRST_TERM = {TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::IntNum, TokenType::Minus, TokenType::FloatNum, TokenType::Not};
+const std::initializer_list<TokenType> Parser::FIRST_TERMTAIL = {TokenType::Mult, TokenType::And, TokenType::Div};
+const std::initializer_list<TokenType> Parser::FIRST_FACTOR = {TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::IntNum, TokenType::Minus, TokenType::FloatNum, TokenType::Not};
+const std::initializer_list<TokenType> Parser::FIRST_FACTORTAIL = {TokenType::OpenPar, TokenType::OpenSqBr};
+const std::initializer_list<TokenType> Parser::FIRST_VARIABLE = {TokenType::Identifier};
+const std::initializer_list<TokenType> Parser::FIRST_VARIABLETAIL = {TokenType::OpenPar, TokenType::OpenSqBr, TokenType::Dot};
+const std::initializer_list<TokenType> Parser::FIRST_VARDOTID = {TokenType::Dot};
+const std::initializer_list<TokenType> Parser::FIRST_VARDOTIDTAIL = {TokenType::OpenPar, TokenType::OpenSqBr};
+const std::initializer_list<TokenType> Parser::FIRST_IDNEST = {TokenType::Dot};
+const std::initializer_list<TokenType> Parser::FIRST_INDICE = {TokenType::OpenSqBr};
+const std::initializer_list<TokenType> Parser::FIRST_INDICELIST = {TokenType::OpenSqBr};
+const std::initializer_list<TokenType> Parser::FIRST_CHAINEDCALLS = {TokenType::Dot};
+const std::initializer_list<TokenType> Parser::FIRST_DOTCHAIN = {TokenType::Dot};
+const std::initializer_list<TokenType> Parser::FIRST_VISIBILITY = {TokenType::Public, TokenType::Private};
+const std::initializer_list<TokenType> Parser::FIRST_SIGN = {TokenType::Plus, TokenType::Minus};
+const std::initializer_list<TokenType> Parser::FIRST_ADDOP = {TokenType::Or, TokenType::Plus, TokenType::Minus};
+const std::initializer_list<TokenType> Parser::FIRST_MULTOP = {TokenType::Mult, TokenType::And, TokenType::Div};
+const std::initializer_list<TokenType> Parser::FIRST_RELOP = {TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq};
+const std::initializer_list<TokenType> Parser::FIRST_INHERITCLAUSE = {TokenType::Inherits};
+const std::initializer_list<TokenType> Parser::FIRST_INHERITLIST = {TokenType::Comma};
+const std::initializer_list<TokenType> Parser::FIRST_LOCALVARS = {TokenType::Local};
+
+const std::initializer_list<TokenType> Parser::FOLLOW_PROGRAM = {TokenType::EndOfFile};
+const std::initializer_list<TokenType> Parser::FOLLOW_CLASSDECL = {TokenType::Class, TokenType::Identifier, TokenType::Main, TokenType::EndOfFile};
+const std::initializer_list<TokenType> Parser::FOLLOW_CLASSDECLLIST = {TokenType::Identifier, TokenType::Main, TokenType::EndOfFile};
+const std::initializer_list<TokenType> Parser::FOLLOW_FUNCDEF = {TokenType::Identifier, TokenType::Main, TokenType::EndOfFile};
+const std::initializer_list<TokenType> Parser::FOLLOW_FUNCDEFLIST = {TokenType::Main, TokenType::EndOfFile};
+const std::initializer_list<TokenType> Parser::FOLLOW_FUNCHEAD = {TokenType::Local, TokenType::Do};
+const std::initializer_list<TokenType> Parser::FOLLOW_FUNCHEADTAIL = {TokenType::Local, TokenType::Do};
+const std::initializer_list<TokenType> Parser::FOLLOW_FUNCBODY = {TokenType::Identifier, TokenType::Main, TokenType::EndOfFile};
+const std::initializer_list<TokenType> Parser::FOLLOW_MEMBERDECL = {TokenType::Public, TokenType::Private, TokenType::CloseCubr};
+const std::initializer_list<TokenType> Parser::FOLLOW_MEMBERDECLLIST = {TokenType::CloseCubr};
+const std::initializer_list<TokenType> Parser::FOLLOW_MEMBERDECLTAIL = {TokenType::Public, TokenType::Private, TokenType::CloseCubr};
+const std::initializer_list<TokenType> Parser::FOLLOW_VARDECL = {TokenType::Identifier, TokenType::Integer, TokenType::Float, TokenType::Do};
+const std::initializer_list<TokenType> Parser::FOLLOW_VARDECLLIST = {TokenType::Do};
+const std::initializer_list<TokenType> Parser::FOLLOW_TYPE = {TokenType::Identifier};
+const std::initializer_list<TokenType> Parser::FOLLOW_RETURNTYPE = {TokenType::Local, TokenType::Do, TokenType::Semi};
+const std::initializer_list<TokenType> Parser::FOLLOW_ARRAYSIZE = {TokenType::OpenSqBr, TokenType::Semi, TokenType::Comma, TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_ARRAYSIZEBODY = {TokenType::OpenSqBr, TokenType::Semi, TokenType::Comma, TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_ARRAYSIZELIST = {TokenType::Semi, TokenType::Comma, TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_FPARAMS = {TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_FPARAMSLIST = {TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_FPARAMSTAIL = {TokenType::Comma, TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_APARAMS = {TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_APARAMSLIST = {TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_APARAMSTAIL = {TokenType::Comma, TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_STATEMENT = {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::End, TokenType::Else};
+const std::initializer_list<TokenType> Parser::FOLLOW_STATEMENTLIST = {TokenType::End};
+const std::initializer_list<TokenType> Parser::FOLLOW_STATBLOCK = {TokenType::Else, TokenType::Semi};
+const std::initializer_list<TokenType> Parser::FOLLOW_STATBLOCKLIST = {TokenType::End};
+const std::initializer_list<TokenType> Parser::FOLLOW_IDSTATEMENT = {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::End, TokenType::Else};
+const std::initializer_list<TokenType> Parser::FOLLOW_IDSTATEMENTTAIL = {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::End, TokenType::Else};
+const std::initializer_list<TokenType> Parser::FOLLOW_CALLORSCHAIN = {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::End, TokenType::Else};
+const std::initializer_list<TokenType> Parser::FOLLOW_EXPR = {TokenType::Semi, TokenType::ClosePar, TokenType::Comma, TokenType::CloseSqBr};
+const std::initializer_list<TokenType> Parser::FOLLOW_EXPRTAIL = {TokenType::Semi, TokenType::ClosePar, TokenType::Comma, TokenType::CloseSqBr};
+const std::initializer_list<TokenType> Parser::FOLLOW_RELEXPR = {TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_ARITHEXPR = {TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq, TokenType::Semi, TokenType::ClosePar, TokenType::Comma, TokenType::CloseSqBr, TokenType::CloseCubr};
+const std::initializer_list<TokenType> Parser::FOLLOW_ARITHEXPRTAIL = {TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq, TokenType::Semi, TokenType::ClosePar, TokenType::Comma, TokenType::CloseSqBr, TokenType::CloseCubr};
+const std::initializer_list<TokenType> Parser::FOLLOW_TERM = {TokenType::Or, TokenType::Plus, TokenType::Minus, TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq, TokenType::Semi, TokenType::ClosePar, TokenType::Comma, TokenType::CloseSqBr};
+const std::initializer_list<TokenType> Parser::FOLLOW_TERMTAIL = {TokenType::Or, TokenType::Plus, TokenType::Minus, TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq, TokenType::Semi, TokenType::ClosePar, TokenType::Comma, TokenType::CloseSqBr};
+const std::initializer_list<TokenType> Parser::FOLLOW_FACTOR = {TokenType::Mult, TokenType::And, TokenType::Div, TokenType::Or, TokenType::Plus, TokenType::Minus, TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq, TokenType::Semi, TokenType::ClosePar, TokenType::Comma, TokenType::CloseSqBr};
+const std::initializer_list<TokenType> Parser::FOLLOW_FACTORTAIL = {TokenType::Dot, TokenType::Mult, TokenType::And, TokenType::Div, TokenType::Or, TokenType::Plus, TokenType::Minus, TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq, TokenType::Semi, TokenType::ClosePar, TokenType::Comma, TokenType::CloseSqBr};
+const std::initializer_list<TokenType> Parser::FOLLOW_VARIABLE = {TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_VARIABLETAIL = {TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_VARDOTID = {TokenType::Dot, TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_VARDOTIDTAIL = {TokenType::Dot, TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_IDNEST = {TokenType::Dot, TokenType::Mult, TokenType::And, TokenType::Div, TokenType::Or, TokenType::Plus, TokenType::Minus, TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq, TokenType::Semi, TokenType::ClosePar, TokenType::Comma, TokenType::CloseSqBr};
+const std::initializer_list<TokenType> Parser::FOLLOW_INDICE = {TokenType::OpenSqBr, TokenType::Assign, TokenType::Dot, TokenType::Semi, TokenType::Comma, TokenType::ClosePar, TokenType::Mult, TokenType::And, TokenType::Div, TokenType::Or, TokenType::Plus, TokenType::Minus, TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq, TokenType::CloseSqBr};
+const std::initializer_list<TokenType> Parser::FOLLOW_INDICELIST = {TokenType::Assign, TokenType::Dot, TokenType::Semi, TokenType::Comma, TokenType::ClosePar, TokenType::OpenPar, TokenType::Mult, TokenType::And, TokenType::Div, TokenType::Or, TokenType::Plus, TokenType::Minus, TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq, TokenType::CloseSqBr};
+const std::initializer_list<TokenType> Parser::FOLLOW_CHAINEDCALLS = {TokenType::Mult, TokenType::And, TokenType::Div, TokenType::Or, TokenType::Plus, TokenType::Minus, TokenType::Leq, TokenType::Gt, TokenType::NotEq, TokenType::Lt, TokenType::Eq, TokenType::Geq, TokenType::Semi, TokenType::ClosePar, TokenType::Comma, TokenType::CloseSqBr};
+const std::initializer_list<TokenType> Parser::FOLLOW_DOTCHAIN = {TokenType::ClosePar};
+const std::initializer_list<TokenType> Parser::FOLLOW_VISIBILITY = {TokenType::Identifier, TokenType::Integer, TokenType::Float};
+const std::initializer_list<TokenType> Parser::FOLLOW_SIGN = {TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::IntNum, TokenType::Minus, TokenType::FloatNum, TokenType::Not};
+const std::initializer_list<TokenType> Parser::FOLLOW_ADDOP = {TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::IntNum, TokenType::Minus, TokenType::FloatNum, TokenType::Not};
+const std::initializer_list<TokenType> Parser::FOLLOW_MULTOP = {TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::IntNum, TokenType::Minus, TokenType::FloatNum, TokenType::Not};
+const std::initializer_list<TokenType> Parser::FOLLOW_RELOP = {TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::IntNum, TokenType::Minus, TokenType::FloatNum, TokenType::Not};
+const std::initializer_list<TokenType> Parser::FOLLOW_INHERITCLAUSE = {TokenType::OpenCubr};
+const std::initializer_list<TokenType> Parser::FOLLOW_INHERITLIST = {TokenType::OpenCubr};
+const std::initializer_list<TokenType> Parser::FOLLOW_LOCALVARS = {TokenType::Do};
+
 Parser::Parser(Lexer &lexer, const std::string &outBase, bool shouldLogDerivation, bool shouldLogErrors, std::shared_ptr<std::vector<std::string>> errorList)
     : lexer_(lexer), previous_(nullptr), next_(nullptr), hasError_(false), shouldLogDerivation_(shouldLogDerivation), shouldLogErrors_(shouldLogErrors), errorList_(errorList)
 {
@@ -41,9 +158,6 @@ Token *Parser::lookahead()
     return next_;
 }
 
-// TODO: update skipErrors to skip until an element of FIRST(LHS) or FOLLOW(LHS) is encountered
-// * -> exact rule: "if lookahead is in [FIRST]" or "epsilon is in [FIRST] and lookahead is in [FOLLOW]"
-// * -> correspondance table, remembering the currently checked one and we call this version based on the values from the table
 void Parser::skipErrors(const std::initializer_list<TokenType> &syncSet)
 {
     Token *current = nullptr;
@@ -58,6 +172,33 @@ void Parser::skipErrors(const std::initializer_list<TokenType> &syncSet)
                 return;
         }
 
+        previous_ = current;
+        next_ = nullptr;
+    }
+    while (current && current->type != TokenType::EndOfFile);
+}
+
+void Parser::skipErrorsToFirstOrFollow(const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet)
+{
+    Token *current = nullptr;
+
+    do
+    {
+        current = lookahead();
+
+        for (TokenType type : firstSet)
+        {
+            if (current->type == type)
+                return;
+        }
+
+        for (TokenType type : followSet)
+        {
+            if (current->type == type)
+                return;
+        }
+
+        previous_ = current;
         next_ = nullptr;
     }
     while (current && current->type != TokenType::EndOfFile);
@@ -156,6 +297,17 @@ bool Parser::expectWithSkip(TokenType type, const std::string &message, const st
     return false;
 }
 
+bool Parser::expectWithSkipToFirstOrFollow(TokenType type, const std::string &message, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious)
+{
+    if (match(type))
+    {
+        return true;
+    }
+    syntaxError(message, usePrevious);
+    skipErrorsToFirstOrFollow(firstSet, followSet);
+    return false;
+}
+
 template<typename Func>
 void Parser::parseList(TokenType triggerToken, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser)
 {
@@ -214,6 +366,21 @@ void Parser::matchTerminalWithDerivation(const std::initializer_list<std::tuple<
     syntaxError(errorMessage);
 }
 
+void Parser::matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, const std::string &errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious)
+{
+    for (const auto &[type, production] : typesAndProductions)
+    {
+        if (match(type))
+        {
+            writeDerivation(production);
+            return;
+        }
+    }
+
+    syntaxError(errorMessage, usePrevious);
+    skipErrorsToFirstOrFollow(firstSet, followSet);
+}
+
 bool Parser::checkToken(TokenType type)
 {
     Token *current = lookahead();
@@ -246,7 +413,7 @@ void Parser::PROGRAM()
 
     CLASSDECLLIST();
     FUNCDEFLIST();
-    expectWithSkip(TokenType::Main, "Expected 'main'", {TokenType::Do, TokenType::Local, TokenType::EndOfFile});
+    expectWithSkipToFirstOrFollow(TokenType::Main, "Expected 'main'", FIRST_FUNCBODY, FOLLOW_PROGRAM);
     FUNCBODY();
 }
 
@@ -257,15 +424,16 @@ void Parser::CLASSDECL()
     if (!match(TokenType::Class))
     {
         syntaxError("Expected 'class'");
+        skipErrorsToFirstOrFollow({}, FOLLOW_CLASSDECL);
         return;
     }
 
-    expectWithSkip(TokenType::Identifier, "Expected identifier after 'class'", {TokenType::OpenCubr, TokenType::Semi});
+    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected class identifier", FIRST_INHERITCLAUSE, FOLLOW_CLASSDECL);
     INHERITCLAUSE();
-    expectWithSkip(TokenType::OpenCubr, "Expected '{' after class declaration", {TokenType::Public, TokenType::Private, TokenType::CloseCubr}, true);
+    expectWithSkipToFirstOrFollow(TokenType::OpenCubr, "Expected '{' after class declaration", FIRST_MEMBERDECLLIST, FOLLOW_CLASSDECL);
     MEMBERDECLLIST();
-    expectWithSkip(TokenType::CloseCubr, "Expected '}' after class members", {TokenType::Semi});
-    expect(TokenType::Semi, "Expected ';' after class declaration", true);
+    expectWithSkipToFirstOrFollow(TokenType::CloseCubr, "Expected '}' after class members", {}, FOLLOW_CLASSDECL, true);
+    expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after class declaration", {}, FOLLOW_CLASSDECL, true);
 }
 
 void Parser::FUNCDEF()
@@ -278,7 +446,7 @@ void Parser::FUNCDEF()
 void Parser::FUNCHEAD()
 {
     writeDerivation("FUNCHEAD -> id FUNCHEADTAIL");
-    expectWithSkip(TokenType::Identifier, "Expected function identifier", {TokenType::ColonColon, TokenType::OpenPar});
+    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected function identifier", FIRST_FUNCHEADTAIL, FOLLOW_FUNCHEAD);
     FUNCHEADTAIL();
 }
 
@@ -288,22 +456,17 @@ void Parser::FUNCHEADTAIL()
     {
         writeDerivation("FUNCHEADTAIL -> sr id lpar FPARAMS rpar colon RETURNTYPE");
         match(TokenType::ColonColon);
-        expect(TokenType::Identifier, "Expected method identifier after '::'");
+        expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected method identifier after '::'", FIRST_FPARAMS, FOLLOW_FUNCHEADTAIL);
     }
     else
     {
         writeDerivation("FUNCHEADTAIL -> lpar FPARAMS rpar colon RETURNTYPE");
     }
 
-    expectWithSkip(TokenType::OpenPar, "Expected '(' in function header", {TokenType::ClosePar, TokenType::Colon});
+    expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' in function header", FIRST_FPARAMS, FOLLOW_FUNCHEADTAIL);
     FPARAMS();
-    expectWithSkip(TokenType::ClosePar, "Expected ')' after parameters", {TokenType::Colon}, true);
-    expectWithSkip(
-        TokenType::Colon,
-        "Expected ':' before return type",
-        {TokenType::Integer, TokenType::Float, TokenType::Void, TokenType::Identifier},
-        true
-    );
+    expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after parameters", FIRST_RETURNTYPE, FOLLOW_FUNCHEADTAIL, true);
+    expectWithSkipToFirstOrFollow(TokenType::Colon, "Expected ':' before return type", FIRST_RETURNTYPE, FOLLOW_FUNCHEADTAIL, true);
     RETURNTYPE();
 }
 
@@ -312,13 +475,9 @@ void Parser::FUNCBODY()
     writeDerivation("FUNCBODY -> LOCALVARS do STATEMENTLIST end");
 
     LOCALVARS();
-    expectWithSkip(
-        TokenType::Do,
-        "Expected 'do' at start of function body",
-        {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier, TokenType::End}
-    );
+    expectWithSkipToFirstOrFollow(TokenType::Do, "Expected 'do' at start of function body", FIRST_STATEMENTLIST, FOLLOW_FUNCBODY);
     STATEMENTLIST();
-    expect(TokenType::End, "Expected 'end' at end of function body", true);
+    expectWithSkipToFirstOrFollow(TokenType::End, "Expected 'end' at end of function body", {}, FOLLOW_FUNCBODY, true);
 }
 
 void Parser::VARDECL()
@@ -326,9 +485,9 @@ void Parser::VARDECL()
     writeDerivation("VARDECL -> TYPE id ARRAYSIZELIST semi");
 
     TYPE();
-    expectWithSkip(TokenType::Identifier, "Expected identifier in variable declaration", {TokenType::Semi, TokenType::OpenSqBr});
+    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier in variable declaration", FIRST_ARRAYSIZELIST, FOLLOW_VARDECL);
     ARRAYSIZELIST();
-    expect(TokenType::Semi, "Expected ';' after variable declaration", true);
+    expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after variable declaration", {}, FOLLOW_VARDECL, true);
 }
 
 void Parser::MEMBERDECL()
@@ -352,22 +511,22 @@ void Parser::MEMBERDECL()
         case TokenType::Integer:
             writeDerivation("MEMBERDECL -> integer id ARRAYSIZELIST semi");
             match(TokenType::Integer);
-            expect(TokenType::Identifier, "Expected identifier after 'integer'");
+            expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after 'integer'", FIRST_ARRAYSIZELIST, FOLLOW_MEMBERDECL);
             ARRAYSIZELIST();
-            expect(TokenType::Semi, "Expected ';' after member declaration", true);
+            expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after member declaration", {}, FOLLOW_MEMBERDECL, true);
             break;
 
         case TokenType::Float:
             writeDerivation("MEMBERDECL -> float id ARRAYSIZELIST semi");
             match(TokenType::Float);
-            expect(TokenType::Identifier, "Expected identifier after 'float'");
+            expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after 'float'", FIRST_ARRAYSIZELIST, FOLLOW_MEMBERDECL);
             ARRAYSIZELIST();
-            expect(TokenType::Semi, "Expected ';' after member declaration", true);
+            expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after member declaration", {}, FOLLOW_MEMBERDECL, true);
             break;
 
         default:
             syntaxError("Expected type or identifier in member declaration");
-            skipErrors({TokenType::Public, TokenType::Private, TokenType::CloseCubr});
+            skipErrorsToFirstOrFollow({}, FOLLOW_MEMBERDECL);
             break;
     }
 }
@@ -379,33 +538,32 @@ void Parser::MEMBERDECLTAIL()
         writeDerivation("MEMBERDECLTAIL -> lpar FPARAMS rpar colon RETURNTYPE semi");
         match(TokenType::OpenPar);
         FPARAMS();
-        expect(TokenType::ClosePar, "Expected ')' after parameters", true);
-        expect(TokenType::Colon, "Expected ':' before return type", true);
+        expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after parameters", FIRST_RETURNTYPE, FOLLOW_MEMBERDECLTAIL, true);
+        expectWithSkipToFirstOrFollow(TokenType::Colon, "Expected ':' before return type", FIRST_RETURNTYPE, FOLLOW_MEMBERDECLTAIL, true);
         RETURNTYPE();
-        expect(TokenType::Semi, "Expected ';' after member function declaration", true);
+        expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after member function declaration", {}, FOLLOW_MEMBERDECLTAIL, true);
     }
     else if (checkToken(TokenType::Identifier))
     {
         writeDerivation("MEMBERDECLTAIL -> id ARRAYSIZELIST semi");
         match(TokenType::Identifier);
         ARRAYSIZELIST();
-        expect(TokenType::Semi, "Expected ';' after member variable declaration", true);
+        expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after member variable declaration", {}, FOLLOW_MEMBERDECLTAIL, true);
     }
     else
     {
-        // error
         syntaxError("Expected variable or function declaration");
-        skipErrors({TokenType::Public, TokenType::Private, TokenType::CloseCubr});
+        skipErrorsToFirstOrFollow({}, FOLLOW_MEMBERDECLTAIL);
     }
 }
 
 void Parser::TYPE()
 {
-    matchTerminalWithDerivation({
+    matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Integer, "TYPE -> integer"},
         {TokenType::Float, "TYPE -> float"},
         {TokenType::Identifier, "TYPE -> id"}
-    }, "Expected type");
+    }, "Expected type", {}, FOLLOW_TYPE);
 }
 
 void Parser::RETURNTYPE()
@@ -425,13 +583,7 @@ void Parser::RETURNTYPE()
 void Parser::ARRAYSIZE()
 {
     writeDerivation("ARRAYSIZE -> lsqbr ARRAYSIZEBODY");
-
-    if (!match(TokenType::OpenSqBr))
-    {
-        syntaxError("Expected '['");
-        return;
-    }
-
+    expectWithSkipToFirstOrFollow(TokenType::OpenSqBr, "Expected '['", FIRST_ARRAYSIZEBODY, FOLLOW_ARRAYSIZE);
     ARRAYSIZEBODY();
 }
 
@@ -447,10 +599,7 @@ void Parser::ARRAYSIZEBODY()
         writeDerivation("ARRAYSIZEBODY -> rsqbr");
     }
 
-    if (!match(TokenType::CloseSqBr))
-    {
-        syntaxError("Expected ']'");
-    }
+    expectWithSkipToFirstOrFollow(TokenType::CloseSqBr, "Expected ']'", {}, FOLLOW_ARRAYSIZEBODY);
 }
 
 void Parser::FPARAMS()
@@ -462,14 +611,8 @@ void Parser::FPARAMS()
     }
 
     writeDerivation("FPARAMS -> TYPE id ARRAYSIZELIST FPARAMSLIST");
-
     TYPE();
-
-    if (!match(TokenType::Identifier))
-    {
-        syntaxError("Expected parameter identifier");
-    }
-
+    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected parameter identifier", FIRST_ARRAYSIZELIST, FOLLOW_FPARAMS);
     ARRAYSIZELIST();
     FPARAMSLIST();
 }
@@ -477,15 +620,9 @@ void Parser::FPARAMS()
 void Parser::FPARAMSTAIL()
 {
     writeDerivation("FPARAMSTAIL -> comma TYPE id ARRAYSIZELIST");
-
-    if (!match(TokenType::Comma))
-    {
-        syntaxError("Expected ','");
-        return;
-    }
-
+    expectWithSkipToFirstOrFollow(TokenType::Comma, "Expected ','", FIRST_TYPE, FOLLOW_FPARAMSTAIL);
     TYPE();
-    expect(TokenType::Identifier, "Expected parameter identifier");
+    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected parameter identifier", FIRST_ARRAYSIZELIST, FOLLOW_FPARAMSTAIL);
     ARRAYSIZELIST();
 }
 
@@ -505,13 +642,7 @@ void Parser::APARAMS()
 void Parser::APARAMSTAIL()
 {
     writeDerivation("APARAMSTAIL -> comma EXPR");
-
-    if (!match(TokenType::Comma))
-    {
-        syntaxError("Expected ','");
-        return;
-    }
-
+    expectWithSkipToFirstOrFollow(TokenType::Comma, "Expected ','", FIRST_EXPR, FOLLOW_APARAMSTAIL);
     EXPR();
 }
 
@@ -536,56 +667,56 @@ void Parser::STATEMENT()
         case TokenType::If:
             writeDerivation("STATEMENT -> if lpar RELEXPR rpar then STATBLOCK else STATBLOCK semi");
             match(TokenType::If);
-            expect(TokenType::OpenPar, "Expected '(' after 'if'");
+            expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'if'", FIRST_RELEXPR, FOLLOW_STATEMENT);
             RELEXPR();
-            expect(TokenType::ClosePar, "Expected ')' after condition");
-            expect(TokenType::Then, "Expected 'then'", true);
+            expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after condition", FIRST_STATBLOCK, FOLLOW_STATEMENT, true);
+            expectWithSkipToFirstOrFollow(TokenType::Then, "Expected 'then'", FIRST_STATBLOCK, FOLLOW_STATEMENT, true);
             STATBLOCK();
-            expect(TokenType::Else, "Expected 'else'", true);
+            expectWithSkipToFirstOrFollow(TokenType::Else, "Expected 'else'", FIRST_STATBLOCK, FOLLOW_STATEMENT, true);
             STATBLOCK();
-            expect(TokenType::Semi, "Expected ';' after if statement", true);
+            expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after if statement", {}, FOLLOW_STATEMENT, true);
             break;
 
         case TokenType::While:
             writeDerivation("STATEMENT -> while lpar RELEXPR rpar STATBLOCK semi");
             match(TokenType::While);
-            expect(TokenType::OpenPar, "Expected '(' after 'while'");
+            expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'while'", FIRST_RELEXPR, FOLLOW_STATEMENT);
             RELEXPR();
-            expect(TokenType::ClosePar, "Expected ')' after condition", true);
+            expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after condition", FIRST_STATBLOCK, FOLLOW_STATEMENT, true);
             STATBLOCK();
-            expect(TokenType::Semi, "Expected ';' after while statement", true);
+            expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after while statement", {}, FOLLOW_STATEMENT, true);
             break;
 
         case TokenType::Read:
             writeDerivation("STATEMENT -> read lpar VARIABLE rpar semi");
             match(TokenType::Read);
-            expect(TokenType::OpenPar, "Expected '(' after 'read'");
+            expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'read'", FIRST_VARIABLE, FOLLOW_STATEMENT);
             VARIABLE();
-            expect(TokenType::ClosePar, "Expected ')' after variable", true);
-            expect(TokenType::Semi, "Expected ';' after read statement", true);
+            expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after variable", {}, FOLLOW_STATEMENT, true);
+            expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after read statement", {}, FOLLOW_STATEMENT, true);
             break;
 
         case TokenType::Write:
             writeDerivation("STATEMENT -> write lpar EXPR rpar semi");
             match(TokenType::Write);
-            expect(TokenType::OpenPar, "Expected '(' after 'write'");
+            expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'write'", FIRST_EXPR, FOLLOW_STATEMENT);
             EXPR();
-            expect(TokenType::ClosePar, "Expected ')' after expression", true);
-            expect(TokenType::Semi, "Expected ';' after write statement", true);
+            expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after expression", {}, FOLLOW_STATEMENT, true);
+            expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after write statement", {}, FOLLOW_STATEMENT, true);
             break;
 
         case TokenType::Return:
             writeDerivation("STATEMENT -> return lpar EXPR rpar semi");
             match(TokenType::Return);
-            expect(TokenType::OpenPar, "Expected '(' after 'return'");
+            expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'return'", FIRST_EXPR, FOLLOW_STATEMENT);
             EXPR();
-            expect(TokenType::ClosePar, "Expected ')' after expression", true);
-            expect(TokenType::Semi, "Expected ';' after return statement", true);
+            expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after expression", {}, FOLLOW_STATEMENT, true);
+            expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after return statement", {}, FOLLOW_STATEMENT, true);
             break;
 
         default:
             syntaxError("Expected statement");
-            skipErrors({TokenType::Semi, TokenType::End, TokenType::Else});
+            skipErrorsToFirstOrFollow({}, FOLLOW_STATEMENT);
             break;
     }
 }
@@ -613,27 +744,27 @@ void Parser::IDSTATEMENTTAIL()
             writeDerivation("IDSTATEMENTTAIL -> assign EXPR semi");
             match(TokenType::Assign);
             EXPR();
-            expect(TokenType::Semi, "Expected ';' after assignment", true);
+            expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after assignment", {}, FOLLOW_IDSTATEMENTTAIL, true);
             break;
 
         case TokenType::OpenPar:
             writeDerivation("IDSTATEMENTTAIL -> lpar APARAMS rpar CALLORSCHAIN");
             match(TokenType::OpenPar);
             APARAMS();
-            expect(TokenType::ClosePar, "Expected ')' after arguments", true);
+            expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", FIRST_CALLORSCHAIN, FOLLOW_IDSTATEMENTTAIL, true);
             CALLORSCHAIN();
             break;
 
         case TokenType::Dot:
             writeDerivation("IDSTATEMENTTAIL -> dot id IDSTATEMENT");
             match(TokenType::Dot);
-            expect(TokenType::Identifier, "Expected identifier after '.'");
+            expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after '.'", FIRST_IDSTATEMENT, FOLLOW_IDSTATEMENTTAIL);
             IDSTATEMENT();
             break;
 
         default:
             syntaxError("Expected '=', '(', or '.' after identifier", true);
-            skipErrors({TokenType::Semi});
+            skipErrorsToFirstOrFollow({}, FOLLOW_IDSTATEMENTTAIL);
             break;
     }
 }
@@ -649,13 +780,13 @@ void Parser::CALLORSCHAIN()
     {
         writeDerivation("CALLORSCHAIN -> dot id IDSTATEMENT");
         match(TokenType::Dot);
-        expect(TokenType::Identifier, "Expected identifier after '.'");
+        expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after '.'", FIRST_IDSTATEMENT, FOLLOW_CALLORSCHAIN);
         IDSTATEMENT();
     }
     else
     {
         syntaxError("Expected ';' or '.' after function call", true);
-        skipErrors({TokenType::Semi});
+        skipErrorsToFirstOrFollow({}, FOLLOW_CALLORSCHAIN);
     }
 }
 
@@ -682,7 +813,7 @@ void Parser::STATBLOCK()
             writeDerivation("STATBLOCK -> do STATBLOCKLIST end");
             match(TokenType::Do);
             STATBLOCKLIST();
-            expect(TokenType::End, "Expected 'end' after statement block", true);
+            expectWithSkipToFirstOrFollow(TokenType::End, "Expected 'end' after statement block", {}, FOLLOW_STATBLOCK, true);
             break;
 
         case TokenType::If:
@@ -777,7 +908,7 @@ void Parser::FACTOR()
             writeDerivation("FACTOR -> lpar ARITHEXPR rpar");
             match(TokenType::OpenPar);
             ARITHEXPR();
-            expect(TokenType::ClosePar, "Expected ')' after expression");
+            expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after expression", {}, FOLLOW_FACTOR);
             break;
 
         case TokenType::Not:
@@ -795,7 +926,7 @@ void Parser::FACTOR()
 
         default:
             syntaxError("Expected factor");
-            skipErrors({TokenType::Plus, TokenType::Minus, TokenType::Mult, TokenType::Div, TokenType::Semi, TokenType::ClosePar, TokenType::Comma});
+            skipErrorsToFirstOrFollow({}, FOLLOW_FACTOR);
             break;
     }
 }
@@ -807,11 +938,7 @@ void Parser::FACTORTAIL()
         writeDerivation("FACTORTAIL -> lpar APARAMS rpar");
         match(TokenType::OpenPar);
         APARAMS();
-
-        if (!match(TokenType::ClosePar))
-        {
-            syntaxError("Expected ')' after arguments", true);
-        }
+        expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", {}, FOLLOW_FACTORTAIL, true);
     }
     else
     {
@@ -823,7 +950,7 @@ void Parser::FACTORTAIL()
 void Parser::VARIABLE()
 {
     writeDerivation("VARIABLE -> id VARIABLETAIL");
-    expect(TokenType::Identifier, "Expected identifier");
+    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier", FIRST_VARIABLETAIL, FOLLOW_VARIABLE);
     VARIABLETAIL();
 }
 
@@ -834,7 +961,7 @@ void Parser::VARIABLETAIL()
         writeDerivation("VARIABLETAIL -> lpar APARAMS rpar VARDOTID");
         match(TokenType::OpenPar);
         APARAMS();
-        expect(TokenType::ClosePar, "Expected ')' after arguments");
+        expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", FIRST_VARDOTID, FOLLOW_VARIABLETAIL, true);
         VARDOTID();
     }
     else
@@ -848,14 +975,8 @@ void Parser::VARIABLETAIL()
 void Parser::VARDOTID()
 {
     writeDerivation("VARDOTID -> dot id VARDOTIDTAIL");
-
-    if (!match(TokenType::Dot))
-    {
-        syntaxError("Expected '.'", true);
-        return;
-    }
-
-    expect(TokenType::Identifier, "Expected identifier after '.'");
+    expectWithSkipToFirstOrFollow(TokenType::Dot, "Expected '.'", FIRST_VARDOTIDTAIL, FOLLOW_VARDOTID, true);
+    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after '.'", FIRST_VARDOTIDTAIL, FOLLOW_VARDOTID);
     VARDOTIDTAIL();
 }
 
@@ -866,7 +987,7 @@ void Parser::VARDOTIDTAIL()
         writeDerivation("VARDOTIDTAIL -> lpar APARAMS rpar VARDOTID");
         match(TokenType::OpenPar);
         APARAMS();
-        expect(TokenType::ClosePar, "Expected ')' after arguments");
+        expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", FIRST_VARDOTID, FOLLOW_VARDOTIDTAIL);
         VARDOTID();
     }
     else
@@ -879,80 +1000,63 @@ void Parser::VARDOTIDTAIL()
 void Parser::IDNEST()
 {
     writeDerivation("IDNEST -> dot id FACTORTAIL");
-
-    if (!match(TokenType::Dot))
-    {
-        syntaxError("Expected '.'", true);
-        return;
-    }
-
-    expect(TokenType::Identifier, "Expected identifier after '.'");
+    expectWithSkipToFirstOrFollow(TokenType::Dot, "Expected '.'", FIRST_FACTORTAIL, FOLLOW_IDNEST, true);
+    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after '.'", FIRST_FACTORTAIL, FOLLOW_IDNEST);
     FACTORTAIL();
 }
 
 void Parser::INDICE()
 {
     writeDerivation("INDICE -> lsqbr ARITHEXPR rsqbr");
-
-    if (!match(TokenType::OpenSqBr))
-    {
-        syntaxError("Expected '['");
-        return;
-    }
-
+    expectWithSkipToFirstOrFollow(TokenType::OpenSqBr, "Expected '['", FIRST_ARITHEXPR, FOLLOW_INDICE);
     ARITHEXPR();
-
-    if (!match(TokenType::CloseSqBr))
-    {
-        syntaxError("Expected ']'");
-    }
+    expectWithSkipToFirstOrFollow(TokenType::CloseSqBr, "Expected ']'", {}, FOLLOW_INDICE);
 }
 
-// TODO: check if we properly skip in case of error, supposedly not
 void Parser::VISIBILITY()
 {
-    matchTerminalWithDerivation({
+    matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Public, "VISIBILITY -> public"},
         {TokenType::Private, "VISIBILITY -> private"}
-    }, "Expected 'public' or 'private'");
+    }, "Expected 'public' or 'private'", {}, FOLLOW_VISIBILITY);
 }
 
 void Parser::SIGN()
 {
-    matchTerminalWithDerivation({
+    matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Plus, "SIGN -> plus"},
         {TokenType::Minus, "SIGN -> minus"}
-    }, "Expected '+' or '-'");
+    }, "Expected '+' or '-'", {}, FOLLOW_SIGN);
 }
 
 void Parser::ADDOP()
 {
-    matchTerminalWithDerivation({
+    matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Plus, "ADDOP -> plus"},
         {TokenType::Minus, "ADDOP -> minus"},
         {TokenType::Or, "ADDOP -> or"}
-    }, "Expected '+', '-', or 'or'");
+    }, "Expected '+', '-', or 'or'", {}, FOLLOW_ADDOP);
 }
 
 void Parser::MULTOP()
 {
-    matchTerminalWithDerivation({
+    matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Mult, "MULTOP -> mult"},
         {TokenType::Div, "MULTOP -> div"},
         {TokenType::And, "MULTOP -> and"}
-    }, "Expected '*', '/', or 'and'");
+    }, "Expected '*', '/', or 'and'", {}, FOLLOW_MULTOP);
 }
 
 void Parser::RELOP()
 {
-    matchTerminalWithDerivation({
+    matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Eq, "RELOP -> eq"},
         {TokenType::NotEq, "RELOP -> neq"},
         {TokenType::Lt, "RELOP -> lt"},
         {TokenType::Gt, "RELOP -> gt"},
         {TokenType::Leq, "RELOP -> leq"},
         {TokenType::Geq, "RELOP -> geq"}
-    }, "Expected relational operator");
+    }, "Expected relational operator", {}, FOLLOW_RELOP);
 }
 
 void Parser::INHERITCLAUSE()
@@ -961,7 +1065,7 @@ void Parser::INHERITCLAUSE()
     {
         writeDerivation("INHERITCLAUSE -> inherits id INHERITLIST");
         match(TokenType::Inherits);
-        expect(TokenType::Identifier, "Expected identifier after 'inherits'");
+        expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after 'inherits'", FIRST_INHERITLIST, FOLLOW_INHERITCLAUSE);
         INHERITLIST();
     }
     else
@@ -1014,7 +1118,7 @@ void Parser::INHERITLIST()
         "INHERITLIST -> comma id INHERITLIST",
         [this]() {
             match(TokenType::Comma);
-            expect(TokenType::Identifier, "Expected identifier after ','", true);
+            expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after ','", FIRST_INHERITLIST, FOLLOW_INHERITLIST, true);
         }
     );
 }
