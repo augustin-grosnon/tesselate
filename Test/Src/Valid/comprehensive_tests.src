@@ -274,7 +274,6 @@ test_id_idnest() : void
     POLYNOMIAL p;
     integer val;
   do
-    // id; // TODO: check what "id" means and add corresponding test cases
     val = id.id;
     id.id(id);
     val = id(id).id;
@@ -347,7 +346,6 @@ main
     write(f2.evaluate(5));
     test();
     write(test_1(100));
-    // TODO: check what "array parameter" means and add more test cases for it
     value = 42;
     while (is_42_tests(value + 1) == 0)
       do
@@ -355,131 +353,3 @@ main
         value = value + 1;
       end;
   end
-
-/*
-    classes
-    --------------------------------------
-|X| no class declaration
-|X| class declaration
-|X| multiple class declarations
-|X| no data member declaration
-|X| data member declaration
-|X| multiple data member declaration
-|X| no member function declaration
-|X| member function declaration
-|X| multiple member function declaration
-|X| no member
-|X| no inherited class
-|X| one inherited class
-|X| multiple inherited classes
-|X| private member specifier
-|X| public member specifier
-
-    functions: definitions
-    --------------------------------------
-|X| no main function definition
-|X| main function definition
-|X| no free function definition
-|X| free function definition
-|X| multiple free function definitions
-|X| no member function definition
-|X| member function definition
-|X| multiple member function definitions
-|X| return type: void
-|X| return type: integer
-|X| return type: float
-|X| return type: id
-|X| return type: array (not allowed)
-
-    functions: formal parameters
-    --------------------------------------
-|X| type: integer
-|X| type: float
-|X| type: id
-|X| type: 1-dim array 
-|X| type: n-dim array
-|X| type: array (with size)
-|X| type: array (without size)
-
-    functions: calls
-    --------------------------------------
-|X| free function call
-|X| member function call
-|X| parameters:0
-|X| parameters:1
-|X| parameters:n
-| | array parameter - 1-dim
-| | array parameter - n-dim
-| | array parameter - with size
-| | array parameter - without size
-|X| function call as statement
-|X| function call as expression factor
-|X| expression as parameter
-
-    variable declaration
-    --------------------------------------
-|X| type: integer
-|X| type: float
-|X| type: 1-dim array 
-|X| type: n-dim array
-|X| type: array (with size)
-|X| type: array (without size)
-
-    function body: local variable declarations
-    --------------------------------------
-|X| no local variable declarations
-|X| local variable declarations
-
-    function body: statements
-    --------------------------------------
-|X| no statement
-|X| 1 statement
-|X| n statements
-|X| if statement
-|X| if: empty then or else blocks
-|X| if: 1-statement then or else blocks
-|X| if: n-statements then or else blocks
-|X| while statement
-|X| while: empty block
-|X| while: 1-statement block
-|X| while: n-statement block
-|X| read(<variable>) statement
-|X| write(<expr>) statement
-|X| return(<expr>) statement
-|X| assignment statement
-
-    variable + idnest
-    --------------------------------------
-| | id
-|X| id.id
-|X| id.id(id)
-|X| id(id).id
-|X| id(id).id()
-|X| id.id[id]
-|X| id[id].id
-|X| id[id].id[id]
-|X| id.id[id][id]
-|X| id[id][id].id
-|X| id[id][id].id[id][id]
-|X| id(id).id[id]
-|X| id(id).id[id][id]
-|X| expression as array index
-
-    expressions
-    --------------------------------------
-| | single variable
-|X| involving addop
-|X| involving multop
-|X| involving relop
-|X| involving addop + multop
-|X| involving multop + relop
-|X| involving addop + multop + relop
-|X| involving parentheses
-|X| involving nested parenhteses
-|X| involving not
-|X| involving sign
-|X| involving literals
-|X| involving variable + idnest
-|X| involving function calls
-|X| involving all the above in one expression
-*/
