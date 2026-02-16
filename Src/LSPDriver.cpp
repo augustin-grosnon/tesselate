@@ -169,6 +169,7 @@ static void outputJSON(const std::string &source)
     parser.Parse();
 
     std::cout << "\"syntaxErrors\":[";
+    first = true;
     for (const std::string &line : *errorList)
     {
         if (!first) std::cout << ",";

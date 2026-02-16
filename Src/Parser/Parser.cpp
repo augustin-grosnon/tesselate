@@ -393,9 +393,9 @@ void Parser::MEMBERDECLTAIL()
     }
     else
     {
-        writeDerivation("MEMBERDECLTAIL -> ARRAYSIZELIST semi");
-        ARRAYSIZELIST();
-        expect(TokenType::Semi, "Expected ';' after member variable declaration", true);
+        // error
+        syntaxError("Expected variable or function declaration");
+        skipErrors({TokenType::Public, TokenType::Private, TokenType::CloseCubr});
     }
 }
 

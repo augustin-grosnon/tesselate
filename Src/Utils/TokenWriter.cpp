@@ -10,6 +10,8 @@ bool needsEscaping(TokenType type)
 
 void appendEscapedText(FileWriter &out, const char *text, size_t length, bool escapeNeeded)
 {
+    if (!text || length == 0) return;
+
     if (!escapeNeeded)
     {
         const char *cr = static_cast<const char*>(std::memchr(text, '\r', length));
