@@ -3,12 +3,13 @@
 Test/OutParser
 
 build
-ParserDriver
-parserdriver
+ASTDriver
+ASTdriver
 LSPDriver
 Test/Output
 Performance
 .mypy_cache
+ast.png
 
 # perf
 perf.data

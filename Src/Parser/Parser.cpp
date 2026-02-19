@@ -1,6 +1,8 @@
 #include "Parser.hpp"
 #include <string_view>
 #include <TokenHelpers.hpp>
+#include "ASTNode.hpp"
+#include "Arena.hpp"
 
 const std::initializer_list<TokenType> Parser::FIRST_START = {TokenType::Identifier, TokenType::Main, TokenType::Class};
 const std::initializer_list<TokenType> Parser::FIRST_PROGRAM = {TokenType::Class, TokenType::Identifier, TokenType::Main};
@@ -119,8 +121,8 @@ const std::initializer_list<TokenType> Parser::FOLLOW_INHERITCLAUSE = {TokenType
 const std::initializer_list<TokenType> Parser::FOLLOW_INHERITLIST = {TokenType::OpenCubr};
 const std::initializer_list<TokenType> Parser::FOLLOW_LOCALVARS = {TokenType::Do};
 
-Parser::Parser(Lexer &lexer, const std::string &outBase, bool shouldLogDerivation, bool shouldLogErrors, std::shared_ptr<std::vector<std::string>> errorList)
-    : lexer_(lexer), previous_(nullptr), next_(nullptr), hasError_(false), shouldLogDerivation_(shouldLogDerivation), shouldLogErrors_(shouldLogErrors), errorList_(errorList)
+Parser::Parser(Lexer &lexer, Arena &arena, const std::string &outBase, bool shouldLogDerivation, bool shouldLogErrors, std::shared_ptr<std::vector<std::string>> errorList)
+    : lexer_(lexer), arena_(arena), astRoot_(nullptr), previous_(nullptr), next_(nullptr), hasError_(false), shouldLogDerivation_(shouldLogDerivation), shouldLogErrors_(shouldLogErrors), errorList_(errorList)
 {
     if (shouldLogDerivation_)
         derivation_.open(outBase + ".outderivation");
@@ -128,9 +130,9 @@ Parser::Parser(Lexer &lexer, const std::string &outBase, bool shouldLogDerivatio
         errors_.open(outBase + ".outsyntaxerrors");
 }
 
-void Parser::Parse()
+void Parser::parse()
 {
-    START();
+    astRoot_ = START();
 
     Token *current = lookahead();
     if (current && current->type != TokenType::EndOfFile)
@@ -401,23 +403,25 @@ bool Parser::checkOneOf(const std::initializer_list<TokenType> &types)
     return false;
 }
 
-void Parser::START()
+ASTNode *Parser::START()
 {
     writeDerivation("START -> PROGRAM eof");
-    PROGRAM();
+    return PROGRAM();
 }
 
-void Parser::PROGRAM()
+ASTNode *Parser::PROGRAM()
 {
     writeDerivation("PROGRAM -> CLASSDECLLIST FUNCDEFLIST main FUNCBODY");
 
-    CLASSDECLLIST();
-    FUNCDEFLIST();
+    auto *prog = make<ProgNode>(CLASSDECLLIST(), FUNCDEFLIST());
+
     expectWithSkipToFirstOrFollow(TokenType::Main, "Expected 'main'", FIRST_FUNCBODY, FOLLOW_PROGRAM);
-    FUNCBODY();
+    prog->addChild(FUNCBODY());
+
+    return prog;
 }
 
-void Parser::CLASSDECL()
+ASTNode *Parser::CLASSDECL()
 {
     writeDerivation("CLASSDECL -> class id INHERITCLAUSE lcubr MEMBERDECLLIST rcubr semi");
 
@@ -425,32 +429,82 @@ void Parser::CLASSDECL()
     {
         syntaxError("Expected 'class'");
         skipErrorsToFirstOrFollow({}, FOLLOW_CLASSDECL);
-        return;
+        return nullptr;
     }
 
-    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected class identifier", FIRST_INHERITCLAUSE, FOLLOW_CLASSDECL);
+    auto *classNode = makeNode<ClassNode>();
+
+    Token *idToken = lookahead();
+    if (expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected class identifier", FIRST_INHERITCLAUSE, FOLLOW_CLASSDECL))
+    {
+        classNode->addChild(makeWithData<IdNode>(idToken->lexeme, idToken->length));
+    }
+
     INHERITCLAUSE();
     expectWithSkipToFirstOrFollow(TokenType::OpenCubr, "Expected '{' after class declaration", FIRST_MEMBERDECLLIST, FOLLOW_CLASSDECL);
-    MEMBERDECLLIST();
+    auto *members = MEMBERDECLLIST();
+    if (members)
+    {
+        for (auto *child : members->getChildren())
+        {
+            classNode->addChild(child);
+        }
+    }
     expectWithSkipToFirstOrFollow(TokenType::CloseCubr, "Expected '}' after class members", {}, FOLLOW_CLASSDECL, true);
     expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after class declaration", {}, FOLLOW_CLASSDECL, true);
+
+    return classNode;
 }
 
-void Parser::FUNCDEF()
+ASTNode *Parser::FUNCDEF()
 {
     writeDerivation("FUNCDEF -> FUNCHEAD FUNCBODY");
-    FUNCHEAD();
-    FUNCBODY();
+    auto *funcDef = makeNode<FuncDefNode>();
+
+    auto *head = FUNCHEAD();
+    if (head)
+    {
+        for (auto *child : head->getChildren())
+        {
+            funcDef->addChild(child);
+        }
+    }
+
+    auto *body = FUNCBODY();
+    if (body)
+    {
+        funcDef->addChild(body);
+    }
+
+    return funcDef;
 }
 
-void Parser::FUNCHEAD()
+ASTNode *Parser::FUNCHEAD()
 {
     writeDerivation("FUNCHEAD -> id FUNCHEADTAIL");
-    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected function identifier", FIRST_FUNCHEADTAIL, FOLLOW_FUNCHEAD);
-    FUNCHEADTAIL();
+
+    Token *idToken = lookahead();
+    auto *container = makeNode<ParamListNode>();
+
+    if (expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected function identifier", FIRST_FUNCHEADTAIL, FOLLOW_FUNCHEAD))
+    {
+        auto *returnType = makeNode<TypeNode>();
+        auto *funcName = makeWithData<IdNode>(idToken->lexeme, idToken->length);
+
+        auto *params = FUNCHEADTAIL();
+
+        container->addChild(returnType);
+        container->addChild(funcName);
+        if (params)
+        {
+            container->addChild(params);
+        }
+    }
+
+    return container;
 }
 
-void Parser::FUNCHEADTAIL()
+ASTNode *Parser::FUNCHEADTAIL()
 {
     if (checkToken(TokenType::ColonColon))
     {
@@ -464,40 +518,76 @@ void Parser::FUNCHEADTAIL()
     }
 
     expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' in function header", FIRST_FPARAMS, FOLLOW_FUNCHEADTAIL);
-    FPARAMS();
+    auto *params = FPARAMS();
     expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after parameters", FIRST_RETURNTYPE, FOLLOW_FUNCHEADTAIL, true);
     expectWithSkipToFirstOrFollow(TokenType::Colon, "Expected ':' before return type", FIRST_RETURNTYPE, FOLLOW_FUNCHEADTAIL, true);
     RETURNTYPE();
+
+    return params;
 }
 
-void Parser::FUNCBODY()
+ASTNode *Parser::FUNCBODY()
 {
     writeDerivation("FUNCBODY -> LOCALVARS do STATEMENTLIST end");
 
-    LOCALVARS();
+    auto *statBlock = makeNode<StatBlockNode>();
+
+    auto *localVars = LOCALVARS();
+    if (localVars)
+    {
+        for (auto *child : localVars->getChildren())
+        {
+            statBlock->addChild(child);
+        }
+    }
+
     expectWithSkipToFirstOrFollow(TokenType::Do, "Expected 'do' at start of function body", FIRST_STATEMENTLIST, FOLLOW_FUNCBODY);
-    STATEMENTLIST();
+
+    auto *statements = STATEMENTLIST();
+    if (statements)
+    {
+        for (auto *child : statements->getChildren())
+        {
+            statBlock->addChild(child);
+        }
+    }
+
     expectWithSkipToFirstOrFollow(TokenType::End, "Expected 'end' at end of function body", {}, FOLLOW_FUNCBODY, true);
+
+    return statBlock;
 }
 
-void Parser::VARDECL()
+ASTNode *Parser::VARDECL()
 {
     writeDerivation("VARDECL -> TYPE id ARRAYSIZELIST semi");
 
-    TYPE();
-    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier in variable declaration", FIRST_ARRAYSIZELIST, FOLLOW_VARDECL);
-    ARRAYSIZELIST();
+    auto *varDecl = makeNode<VarDeclNode>();
+
+    auto *typeNode = TYPE();
+    varDecl->addChild(typeNode);
+
+    Token *idToken = lookahead();
+    if (expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier in variable declaration", FIRST_ARRAYSIZELIST, FOLLOW_VARDECL))
+    {
+        varDecl->addChild(makeWithData<IdNode>(idToken->lexeme, idToken->length));
+    }
+
+    auto *dimList = ARRAYSIZELIST();
+    varDecl->addChild(dimList);
+
     expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after variable declaration", {}, FOLLOW_VARDECL, true);
+
+    return varDecl;
 }
 
-void Parser::MEMBERDECL()
+ASTNode *Parser::MEMBERDECL()
 {
     Token *current = lookahead();
 
     if (!current)
     {
         syntaxError("Expected member declaration");
-        return;
+        return nullptr;
     }
 
     switch (current->type)
@@ -505,33 +595,40 @@ void Parser::MEMBERDECL()
         case TokenType::Identifier:
             writeDerivation("MEMBERDECL -> id MEMBERDECLTAIL");
             match(TokenType::Identifier);
-            MEMBERDECLTAIL();
-            break;
+            return MEMBERDECLTAIL(current);
 
         case TokenType::Integer:
+        {
             writeDerivation("MEMBERDECL -> integer id ARRAYSIZELIST semi");
+            Token *typeToken = current;
             match(TokenType::Integer);
+            Token *idToken = lookahead();
             expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after 'integer'", FIRST_ARRAYSIZELIST, FOLLOW_MEMBERDECL);
-            ARRAYSIZELIST();
+            auto *dimList = ARRAYSIZELIST();
             expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after member declaration", {}, FOLLOW_MEMBERDECL, true);
-            break;
+            return make<VarDeclNode>(makeWithData<TypeNode>(typeToken->lexeme, typeToken->length), makeWithData<IdNode>(idToken->lexeme, idToken->length), dimList);
+        }
 
         case TokenType::Float:
+        {
             writeDerivation("MEMBERDECL -> float id ARRAYSIZELIST semi");
+            Token *typeToken = current;
             match(TokenType::Float);
+            Token *idToken = lookahead();
             expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after 'float'", FIRST_ARRAYSIZELIST, FOLLOW_MEMBERDECL);
-            ARRAYSIZELIST();
+            auto *dimList = ARRAYSIZELIST();
             expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after member declaration", {}, FOLLOW_MEMBERDECL, true);
-            break;
+            return make<VarDeclNode>(makeWithData<TypeNode>(typeToken->lexeme, typeToken->length), makeWithData<IdNode>(idToken->lexeme, idToken->length), dimList);
+        }
 
         default:
             syntaxError("Expected type or identifier in member declaration");
             skipErrorsToFirstOrFollow({}, FOLLOW_MEMBERDECL);
-            break;
+            return nullptr;
     }
 }
 
-void Parser::MEMBERDECLTAIL()
+ASTNode *Parser::MEMBERDECLTAIL(Token *typeToken)
 {
     if (checkToken(TokenType::OpenPar))
     {
@@ -542,279 +639,393 @@ void Parser::MEMBERDECLTAIL()
         expectWithSkipToFirstOrFollow(TokenType::Colon, "Expected ':' before return type", FIRST_RETURNTYPE, FOLLOW_MEMBERDECLTAIL, true);
         RETURNTYPE();
         expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after member function declaration", {}, FOLLOW_MEMBERDECLTAIL, true);
+        return nullptr;
     }
     else if (checkToken(TokenType::Identifier))
     {
         writeDerivation("MEMBERDECLTAIL -> id ARRAYSIZELIST semi");
+        Token *idToken = lookahead();
         match(TokenType::Identifier);
-        ARRAYSIZELIST();
+        auto *dimList = ARRAYSIZELIST();
         expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after member variable declaration", {}, FOLLOW_MEMBERDECLTAIL, true);
+        return make<VarDeclNode>(makeWithData<TypeNode>(typeToken->lexeme, typeToken->length), makeWithData<IdNode>(idToken->lexeme, idToken->length), dimList);
     }
     else
     {
         syntaxError("Expected variable or function declaration");
         skipErrorsToFirstOrFollow({}, FOLLOW_MEMBERDECLTAIL);
+        return nullptr;
     }
 }
 
-void Parser::TYPE()
+ASTNode *Parser::TYPE()
 {
+    Token *typeToken = lookahead();
     matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Integer, "TYPE -> integer"},
         {TokenType::Float, "TYPE -> float"},
         {TokenType::Identifier, "TYPE -> id"}
     }, "Expected type", {}, FOLLOW_TYPE);
+
+    if (typeToken)
+    {
+        return makeWithData<TypeNode>(typeToken->lexeme, typeToken->length);
+    }
+    return makeNode<TypeNode>();
 }
 
-void Parser::RETURNTYPE()
+ASTNode *Parser::RETURNTYPE()
 {
     if (checkToken(TokenType::Void))
     {
         writeDerivation("RETURNTYPE -> void");
+        Token *voidToken = lookahead();
         match(TokenType::Void);
+        return makeWithData<TypeNode>(voidToken->lexeme, voidToken->length);
     }
     else
     {
         writeDerivation("RETURNTYPE -> TYPE");
-        TYPE();
+        return TYPE();
     }
 }
 
-void Parser::ARRAYSIZE()
+ASTNode *Parser::ARRAYSIZE()
 {
     writeDerivation("ARRAYSIZE -> lsqbr ARRAYSIZEBODY");
     expectWithSkipToFirstOrFollow(TokenType::OpenSqBr, "Expected '['", FIRST_ARRAYSIZEBODY, FOLLOW_ARRAYSIZE);
-    ARRAYSIZEBODY();
+    return ARRAYSIZEBODY();
 }
 
-void Parser::ARRAYSIZEBODY()
+ASTNode *Parser::ARRAYSIZEBODY()
 {
     if (checkToken(TokenType::IntNum))
     {
         writeDerivation("ARRAYSIZEBODY -> intlit rsqbr");
+        Token *sizeToken = lookahead();
         match(TokenType::IntNum);
+        expectWithSkipToFirstOrFollow(TokenType::CloseSqBr, "Expected ']'", {}, FOLLOW_ARRAYSIZEBODY);
+        return makeWithData<DimNode>(sizeToken->lexeme, sizeToken->length);
     }
     else
     {
         writeDerivation("ARRAYSIZEBODY -> rsqbr");
+        expectWithSkipToFirstOrFollow(TokenType::CloseSqBr, "Expected ']'", {}, FOLLOW_ARRAYSIZEBODY);
+        return makeNode<DimNode>();
     }
-
-    expectWithSkipToFirstOrFollow(TokenType::CloseSqBr, "Expected ']'", {}, FOLLOW_ARRAYSIZEBODY);
 }
 
-void Parser::FPARAMS()
+ASTNode *Parser::FPARAMS()
 {
+    auto *paramList = makeNode<ParamListNode>();
+
     if (!checkOneOf({TokenType::Integer, TokenType::Float, TokenType::Identifier}))
     {
         writeDerivation("FPARAMS -> EPSILON");
-        return;
+        return paramList;
     }
 
     writeDerivation("FPARAMS -> TYPE id ARRAYSIZELIST FPARAMSLIST");
-    TYPE();
-    expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected parameter identifier", FIRST_ARRAYSIZELIST, FOLLOW_FPARAMS);
-    ARRAYSIZELIST();
-    FPARAMSLIST();
+
+    auto *varDecl = makeNode<VarDeclNode>();
+
+    auto *typeNode = TYPE();
+    varDecl->addChild(typeNode);
+
+    Token *idToken = lookahead();
+    if (expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected parameter identifier", FIRST_ARRAYSIZELIST, FOLLOW_FPARAMS))
+    {
+        varDecl->addChild(makeWithData<IdNode>(idToken->lexeme, idToken->length));
+    }
+
+    auto *dimList = ARRAYSIZELIST();
+    varDecl->addChild(dimList);
+
+    paramList->addChild(varDecl);
+
+    auto *rest = FPARAMSLIST();
+    if (rest)
+    {
+        for (auto *child : rest->getChildren())
+        {
+            paramList->addChild(child);
+        }
+    }
+
+    return paramList;
 }
 
-void Parser::FPARAMSTAIL()
+ASTNode *Parser::FPARAMSTAIL()
 {
     writeDerivation("FPARAMSTAIL -> comma TYPE id ARRAYSIZELIST");
     expectWithSkipToFirstOrFollow(TokenType::Comma, "Expected ','", FIRST_TYPE, FOLLOW_FPARAMSTAIL);
-    TYPE();
+    auto *type = TYPE();
+    Token *idToken = lookahead();
     expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected parameter identifier", FIRST_ARRAYSIZELIST, FOLLOW_FPARAMSTAIL);
-    ARRAYSIZELIST();
+    auto *dimList = ARRAYSIZELIST();
+    return make<VarDeclNode>(type, makeWithData<IdNode>(idToken->lexeme, idToken->length), dimList);
 }
 
-void Parser::APARAMS()
+ASTNode *Parser::APARAMS()
 {
     if (!checkOneOf({TokenType::IntNum, TokenType::FloatNum, TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::Minus, TokenType::Not}))
     {
         writeDerivation("APARAMS -> EPSILON");
-        return;
+        return nullptr;
     }
 
     writeDerivation("APARAMS -> EXPR APARAMSLIST");
-    EXPR();
-    APARAMSLIST();
+    auto *expr = EXPR();
+    auto *restArgs = APARAMSLIST();
+    if (restArgs)
+    {
+        restArgs->addChild(expr);
+        return restArgs;
+    }
+    return expr;
 }
 
-void Parser::APARAMSTAIL()
+ASTNode *Parser::APARAMSTAIL()
 {
     writeDerivation("APARAMSTAIL -> comma EXPR");
     expectWithSkipToFirstOrFollow(TokenType::Comma, "Expected ','", FIRST_EXPR, FOLLOW_APARAMSTAIL);
-    EXPR();
+    return EXPR();
 }
 
-void Parser::STATEMENT()
+ASTNode *Parser::STATEMENT()
 {
     Token *current = lookahead();
 
     if (!current)
     {
         syntaxError("Expected statement");
-        return;
+        return nullptr;
     }
 
     switch (current->type)
     {
         case TokenType::Identifier:
+        {
             writeDerivation("STATEMENT -> id IDSTATEMENT");
+            Token *idToken = current;
             match(TokenType::Identifier);
-            IDSTATEMENT();
-            break;
+            auto *idStatement = IDSTATEMENT();
+            if (idStatement)
+            {
+                auto &children = const_cast<std::vector<ASTNode*>&>(idStatement->getChildren());
+                if (!children.empty())
+                {
+                    ASTNode *indexList = children.back();
+                    if (indexList && indexList->getType() == ASTNodeType::IndexList)
+                    {
+                        auto *idNode = makeWithData<IdNode>(idToken->lexeme, idToken->length);
+                        auto &indexChildren = const_cast<std::vector<ASTNode*>&>(indexList->getChildren());
+                        indexChildren.insert(indexChildren.begin(), idNode);
+                    }
+                }
+            }
+            return idStatement;
+        }
 
         case TokenType::If:
+        {
             writeDerivation("STATEMENT -> if lpar RELEXPR rpar then STATBLOCK else STATBLOCK semi");
             match(TokenType::If);
             expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'if'", FIRST_RELEXPR, FOLLOW_STATEMENT);
-            RELEXPR();
+            auto *cond = RELEXPR();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after condition", FIRST_STATBLOCK, FOLLOW_STATEMENT, true);
             expectWithSkipToFirstOrFollow(TokenType::Then, "Expected 'then'", FIRST_STATBLOCK, FOLLOW_STATEMENT, true);
-            STATBLOCK();
+            auto *thenBlock = STATBLOCK();
             expectWithSkipToFirstOrFollow(TokenType::Else, "Expected 'else'", FIRST_STATBLOCK, FOLLOW_STATEMENT, true);
-            STATBLOCK();
+            auto *elseBlock = STATBLOCK();
             expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after if statement", {}, FOLLOW_STATEMENT, true);
-            break;
+            return make<IfStatNode>(cond, thenBlock, elseBlock);
+        }
 
         case TokenType::While:
+        {
             writeDerivation("STATEMENT -> while lpar RELEXPR rpar STATBLOCK semi");
             match(TokenType::While);
             expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'while'", FIRST_RELEXPR, FOLLOW_STATEMENT);
-            RELEXPR();
+            auto *cond = RELEXPR();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after condition", FIRST_STATBLOCK, FOLLOW_STATEMENT, true);
-            STATBLOCK();
+            auto *body = STATBLOCK();
             expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after while statement", {}, FOLLOW_STATEMENT, true);
-            break;
+            return make<WhileStatNode>(cond, body);
+        }
 
         case TokenType::Read:
+        {
             writeDerivation("STATEMENT -> read lpar VARIABLE rpar semi");
             match(TokenType::Read);
             expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'read'", FIRST_VARIABLE, FOLLOW_STATEMENT);
-            VARIABLE();
+            auto *var = VARIABLE();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after variable", {}, FOLLOW_STATEMENT, true);
             expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after read statement", {}, FOLLOW_STATEMENT, true);
-            break;
+            return make<ReadStatNode>(var);
+        }
 
         case TokenType::Write:
+        {
             writeDerivation("STATEMENT -> write lpar EXPR rpar semi");
             match(TokenType::Write);
             expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'write'", FIRST_EXPR, FOLLOW_STATEMENT);
-            EXPR();
+            auto *expr = EXPR();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after expression", {}, FOLLOW_STATEMENT, true);
             expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after write statement", {}, FOLLOW_STATEMENT, true);
-            break;
+            return make<WriteStatNode>(expr);
+        }
 
         case TokenType::Return:
+        {
             writeDerivation("STATEMENT -> return lpar EXPR rpar semi");
             match(TokenType::Return);
             expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'return'", FIRST_EXPR, FOLLOW_STATEMENT);
-            EXPR();
+            auto *expr = EXPR();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after expression", {}, FOLLOW_STATEMENT, true);
             expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after return statement", {}, FOLLOW_STATEMENT, true);
-            break;
+            return make<ReturnStatNode>(expr);
+        }
 
         default:
             syntaxError("Expected statement");
             skipErrorsToFirstOrFollow({}, FOLLOW_STATEMENT);
-            break;
+            return nullptr;
     }
 }
 
-void Parser::IDSTATEMENT()
+ASTNode *Parser::IDSTATEMENT()
 {
     writeDerivation("IDSTATEMENT -> INDICELIST IDSTATEMENTTAIL");
-    INDICELIST();
-    IDSTATEMENTTAIL();
+    auto *indices = INDICELIST();
+    auto *tail = IDSTATEMENTTAIL();
+    if (tail)
+    {
+        if (indices)
+        {
+            tail->addChild(indices);
+        }
+        return tail;
+    }
+    return indices;
 }
 
-void Parser::IDSTATEMENTTAIL()
+ASTNode *Parser::IDSTATEMENTTAIL()
 {
     Token *current = lookahead();
 
     if (!current)
     {
         syntaxError("Expected assignment, function call, or member access");
-        return;
+        return nullptr;
     }
 
     switch (current->type)
     {
         case TokenType::Assign:
+        {
             writeDerivation("IDSTATEMENTTAIL -> assign EXPR semi");
             match(TokenType::Assign);
-            EXPR();
+            auto *expr = EXPR();
             expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after assignment", {}, FOLLOW_IDSTATEMENTTAIL, true);
-            break;
+            return make<AssignStatNode>(expr);
+        }
 
         case TokenType::OpenPar:
+        {
             writeDerivation("IDSTATEMENTTAIL -> lpar APARAMS rpar CALLORSCHAIN");
             match(TokenType::OpenPar);
-            APARAMS();
+            auto *args = APARAMS();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", FIRST_CALLORSCHAIN, FOLLOW_IDSTATEMENTTAIL, true);
-            CALLORSCHAIN();
-            break;
+            auto *chain = CALLORSCHAIN();
+            auto *funcCall = make<FuncCallNode>(args);
+            if (chain)
+            {
+                chain->addChild(funcCall);
+                return chain;
+            }
+            return funcCall;
+        }
 
         case TokenType::Dot:
+        {
             writeDerivation("IDSTATEMENTTAIL -> dot id IDSTATEMENT");
             match(TokenType::Dot);
+            Token *idToken = lookahead();
             expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after '.'", FIRST_IDSTATEMENT, FOLLOW_IDSTATEMENTTAIL);
-            IDSTATEMENT();
-            break;
+            auto *nextStmt = IDSTATEMENT();
+            auto *dotOp = make<DotOpNode>(makeWithData<IdNode>(idToken->lexeme, idToken->length), nextStmt);
+            return dotOp;
+        }
 
         default:
             syntaxError("Expected '=', '(', or '.' after identifier", true);
             skipErrorsToFirstOrFollow({}, FOLLOW_IDSTATEMENTTAIL);
-            break;
+            return nullptr;
     }
 }
 
-void Parser::CALLORSCHAIN()
+ASTNode *Parser::CALLORSCHAIN()
 {
     if (checkToken(TokenType::Semi))
     {
         writeDerivation("CALLORSCHAIN -> semi");
         match(TokenType::Semi);
+        return nullptr;
     }
     else if (checkToken(TokenType::Dot))
     {
         writeDerivation("CALLORSCHAIN -> dot id IDSTATEMENT");
         match(TokenType::Dot);
+        Token *idToken = lookahead();
         expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after '.'", FIRST_IDSTATEMENT, FOLLOW_CALLORSCHAIN);
-        IDSTATEMENT();
+        auto *nextStmt = IDSTATEMENT();
+        return make<DotOpNode>(makeWithData<IdNode>(idToken->lexeme, idToken->length), nextStmt);
     }
     else
     {
         syntaxError("Expected ';' or '.' after function call", true);
         skipErrorsToFirstOrFollow({}, FOLLOW_CALLORSCHAIN);
+        return nullptr;
     }
 }
 
-void Parser::CHAINPART()
+ASTNode *Parser::CHAINPART()
 {
     writeDerivation("CHAINPART -> INDICELIST IDSTATEMENTTAIL");
-    INDICELIST();
-    IDSTATEMENTTAIL();
+    auto *indices = INDICELIST();
+    auto *tail = IDSTATEMENTTAIL();
+    if (tail)
+    {
+        if (indices)
+        {
+            tail->addChild(indices);
+        }
+        return tail;
+    }
+    return indices;
 }
 
-void Parser::STATBLOCK()
+ASTNode *Parser::STATBLOCK()
 {
     Token *current = lookahead();
 
     if (!current)
     {
         writeDerivation("STATBLOCK -> EPSILON");
-        return;
+        return nullptr;
     }
 
     switch (current->type)
     {
         case TokenType::Do:
+        {
             writeDerivation("STATBLOCK -> do STATBLOCKLIST end");
             match(TokenType::Do);
-            STATBLOCKLIST();
+            auto *stmtList = STATBLOCKLIST();
             expectWithSkipToFirstOrFollow(TokenType::End, "Expected 'end' after statement block", {}, FOLLOW_STATBLOCK, true);
-            break;
+            return stmtList;
+        }
 
         case TokenType::If:
         case TokenType::While:
@@ -823,232 +1034,347 @@ void Parser::STATBLOCK()
         case TokenType::Return:
         case TokenType::Identifier:
             writeDerivation("STATBLOCK -> STATEMENT");
-            STATEMENT();
-            break;
+            return STATEMENT();
 
         default:
             writeDerivation("STATBLOCK -> EPSILON");
-            break;
+            return nullptr;
     }
 }
 
-void Parser::EXPR()
+ASTNode *Parser::EXPR()
 {
     writeDerivation("EXPR -> ARITHEXPR EXPRTAIL");
-    ARITHEXPR();
-    EXPRTAIL();
+    auto *left = ARITHEXPR();
+    auto *op = EXPRTAIL();
+    if (op)
+    {
+        op->addChild(left);
+        return op;
+    }
+    return left;
 }
 
-void Parser::EXPRTAIL()
+ASTNode *Parser::EXPRTAIL()
 {
     if (checkOneOf({TokenType::Eq, TokenType::NotEq, TokenType::Lt, TokenType::Gt, TokenType::Leq, TokenType::Geq}))
     {
         writeDerivation("EXPRTAIL -> RELOP ARITHEXPR");
-        RELOP();
-        ARITHEXPR();
+        auto *op = RELOP();
+        auto *right = ARITHEXPR();
+        if (op)
+        {
+            op->addChild(right);
+        }
+        return op;
     }
     else
     {
         writeDerivation("EXPRTAIL -> EPSILON");
+        return nullptr;
     }
 }
 
-void Parser::RELEXPR()
+ASTNode *Parser::RELEXPR()
 {
     writeDerivation("RELEXPR -> ARITHEXPR RELOP ARITHEXPR");
-    ARITHEXPR();
-    RELOP();
-    ARITHEXPR();
+    auto *left = ARITHEXPR();
+    auto *op = RELOP();
+    auto *right = ARITHEXPR();
+    return make<RelOpNode>(left, op, right);
 }
 
-void Parser::ARITHEXPR()
+ASTNode *Parser::ARITHEXPR()
 {
     writeDerivation("ARITHEXPR -> TERM ARITHEXPRTAIL");
-    TERM();
-    ARITHEXPRTAIL();
+    auto *term = TERM();
+    auto *tail = ARITHEXPRTAIL();
+    if (tail)
+    {
+        tail->addChild(term);
+        return tail;
+    }
+    return term;
 }
 
-void Parser::TERM()
+ASTNode *Parser::TERM()
 {
     writeDerivation("TERM -> FACTOR TERMTAIL");
-    FACTOR();
-    TERMTAIL();
+    auto *factor = FACTOR();
+    auto *tail = TERMTAIL();
+    if (tail)
+    {
+        tail->addChild(factor);
+        return tail;
+    }
+    return factor;
 }
 
-void Parser::FACTOR()
+ASTNode *Parser::FACTOR()
 {
     Token *current = lookahead();
 
     if (!current)
     {
         syntaxError("Expected factor");
-        return;
+        return nullptr;
     }
 
     switch (current->type)
     {
         case TokenType::Identifier:
+        {
             writeDerivation("FACTOR -> id FACTORTAIL CHAINEDCALLS");
+            Token *idToken = current;
             match(TokenType::Identifier);
-            FACTORTAIL();
-            CHAINEDCALLS();
-            break;
+            auto *tail = FACTORTAIL();
+            auto *chain = CHAINEDCALLS();
+            auto *idNode = makeWithData<IdNode>(idToken->lexeme, idToken->length);
+            if (tail)
+            {
+                if (chain)
+                {
+                    chain->addChild(tail);
+                    tail->addChild(idNode);
+                    return chain;
+                }
+                tail->addChild(idNode);
+                return tail;
+            }
+            if (chain)
+            {
+                chain->addChild(idNode);
+                return chain;
+            }
+            return idNode;
+        }
 
         case TokenType::IntNum:
+        {
             writeDerivation("FACTOR -> intlit");
+            Token *token = current;
             match(TokenType::IntNum);
-            break;
+            return makeWithData<IntLitNode>(token->lexeme, token->length);
+        }
 
         case TokenType::FloatNum:
+        {
             writeDerivation("FACTOR -> floatlit");
+            Token *token = current;
             match(TokenType::FloatNum);
-            break;
+            return makeWithData<FloatLitNode>(token->lexeme, token->length);
+        }
 
         case TokenType::OpenPar:
+        {
             writeDerivation("FACTOR -> lpar ARITHEXPR rpar");
             match(TokenType::OpenPar);
-            ARITHEXPR();
+            auto *expr = ARITHEXPR();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after expression", {}, FOLLOW_FACTOR);
-            break;
+            return expr;
+        }
 
         case TokenType::Not:
+        {
             writeDerivation("FACTOR -> not FACTOR");
             match(TokenType::Not);
-            FACTOR();
-            break;
+            auto *factor = FACTOR();
+            return make<NotOpNode>(factor);
+        }
 
         case TokenType::Plus:
         case TokenType::Minus:
+        {
             writeDerivation("FACTOR -> SIGN FACTOR");
-            SIGN();
-            FACTOR();
-            break;
+            auto *sign = SIGN();
+            auto *factor = FACTOR();
+            if (sign)
+            {
+                sign->addChild(factor);
+                return sign;
+            }
+            return factor;
+        }
 
         default:
             syntaxError("Expected factor");
             skipErrorsToFirstOrFollow({}, FOLLOW_FACTOR);
-            break;
+            return nullptr;
     }
 }
 
-void Parser::FACTORTAIL()
+ASTNode *Parser::FACTORTAIL()
 {
     if (checkToken(TokenType::OpenPar))
     {
         writeDerivation("FACTORTAIL -> lpar APARAMS rpar");
         match(TokenType::OpenPar);
-        APARAMS();
+        auto *args = APARAMS();
         expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", {}, FOLLOW_FACTORTAIL, true);
+        return make<FuncCallNode>(args);
     }
     else
     {
         writeDerivation("FACTORTAIL -> INDICELIST");
-        INDICELIST();
+        return INDICELIST();
     }
 }
 
-void Parser::VARIABLE()
+ASTNode *Parser::VARIABLE()
 {
     writeDerivation("VARIABLE -> id VARIABLETAIL");
+    Token *idToken = lookahead();
     expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier", FIRST_VARIABLETAIL, FOLLOW_VARIABLE);
-    VARIABLETAIL();
+    auto *tail = VARIABLETAIL();
+    auto *idNode = makeWithData<IdNode>(idToken->lexeme, idToken->length);
+    if (tail)
+    {
+        return make<DataMemberNode>(idNode, tail);
+    }
+    return idNode;
 }
 
-void Parser::VARIABLETAIL()
+ASTNode *Parser::VARIABLETAIL()
 {
     if (checkToken(TokenType::OpenPar))
     {
         writeDerivation("VARIABLETAIL -> lpar APARAMS rpar VARDOTID");
         match(TokenType::OpenPar);
-        APARAMS();
+        auto *args = APARAMS();
         expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", FIRST_VARDOTID, FOLLOW_VARIABLETAIL, true);
-        VARDOTID();
+        auto *dotChain = VARDOTID();
+        auto *funcCall = make<FuncCallNode>(args);
+        if (dotChain)
+        {
+            dotChain->addChild(funcCall);
+            return dotChain;
+        }
+        return funcCall;
     }
     else
     {
         writeDerivation("VARIABLETAIL -> INDICELIST DOTCHAIN");
-        INDICELIST();
-        DOTCHAIN();
+        auto *indices = INDICELIST();
+        auto *dotChain = DOTCHAIN();
+        if (dotChain)
+        {
+            if (indices)
+            {
+                dotChain->addChild(indices);
+            }
+            return dotChain;
+        }
+        return indices;
     }
 }
 
-void Parser::VARDOTID()
+ASTNode *Parser::VARDOTID()
 {
     writeDerivation("VARDOTID -> dot id VARDOTIDTAIL");
     expectWithSkipToFirstOrFollow(TokenType::Dot, "Expected '.'", FIRST_VARDOTIDTAIL, FOLLOW_VARDOTID, true);
+    Token *idToken = lookahead();
     expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after '.'", FIRST_VARDOTIDTAIL, FOLLOW_VARDOTID);
-    VARDOTIDTAIL();
+    auto *tail = VARDOTIDTAIL();
+    auto *idNode = makeWithData<IdNode>(idToken->lexeme, idToken->length);
+    if (tail)
+    {
+        return make<DotOpNode>(idNode, tail);
+    }
+    return idNode;
 }
 
-void Parser::VARDOTIDTAIL()
+ASTNode *Parser::VARDOTIDTAIL()
 {
     if (checkToken(TokenType::OpenPar))
     {
         writeDerivation("VARDOTIDTAIL -> lpar APARAMS rpar VARDOTID");
         match(TokenType::OpenPar);
-        APARAMS();
+        auto *args = APARAMS();
         expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", FIRST_VARDOTID, FOLLOW_VARDOTIDTAIL);
-        VARDOTID();
+        auto *next = VARDOTID();
+        auto *funcCall = make<FuncCallNode>(args);
+        if (next)
+        {
+            next->addChild(funcCall);
+            return next;
+        }
+        return funcCall;
     }
     else
     {
         writeDerivation("VARDOTIDTAIL -> INDICELIST");
-        INDICELIST();
+        return INDICELIST();
     }
 }
 
-void Parser::IDNEST()
+ASTNode *Parser::IDNEST()
 {
     writeDerivation("IDNEST -> dot id FACTORTAIL");
     expectWithSkipToFirstOrFollow(TokenType::Dot, "Expected '.'", FIRST_FACTORTAIL, FOLLOW_IDNEST, true);
+    Token *idToken = lookahead();
     expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after '.'", FIRST_FACTORTAIL, FOLLOW_IDNEST);
-    FACTORTAIL();
+    auto *tail = FACTORTAIL();
+    auto *idNode = makeWithData<IdNode>(idToken->lexeme, idToken->length);
+    if (tail)
+    {
+        return make<DotOpNode>(idNode, tail);
+    }
+    return idNode;
 }
 
-void Parser::INDICE()
+ASTNode *Parser::INDICE()
 {
     writeDerivation("INDICE -> lsqbr ARITHEXPR rsqbr");
     expectWithSkipToFirstOrFollow(TokenType::OpenSqBr, "Expected '['", FIRST_ARITHEXPR, FOLLOW_INDICE);
-    ARITHEXPR();
+    auto *expr = ARITHEXPR();
     expectWithSkipToFirstOrFollow(TokenType::CloseSqBr, "Expected ']'", {}, FOLLOW_INDICE);
+    return make<DimNode>(expr);
 }
 
-void Parser::VISIBILITY()
+ASTNode *Parser::VISIBILITY()
 {
     matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Public, "VISIBILITY -> public"},
         {TokenType::Private, "VISIBILITY -> private"}
     }, "Expected 'public' or 'private'", {}, FOLLOW_VISIBILITY);
+    return nullptr;
 }
 
-void Parser::SIGN()
+ASTNode *Parser::SIGN()
 {
+    Token *token = lookahead();
     matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Plus, "SIGN -> plus"},
         {TokenType::Minus, "SIGN -> minus"}
     }, "Expected '+' or '-'", {}, FOLLOW_SIGN);
+    return makeWithData<AddOpNode>(token->lexeme, token->length);
 }
 
-void Parser::ADDOP()
+ASTNode *Parser::ADDOP()
 {
+    Token *token = lookahead();
     matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Plus, "ADDOP -> plus"},
         {TokenType::Minus, "ADDOP -> minus"},
         {TokenType::Or, "ADDOP -> or"}
     }, "Expected '+', '-', or 'or'", {}, FOLLOW_ADDOP);
+    return makeWithData<AddOpNode>(token->lexeme, token->length);
 }
 
-void Parser::MULTOP()
+ASTNode *Parser::MULTOP()
 {
+    Token *token = lookahead();
     matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Mult, "MULTOP -> mult"},
         {TokenType::Div, "MULTOP -> div"},
         {TokenType::And, "MULTOP -> and"}
     }, "Expected '*', '/', or 'and'", {}, FOLLOW_MULTOP);
+    return makeWithData<MultOpNode>(token->lexeme, token->length);
 }
 
-void Parser::RELOP()
+ASTNode *Parser::RELOP()
 {
+    Token *token = lookahead();
     matchTerminalWithDerivationAndSkipToFirstOrFollow({
         {TokenType::Eq, "RELOP -> eq"},
         {TokenType::NotEq, "RELOP -> neq"},
@@ -1057,9 +1383,10 @@ void Parser::RELOP()
         {TokenType::Leq, "RELOP -> leq"},
         {TokenType::Geq, "RELOP -> geq"}
     }, "Expected relational operator", {}, FOLLOW_RELOP);
+    return makeWithData<RelOpNode>(token->lexeme, token->length);
 }
 
-void Parser::INHERITCLAUSE()
+ASTNode *Parser::INHERITCLAUSE()
 {
     if (checkToken(TokenType::Inherits))
     {
@@ -1072,139 +1399,330 @@ void Parser::INHERITCLAUSE()
     {
         writeDerivation("INHERITCLAUSE -> EPSILON");
     }
+    return nullptr;
 }
 
-void Parser::LOCALVARS()
+ASTNode *Parser::LOCALVARS()
 {
     if (checkToken(TokenType::Local))
     {
         writeDerivation("LOCALVARS -> local VARDECLLIST");
         match(TokenType::Local);
-        VARDECLLIST();
+        return VARDECLLIST();
     }
     else
     {
         writeDerivation("LOCALVARS -> EPSILON");
+        return nullptr;
     }
 }
 
-void Parser::CLASSDECLLIST()
+ASTNode *Parser::CLASSDECLLIST()
 {
-    parseList(TokenType::Class, "CLASSDECLLIST -> EPSILON", "CLASSDECLLIST -> CLASSDECL CLASSDECLLIST", [this]() { CLASSDECL(); });
-}
-
-void Parser::FUNCDEFLIST()
-{
-    parseList(TokenType::Identifier, "FUNCDEFLIST -> EPSILON", "FUNCDEFLIST -> FUNCDEF FUNCDEFLIST", [this]() { FUNCDEF(); });
-}
-
-void Parser::MEMBERDECLLIST()
-{
-    parseListMultiToken(
-        {TokenType::Public, TokenType::Private},
-        "MEMBERDECLLIST -> EPSILON", "MEMBERDECLLIST -> VISIBILITY MEMBERDECL MEMBERDECLLIST",
-        [this]() {
-            VISIBILITY();
-            MEMBERDECL();
+    auto *list = makeNode<ClassListNode>();
+    while (checkToken(TokenType::Class))
+    {
+        writeDerivation("CLASSDECLLIST -> CLASSDECL CLASSDECLLIST");
+        auto *classDecl = CLASSDECL();
+        if (classDecl)
+        {
+            list->addChild(classDecl);
         }
-    );
+    }
+    if (list->getChildren().empty())
+    {
+        writeDerivation("CLASSDECLLIST -> EPSILON");
+    }
+    return list;
 }
 
-void Parser::INHERITLIST()
+ASTNode *Parser::FUNCDEFLIST()
 {
-    parseList(
-        TokenType::Comma,
-        "INHERITLIST -> EPSILON",
-        "INHERITLIST -> comma id INHERITLIST",
-        [this]() {
-            match(TokenType::Comma);
-            expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after ','", FIRST_INHERITLIST, FOLLOW_INHERITLIST, true);
+    auto *list = makeNode<FuncDefListNode>();
+    while (checkToken(TokenType::Identifier))
+    {
+        writeDerivation("FUNCDEFLIST -> FUNCDEF FUNCDEFLIST");
+        auto *funcDef = FUNCDEF();
+        if (funcDef)
+        {
+            list->addChild(funcDef);
         }
-    );
+    }
+    if (list->getChildren().empty())
+    {
+        writeDerivation("FUNCDEFLIST -> EPSILON");
+    }
+    return list;
 }
 
-void Parser::VARDECLLIST()
+ASTNode *Parser::MEMBERDECLLIST()
 {
-    parseListMultiToken(
-        {TokenType::Integer, TokenType::Float, TokenType::Identifier},
-        "VARDECLLIST -> EPSILON",
-        "VARDECLLIST -> VARDECL VARDECLLIST",
-        [this]() { VARDECL(); }
-    );
-}
+    auto *list = makeNode<ClassNode>();
 
-void Parser::ARRAYSIZELIST()
-{
-    parseList(TokenType::OpenSqBr, "ARRAYSIZELIST -> EPSILON", "ARRAYSIZELIST -> ARRAYSIZE ARRAYSIZELIST", [this]() { ARRAYSIZE(); });
-}
-
-void Parser::FPARAMSLIST()
-{
-    parseList(TokenType::Comma, "FPARAMSLIST -> EPSILON", "FPARAMSLIST -> FPARAMSTAIL FPARAMSLIST", [this]() { FPARAMSTAIL(); });
-}
-
-void Parser::APARAMSLIST()
-{
-    parseList(TokenType::Comma, "APARAMSLIST -> EPSILON", "APARAMSLIST -> APARAMSTAIL APARAMSLIST", [this]() { APARAMSTAIL(); });
-}
-
-void Parser::STATEMENTLIST()
-{
-    parseListMultiToken(
-        {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier},
-        "STATEMENTLIST -> EPSILON",
-        "STATEMENTLIST -> STATEMENT STATEMENTLIST",
-        [this]() { STATEMENT(); }
-    );
-}
-
-void Parser::STATBLOCKLIST()
-{
-    parseListMultiToken(
-        {TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier},
-        "STATBLOCKLIST -> EPSILON",
-        "STATBLOCKLIST -> STATEMENT STATBLOCKLIST",
-        [this]() { STATEMENT(); }
-    );
-}
-
-void Parser::INDICELIST()
-{
-    parseList(TokenType::OpenSqBr, "INDICELIST -> EPSILON", "INDICELIST -> INDICE INDICELIST", [this]() { INDICE(); });
-}
-
-void Parser::CHAINEDCALLS()
-{
-    parseList(TokenType::Dot, "CHAINEDCALLS -> EPSILON", "CHAINEDCALLS -> IDNEST CHAINEDCALLS", [this]() { IDNEST(); });
-}
-
-void Parser::DOTCHAIN()
-{
-    parseList(TokenType::Dot, "DOTCHAIN -> EPSILON", "DOTCHAIN -> VARDOTID DOTCHAIN", [this]() { VARDOTID(); });
-}
-
-void Parser::ARITHEXPRTAIL()
-{
-    parseListMultiToken(
-        {TokenType::Plus, TokenType::Minus, TokenType::Or},
-        "ARITHEXPRTAIL -> EPSILON",
-        "ARITHEXPRTAIL -> ADDOP TERM ARITHEXPRTAIL",
-        [this]() {
-            ADDOP();
-            TERM();
+    while (checkOneOf({TokenType::Public, TokenType::Private}))
+    {
+        writeDerivation("MEMBERDECLLIST -> VISIBILITY MEMBERDECL MEMBERDECLLIST");
+        VISIBILITY();
+        auto *memberDecl = MEMBERDECL();
+        if (memberDecl)
+        {
+            list->addChild(memberDecl);
         }
-    );
+    }
+
+    if (list->getChildren().empty())
+    {
+        writeDerivation("MEMBERDECLLIST -> EPSILON");
+    }
+
+    return list;
 }
 
-void Parser::TERMTAIL()
+ASTNode *Parser::INHERITLIST()
 {
-    parseListMultiToken(
-        {TokenType::Mult, TokenType::Div, TokenType::And},
-        "TERMTAIL -> EPSILON",
-        "TERMTAIL -> MULTOP FACTOR TERMTAIL",
-        [this]() {
-            MULTOP();
-            FACTOR();
+    auto *list = makeNode<ClassListNode>();
+    while (checkToken(TokenType::Comma))
+    {
+        writeDerivation("INHERITLIST -> comma id INHERITLIST");
+        match(TokenType::Comma);
+        Token *idToken = lookahead();
+        expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after ','", FIRST_INHERITLIST, FOLLOW_INHERITLIST, true);
+        if (idToken)
+        {
+            list->addChild(makeWithData<IdNode>(idToken->lexeme, idToken->length));
         }
-    );
+    }
+    if (list->getChildren().empty())
+    {
+        writeDerivation("INHERITLIST -> EPSILON");
+        return nullptr;
+    }
+    return list;
+}
+
+ASTNode *Parser::VARDECLLIST()
+{
+    auto *list = makeNode<StatBlockNode>();
+    while (checkOneOf({TokenType::Integer, TokenType::Float, TokenType::Identifier}))
+    {
+        writeDerivation("VARDECLLIST -> VARDECL VARDECLLIST");
+        auto *varDecl = VARDECL();
+        if (varDecl)
+        {
+            list->addChild(varDecl);
+        }
+    }
+    if (list->getChildren().empty())
+    {
+        writeDerivation("VARDECLLIST -> EPSILON");
+    }
+    return list;
+}
+
+ASTNode *Parser::ARRAYSIZELIST()
+{
+    auto *dimList = makeNode<DimListNode>();
+    while (checkToken(TokenType::OpenSqBr))
+    {
+        writeDerivation("ARRAYSIZELIST -> ARRAYSIZE ARRAYSIZELIST");
+        auto *arraySize = ARRAYSIZE();
+        if (arraySize)
+        {
+            dimList->addChild(arraySize);
+        }
+    }
+    if (dimList->getChildren().empty())
+    {
+        writeDerivation("ARRAYSIZELIST -> EPSILON");
+    }
+    return dimList;
+}
+
+ASTNode *Parser::FPARAMSLIST()
+{
+    auto *list = makeNode<ParamListNode>();
+    while (checkToken(TokenType::Comma))
+    {
+        writeDerivation("FPARAMSLIST -> FPARAMSTAIL FPARAMSLIST");
+        auto *param = FPARAMSTAIL();
+        if (param)
+        {
+            list->addChild(param);
+        }
+    }
+    if (list->getChildren().empty())
+    {
+        writeDerivation("FPARAMSLIST -> EPSILON");
+    }
+    return list;
+}
+
+ASTNode *Parser::APARAMSLIST()
+{
+    auto *list = makeNode<ParamListNode>();
+    while (checkToken(TokenType::Comma))
+    {
+        writeDerivation("APARAMSLIST -> APARAMSTAIL APARAMSLIST");
+        auto *param = APARAMSTAIL();
+        if (param)
+        {
+            list->addChild(param);
+        }
+    }
+    if (list->getChildren().empty())
+    {
+        writeDerivation("APARAMSLIST -> EPSILON");
+        return nullptr;
+    }
+    return list;
+}
+
+ASTNode *Parser::STATEMENTLIST()
+{
+    auto *list = makeNode<StatBlockNode>();
+
+    while (checkOneOf({TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier}))
+    {
+        writeDerivation("STATEMENTLIST -> STATEMENT STATEMENTLIST");
+        auto *stmt = STATEMENT();
+        if (stmt)
+        {
+            list->addChild(stmt);
+        }
+    }
+
+    if (list->getChildren().empty())
+    {
+        writeDerivation("STATEMENTLIST -> EPSILON");
+    }
+
+    return list;
+}
+
+ASTNode *Parser::STATBLOCKLIST()
+{
+    auto *list = makeNode<StatBlockNode>();
+    while (checkOneOf({TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier}))
+    {
+        writeDerivation("STATBLOCKLIST -> STATEMENT STATBLOCKLIST");
+        auto *stmt = STATEMENT();
+        if (stmt)
+        {
+            list->addChild(stmt);
+        }
+    }
+    if (list->getChildren().empty())
+    {
+        writeDerivation("STATBLOCKLIST -> EPSILON");
+    }
+    return list;
+}
+
+ASTNode *Parser::INDICELIST()
+{
+    auto *list = makeNode<IndexListNode>();
+    while (checkToken(TokenType::OpenSqBr))
+    {
+        writeDerivation("INDICELIST -> INDICE INDICELIST");
+        auto *indice = INDICE();
+        if (indice)
+        {
+            list->addChild(indice);
+        }
+    }
+    if (list->getChildren().empty())
+    {
+        writeDerivation("INDICELIST -> EPSILON");
+    }
+    return list;
+}
+
+ASTNode *Parser::CHAINEDCALLS()
+{
+    auto *list = makeNode<IndexListNode>();
+    while (checkToken(TokenType::Dot))
+    {
+        writeDerivation("CHAINEDCALLS -> IDNEST CHAINEDCALLS");
+        auto *idnest = IDNEST();
+        if (idnest)
+        {
+            list->addChild(idnest);
+        }
+    }
+    if (list->getChildren().empty())
+    {
+        writeDerivation("CHAINEDCALLS -> EPSILON");
+        return nullptr;
+    }
+    return list;
+}
+
+ASTNode *Parser::DOTCHAIN()
+{
+    auto *list = makeNode<DotOpNode>();
+    while (checkToken(TokenType::Dot))
+    {
+        writeDerivation("DOTCHAIN -> VARDOTID DOTCHAIN");
+        auto *dotId = VARDOTID();
+        if (dotId)
+        {
+            list->addChild(dotId);
+        }
+    }
+    if (list->getChildren().empty())
+    {
+        writeDerivation("DOTCHAIN -> EPSILON");
+        return nullptr;
+    }
+    return list;
+}
+
+ASTNode *Parser::ARITHEXPRTAIL()
+{
+    if (checkOneOf({TokenType::Plus, TokenType::Minus}))
+    {
+        writeDerivation("ARITHEXPRTAIL -> ADDOP TERM ARITHEXPRTAIL");
+        auto *op = ADDOP();
+        auto *term = TERM();
+        auto *tail = ARITHEXPRTAIL();
+        if (op && term)
+        {
+            op->addChild(term);
+            if (tail)
+            {
+                op->addChild(tail);
+            }
+            return op;
+        }
+    }
+    else
+    {
+        writeDerivation("ARITHEXPRTAIL -> EPSILON");
+    }
+    return nullptr;
+}
+
+ASTNode *Parser::TERMTAIL()
+{
+    if (checkOneOf({TokenType::Mult, TokenType::Div}))
+    {
+        writeDerivation("TERMTAIL -> MULTOP FACTOR TERMTAIL");
+        auto *op = MULTOP();
+        auto *factor = FACTOR();
+        auto *tail = TERMTAIL();
+        if (op && factor)
+        {
+            op->addChild(factor);
+            if (tail)
+            {
+                op->addChild(tail);
+            }
+            return op;
+        }
+    }
+    else
+    {
+        writeDerivation("TERMTAIL -> EPSILON");
+    }
+    return nullptr;
 }

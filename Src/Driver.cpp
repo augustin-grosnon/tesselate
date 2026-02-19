@@ -4,6 +4,7 @@
 #include "TokenHelpers.hpp"
 #include "FileIO.hpp"
 #include "TokenWriter.hpp"
+#include "ASTWriter.hpp"
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -66,8 +67,18 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
 
     auto parseStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
-    Parser parser(parserLexer, parserDir.string());
-    parser.Parse();
+    Parser parser(parserLexer, arena, parserDir.string());
+    parser.parse();
+
+    auto *astRoot = parser.getASTRoot();
+    if (astRoot)
+    {
+        TextASTWriter textWriter(parserDir.string() + ".outast");
+        textWriter.write(astRoot);
+
+        DotASTWriter dotWriter(parserDir.string() + ".dot.outast");
+        dotWriter.write(astRoot);
+    }
 
     auto parseEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 

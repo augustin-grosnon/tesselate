@@ -3,6 +3,7 @@
 #include "Arena.hpp"
 #include "TokenHelpers.hpp"
 #include "LexerErrorDescriptions.hpp"
+#include "ASTWriter.hpp"
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -165,8 +166,9 @@ static void outputJSON(const std::string &source)
     std::string tempBase = "/tmp/lsp_parser_temp";
     Lexer parserLexer(source.c_str(), arena);
     std::shared_ptr<std::vector<std::string>> errorList = std::make_shared<std::vector<std::string>>();
-    Parser parser(parserLexer, tempBase, false, false, errorList);
-    parser.Parse();
+    Parser parser(parserLexer, arena, tempBase, false, false, errorList);
+    parser.parse();
+    ASTNode *ast = parser.getASTRoot();
 
     std::cout << "\"syntaxErrors\":[";
     first = true;
@@ -192,7 +194,34 @@ static void outputJSON(const std::string &source)
             std::cout << "{\"message\":\"" << escapeJsonString(line) << "\"}";
         }
     }
-    std::cout << "]}" << '\n';
+    std::cout << "],";
+
+    std::cout << "\"ast\":";
+    if (ast)
+    {
+        {
+            JsonASTWriter astWriter(tempBase + ".json.temp");
+            astWriter.write(ast);
+        }
+
+        std::ifstream astFile(tempBase + ".json.temp");
+        if (astFile.is_open())
+        {
+            std::cout << astFile.rdbuf();
+            astFile.close();
+            std::remove((tempBase + ".json.temp").c_str());
+        }
+        else
+        {
+            std::cout << "null";
+        }
+    }
+    else
+    {
+        std::cout << "null";
+    }
+
+    std::cout << "}" << '\n';
 }
 
 int main(int argc, char **argv)

@@ -13,6 +13,10 @@ export function activate(context: ExtensionContext) {
     const serverModule = context.asAbsolutePath(path.join('out', 'server.js'));
 
     const outputChannel = window.createOutputChannel('SRC Language Server');
+    outputChannel.show();
+    outputChannel.appendLine('=== SRC EXTENSION ACTIVATING ===');
+    outputChannel.appendLine(`Server module: ${serverModule}`);
+    outputChannel.appendLine(`Extension path: ${context.extensionPath}`);
 
     const serverOptions: ServerOptions = {
         run: { module: serverModule, transport: TransportKind.ipc },
@@ -31,6 +35,7 @@ export function activate(context: ExtensionContext) {
         outputChannel
     };
 
+    outputChannel.appendLine('Creating language client...');
     client = new LanguageClient(
         'srcLanguageServer',
         'SRC Language Server',
@@ -38,9 +43,10 @@ export function activate(context: ExtensionContext) {
         clientOptions
     );
 
+    outputChannel.appendLine('Starting language client...');
     client.start();
 
-    outputChannel.appendLine('SRC Language Server extension activated');
+    outputChannel.appendLine('=== SRC EXTENSION ACTIVATED ===');
 }
 
 export function deactivate(): Thenable<void> | undefined {

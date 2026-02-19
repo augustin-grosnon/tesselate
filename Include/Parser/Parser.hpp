@@ -7,16 +7,23 @@
 #include "Token.hpp"
 #include <Lexer.hpp>
 #include <memory>
+#include <string_view>
+
+class ASTNode;
+class Arena;
 
 class Parser
 {
     public:
-        Parser(Lexer &lexer, const std::string &outBase, bool shouldLogDerivation = true, bool shouldLogErrors = true, std::shared_ptr<std::vector<std::string>> errorList = nullptr);
+        Parser(Lexer &lexer, Arena &arena, const std::string &outBase, bool shouldLogDerivation = true, bool shouldLogErrors = true, std::shared_ptr<std::vector<std::string>> errorList = nullptr);
 
-        void Parse();
+        void parse();
+        ASTNode *getASTRoot() const { return astRoot_; }
 
     private:
         Lexer lexer_;
+        Arena &arena_;
+        ASTNode *astRoot_;
         Token *previous_;
         Token *next_;
         std::ofstream derivation_;
@@ -25,6 +32,18 @@ class Parser
         bool shouldLogDerivation_;
         bool shouldLogErrors_;
         std::shared_ptr<std::vector<std::string>> errorList_;
+
+        template<typename NodeType>
+        NodeType* makeNode();
+
+        template<typename NodeType, typename... Args>
+        NodeType* make(Args*... children);
+
+        template<typename NodeType>
+        NodeType* makeWithData(const std::string &data);
+
+        template<typename NodeType>
+        NodeType* makeWithData(std::string_view lexeme, size_t length);
 
         Token *lookahead();
         void skipErrors(const std::initializer_list<TokenType> &syncSet);
@@ -48,66 +67,66 @@ class Parser
         bool checkToken(TokenType type);
         bool checkOneOf(const std::initializer_list<TokenType> &types);
 
-        void START();
-        void PROGRAM();
-        void CLASSDECL();
-        void FUNCDEF();
-        void FUNCHEAD();
-        void FUNCHEADTAIL();
-        void FUNCBODY();
-        void VARDECL();
-        void MEMBERDECL();
-        void MEMBERDECLTAIL();
-        void TYPE();
-        void RETURNTYPE();
-        void ARRAYSIZE();
-        void ARRAYSIZEBODY();
-        void FPARAMS();
-        void FPARAMSTAIL();
-        void APARAMS();
-        void APARAMSTAIL();
-        void STATEMENT();
-        void IDSTATEMENT();
-        void IDSTATEMENTTAIL();
-        void CALLORSCHAIN();
-        void CHAINPART();
-        void STATBLOCK();
-        void EXPR();
-        void EXPRTAIL();
-        void RELEXPR();
-        void ARITHEXPR();
-        void TERM();
-        void FACTOR();
-        void FACTORTAIL();
-        void VARIABLE();
-        void VARIABLETAIL();
-        void VARDOTID();
-        void VARDOTIDTAIL();
-        void IDNEST();
-        void INDICE();
-        void VISIBILITY();
-        void SIGN();
-        void ADDOP();
-        void MULTOP();
-        void RELOP();
-        void INHERITCLAUSE();
-        void LOCALVARS();
+        ASTNode *START();
+        ASTNode *PROGRAM();
+        ASTNode *CLASSDECL();
+        ASTNode *FUNCDEF();
+        ASTNode *FUNCHEAD();
+        ASTNode *FUNCHEADTAIL();
+        ASTNode *FUNCBODY();
+        ASTNode *VARDECL();
+        ASTNode *MEMBERDECL();
+        ASTNode *MEMBERDECLTAIL(Token *typeToken);
+        ASTNode *TYPE();
+        ASTNode *RETURNTYPE();
+        ASTNode *ARRAYSIZE();
+        ASTNode *ARRAYSIZEBODY();
+        ASTNode *FPARAMS();
+        ASTNode *FPARAMSTAIL();
+        ASTNode *APARAMS();
+        ASTNode *APARAMSTAIL();
+        ASTNode *STATEMENT();
+        ASTNode *IDSTATEMENT();
+        ASTNode *IDSTATEMENTTAIL();
+        ASTNode *CALLORSCHAIN();
+        ASTNode *CHAINPART();
+        ASTNode *STATBLOCK();
+        ASTNode *EXPR();
+        ASTNode *EXPRTAIL();
+        ASTNode *RELEXPR();
+        ASTNode *ARITHEXPR();
+        ASTNode *TERM();
+        ASTNode *FACTOR();
+        ASTNode *FACTORTAIL();
+        ASTNode *VARIABLE();
+        ASTNode *VARIABLETAIL();
+        ASTNode *VARDOTID();
+        ASTNode *VARDOTIDTAIL();
+        ASTNode *IDNEST();
+        ASTNode *INDICE();
+        ASTNode *VISIBILITY();
+        ASTNode *SIGN();
+        ASTNode *ADDOP();
+        ASTNode *MULTOP();
+        ASTNode *RELOP();
+        ASTNode *INHERITCLAUSE();
+        ASTNode *LOCALVARS();
 
-        void CLASSDECLLIST();
-        void FUNCDEFLIST();
-        void MEMBERDECLLIST();
-        void INHERITLIST();
-        void VARDECLLIST();
-        void ARRAYSIZELIST();
-        void FPARAMSLIST();
-        void APARAMSLIST();
-        void STATEMENTLIST();
-        void STATBLOCKLIST();
-        void INDICELIST();
-        void CHAINEDCALLS();
-        void DOTCHAIN();
-        void ARITHEXPRTAIL();
-        void TERMTAIL();
+        ASTNode *CLASSDECLLIST();
+        ASTNode *FUNCDEFLIST();
+        ASTNode *MEMBERDECLLIST();
+        ASTNode *INHERITLIST();
+        ASTNode *VARDECLLIST();
+        ASTNode *ARRAYSIZELIST();
+        ASTNode *FPARAMSLIST();
+        ASTNode *APARAMSLIST();
+        ASTNode *STATEMENTLIST();
+        ASTNode *STATBLOCKLIST();
+        ASTNode *INDICELIST();
+        ASTNode *CHAINEDCALLS();
+        ASTNode *DOTCHAIN();
+        ASTNode *ARITHEXPRTAIL();
+        ASTNode *TERMTAIL();
 
         static const std::initializer_list<TokenType> FIRST_START;
         static const std::initializer_list<TokenType> FIRST_PROGRAM;
@@ -226,5 +245,35 @@ class Parser
         static const std::initializer_list<TokenType> FOLLOW_INHERITLIST;
         static const std::initializer_list<TokenType> FOLLOW_LOCALVARS;
 };
+
+template<typename NodeType>
+NodeType* Parser::makeNode()
+{
+    return arena_.create<NodeType>(arena_);
+}
+
+template<typename NodeType, typename... Args>
+NodeType* Parser::make(Args*... children)
+{
+    auto *node = makeNode<NodeType>();
+    node->addChildren(children...);
+    return node;
+}
+
+template<typename NodeType>
+NodeType* Parser::makeWithData(const std::string &data)
+{
+    auto *node = makeNode<NodeType>();
+    node->setData(data);
+    return node;
+}
+
+template<typename NodeType>
+NodeType* Parser::makeWithData(std::string_view lexeme, size_t length)
+{
+    auto *node = makeNode<NodeType>();
+    node->setData(std::string(lexeme.data(), length));
+    return node;
+}
 
 #endif /* COMPILER_PARSER_PARSER_HPP */
