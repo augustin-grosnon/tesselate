@@ -3,6 +3,7 @@
 
 #include "Token.hpp"
 #include "FileIO.hpp"
+#include <cstddef>
 #include <string>
 
 bool needsEscaping(TokenType type);

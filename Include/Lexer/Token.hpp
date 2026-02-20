@@ -2,10 +2,11 @@
 #define COMPILER_LEXER_TOKEN_HPP_
 
 #include <cstddef>
-#include <string_view>
+#include <cstdint>
+#include <new>
 #include "Arena.hpp"
 
-enum class TokenType
+enum class TokenType : uint8_t
 {
     Identifier,
     IntNum,
@@ -103,15 +104,15 @@ enum class TokenType
 struct Token
 {
     TokenType type = TokenType::Unknown;
-    const char *lexeme;
-    size_t length;
-    size_t line;
-    size_t column;
+    const char *lexeme{};
+    size_t length{};
+    size_t line{};
+    size_t column{};
 
-    [[nodiscard]] static Token *create(Arena &arena, TokenType type, const char *lexeme, size_t length, size_t line, size_t column)
+    [[nodiscard]] static auto create(Arena &arena, TokenType type, const char *lexeme, size_t length, size_t line, size_t column) -> Token *
     {
         auto *token = arena.create<Token>();
-        *token = {type, lexeme, length, line, column};
+        *token = {.type=type, .lexeme=lexeme, .length=length, .line=line, .column=column};
         return token;
     }
 };

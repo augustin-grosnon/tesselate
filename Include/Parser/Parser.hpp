@@ -1,6 +1,9 @@
 #ifndef COMPILER_PARSER_PARSER_HPP_
 #define COMPILER_PARSER_PARSER_HPP_
 
+#include <cstddef>
+#include <initializer_list>
+#include <tuple>
 #include <vector>
 #include <string>
 #include <fstream>
@@ -18,7 +21,7 @@ class Parser
         Parser(Lexer &lexer, Arena &arena, const std::string &outBase, bool shouldLogDerivation = true, bool shouldLogErrors = true, std::shared_ptr<std::vector<std::string>> errorList = nullptr);
 
         void parse();
-        ASTNode *getASTRoot() const { return astRoot_; }
+        auto getASTRoot() const -> ASTNode * { return astRoot_; }
 
     private:
         Lexer lexer_;
@@ -34,28 +37,28 @@ class Parser
         std::shared_ptr<std::vector<std::string>> errorList_;
 
         template<typename NodeType>
-        NodeType* makeNode();
+        auto makeNode() -> NodeType *;
 
         template<typename NodeType, typename... Args>
-        NodeType* make(Args*... children);
+        auto make(Args*... children) -> NodeType *;
 
         template<typename NodeType>
-        NodeType* makeWithData(const std::string &data);
+        auto makeWithData(const std::string &data) -> NodeType *;
 
         template<typename NodeType>
-        NodeType* makeWithData(std::string_view lexeme, size_t length);
+        auto makeWithData(std::string_view lexeme, size_t length) -> NodeType *;
 
-        Token *lookahead();
+        auto lookahead() -> Token *;
         void skipErrors(const std::initializer_list<TokenType> &syncSet);
         void skipErrorsToFirstOrFollow(const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet);
-        bool match(TokenType type);
-        bool matchOneOf(const std::initializer_list<TokenType> &types);
+        auto match(TokenType type) -> bool;
+        auto matchOneOf(const std::initializer_list<TokenType> &types) -> bool;
         void writeDerivation(const std::string &production);
         void syntaxError(const std::string &message, bool usePrevious = false);
 
-        bool expect(TokenType type, const std::string &message, bool usePrevious = false);
-        bool expectWithSkip(TokenType type, const std::string &message, const std::initializer_list<TokenType> &syncSet, bool usePrevious = false);
-        bool expectWithSkipToFirstOrFollow(TokenType type, const std::string &message, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false);
+        auto expect(TokenType type, const std::string &message, bool usePrevious = false) -> bool;
+        auto expectWithSkip(TokenType type, const std::string &message, const std::initializer_list<TokenType> &syncSet, bool usePrevious = false) -> bool;
+        auto expectWithSkipToFirstOrFollow(TokenType type, const std::string &message, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false) -> bool;
 
         template<typename Func>
         void parseList(TokenType triggerToken, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser);
@@ -64,69 +67,69 @@ class Parser
         void matchTerminal(const std::initializer_list<TokenType> &types, const std::string &production, const std::string &errorMessage);
         void matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, const std::string &errorMessage);
         void matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, const std::string &errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false);
-        bool checkToken(TokenType type);
-        bool checkOneOf(const std::initializer_list<TokenType> &types);
+        auto checkToken(TokenType type) -> bool;
+        auto checkOneOf(const std::initializer_list<TokenType> &types) -> bool;
 
-        ASTNode *START();
-        ASTNode *PROGRAM();
-        ASTNode *CLASSDECL();
-        ASTNode *FUNCDEF();
-        ASTNode *FUNCHEAD();
-        ASTNode *FUNCHEADTAIL();
-        ASTNode *FUNCBODY();
-        ASTNode *VARDECL();
-        ASTNode *MEMBERDECL();
-        ASTNode *MEMBERDECLTAIL(Token *typeToken);
-        ASTNode *TYPE();
-        ASTNode *RETURNTYPE();
-        ASTNode *ARRAYSIZE();
-        ASTNode *ARRAYSIZEBODY();
-        ASTNode *FPARAMS();
-        ASTNode *FPARAMSTAIL();
-        ASTNode *APARAMS();
-        ASTNode *APARAMSTAIL();
-        ASTNode *STATEMENT();
-        ASTNode *IDSTATEMENT();
-        ASTNode *IDSTATEMENTTAIL();
-        ASTNode *CALLORSCHAIN();
-        ASTNode *CHAINPART();
-        ASTNode *STATBLOCK();
-        ASTNode *EXPR();
-        ASTNode *EXPRTAIL();
-        ASTNode *RELEXPR();
-        ASTNode *ARITHEXPR();
-        ASTNode *TERM();
-        ASTNode *FACTOR();
-        ASTNode *FACTORTAIL();
-        ASTNode *VARIABLE();
-        ASTNode *VARIABLETAIL();
-        ASTNode *VARDOTID();
-        ASTNode *VARDOTIDTAIL();
-        ASTNode *IDNEST();
-        ASTNode *INDICE();
-        ASTNode *VISIBILITY();
-        ASTNode *SIGN();
-        ASTNode *ADDOP();
-        ASTNode *MULTOP();
-        ASTNode *RELOP();
-        ASTNode *INHERITCLAUSE();
-        ASTNode *LOCALVARS();
+        auto START() -> ASTNode *;
+        auto PROGRAM() -> ASTNode *;
+        auto CLASSDECL() -> ASTNode *;
+        auto FUNCDEF() -> ASTNode *;
+        auto FUNCHEAD() -> ASTNode *;
+        auto FUNCHEADTAIL() -> ASTNode *;
+        auto FUNCBODY() -> ASTNode *;
+        auto VARDECL() -> ASTNode *;
+        auto MEMBERDECL() -> ASTNode *;
+        auto MEMBERDECLTAIL(Token *typeToken) -> ASTNode *;
+        auto TYPE() -> ASTNode *;
+        auto RETURNTYPE() -> ASTNode *;
+        auto ARRAYSIZE() -> ASTNode *;
+        auto ARRAYSIZEBODY() -> ASTNode *;
+        auto FPARAMS() -> ASTNode *;
+        auto FPARAMSTAIL() -> ASTNode *;
+        auto APARAMS() -> ASTNode *;
+        auto APARAMSTAIL() -> ASTNode *;
+        auto STATEMENT() -> ASTNode *;
+        auto IDSTATEMENT() -> ASTNode *;
+        auto IDSTATEMENTTAIL() -> ASTNode *;
+        auto CALLORSCHAIN() -> ASTNode *;
+        auto CHAINPART() -> ASTNode *;
+        auto STATBLOCK() -> ASTNode *;
+        auto EXPR() -> ASTNode *;
+        auto EXPRTAIL() -> ASTNode *;
+        auto RELEXPR() -> ASTNode *;
+        auto ARITHEXPR() -> ASTNode *;
+        auto TERM() -> ASTNode *;
+        auto FACTOR() -> ASTNode *;
+        auto FACTORTAIL() -> ASTNode *;
+        auto VARIABLE() -> ASTNode *;
+        auto VARIABLETAIL() -> ASTNode *;
+        auto VARDOTID() -> ASTNode *;
+        auto VARDOTIDTAIL() -> ASTNode *;
+        auto IDNEST() -> ASTNode *;
+        auto INDICE() -> ASTNode *;
+        auto VISIBILITY() -> ASTNode *;
+        auto SIGN() -> ASTNode *;
+        auto ADDOP() -> ASTNode *;
+        auto MULTOP() -> ASTNode *;
+        auto RELOP() -> ASTNode *;
+        auto INHERITCLAUSE() -> ASTNode *;
+        auto LOCALVARS() -> ASTNode *;
 
-        ASTNode *CLASSDECLLIST();
-        ASTNode *FUNCDEFLIST();
-        ASTNode *MEMBERDECLLIST();
-        ASTNode *INHERITLIST();
-        ASTNode *VARDECLLIST();
-        ASTNode *ARRAYSIZELIST();
-        ASTNode *FPARAMSLIST();
-        ASTNode *APARAMSLIST();
-        ASTNode *STATEMENTLIST();
-        ASTNode *STATBLOCKLIST();
-        ASTNode *INDICELIST();
-        ASTNode *CHAINEDCALLS();
-        ASTNode *DOTCHAIN();
-        ASTNode *ARITHEXPRTAIL();
-        ASTNode *TERMTAIL();
+        auto CLASSDECLLIST() -> ASTNode *;
+        auto FUNCDEFLIST() -> ASTNode *;
+        auto MEMBERDECLLIST() -> ASTNode *;
+        auto INHERITLIST() -> ASTNode *;
+        auto VARDECLLIST() -> ASTNode *;
+        auto ARRAYSIZELIST() -> ASTNode *;
+        auto FPARAMSLIST() -> ASTNode *;
+        auto APARAMSLIST() -> ASTNode *;
+        auto STATEMENTLIST() -> ASTNode *;
+        auto STATBLOCKLIST() -> ASTNode *;
+        auto INDICELIST() -> ASTNode *;
+        auto CHAINEDCALLS() -> ASTNode *;
+        auto DOTCHAIN() -> ASTNode *;
+        auto ARITHEXPRTAIL() -> ASTNode *;
+        auto TERMTAIL() -> ASTNode *;
 
         static const std::initializer_list<TokenType> FIRST_START;
         static const std::initializer_list<TokenType> FIRST_PROGRAM;
@@ -244,16 +247,19 @@ class Parser
         static const std::initializer_list<TokenType> FOLLOW_INHERITCLAUSE;
         static const std::initializer_list<TokenType> FOLLOW_INHERITLIST;
         static const std::initializer_list<TokenType> FOLLOW_LOCALVARS;
+
+        static void addChildrenFrom(ASTNode *target, ASTNode *source);
+        static ASTNode *attachToContext(ASTNode *context, ASTNode *node);
 };
 
 template<typename NodeType>
-NodeType* Parser::makeNode()
+auto Parser::makeNode() -> NodeType *
 {
     return arena_.create<NodeType>(arena_);
 }
 
 template<typename NodeType, typename... Args>
-NodeType* Parser::make(Args*... children)
+auto Parser::make(Args*... children) -> NodeType *
 {
     auto *node = makeNode<NodeType>();
     node->addChildren(children...);
@@ -261,7 +267,7 @@ NodeType* Parser::make(Args*... children)
 }
 
 template<typename NodeType>
-NodeType* Parser::makeWithData(const std::string &data)
+auto Parser::makeWithData(const std::string &data) -> NodeType *
 {
     auto *node = makeNode<NodeType>();
     node->setData(data);
@@ -269,7 +275,7 @@ NodeType* Parser::makeWithData(const std::string &data)
 }
 
 template<typename NodeType>
-NodeType* Parser::makeWithData(std::string_view lexeme, size_t length)
+auto Parser::makeWithData(std::string_view lexeme, size_t length) -> NodeType *
 {
     auto *node = makeNode<NodeType>();
     node->setData(std::string(lexeme.data(), length));

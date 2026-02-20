@@ -1,56 +1,59 @@
 #include "Lexer.hpp"
-#include <cctype>
-#include <iostream>
-#include <utility>
+#include "Arena.hpp"
+#include "KeywordTable.hpp"
+#include "Token.hpp"
+#include <cstddef>
+#include <functional>
+#include <tuple>
 
-static inline constexpr bool isAlpha(char c) noexcept
+static  constexpr auto isAlpha(char chr) noexcept -> bool
 {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    return (chr >= 'a' && chr <= 'z') || (chr >= 'A' && chr <= 'Z');
 }
 
-static inline constexpr bool isDigit(char c) noexcept
+static constexpr auto isDigit(char chr) noexcept -> bool
 {
-    return c >= '0' && c <= '9';
+    return chr >= '0' && chr <= '9';
 }
 
-static inline constexpr bool isAlnum(char c) noexcept
+static constexpr auto isAlnum(char chr) noexcept -> bool
 {
-    return isAlpha(c) || isDigit(c);
+    return isAlpha(chr) || isDigit(chr);
 }
 
 Lexer::Lexer(const char *source, Arena &arena)
     : start_(source), current_(source), line_(1), column_(1), startColumn_(1), arena_(arena), keywords_(),
-      endToken_{TokenType::EndOfFile, nullptr, 0, 0, 0}
+      endToken_{.type=TokenType::EndOfFile, .lexeme=nullptr, .length=0, .line=0, .column=0}
 {
 }
 
-inline char Lexer::advance(size_t n) noexcept
+inline auto Lexer::advance(size_t n) noexcept -> char
 {
-    char c = *current_;
+    char chr = *current_;
     current_ += n;
     column_ += n;
-    return c;
+    return chr;
 }
 
-inline constexpr char Lexer::peek() const noexcept
+constexpr auto Lexer::peek() const noexcept -> char
 {
     return *current_;
 }
 
-inline constexpr char Lexer::peekNext() const noexcept
+constexpr auto Lexer::peekNext() const noexcept -> char
 {
     return *(current_ + 1);
 }
 
-inline bool Lexer::match(char expected) noexcept
+inline auto Lexer::match(char expected) noexcept -> bool
 {
-    if (isAtEnd() or *current_ != expected) return false;
+    if (isAtEnd() or *current_ != expected) { return false; }
     current_++;
     column_++;
     return true;
 }
 
-inline constexpr bool Lexer::isAtEnd() const noexcept
+constexpr auto Lexer::isAtEnd() const noexcept -> bool
 {
     return *current_ == '\0';
 }
@@ -59,8 +62,8 @@ inline void Lexer::skipWhitespace() noexcept
 {
     while (not isAtEnd())
     {
-        char c = peek();
-        switch (c)
+        char chr = peek();
+        switch (chr)
         {
             case ' ':
             case '\r':
@@ -78,7 +81,7 @@ inline void Lexer::skipWhitespace() noexcept
     }
 }
 
-inline Token *Lexer::skipComments()
+inline auto Lexer::skipComments() -> Token *
 {
     if (peek() == '/' and peekNext() == '/')
     {
@@ -86,7 +89,10 @@ inline Token *Lexer::skipComments()
         advance(2);
 
         const char *end = current_;
-        while (*end != '\n' and *end != '\0') ++end;
+        while (*end != '\n' and *end != '\0')
+        {
+            ++end;
+        }
 
         const size_t length = end - startCmt - (end > startCmt and *(end - 1) == '\r' ? 1 : 0);
         auto *token = makeToken(TokenType::InlineComment, startCmt, length);
@@ -113,7 +119,7 @@ inline Token *Lexer::skipComments()
         int depth = 1;
         advance(2);
 
-        const auto matchDelim = [this](char c1, char c2) noexcept { return peek() == c1 and peekNext() == c2; };
+        const auto matchDelim = [this](char chr1, char chr2) noexcept -> bool { return peek() == chr1 and peekNext() == chr2; };
 
         while (depth > 0 and not isAtEnd())
         {
@@ -149,21 +155,27 @@ inline Token *Lexer::skipComments()
     return nullptr;
 }
 
-inline Token *Lexer::makeToken(TokenType type)
+inline auto Lexer::makeToken(TokenType type) -> Token *
 {
     return makeToken(type, start_, current_ - start_);
 }
 
-inline Token *Lexer::makeToken(TokenType type, const char *lexStart, size_t length)
+inline auto Lexer::makeToken(TokenType type, const char *lexStart, size_t length) -> Token *
 {
-    if (not lexStart) lexStart = start_;
-    if (length == 0) length = current_ - start_;
+    if (lexStart == nullptr)
+    {
+        lexStart = start_;
+    }
+    if (length == 0)
+    {
+        length = current_ - start_;
+    }
     Token *token = Token::create(arena_, type, lexStart, length, line_, startColumn_);
     start_ = current_;
     return token;
 }
 
-inline Token *Lexer::makeNumber()
+inline auto Lexer::makeNumber() -> Token *
 {
     const char *numStart = start_;
     bool hasDot = false;
@@ -198,9 +210,9 @@ inline Token *Lexer::makeNumber()
 
     while (not isAtEnd())
     {
-        char c = peek();
+        char chr = peek();
 
-        if (c == '.' and not hasDot)
+        if (chr == '.' and not hasDot)
         {
             hasDot = true;
             advance();
@@ -213,7 +225,10 @@ inline Token *Lexer::makeNumber()
             }
 
             fracStart = current_;
-            while (isDigit(peek())) advance();
+            while (isDigit(peek()))
+            {
+                advance();
+            }
             fracEnd = current_;
 
             if (hasLeadingZero(numStart, intEnd))
@@ -227,7 +242,7 @@ inline Token *Lexer::makeNumber()
                 type = TokenType::InvalidNumTrailingZeroInFloat;
             }
         }
-        else if ((c == 'e' or c == 'E') and not hasExp)
+        else if ((chr == 'e' or chr == 'E') and not hasExp)
         {
             if (not hasDot)
             {
@@ -238,7 +253,10 @@ inline Token *Lexer::makeNumber()
             hasExp = true;
             advance();
 
-            if (peek() == '+' or peek() == '-') advance();
+            if (peek() == '+' or peek() == '-')
+            {
+                advance();
+            }
 
             if (not isDigit(peek()))
             {
@@ -248,7 +266,10 @@ inline Token *Lexer::makeNumber()
             }
 
             const char *expStart = current_;
-            while (isDigit(peek())) advance();
+            while (isDigit(peek()))
+            {
+                advance();
+            }
 
             if (hasLeadingZero(expStart, current_))
             {
@@ -256,15 +277,18 @@ inline Token *Lexer::makeNumber()
                 type = TokenType::InvalidNumLeadingZeroInFloatExponent;
             }
 
-            if (hasDot and fracStart and fracEnd and hasTrailingZero(fracStart, fracEnd))
+            if (hasDot and (fracStart != nullptr) and (fracEnd != nullptr) and hasTrailingZero(fracStart, fracEnd))
             {
                 invalid = true;
                 type = TokenType::InvalidNumTrailingZeroInFloat;
             }
         }
-        else if (isAlpha(c))
+        else if (isAlpha(chr))
         {
-            while (isAlnum(peek())) advance();
+            while (isAlnum(peek()))
+            {
+                advance();
+            }
             type = TokenType::InvalidNumAlphabeticCharacterInNumber;
             invalid = true;
             break;
@@ -277,32 +301,38 @@ inline Token *Lexer::makeNumber()
 
     size_t length = current_ - numStart;
 
-    if (invalid) return makeToken(type, numStart, length);
+    if (invalid)
+    {
+        return makeToken(type, numStart, length);
+    }
 
     type = (hasDot or hasExp) ? TokenType::FloatNum : TokenType::IntNum;
     return makeToken(type, numStart, length);
 }
 
-inline Token *Lexer::makeIdentifier()
+inline auto Lexer::makeIdentifier() -> Token *
 {
     const char *idStart = start_;
 
-    const char *p = current_;
+    const char *ptr = current_;
 
     while (true)
     {
-        unsigned char c = *p;
-        if (!isAlnum(c) && c != '_') break;
-        ++p;
+        char chr = *ptr;
+        if (!isAlnum(chr) && chr != '_')
+        {
+            break;
+        }
+        ++ptr;
     }
 
-    size_t length = p - idStart;
-    column_ += (p - current_);
-    current_ = p;
+    size_t length = ptr - idStart;
+    column_ += (ptr - current_);
+    current_ = ptr;
 
     TokenType type = (*idStart == '_')
         ? TokenType::InvalidIdStartingWithUnderscore
-        : keywords_.lookup(idStart, length);
+        : KeywordTable::lookup(idStart, length);
 
     return makeToken(type, idStart, length);
 }
@@ -312,39 +342,54 @@ inline void Lexer::resetColumn() noexcept
     column_ = 1;
 }
 
-Token *Lexer::nextToken()
+auto Lexer::nextToken() -> Token *
 {
     while (true)
     {
         skipWhitespace();
         Token *comment = skipComments();
-        if (comment) return comment;
+        if (comment != nullptr) { return comment; }
         start_ = current_;
-        if (isAtEnd()) return makeToken(TokenType::EndOfFile);
+        if (isAtEnd()) { return makeToken(TokenType::EndOfFile); }
 
         startColumn_ = column_;
-        char c = advance();
-        if (isAlpha(c) or c == '_') return makeIdentifier();
-        if (isDigit(c)) return makeNumber();
+        char chr = advance();
+        if (isAlpha(chr) or chr == '_') return makeIdentifier();
+        if (isDigit(chr)) return makeNumber();
 
-        switch (c)
+        switch (chr)
         {
             case '+': return makeToken(TokenType::Plus);
             case '-': return makeToken(TokenType::Minus);
             case '*': return makeToken(TokenType::Mult);
             case '/': return makeToken(TokenType::Div);
             case '=':
-                if (match('=')) return makeToken(TokenType::Eq);
+                if (match('='))
+                {
+                    return makeToken(TokenType::Eq);
+                }
                 return makeToken(TokenType::Assign);
             case '<':
-                if (match('=')) return makeToken(TokenType::Leq);
-                if (match('>')) return makeToken(TokenType::NotEq);
+                if (match('='))
+                {
+                    return makeToken(TokenType::Leq);
+                }
+                if (match('>'))
+                {
+                    return makeToken(TokenType::NotEq);
+                }
                 return makeToken(TokenType::Lt);
             case '>':
-                if (match('=')) return makeToken(TokenType::Geq);
+                if (match('='))
+                {
+                    return makeToken(TokenType::Geq);
+                }
                 return makeToken(TokenType::Gt);
             case ':':
-                if (match(':')) return makeToken(TokenType::ColonColon);
+                if (match(':'))
+                {
+                    return makeToken(TokenType::ColonColon);
+                }
                 return makeToken(TokenType::Colon);
             case '(': return makeToken(TokenType::OpenPar);
             case ')': return makeToken(TokenType::ClosePar);
@@ -366,36 +411,38 @@ Lexer::Iterator::Iterator(Lexer *lexer, Token *token)
 {
 }
 
-Token *Lexer::Iterator::operator*() const
+auto Lexer::Iterator::operator*() const -> Token *
 {
     return current_;
 }
 
-Token *Lexer::Iterator::operator->() const
+auto Lexer::Iterator::operator->() const -> Token *
 {
     return current_;
 }
 
-Lexer::Iterator &Lexer::Iterator::operator++()
+auto Lexer::Iterator::operator++() -> Lexer::Iterator &
 {
-    if (current_ && current_->type != TokenType::EndOfFile)
+    if ((current_ != nullptr) && current_->type != TokenType::EndOfFile)
+    {
         current_ = lexer_->nextToken();
+    }
     return *this;
 }
 
-bool Lexer::Iterator::operator!=(const Iterator &other) const
+auto Lexer::Iterator::operator!=(const Iterator &other) const -> bool
 {
     return current_->type != other.current_->type;
 }
 
-Lexer::Iterator Lexer::begin()
+auto Lexer::begin() -> Lexer::Iterator
 {
-    return Iterator(this, nextToken());
+    return {this, nextToken()};
 }
 
-Lexer::Iterator Lexer::end()
+auto Lexer::end() -> Lexer::Iterator
 {
-    return Iterator(this, &endToken_);
+    return {this, &endToken_};
 }
 
 void Lexer::forEachToken(const std::function<void(Token *)> &callback)

@@ -13,19 +13,19 @@ class MappedFile
 
     public:
         MappedFile();
-        MappedFile(char *d, size_t s);
+        MappedFile(char *data, size_t size);
         ~MappedFile();
 
         MappedFile(const MappedFile&) = delete;
-        MappedFile &operator=(const MappedFile&) = delete;
+        auto operator=(const MappedFile&) -> MappedFile & = delete;
 
         MappedFile(MappedFile &&other) noexcept;
-        MappedFile &operator=(MappedFile &&other) noexcept;
+        auto operator=(MappedFile &&other) noexcept -> MappedFile &;
 
         explicit operator bool() const;
 
-        char *getData() const { return data; }
-        size_t getSize() const { return size; }
+        [[nodiscard]] auto getData() const -> char * { return data; }
+        [[nodiscard]] auto getSize() const -> size_t { return size; }
 };
 
 class FileWriter
@@ -42,13 +42,13 @@ class FileWriter
 
         explicit operator bool() const;
 
-        void append(const char *p, size_t n);
-        void append(char c);
-        void append(char c1, char c2);
+        void append(const char *ptr, size_t n);
+        void append(char chr);
+        void append(char chr1, char chr2);
         void appendInt(size_t value);
         void flush();
 };
 
-MappedFile mmapSourceFile(const std::filesystem::path &filePath);
+auto mmapSourceFile(const std::filesystem::path &filePath) -> MappedFile;
 
 #endif /* COMPILER_UTILS_FILEIO_HPP_ */

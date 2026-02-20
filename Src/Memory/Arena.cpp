@@ -1,5 +1,6 @@
 #include "Arena.hpp"
 
+#include <cstddef>
 #include <cstdlib>
 #include <algorithm>
 
@@ -9,7 +10,7 @@ Arena::Arena(size_t blockSize)
       blockSize_(blockSize),
       bytesAllocated_(0)
 {
-    head_ = allocateBlock(blockSize_);
+    head_ = allocateBlock(blockSize_); // ! allocating without all fields initialized
     current_ = head_;
 }
 
@@ -23,7 +24,7 @@ Arena::~Arena()
     }
 }
 
-void *Arena::allocate(size_t size, size_t alignment)
+auto Arena::allocate(size_t size, size_t alignment) -> void *
 {
     const size_t alignedSize = alignUp(size, alignment);
 
@@ -51,20 +52,23 @@ void Arena::reset()
     bytesAllocated_ = 0;
 }
 
-size_t Arena::bytesAllocated() const
+auto Arena::bytesAllocated() const -> size_t
 {
     return bytesAllocated_;
 }
 
-Arena::Block *Arena::allocateBlock(size_t minSize)
+auto Arena::allocateBlock(size_t minSize) -> Arena::Block *
 {
     const size_t size = std::max(blockSize_, minSize);
 
     auto *block = static_cast<Block *>(std::malloc(sizeof(Block)));
-    if (not block) std::abort();
+    if (block == nullptr)
+    {
+        std::abort();
+    }
 
     block->data = static_cast<std::byte *>(std::aligned_alloc(alignof(std::max_align_t), size));
-    if (not block->data)
+    if (block->data == nullptr)
     {
         std::free(block);
         std::abort();
@@ -72,10 +76,14 @@ Arena::Block *Arena::allocateBlock(size_t minSize)
 
     *block = {block->data, 0, size, nullptr};
 
-    if (not head_)
+    if (head_ == nullptr)
+    {
         head_ = block;
-    else
+    }
+    else if (current_ != nullptr)
+    {
         current_->next = block;
+    }
 
     return block;
 }

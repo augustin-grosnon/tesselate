@@ -30,6 +30,10 @@ class StringLitNode;
 class IndexListNode;
 class DotOpNode;
 class DataMemberNode;
+class MemberDeclListNode;
+class LocalVarsNode;
+class InheritListNode;
+class VisibilityNode;
 
 class ASTVisitor
 {
@@ -65,6 +69,10 @@ class ASTVisitor
         virtual void visit(IndexListNode &node) = 0;
         virtual void visit(DotOpNode &node) = 0;
         virtual void visit(DataMemberNode &node) = 0;
+        virtual void visit(MemberDeclListNode &node) = 0;
+        virtual void visit(LocalVarsNode &node) = 0;
+        virtual void visit(InheritListNode &node) = 0;
+        virtual void visit(VisibilityNode &node) = 0;
 };
 
 #endif /* COMPILER_AST_ASTVISITOR_HPP_ */

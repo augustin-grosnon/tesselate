@@ -1,5 +1,9 @@
 #include "ASTWriter.hpp"
+#include "ASTNode.hpp"
+#include <cstdio>
 #include <iomanip>
+#include <ios>
+#include <string>
 
 TextASTWriter::TextASTWriter(const std::string &filename)
     : depth_(0)
@@ -17,7 +21,7 @@ TextASTWriter::~TextASTWriter()
 
 void TextASTWriter::write(ASTNode *root)
 {
-    if (root && output_.is_open())
+    if ((root != nullptr) && output_.is_open())
     {
         root->accept(*this);
     }
@@ -34,7 +38,7 @@ void TextASTWriter::writeIndent()
 void TextASTWriter::writeNode(const std::string &name, const std::string &data)
 {
     writeIndent();
-    output_ << std::left << std::setw(14) << name;
+    output_ << std::left << std::setw(indentSize_) << name;
     if (!data.empty())
     {
         output_ << "| " << data;
@@ -47,7 +51,7 @@ void TextASTWriter::visitChildren(ASTNode &node)
     ++depth_;
     for (auto *child : node.getChildren())
     {
-        if (child)
+        if (child != nullptr)
         {
             child->accept(*this);
         }
@@ -229,6 +233,30 @@ void TextASTWriter::visit(DataMemberNode &node)
     visitChildren(node);
 }
 
+void TextASTWriter::visit(MemberDeclListNode &node)
+{
+    writeNode("MemberDeclList");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(LocalVarsNode &node)
+{
+    writeNode("LocalVars");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(InheritListNode &node)
+{
+    writeNode("InheritList");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(VisibilityNode &node)
+{
+    writeNode("Visibility", node.getData());
+    visitChildren(node);
+}
+
 DotASTWriter::DotASTWriter(const std::string &filename)
     : nodeId_(0)
 {
@@ -245,7 +273,7 @@ DotASTWriter::~DotASTWriter()
 
 void DotASTWriter::write(ASTNode *root)
 {
-    if (root && output_.is_open())
+    if ((root != nullptr) && output_.is_open())
     {
         writeHeader();
         root->accept(*this);
@@ -270,13 +298,13 @@ std::string DotASTWriter::escapeLabel(const std::string &text)
 {
     std::string result;
     result.reserve(text.length());
-    for (char ch : text)
+    for (char chr : text)
     {
-        if (ch == '<' || ch == '>' || ch == '{' || ch == '}' || ch == '|' || ch == '"' || ch == '\\')
+        if (chr == '<' || chr == '>' || chr == '{' || chr == '}' || chr == '|' || chr == '"' || chr == '\\')
         {
             result += '\\';
         }
-        result += ch;
+        result += chr;
     }
     return result;
 }
@@ -317,7 +345,7 @@ void DotASTWriter::visitChildren(ASTNode &node, int parentId)
 
     for (auto *child : children)
     {
-        if (child)
+        if (child != nullptr)
         {
             int oldNodeId = nodeId_;
             child->accept(*this);
@@ -328,176 +356,200 @@ void DotASTWriter::visitChildren(ASTNode &node, int parentId)
 
 void DotASTWriter::visit(ProgNode &node)
 {
-    int id = writeNode("Prog");
-    visitChildren(node, id);
+    int identifier = writeNode("Prog");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(ClassListNode &node)
 {
-    int id = writeNode("ClassList");
-    visitChildren(node, id);
+    int identifier = writeNode("ClassList");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(ClassNode &node)
 {
-    int id = writeNode("Class", node.getData());
-    visitChildren(node, id);
+    int identifier = writeNode("Class", node.getData());
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(FuncDefListNode &node)
 {
-    int id = writeNode("FuncDefList");
-    visitChildren(node, id);
+    int identifier = writeNode("FuncDefList");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(FuncDefNode &node)
 {
-    int id = writeNode("FuncDef");
-    visitChildren(node, id);
+    int identifier = writeNode("FuncDef");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(ParamListNode &node)
 {
-    int id = writeNode("ParamList");
-    visitChildren(node, id);
+    int identifier = writeNode("ParamList");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(StatBlockNode &node)
 {
-    int id = writeNode("StatBlock");
-    visitChildren(node, id);
+    int identifier = writeNode("StatBlock");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(VarDeclNode &node)
 {
-    int id = writeNode("VarDecl");
-    visitChildren(node, id);
+    int identifier = writeNode("VarDecl");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(TypeNode &node)
 {
-    int id = writeNode("Type", node.getData());
-    visitChildren(node, id);
+    int identifier = writeNode("Type", node.getData());
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(IdNode &node)
 {
-    int id = writeNode("Id", node.getData());
-    visitChildren(node, id);
+    int identifier = writeNode("Id", node.getData());
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(DimListNode &node)
 {
-    int id = writeNode("DimList");
-    visitChildren(node, id);
+    int identifier = writeNode("DimList");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(DimNode &node)
 {
-    int id = writeNode("Dim", node.getData());
-    visitChildren(node, id);
+    int identifier = writeNode("Dim", node.getData());
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(AssignStatNode &node)
 {
-    int id = writeNode("AssignStat");
-    visitChildren(node, id);
+    int identifier = writeNode("AssignStat");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(IfStatNode &node)
 {
-    int id = writeNode("IfStat");
-    visitChildren(node, id);
+    int identifier = writeNode("IfStat");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(WhileStatNode &node)
 {
-    int id = writeNode("WhileStat");
-    visitChildren(node, id);
+    int identifier = writeNode("WhileStat");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(ReadStatNode &node)
 {
-    int id = writeNode("ReadStat");
-    visitChildren(node, id);
+    int identifier = writeNode("ReadStat");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(WriteStatNode &node)
 {
-    int id = writeNode("WriteStat");
-    visitChildren(node, id);
+    int identifier = writeNode("WriteStat");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(ReturnStatNode &node)
 {
-    int id = writeNode("ReturnStat");
-    visitChildren(node, id);
+    int identifier = writeNode("ReturnStat");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(FuncCallNode &node)
 {
-    int id = writeNode("FuncCall");
-    visitChildren(node, id);
+    int identifier = writeNode("FuncCall");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(AddOpNode &node)
 {
-    int id = writeNode("AddOp", node.getData());
-    visitChildren(node, id);
+    int identifier = writeNode("AddOp", node.getData());
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(MultOpNode &node)
 {
-    int id = writeNode("MultOp", node.getData());
-    visitChildren(node, id);
+    int identifier = writeNode("MultOp", node.getData());
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(RelOpNode &node)
 {
-    int id = writeNode("RelOp", node.getData());
-    visitChildren(node, id);
+    int identifier = writeNode("RelOp", node.getData());
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(NotOpNode &node)
 {
-    int id = writeNode("NotOp");
-    visitChildren(node, id);
+    int identifier = writeNode("NotOp");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(IntLitNode &node)
 {
-    int id = writeNode("IntLit", node.getData());
-    visitChildren(node, id);
+    int identifier = writeNode("IntLit", node.getData());
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(FloatLitNode &node)
 {
-    int id = writeNode("FloatLit", node.getData());
-    visitChildren(node, id);
+    int identifier = writeNode("FloatLit", node.getData());
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(StringLitNode &node)
 {
-    int id = writeNode("StringLit", node.getData());
-    visitChildren(node, id);
+    int identifier = writeNode("StringLit", node.getData());
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(IndexListNode &node)
 {
-    int id = writeNode("IndexList");
-    visitChildren(node, id);
+    int identifier = writeNode("IndexList");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(DotOpNode &node)
 {
-    int id = writeNode("DotOp");
-    visitChildren(node, id);
+    int identifier = writeNode("DotOp");
+    visitChildren(node, identifier);
 }
 
 void DotASTWriter::visit(DataMemberNode &node)
 {
-    int id = writeNode("DataMember", node.getData());
-    visitChildren(node, id);
+    int identifier = writeNode("DataMember", node.getData());
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(MemberDeclListNode &node)
+{
+    int identifier = writeNode("MemberDeclList");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(LocalVarsNode &node)
+{
+    int identifier = writeNode("LocalVars");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(InheritListNode &node)
+{
+    int identifier = writeNode("InheritList");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(VisibilityNode &node)
+{
+    int identifier = writeNode("Visibility", node.getData());
+    visitChildren(node, identifier);
 }
 
 JsonASTWriter::JsonASTWriter(const std::string &filename)
@@ -516,7 +568,7 @@ JsonASTWriter::~JsonASTWriter()
 
 void JsonASTWriter::write(ASTNode *root)
 {
-    if (root && output_.is_open())
+    if ((root != nullptr) && output_.is_open())
     {
         root->accept(*this);
         output_ << '\n';
@@ -535,9 +587,9 @@ std::string JsonASTWriter::escapeJsonString(const std::string &str)
 {
     std::string result;
     result.reserve(str.length());
-    for (char ch : str)
+    for (char chr : str)
     {
-        switch (ch)
+        switch (chr)
         {
             case '"': result += "\\\""; break;
             case '\\': result += "\\\\"; break;
@@ -547,15 +599,15 @@ std::string JsonASTWriter::escapeJsonString(const std::string &str)
             case '\r': result += "\\r"; break;
             case '\t': result += "\\t"; break;
             default:
-                if (static_cast<unsigned char>(ch) < 0x20)
+                if (static_cast<unsigned char>(chr) < 0x20)
                 {
                     char buf[7];
-                    snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned char>(ch));
+                    snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned char>(chr));
                     result += buf;
                 }
                 else
                 {
-                    result += ch;
+                    result += chr;
                 }
                 break;
         }
@@ -570,13 +622,13 @@ void JsonASTWriter::writeNodeStart(const std::string &name, const std::string &d
     ++depth_;
 
     writeIndent();
-    output_ << "\"type\": \"" << name << "\"";
+    output_ << R"("type": ")" << name << "\"";
 
     if (!data.empty())
     {
         output_ << ",\n";
         writeIndent();
-        output_ << "\"data\": \"" << escapeJsonString(data) << "\"";
+        output_ << R"("data": ")" << escapeJsonString(data) << "\"";
     }
 }
 
@@ -602,7 +654,7 @@ void JsonASTWriter::visitChildren(ASTNode &node)
         bool first = true;
         for (auto *child : children)
         {
-            if (child)
+            if (child != nullptr)
             {
                 if (!first)
                 {
@@ -819,6 +871,34 @@ void JsonASTWriter::visit(DotOpNode &node)
 void JsonASTWriter::visit(DataMemberNode &node)
 {
     writeNodeStart("DataMember", node.getData());
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(MemberDeclListNode &node)
+{
+    writeNodeStart("MemberDeclList");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(LocalVarsNode &node)
+{
+    writeNodeStart("LocalVars");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(InheritListNode &node)
+{
+    writeNodeStart("InheritList");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(VisibilityNode &node)
+{
+    writeNodeStart("Visibility", node.getData());
     visitChildren(node);
     writeNodeEnd();
 }

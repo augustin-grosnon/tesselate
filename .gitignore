@@ -1,7 +1,5 @@
 .github
 
-Test/OutParser
-
 build
 ASTDriver
 ASTdriver
@@ -10,6 +8,10 @@ Test/Output
 Performance
 .mypy_cache
 ast.png
+.clangd
+compile_commands.json
+*.log
+.cache
 
 # perf
 perf.data

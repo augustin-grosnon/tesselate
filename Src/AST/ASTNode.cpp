@@ -1,14 +1,17 @@
 #include "ASTNode.hpp"
 #include "ASTVisitor.hpp"
+#include "Arena.hpp"
+#include <string>
+#include <utility>
 
 ASTNode::ASTNode(ASTNodeType type, Arena &arena)
-    : type_(type), data_(), arena_(arena)
+    : type_(type), arena_(arena)
 {
 }
 
 ASTNode *ASTNode::addChild(ASTNode *child)
 {
-    if (child)
+    if (child != nullptr)
     {
         children_.push_back(child);
     }
@@ -67,3 +70,7 @@ void StringLitNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void IndexListNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void DotOpNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void DataMemberNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void MemberDeclListNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void LocalVarsNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void InheritListNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void VisibilityNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }

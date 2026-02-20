@@ -12,30 +12,30 @@ struct TokenStringView
     size_t len;
 };
 
-constexpr TokenStringView tokenTypeToStringView(TokenType type)
+constexpr auto tokenTypeToStringView(TokenType type) -> TokenStringView
 {
     static constexpr std::array<TokenStringView, 67> TOKEN_STRINGS = {{
-        {"id", 2}, {"intlit", 6}, {"floatlit", 8},
-        {"eq", 2}, {"neq", 3}, {"lt", 2}, {"gt", 2}, {"leq", 3}, {"geq", 3},
-        {"plus", 4}, {"minus", 5}, {"mult", 4}, {"div", 3}, {"equal", 5},
-        {"lpar", 4}, {"rpar", 4}, {"lcubr", 5}, {"rcubr", 5}, {"lsqbr", 5}, {"rsqbr", 5},
-        {"semi", 4}, {"comma", 5}, {"dot", 3}, {"colon", 5}, {"sr", 2},
-        {"if", 2}, {"then", 4}, {"else", 4}, {"while", 5}, {"class", 5}, {"integer", 7}, {"float", 5},
-        {"do", 2}, {"end", 3}, {"public", 6}, {"private", 7},
-        {"or", 2}, {"and", 3}, {"not", 3},
-        {"read", 4}, {"write", 5}, {"return", 6}, {"inherits", 8}, {"local", 5}, {"void", 4}, {"main", 4},
-        {"inlinecmt", 9}, {"blockcmt", 8},
-        {"eof", 3},
-        {"invalidchar", 11},
-        {"invalidnum", 10}, {"invalidnum", 10}, {"invalidnum", 10}, {"invalidnum", 10},
-        {"invalidnum", 10}, {"invalidnum", 10}, {"invalidnum", 10}, {"invalidnum", 10},
-        {"invalidid", 9},
-        {"unterminatedblockcomment", 25},
-        {"unknown", 7}
+        {.str="id", .len=2}, {.str="intlit", .len=6}, {.str="floatlit", .len=8},
+        {.str="eq", .len=2}, {.str="neq", .len=3}, {.str="lt", .len=2}, {.str="gt", .len=2}, {.str="leq", .len=3}, {.str="geq", .len=3},
+        {.str="plus", .len=4}, {.str="minus", .len=5}, {.str="mult", .len=4}, {.str="div", .len=3}, {.str="equal", .len=5},
+        {.str="lpar", .len=4}, {.str="rpar", .len=4}, {.str="lcubr", .len=5}, {.str="rcubr", .len=5}, {.str="lsqbr", .len=5}, {.str="rsqbr", .len=5},
+        {.str="semi", .len=4}, {.str="comma", .len=5}, {.str="dot", .len=3}, {.str="colon", .len=5}, {.str="sr", .len=2},
+        {.str="if", .len=2}, {.str="then", .len=4}, {.str="else", .len=4}, {.str="while", .len=5}, {.str="class", .len=5}, {.str="integer", .len=7}, {.str="float", .len=5},
+        {.str="do", .len=2}, {.str="end", .len=3}, {.str="public", .len=6}, {.str="private", .len=7},
+        {.str="or", .len=2}, {.str="and", .len=3}, {.str="not", .len=3},
+        {.str="read", .len=4}, {.str="write", .len=5}, {.str="return", .len=6}, {.str="inherits", .len=8}, {.str="local", .len=5}, {.str="void", .len=4}, {.str="main", .len=4},
+        {.str="inlinecmt", .len=9}, {.str="blockcmt", .len=8},
+        {.str="eof", .len=3},
+        {.str="invalidchar", .len=11},
+        {.str="invalidnum", .len=10}, {.str="invalidnum", .len=10}, {.str="invalidnum", .len=10}, {.str="invalidnum", .len=10},
+        {.str="invalidnum", .len=10}, {.str="invalidnum", .len=10}, {.str="invalidnum", .len=10}, {.str="invalidnum", .len=10},
+        {.str="invalidid", .len=9},
+        {.str="unterminatedblockcomment", .len=25},
+        {.str="unknown", .len=7}
     }};
 
     const auto idx = static_cast<size_t>(std::to_underlying(type));
-    return (idx < TOKEN_STRINGS.size()) ? TOKEN_STRINGS[idx] : TokenStringView{"unknown", 7};
+    return (idx < TOKEN_STRINGS.size()) ? TOKEN_STRINGS[idx] : TokenStringView{.str="unknown", .len=7};
 }
 
 #endif /* COMPILER_UTILS_TOKENTYPETOSTRING_HPP_ */

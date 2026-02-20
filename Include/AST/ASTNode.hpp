@@ -1,13 +1,14 @@
 #ifndef COMPILER_AST_ASTNODE_HPP_
 #define COMPILER_AST_ASTNODE_HPP_
 
+#include <cstdint>
 #include <vector>
 #include <string>
 #include "Arena.hpp"
 
 class ASTVisitor;
 
-enum class ASTNodeType
+enum class ASTNodeType : uint8_t
 {
     Prog,
     ClassList,
@@ -37,7 +38,11 @@ enum class ASTNodeType
     StringLit,
     IndexList,
     DotOp,
-    DataMember
+    DataMember,
+    MemberDeclList,
+    LocalVars,
+    InheritList,
+    Visibility
 };
 
 class ASTNode
@@ -277,6 +282,34 @@ class DataMemberNode : public ASTNode
 {
     public:
         DataMemberNode(Arena &arena) : ASTNode(ASTNodeType::DataMember, arena) {}
+        void accept(ASTVisitor &visitor) override;
+};
+
+class MemberDeclListNode : public ASTNode
+{
+    public:
+        MemberDeclListNode(Arena &arena) : ASTNode(ASTNodeType::MemberDeclList, arena) {}
+        void accept(ASTVisitor &visitor) override;
+};
+
+class LocalVarsNode : public ASTNode
+{
+    public:
+        LocalVarsNode(Arena &arena) : ASTNode(ASTNodeType::LocalVars, arena) {}
+        void accept(ASTVisitor &visitor) override;
+};
+
+class InheritListNode : public ASTNode
+{
+    public:
+        InheritListNode(Arena &arena) : ASTNode(ASTNodeType::InheritList, arena) {}
+        void accept(ASTVisitor &visitor) override;
+};
+
+class VisibilityNode : public ASTNode
+{
+    public:
+        VisibilityNode(Arena &arena) : ASTNode(ASTNodeType::Visibility, arena) {}
         void accept(ASTVisitor &visitor) override;
 };
 

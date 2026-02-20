@@ -2,7 +2,6 @@
 #define COMPILER_LEXER_LEXER_HPP_
 
 #include <cstddef>
-#include <string_view>
 #include <functional>
 #include "Token.hpp"
 #include "Arena.hpp"
@@ -48,19 +47,19 @@ class Lexer
         KeywordTable keywords_;
         Token endToken_;
 
-        inline char advance(size_t n = 1) noexcept;
-        [[nodiscard]] constexpr inline char peek() const noexcept;
-        [[nodiscard]] constexpr inline char peekNext() const noexcept;
-        inline bool match(char expected) noexcept;
-        [[nodiscard]] constexpr inline bool isAtEnd() const noexcept;
+        inline auto advance(size_t n = 1) noexcept -> char;
+        [[nodiscard]] constexpr auto peek() const noexcept -> char;
+        [[nodiscard]] constexpr auto peekNext() const noexcept -> char;
+        inline auto match(char expected) noexcept -> bool;
+        [[nodiscard]] constexpr auto isAtEnd() const noexcept -> bool;
 
         inline void skipWhitespace() noexcept;
-        [[nodiscard]] inline Token *skipComments();
+        [[nodiscard]] inline auto skipComments() -> Token *;
 
-        [[nodiscard]] inline Token *makeToken(TokenType type);
-        [[nodiscard]] inline Token *makeToken(TokenType type, const char *lexStart, size_t length);
-        [[nodiscard]] inline Token *makeNumber();
-        [[nodiscard]] inline Token *makeIdentifier();
+        [[nodiscard]] inline auto makeToken(TokenType type) -> Token *;
+        [[nodiscard]] inline auto makeToken(TokenType type, const char *lexStart, size_t length) -> Token *;
+        [[nodiscard]] inline auto makeNumber() -> Token *;
+        [[nodiscard]] inline auto makeIdentifier() -> Token *;
 
         inline void resetColumn() noexcept;
 };

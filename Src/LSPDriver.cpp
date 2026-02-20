@@ -1,17 +1,22 @@
 #include "Lexer.hpp"
 #include "Parser.hpp"
 #include "Arena.hpp"
+#include "Token.hpp"
 #include "TokenHelpers.hpp"
 #include "LexerErrorDescriptions.hpp"
 #include "ASTWriter.hpp"
+#include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <fstream>
+#include <iterator>
+#include <memory>
 #include <string>
 #include <sstream>
 #include <array>
 #include <algorithm>
 #include <span>
-#include <ranges>
+#include <utility>
 #include <vector>
 #include <cstring>
 
@@ -22,32 +27,32 @@ static void escapeJsonString(std::ostream &out, std::span<const char> text)
         {'\n', "\\n"}, {'\r', "\\r"}, {'\t', "\\t"}
     }};
 
-    for (const char c : text)
+    for (const char chr : text)
     {
-        if (auto it = std::ranges::find_if(escapes, [c](const auto &p) { return p.first == c; }); it != escapes.end())
+        if (const auto *iter = std::ranges::find_if(escapes, [chr](const auto &p) -> auto { return p.first == chr; }); iter != escapes.end())
         {
-            out << it->second;
+            out << iter->second;
         }
-        else if (static_cast<unsigned char>(c) < 0x20)
+        else if (static_cast<unsigned char>(chr) < 0x20)
         {
             constexpr auto hex = "0123456789abcdef";
-            out << "\\u00" << hex[c >> 4] << hex[c & 0x0F];
+            out << "\\u00" << hex[chr >> 4] << hex[chr & 0x0F];
         }
         else
         {
-            out << c;
+            out << chr;
         }
     }
 }
 
-static std::string escapeJsonString(const std::string &text)
+static auto escapeJsonString(const std::string &text) -> std::string
 {
     std::ostringstream out;
     escapeJsonString(out, std::span{text.data(), text.size()});
     return out.str();
 }
 
-static std::string formatLexerErrorMessage(const Token *token)
+static auto formatLexerErrorMessage(const Token *token) -> std::string
 {
     std::string lexeme(token->lexeme, token->length);
     std::string description = getErrorDescription(token->type);
@@ -65,7 +70,7 @@ static std::string formatLexerErrorMessage(const Token *token)
     return description + ": \\\"" + escapeJsonString(lexeme) + "\\\"";
 }
 
-static bool parseSyntaxError(const std::string &errorLine, size_t &line, size_t &column, size_t &size, std::string &message)
+static auto parseSyntaxError(const std::string &errorLine, size_t &line, size_t &column, size_t &size, std::string &message) -> bool
 {
     const char *ptr = errorLine.c_str();
 
@@ -82,24 +87,24 @@ static bool parseSyntaxError(const std::string &errorLine, size_t &line, size_t 
 
     char *end;
     line = std::strtoul(ptr, &end, 10);
-    if (end == ptr) return false;
+    if (end == ptr) { return false; }
     ptr = end;
 
-    if (std::strncmp(ptr, ", column ", 9) != 0) return false;
+    if (std::strncmp(ptr, ", column ", 9) != 0) { return false; }
     ptr += 9;
 
     column = std::strtoul(ptr, &end, 10);
-    if (end == ptr) return false;
+    if (end == ptr) { return false; }
     ptr = end;
 
-    if (std::strncmp(ptr, ", size ", 7) != 0) return false;
+    if (std::strncmp(ptr, ", size ", 7) != 0) { return false; }
     ptr += 7;
 
     size = std::strtoul(ptr, &end, 10);
-    if (end == ptr) return false;
+    if (end == ptr) { return false; }
     ptr = end;
 
-    if (std::strncmp(ptr, ": ", 2) != 0) return false;
+    if (std::strncmp(ptr, ": ", 2) != 0) { return false; }
     ptr += 2;
 
     message = ptr;
@@ -116,7 +121,10 @@ static void outputJSON(const std::string &source)
     {
         Token *token = lexer.nextToken();
         tokens.push_back(token);
-        if (token->type == TokenType::EndOfFile) break;
+        if (token->type == TokenType::EndOfFile)
+        {
+            break;
+        }
     }
 
     std::cout << "{";
@@ -125,12 +133,15 @@ static void outputJSON(const std::string &source)
     bool first = true;
     for (Token *token : tokens)
     {
-        if (!first) std::cout << ",";
+        if (!first)
+        {
+            std::cout << ",";
+        }
         first = false;
 
         std::cout << "{"
-            << "\"type\":\"" << tokenTypeToStringView(token->type).str << "\","
-            << "\"lexeme\":\"";
+            << R"("type":")" << tokenTypeToStringView(token->type).str << "\","
+            << R"("lexeme":")";
 
         escapeJsonString(std::cout, std::span{token->lexeme, token->length});
 
@@ -146,13 +157,13 @@ static void outputJSON(const std::string &source)
     first = true;
     for (Token *token : tokens)
     {
-        if (!isErrorToken(token->type)) continue;
+        if (!isErrorToken(token->type)) { continue; }
 
-        if (!first) std::cout << ",";
+        if (!first) { std::cout << ","; }
         first = false;
 
         std::cout << "{"
-            << "\"message\":\"" << formatLexerErrorMessage(token) << "\","
+            << R"("message":")" << formatLexerErrorMessage(token) << "\","
             << "\"line\":" << token->line << ","
             << "\"column\":" << token->column << ","
             << "\"length\":" << token->length
@@ -174,16 +185,21 @@ static void outputJSON(const std::string &source)
     first = true;
     for (const std::string &line : *errorList)
     {
-        if (!first) std::cout << ",";
+        if (!first)
+        {
+            std::cout << ",";
+        }
         first = false;
 
-        size_t errorLine, errorColumn, errorSize;
+        size_t errorLine = 0;
+        size_t errorColumn = 0;
+        size_t errorSize = 0;
         std::string errorMessage;
 
         if (parseSyntaxError(line, errorLine, errorColumn, errorSize, errorMessage))
         {
             std::cout << "{"
-                << "\"message\":\"" << escapeJsonString(errorMessage) << "\","
+                << R"("message":")" << escapeJsonString(errorMessage) << "\","
                 << "\"line\":" << errorLine << ","
                 << "\"column\":" << errorColumn << ","
                 << "\"length\":" << errorSize
@@ -191,13 +207,13 @@ static void outputJSON(const std::string &source)
         }
         else
         {
-            std::cout << "{\"message\":\"" << escapeJsonString(line) << "\"}";
+            std::cout << R"({"message":")" << escapeJsonString(line) << "\"}";
         }
     }
     std::cout << "],";
 
     std::cout << "\"ast\":";
-    if (ast)
+    if (ast != nullptr)
     {
         {
             JsonASTWriter astWriter(tempBase + ".json.temp");
@@ -228,14 +244,14 @@ int main(int argc, char **argv)
 {
     if (argc != 2)
     {
-        std::cerr << "{\"error\":\"Usage: " << argv[0] << " <file.src>\"}" << '\n';
+        std::cerr << R"({"error":"Usage: )" << argv[0] << " <file.src>\"}" << '\n';
         return 1;
     }
 
     std::ifstream input(argv[1]);
     if (!input)
     {
-        std::cerr << "{\"error\":\"Cannot open file: " << argv[1] << "\"}" << '\n';
+        std::cerr << R"({"error":"Cannot open file: )" << argv[1] << "\"}" << '\n';
         return 1;
     }
 

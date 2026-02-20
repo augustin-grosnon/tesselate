@@ -5,6 +5,7 @@
 #include "FileIO.hpp"
 #include "TokenWriter.hpp"
 #include "ASTWriter.hpp"
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <string>

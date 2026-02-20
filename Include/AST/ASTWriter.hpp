@@ -43,6 +43,10 @@ class TextASTWriter : public ASTVisitor
         void visit(IndexListNode &node) override;
         void visit(DotOpNode &node) override;
         void visit(DataMemberNode &node) override;
+        void visit(MemberDeclListNode &node) override;
+        void visit(LocalVarsNode &node) override;
+        void visit(InheritListNode &node) override;
+        void visit(VisibilityNode &node) override;
 
     private:
         std::ofstream output_;
@@ -51,6 +55,8 @@ class TextASTWriter : public ASTVisitor
         void writeIndent();
         void writeNode(const std::string &name, const std::string &data = "");
         void visitChildren(ASTNode &node);
+
+        static const int indentSize_ = 14;
 };
 
 class DotASTWriter : public ASTVisitor
@@ -90,6 +96,10 @@ class DotASTWriter : public ASTVisitor
         void visit(IndexListNode &node) override;
         void visit(DotOpNode &node) override;
         void visit(DataMemberNode &node) override;
+        void visit(MemberDeclListNode &node) override;
+        void visit(LocalVarsNode &node) override;
+        void visit(InheritListNode &node) override;
+        void visit(VisibilityNode &node) override;
 
     private:
         std::ofstream output_;
@@ -101,7 +111,7 @@ class DotASTWriter : public ASTVisitor
         void writeEdge(int parent, int child);
         void writeEmptyList(int parent);
         void visitChildren(ASTNode &node, int parentId);
-        std::string escapeLabel(const std::string &text);
+        static std::string escapeLabel(const std::string &text);
 };
 
 class JsonASTWriter : public ASTVisitor
@@ -141,6 +151,10 @@ class JsonASTWriter : public ASTVisitor
         void visit(IndexListNode &node) override;
         void visit(DotOpNode &node) override;
         void visit(DataMemberNode &node) override;
+        void visit(MemberDeclListNode &node) override;
+        void visit(LocalVarsNode &node) override;
+        void visit(InheritListNode &node) override;
+        void visit(VisibilityNode &node) override;
 
     private:
         std::ofstream output_;
@@ -151,7 +165,7 @@ class JsonASTWriter : public ASTVisitor
         void writeNodeStart(const std::string &name, const std::string &data = "");
         void writeNodeEnd();
         void visitChildren(ASTNode &node);
-        std::string escapeJsonString(const std::string &str);
+        static std::string escapeJsonString(const std::string &str);
 };
 
 #endif /* COMPILER_AST_ASTWRITER_HPP_ */

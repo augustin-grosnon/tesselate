@@ -2,23 +2,21 @@
 #define COMPILER_MEMORY_ARENA_HPP_
 
 #include <cstddef>
-#include <cstdint>
-#include <new>
 
 class Arena final
 {
     public:
-        explicit Arena(size_t blockSize = 64 * 1024);
+        explicit Arena(size_t blockSize = defaultBlockSize_);
 
         Arena(const Arena &) = delete;
-        Arena &operator=(const Arena &) = delete;
+        auto operator=(const Arena &) -> Arena & = delete;
 
         ~Arena();
 
-        void *allocate(size_t size, size_t alignment = alignof(std::max_align_t));
+        auto allocate(size_t size, size_t alignment = alignof(std::max_align_t)) -> void *;
 
         template <typename T, typename... Args>
-        T *create(Args &&... args)
+        auto create(Args &&... args) -> T *
         {
             void *memory = allocate(sizeof(T), alignof(T));
             return new (memory) T(static_cast<Args &&>(args)...);
@@ -26,7 +24,7 @@ class Arena final
 
         void reset();
 
-        size_t bytesAllocated() const;
+        [[nodiscard]] auto bytesAllocated() const -> size_t;
 
     private:
         struct Block
@@ -42,12 +40,14 @@ class Arena final
         size_t blockSize_;
         size_t bytesAllocated_;
 
-        Block *allocateBlock(size_t minSize);
+        auto allocateBlock(size_t minSize) -> Block *;
 
-        static constexpr size_t alignUp(size_t value, size_t alignment) noexcept
+        static constexpr auto alignUp(size_t value, size_t alignment) noexcept -> size_t
         {
             return (value + alignment - 1) & ~(alignment - 1);
         }
+
+        static constexpr size_t defaultBlockSize_ = static_cast<size_t>(64 * 1024);
 };
 
 #endif  /* COMPILER_MEMORY_ARENA_HPP_ */
