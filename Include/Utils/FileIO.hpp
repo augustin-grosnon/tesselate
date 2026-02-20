@@ -8,8 +8,8 @@
 class MappedFile
 {
     private:
-        char *data;
-        size_t size;
+        char *data_;
+        size_t size_;
 
     public:
         MappedFile();
@@ -24,8 +24,8 @@ class MappedFile
 
         explicit operator bool() const;
 
-        [[nodiscard]] auto getData() const -> char * { return data; }
-        [[nodiscard]] auto getSize() const -> size_t { return size; }
+        [[nodiscard]] auto getData() const -> char * { return data_; }
+        [[nodiscard]] auto getSize() const -> size_t { return size_; }
 };
 
 class FileWriter

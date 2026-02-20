@@ -257,6 +257,12 @@ void TextASTWriter::visit(VisibilityNode &node)
     visitChildren(node);
 }
 
+void TextASTWriter::visit(ArrayAccessNode &node)
+{
+    writeNode("ArrayAccess");
+    visitChildren(node);
+}
+
 DotASTWriter::DotASTWriter(const std::string &filename)
     : nodeId_(0)
 {
@@ -549,6 +555,12 @@ void DotASTWriter::visit(InheritListNode &node)
 void DotASTWriter::visit(VisibilityNode &node)
 {
     int identifier = writeNode("Visibility", node.getData());
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(ArrayAccessNode &node)
+{
+    int identifier = writeNode("ArrayAccess");
     visitChildren(node, identifier);
 }
 
@@ -899,6 +911,13 @@ void JsonASTWriter::visit(InheritListNode &node)
 void JsonASTWriter::visit(VisibilityNode &node)
 {
     writeNodeStart("Visibility", node.getData());
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(ArrayAccessNode &node)
+{
+    writeNodeStart("ArrayAccess");
     visitChildren(node);
     writeNodeEnd();
 }

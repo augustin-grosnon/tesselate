@@ -34,11 +34,17 @@ class MemberDeclListNode;
 class LocalVarsNode;
 class InheritListNode;
 class VisibilityNode;
+class ArrayAccessNode;
 
 class ASTVisitor
 {
     public:
+        ASTVisitor() = default;
         virtual ~ASTVisitor() = default;
+        ASTVisitor(const ASTVisitor&) = delete;
+        auto operator=(const ASTVisitor&) -> ASTVisitor & = delete;
+        ASTVisitor(ASTVisitor&&) = delete;
+        auto operator=(ASTVisitor&&) -> ASTVisitor & = delete;
 
         virtual void visit(ProgNode &node) = 0;
         virtual void visit(ClassListNode &node) = 0;
@@ -73,6 +79,7 @@ class ASTVisitor
         virtual void visit(LocalVarsNode &node) = 0;
         virtual void visit(InheritListNode &node) = 0;
         virtual void visit(VisibilityNode &node) = 0;
+        virtual void visit(ArrayAccessNode &node) = 0;
 };
 
 #endif /* COMPILER_AST_ASTVISITOR_HPP_ */

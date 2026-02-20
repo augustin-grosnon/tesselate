@@ -15,11 +15,11 @@ class Lexer
             public:
                 Iterator(Lexer *lexer, Token *token);
 
-                Token *operator*() const;
-                Token *operator->() const;
+                auto operator*() const -> Token *;
+                auto operator->() const -> Token *;
 
-                Iterator &operator++();
-                bool operator!=(const Iterator &other) const;
+                auto operator++() -> Iterator &;
+                auto operator!=(const Iterator &other) const -> bool;
 
             private:
                 Lexer *lexer_;
@@ -28,11 +28,11 @@ class Lexer
 
         Lexer(const char *source, Arena &arena);
 
-        [[nodiscard]] Token *nextToken();
+        [[nodiscard]] auto nextToken() -> Token *;
 
         // ! does not include EOF
-        Iterator begin();
-        Iterator end();
+        auto begin() -> Iterator;
+        auto end() -> Iterator;
 
         // * includes EOF
         void forEachToken(const std::function<void(Token *)> &callback);

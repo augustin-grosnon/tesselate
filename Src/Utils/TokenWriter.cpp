@@ -1,21 +1,24 @@
 #include "TokenWriter.hpp"
+#include "FileIO.hpp"
+#include "Token.hpp"
 #include "TokenHelpers.hpp"
 #include "LexerErrorDescriptions.hpp"
 #include <cstring>
+#include <string>
 
-bool needsEscaping(TokenType type)
+auto needsEscaping(TokenType type) -> bool
 {
     return type == TokenType::BlockComment or type == TokenType::UnterminatedBlockComment;
 }
 
 void appendEscapedText(FileWriter &out, const char *text, size_t length, bool escapeNeeded)
 {
-    if (!text || length == 0) return;
+    if ((text == nullptr) || length == 0) { return; }
 
     if (!escapeNeeded)
     {
-        const char *cr = static_cast<const char*>(std::memchr(text, '\r', length));
-        if (!cr)
+        const char *cret = static_cast<const char*>(std::memchr(text, '\r', length));
+        if (cret == nullptr)
         {
             out.append(text, length);
         }
@@ -25,39 +28,43 @@ void appendEscapedText(FileWriter &out, const char *text, size_t length, bool es
             const char *end = text + length;
             while (it < end)
             {
-                cr = static_cast<const char*>(std::memchr(it, '\r', end - it));
-                if (!cr)
+                cret = static_cast<const char*>(std::memchr(it, '\r', end - it));
+                if (cret == nullptr)
                 {
                     out.append(it, end - it);
                     break;
                 }
-                if (cr > it) out.append(it, cr - it);
-                it = cr + 1;
+                if (cret > it) { out.append(it, cret - it); }
+                it = cret + 1;
             }
         }
     }
     else
     {
-        const char *it = text;
+        const char *iter = text;
         const char *end = text + length;
-        while (it < end)
+        while (iter < end)
         {
-            const char *special = it;
+            const char *special = iter;
             while (special < end)
             {
-                char c = *special;
-                if (c == '\n' || c == '\r' || c == '\t' || c == '\\' || c == '"')
+                char chr = *special;
+                if (chr == '\n' || chr == '\r' || chr == '\t' || chr == '\\' || chr == '"')
+                {
                     break;
+                }
                 ++special;
             }
 
-            if (special > it)
-                out.append(it, special - it);
+            if (special > iter)
+            {
+                out.append(iter, special - iter);
+            }
 
-            if (special >= end) break;
+            if (special >= end) { break; }
 
-            char c = *special;
-            switch (c)
+            char chr = *special;
+            switch (chr)
             {
                 case '\n': out.append("\\n", 2); break;
                 case '\r': break;
@@ -65,7 +72,7 @@ void appendEscapedText(FileWriter &out, const char *text, size_t length, bool es
                 case '\\': out.append("\\\\", 2); break;
                 case '"':  out.append("\\\"", 2); break;
             }
-            it = special + 1;
+            iter = special + 1;
         }
     }
 }
@@ -95,12 +102,18 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
 
     if (token->line != currentLine)
     {
-        if (!firstInLineToken) tokensOut.append('\n');
+        if (!firstInLineToken)
+        {
+            tokensOut.append('\n');
+        }
         currentLine = token->line;
         firstInLineToken = true;
     }
 
-    if (!firstInLineToken) tokensOut.append(' ');
+    if (!firstInLineToken)
+    {
+        tokensOut.append(' ');
+    }
 
     tokensOut.append('[');
     tokensOut.append(tokenStr.str, tokenStr.len);
@@ -116,9 +129,13 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
     firstInLineToken = false;
 
     if (!firstInLineFlaci)
+    {
         flaciOut.append(' ');
+    }
     else
+    {
         firstInLineFlaci = false;
+    }
 
     if (token->type != TokenType::BlockComment && token->type != TokenType::InlineComment)
     {

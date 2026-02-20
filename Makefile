@@ -1,3 +1,4 @@
+# CXX         = clang
 CXX         = g++
 CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -DNDEBUG
 # CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -ffast-math -DNDEBUG -fno-omit-frame-pointer -g
@@ -26,7 +27,10 @@ CXXFLAGS	+= -Wall -Wextra -Wpedantic \
 				-Wdisabled-optimization \
 				-Wduplicated-cond \
 				-Wduplicated-branches \
-				-Wlogical-op
+				-Wlogical-op \
+# 				-W-Weverything \
+# 				-Wno-c++98-compat \
+# 				-Wno-c++98-compat-pedantic
 
 CXXFLAGS    += -g3 -fno-omit-frame-pointer
 

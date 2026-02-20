@@ -1,49 +1,51 @@
 #include "FileIO.hpp"
 #include <cstring>
+#include <filesystem>
+#include <memory>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
 
-MappedFile::MappedFile() : data(nullptr), size(0) {}
+MappedFile::MappedFile() : data_(nullptr), size_(0) {}
 
-MappedFile::MappedFile(char *d, size_t s) : data(d), size(s) {}
+MappedFile::MappedFile(char *data, size_t size) : data_(data), size_(size) {}
 
 MappedFile::~MappedFile()
 {
-    if (data && data != MAP_FAILED)
+    if ((data_ != nullptr) && data_ != MAP_FAILED)
     {
-        munmap(data, size + 1);
+        munmap(data_, size_ + 1);
     }
 }
 
-MappedFile::MappedFile(MappedFile &&other) noexcept : data(other.data), size(other.size)
+MappedFile::MappedFile(MappedFile &&other) noexcept : data_(other.data_), size_(other.size_)
 {
-    other.data = nullptr;
-    other.size = 0;
+    other.data_ = nullptr;
+    other.size_ = 0;
 }
 
 MappedFile &MappedFile::operator=(MappedFile &&other) noexcept
 {
     if (this != &other)
     {
-        if (data && data != MAP_FAILED)
+        if ((data_ != nullptr) && data_ != MAP_FAILED)
         {
-            munmap(data, size + 1);
+            munmap(data_, size_ + 1);
         }
-        data = other.data;
-        size = other.size;
-        other.data = nullptr;
-        other.size = 0;
+        data_ = other.data_;
+        size_ = other.size_;
+        other.data_ = nullptr;
+        other.size_ = 0;
     }
     return *this;
 }
 
-MappedFile::operator bool() const { return data && data != MAP_FAILED; }
+MappedFile::operator bool() const { return (data_ != nullptr) && data_ != MAP_FAILED; }
 
-FileWriter::FileWriter(const std::filesystem::path &path) : fd_(-1), pos_(0)
+FileWriter::FileWriter(const std::filesystem::path &path)
+    : fd_(open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644)), pos_(0)
 {
-    fd_ = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd_ >= 0)
     {
         buf_ = std::make_unique<char[]>(BUF_SIZE);
@@ -53,17 +55,20 @@ FileWriter::FileWriter(const std::filesystem::path &path) : fd_(-1), pos_(0)
 FileWriter::~FileWriter()
 {
     flush();
-    if (fd_ >= 0) close(fd_);
+    if (fd_ >= 0)
+    {
+        close(fd_);
+    }
 }
 
 FileWriter::operator bool() const { return fd_ >= 0; }
 
-void FileWriter::append(const char *p, size_t n)
+void FileWriter::append(const char *ptr, size_t n)
 {
     if (n >= BUF_SIZE / 2)
     {
         flush();
-        ::write(fd_, p, n);
+        ::write(fd_, ptr, n);
         return;
     }
 
@@ -71,21 +76,27 @@ void FileWriter::append(const char *p, size_t n)
     {
         flush();
     }
-    std::memcpy(buf_.get() + pos_, p, n);
+    std::memcpy(buf_.get() + pos_, ptr, n);
     pos_ += n;
 }
 
-void FileWriter::append(char c)
+void FileWriter::append(char chr)
 {
-    if (pos_ >= BUF_SIZE) flush();
-    buf_[pos_++] = c;
+    if (pos_ >= BUF_SIZE)
+    {
+        flush();
+    }
+    buf_[pos_++] = chr;
 }
 
-void FileWriter::append(char c1, char c2)
+void FileWriter::append(char chr1, char chr2)
 {
-    if (pos_ + 2 > BUF_SIZE) flush();
-    buf_[pos_++] = c1;
-    buf_[pos_++] = c2;
+    if (pos_ + 2 > BUF_SIZE)
+    {
+        flush();
+    }
+    buf_[pos_++] = chr1;
+    buf_[pos_++] = chr2;
 }
 
 void FileWriter::appendInt(size_t value)
@@ -108,11 +119,17 @@ void FileWriter::appendInt(size_t value)
     {
         if (value < 10)
         {
-            if (pos_ >= BUF_SIZE) flush();
+            if (pos_ >= BUF_SIZE)
+            {
+                flush();
+            }
             buf_[pos_++] = static_cast<char>('0' + value);
             return;
         }
-        if (pos_ + 2 > BUF_SIZE) flush();
+        if (pos_ + 2 > BUF_SIZE)
+        {
+            flush();
+        }
         buf_[pos_++] = digits[value * 2];
         buf_[pos_++] = digits[value * 2 + 1];
         return;
@@ -122,17 +139,23 @@ void FileWriter::appendInt(size_t value)
     {
         if (value < 1000)
         {
-            if (pos_ + 3 > BUF_SIZE) flush();
-            buf_[pos_++] = static_cast<char>('0' + value / 100);
+            if (pos_ + 3 > BUF_SIZE)
+            {
+                flush();
+            }
+            buf_[pos_++] = static_cast<char>('0' + (value / 100));
             size_t rem = value % 100;
             buf_[pos_++] = digits[rem * 2];
             buf_[pos_++] = digits[rem * 2 + 1];
             return;
         }
-        if (pos_ + 4 > BUF_SIZE) flush();
-        buf_[pos_++] = static_cast<char>('0' + value / 1000);
+        if (pos_ + 4 > BUF_SIZE)
+        {
+            flush();
+        }
+        buf_[pos_++] = static_cast<char>('0' + (value / 1000));
         value %= 1000;
-        buf_[pos_++] = static_cast<char>('0' + value / 100);
+        buf_[pos_++] = static_cast<char>('0' + (value / 100));
         size_t rem = value % 100;
         buf_[pos_++] = digits[rem * 2];
         buf_[pos_++] = digits[rem * 2 + 1];
@@ -143,25 +166,31 @@ void FileWriter::appendInt(size_t value)
     {
         if (value < 100000)
         {
-            if (pos_ + 5 > BUF_SIZE) flush();
-            buf_[pos_++] = static_cast<char>('0' + value / 10000);
+            if (pos_ + 5 > BUF_SIZE)
+            {
+                flush();
+            }
+            buf_[pos_++] = static_cast<char>('0' + (value / 10000));
             value %= 10000;
-            buf_[pos_++] = static_cast<char>('0' + value / 1000);
+            buf_[pos_++] = static_cast<char>('0' + (value / 1000));
             value %= 1000;
-            buf_[pos_++] = static_cast<char>('0' + value / 100);
+            buf_[pos_++] = static_cast<char>('0' + (value / 100));
             size_t rem = value % 100;
             buf_[pos_++] = digits[rem * 2];
             buf_[pos_++] = digits[rem * 2 + 1];
             return;
         }
-        if (pos_ + 6 > BUF_SIZE) flush();
-        buf_[pos_++] = static_cast<char>('0' + value / 100000);
+        if (pos_ + 6 > BUF_SIZE)
+        {
+            flush();
+        }
+        buf_[pos_++] = static_cast<char>('0' + (value / 100000));
         value %= 100000;
-        buf_[pos_++] = static_cast<char>('0' + value / 10000);
+        buf_[pos_++] = static_cast<char>('0' + (value / 10000));
         value %= 10000;
-        buf_[pos_++] = static_cast<char>('0' + value / 1000);
+        buf_[pos_++] = static_cast<char>('0' + (value / 1000));
         value %= 1000;
-        buf_[pos_++] = static_cast<char>('0' + value / 100);
+        buf_[pos_++] = static_cast<char>('0' + (value / 100));
         size_t rem = value % 100;
         buf_[pos_++] = digits[rem * 2];
         buf_[pos_++] = digits[rem * 2 + 1];
@@ -179,7 +208,9 @@ void FileWriter::appendInt(size_t value)
     while (v > 0);
 
     while (numDigits > 0)
+    {
         append(temp[--numDigits]);
+    }
 }
 
 void FileWriter::flush()
@@ -191,10 +222,13 @@ void FileWriter::flush()
     }
 }
 
-MappedFile mmapSourceFile(const std::filesystem::path &filePath)
+auto mmapSourceFile(const std::filesystem::path &filePath) -> MappedFile
 {
     int fd = open(filePath.c_str(), O_RDONLY);
-    if (fd < 0) return {};
+    if (fd < 0)
+    {
+        return {};
+    }
 
     struct stat st;
     if (fstat(fd, &st) < 0)
@@ -210,7 +244,7 @@ MappedFile mmapSourceFile(const std::filesystem::path &filePath)
         return {};
     }
 
-    char *addr = (char*)mmap(nullptr, size + 1, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
+    char *addr = static_cast<char*>(mmap(nullptr, size + 1, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0));
     close(fd);
 
     if (addr == MAP_FAILED)
@@ -220,5 +254,5 @@ MappedFile mmapSourceFile(const std::filesystem::path &filePath)
 
     addr[size] = '\0';
 
-    return MappedFile(addr, size);
+    return {addr, size};
 }

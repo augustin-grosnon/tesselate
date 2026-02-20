@@ -91,6 +91,7 @@ class Parser
         auto STATEMENT() -> ASTNode *;
         auto IDSTATEMENT() -> ASTNode *;
         auto IDSTATEMENTTAIL() -> ASTNode *;
+        auto IDSTATEMENTTAIL(ASTNode *idNode, ASTNode *indices) -> ASTNode *;
         auto CALLORSCHAIN() -> ASTNode *;
         auto CHAINPART() -> ASTNode *;
         auto STATBLOCK() -> ASTNode *;

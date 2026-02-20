@@ -74,3 +74,4 @@ void MemberDeclListNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void LocalVarsNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void InheritListNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void VisibilityNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void ArrayAccessNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }

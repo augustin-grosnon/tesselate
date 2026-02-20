@@ -42,7 +42,8 @@ enum class ASTNodeType : uint8_t
     MemberDeclList,
     LocalVars,
     InheritList,
-    Visibility
+    Visibility,
+    ArrayAccess,
 };
 
 class ASTNode
@@ -51,17 +52,17 @@ class ASTNode
         ASTNode(ASTNodeType type, Arena &arena);
         virtual ~ASTNode() = default;
 
-        ASTNodeType getType() const { return type_; }
-        const std::vector<ASTNode*>& getChildren() const { return children_; }
-        const std::string& getData() const { return data_; }
+        [[nodiscard]] auto getType() const -> ASTNodeType { return type_; }
+        [[nodiscard]] auto getChildren() const -> const std::vector<ASTNode*>& { return children_; }
+        [[nodiscard]] auto getData() const -> const std::string& { return data_; }
 
-        ASTNode *addChild(ASTNode *child);
+        auto addChild(ASTNode *child) -> ASTNode *;
 
         template<typename... Args>
-        ASTNode *addChildren(Args*... children);
+        auto addChildren(Args*... children) -> ASTNode *;
 
-        ASTNode *withData(const std::string &data);
-        ASTNode *withData(std::string &&data);
+        auto withData(const std::string &data) -> ASTNode *;
+        auto withData(std::string &&data) -> ASTNode *;
 
         void setData(const std::string &data);
         void setData(std::string &&data);
@@ -76,7 +77,7 @@ class ASTNode
 };
 
 template<typename... Args>
-ASTNode *ASTNode::addChildren(Args *...children)
+auto ASTNode::addChildren(Args *...children) -> ASTNode *
 {
     (addChild(children), ...);
     return this;
@@ -310,6 +311,13 @@ class VisibilityNode : public ASTNode
 {
     public:
         VisibilityNode(Arena &arena) : ASTNode(ASTNodeType::Visibility, arena) {}
+        void accept(ASTVisitor &visitor) override;
+};
+
+class ArrayAccessNode : public ASTNode
+{
+    public:
+        ArrayAccessNode(Arena &arena) : ASTNode(ASTNodeType::ArrayAccess, arena) {}
         void accept(ASTVisitor &visitor) override;
 };
 

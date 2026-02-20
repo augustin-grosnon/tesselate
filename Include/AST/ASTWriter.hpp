@@ -11,6 +11,10 @@ class TextASTWriter : public ASTVisitor
     public:
         TextASTWriter(const std::string &filename);
         ~TextASTWriter();
+        TextASTWriter(const TextASTWriter&) = delete;
+        auto operator=(const TextASTWriter&) -> TextASTWriter & = delete;
+        TextASTWriter(TextASTWriter&&) = delete;
+        auto operator=(TextASTWriter&&) -> TextASTWriter & = delete;
 
         void write(ASTNode *root);
 
@@ -47,6 +51,7 @@ class TextASTWriter : public ASTVisitor
         void visit(LocalVarsNode &node) override;
         void visit(InheritListNode &node) override;
         void visit(VisibilityNode &node) override;
+        void visit(ArrayAccessNode &node) override;
 
     private:
         std::ofstream output_;
@@ -100,6 +105,7 @@ class DotASTWriter : public ASTVisitor
         void visit(LocalVarsNode &node) override;
         void visit(InheritListNode &node) override;
         void visit(VisibilityNode &node) override;
+        void visit(ArrayAccessNode &node) override;
 
     private:
         std::ofstream output_;
@@ -155,6 +161,7 @@ class JsonASTWriter : public ASTVisitor
         void visit(LocalVarsNode &node) override;
         void visit(InheritListNode &node) override;
         void visit(VisibilityNode &node) override;
+        void visit(ArrayAccessNode &node) override;
 
     private:
         std::ofstream output_;
