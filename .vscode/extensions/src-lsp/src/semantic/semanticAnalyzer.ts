@@ -71,14 +71,35 @@ export class SemanticAnalyzer {
             case 'FuncCall':
                 this.visitFunctionCall(node);
                 break;
+            case 'Id':
+                this.typeChecker.inferType(node);
+                if (node.data) {
+                    this.symbolTable.addReference(
+                        node.data,
+                        node.line || 0,
+                        node.column || 0,
+                        node.data.length,
+                        'read'
+                    );
+                }
+                break;
+            case 'StatBlock':
             case 'FuncBody':
+                this.visitStatBlock(node);
+                break;
+            case 'LocalVars':
                 if (node.children) {
                     for (const child of node.children) {
-                        this.visitNode(child);
+                        if (child.type === 'VarDecl' || child.type === 'LocalVar') {
+                            this.visitVarDecl(child);
+                        } else {
+                            this.visitNode(child);
+                        }
                     }
                 }
                 break;
             default:
+                this.typeChecker.inferType(node);
                 if (node.children) {
                     for (const child of node.children) {
                         this.visitNode(child);
@@ -93,6 +114,28 @@ export class SemanticAnalyzer {
             const classInfo = this.symbolTable.getClass(this.currentClass);
             if (classInfo) {
                 classInfo.methods.set(signature.name, signature);
+            }
+        }
+    }
+
+    private visitStatBlock(node: ASTNode): void {
+        if (!node.children) return;
+
+        let foundReturn = false;
+        for (const child of node.children) {
+            if (foundReturn && child.type !== 'LocalVars') {
+                this.errorBuilder.addError(
+                    'dead-code' as any,
+                    'Unreachable code after return statement',
+                    child.line || 0,
+                    child.column || 0,
+                    1,
+                    'warning' as any
+                );
+            }
+            this.visitNode(child);
+            if (child.type === 'ReturnStat') {
+                foundReturn = true;
             }
         }
     }
@@ -220,8 +263,8 @@ export class SemanticAnalyzer {
                 name: param.name,
                 type: param.type,
                 kind: 'parameter',
-                line: node.line || 0,
-                column: node.column || 0,
+                line: param.line || node.line || 0,
+                column: param.column || node.column || 0,
                 length: param.name.length,
                 scope: this.symbolTable.getCurrentScope(),
                 isArray: (param.dimensions?.length || 0) > 0,
@@ -231,10 +274,9 @@ export class SemanticAnalyzer {
             this.symbolTable.addSymbol(paramSymbol);
         }
 
-        // Function body - could be FuncBody or StatBlock
         const funcBody = node.children?.find(c => c.type === 'FuncBody' || c.type === 'StatBlock');
         if (funcBody) {
-            this.visitNode(funcBody);
+            this.visitFunctionBody(funcBody);
         }
 
         if (signature.returnType !== 'void' && !this.hasReturnStatement) {
@@ -243,6 +285,28 @@ export class SemanticAnalyzer {
 
         this.symbolTable.exitScope(node.line);
         this.currentFunction = null;
+    }
+
+    private visitFunctionBody(node: ASTNode): void {
+        if (!node.children) return;
+
+        let hasSeenReturn = false;
+
+        for (const child of node.children) {
+            if (hasSeenReturn && child.type !== 'VarDecl' && child.type !== 'LocalVar' && child.type !== 'MemberVar') {
+                this.errorBuilder.unreachableCode(
+                    child.line || 0,
+                    child.column || 0,
+                    1
+                );
+            }
+
+            this.visitNode(child);
+
+            if (child.type === 'ReturnStat') {
+                hasSeenReturn = true;
+            }
+        }
     }
 
     private visitVarDecl(node: ASTNode): void {
@@ -300,6 +364,7 @@ export class SemanticAnalyzer {
             return null;
         }
 
+        console.log(`[SemanticAnalyzer] Adding symbol '${varName}' of type '${varType}' to scope '${this.symbolTable.getCurrentScope()?.name || 'unknown'}'`);
         this.symbolTable.addSymbol(symbol);
         return symbol;
     }
@@ -380,6 +445,9 @@ export class SemanticAnalyzer {
         if (!funcSignature) return;
 
         const returnExpr = node.children?.[0];
+        if (returnExpr) {
+            this.visitNode(returnExpr);
+        }
         const returnType = returnExpr ? this.typeChecker.inferType(returnExpr) : null;
 
         this.typeChecker.checkReturnType(
@@ -393,6 +461,7 @@ export class SemanticAnalyzer {
     private visitIOStatement(node: ASTNode): void {
         if (node.children) {
             for (const child of node.children) {
+                this.typeChecker.inferType(child);
                 this.visitNode(child);
             }
         }
@@ -494,7 +563,9 @@ export class SemanticAnalyzer {
         return {
             name: idNode.data,
             type: typeName,
-            dimensions: this.extractDimensions(dimListNode)
+            dimensions: this.extractDimensions(dimListNode),
+            line: idNode.line,
+            column: idNode.column
         };
     }
 

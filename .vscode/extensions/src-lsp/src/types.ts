@@ -60,6 +60,8 @@ export interface ParameterInfo {
     name: string;
     type: string;
     dimensions?: number[];
+    line?: number;
+    column?: number;
 }
 
 export interface ClassInfo {

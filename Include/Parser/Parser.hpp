@@ -48,6 +48,16 @@ class Parser
         template<typename NodeType>
         auto makeWithData(std::string_view lexeme, size_t length) -> NodeType *;
 
+        template<typename T>
+        auto setLocationFromToken(T *node, Token *token) -> T *
+        {
+            if (node && token)
+            {
+                node->setLocation(token->line, token->column);
+            }
+            return node;
+        }
+
         auto lookahead() -> Token *;
         void skipErrors(const std::initializer_list<TokenType> &syncSet);
         void skipErrorsToFirstOrFollow(const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet);
