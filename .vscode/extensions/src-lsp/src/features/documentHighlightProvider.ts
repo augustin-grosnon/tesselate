@@ -2,10 +2,12 @@ import { DocumentHighlight, DocumentHighlightKind, DocumentHighlightParams } fro
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { SemanticAnalyzer } from '../semantic/semanticAnalyzer';
 
-export class DocumentHighlightProvider {
+export class DocumentHighlightProvider
+{
     constructor(private semanticAnalyzer: SemanticAnalyzer) {}
 
-    provideDocumentHighlights(params: DocumentHighlightParams, document: TextDocument): DocumentHighlight[] {
+    provideDocumentHighlights(params: DocumentHighlightParams, document: TextDocument): DocumentHighlight[]
+    {
         const line = params.position.line + 1;
         const character = params.position.character;
         const text = document.getText();
@@ -24,20 +26,23 @@ export class DocumentHighlightProvider {
         const highlights: DocumentHighlight[] = [];
 
         highlights.push({
-            range: {
+            range:
+            {
                 start: { line: symbol.line - 1, character: symbol.column - 1 },
                 end: { line: symbol.line - 1, character: symbol.column - 1 + symbol.length }
             },
             kind: DocumentHighlightKind.Write
         });
 
-        for (const ref of symbol.references) {
+        for (const ref of symbol.references)
+        {
             const kind = ref.kind === 'write'
                 ? DocumentHighlightKind.Write
                 : DocumentHighlightKind.Read;
 
             highlights.push({
-                range: {
+                range:
+                {
                     start: { line: ref.line - 1, character: ref.column - 1 },
                     end: { line: ref.line - 1, character: ref.column - 1 + ref.length }
                 },
@@ -48,7 +53,8 @@ export class DocumentHighlightProvider {
         return highlights;
     }
 
-    private getWordAtPosition(line: string, character: number): string | null {
+    private getWordAtPosition(line: string, character: number): string | null
+    {
         const wordMatch = line.substring(0, character + 1).match(/[a-zA-Z_][a-zA-Z0-9_]*$/);
         return wordMatch ? wordMatch[0] : null;
     }

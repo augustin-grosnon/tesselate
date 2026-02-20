@@ -1,4 +1,5 @@
-export interface Token {
+export interface Token
+{
     type: string;
     lexeme: string;
     line: number;
@@ -6,21 +7,24 @@ export interface Token {
     length: number;
 }
 
-export interface LexerError {
+export interface LexerError
+{
     message: string;
     line: number;
     column: number;
     length: number;
 }
 
-export interface SyntaxError {
+export interface SyntaxError
+{
     message: string;
     line?: number;
     column?: number;
     length?: number;
 }
 
-export interface ASTNode {
+export interface ASTNode
+{
     type: string;
     data?: string;
     children?: ASTNode[];
@@ -30,14 +34,16 @@ export interface ASTNode {
     scope?: string;
 }
 
-export interface LexerOutput {
+export interface LSPDriverOutput
+{
     tokens: Token[];
     lexingErrors: LexerError[];
     syntaxErrors?: SyntaxError[];
     ast?: ASTNode | null;
 }
 
-export interface SymbolInfo {
+export interface SymbolInfo
+{
     name: string;
     type: string;
     kind: 'variable' | 'parameter' | 'function' | 'class' | 'method' | 'property';
@@ -48,7 +54,8 @@ export interface SymbolInfo {
     parent?: string;
 }
 
-export interface FunctionSignature {
+export interface FunctionSignature
+{
     name: string;
     returnType: string;
     parameters: ParameterInfo[];
@@ -56,7 +63,8 @@ export interface FunctionSignature {
     column: number;
 }
 
-export interface ParameterInfo {
+export interface ParameterInfo
+{
     name: string;
     type: string;
     dimensions?: number[];
@@ -64,7 +72,8 @@ export interface ParameterInfo {
     column?: number;
 }
 
-export interface ClassInfo {
+export interface ClassInfo
+{
     name: string;
     inherits?: string[];
     members: Map<string, SymbolInfo>;
@@ -73,7 +82,8 @@ export interface ClassInfo {
     column: number;
 }
 
-export interface ScopeInfo {
+export interface ScopeInfo
+{
     name: string;
     type: 'global' | 'class' | 'function' | 'block';
     parent?: ScopeInfo;

@@ -1,6 +1,7 @@
 import * as path from 'path';
 import { workspace, ExtensionContext, window } from 'vscode';
-import {
+import
+{
     LanguageClient,
     LanguageClientOptions,
     ServerOptions,
@@ -9,7 +10,8 @@ import {
 
 let client: LanguageClient;
 
-export function activate(context: ExtensionContext) {
+export function activate(context: ExtensionContext)
+{
     const serverModule = context.asAbsolutePath(path.join('out', 'server.js'));
 
     const outputChannel = window.createOutputChannel('SRC Language Server');
@@ -18,18 +20,22 @@ export function activate(context: ExtensionContext) {
     outputChannel.appendLine(`Server module: ${serverModule}`);
     outputChannel.appendLine(`Extension path: ${context.extensionPath}`);
 
-    const serverOptions: ServerOptions = {
+    const serverOptions: ServerOptions =
+    {
         run: { module: serverModule, transport: TransportKind.ipc },
-        debug: {
+        debug:
+        {
             module: serverModule,
             transport: TransportKind.ipc,
             options: { execArgv: ['--nolazy', '--inspect=6009'] }
         }
     };
 
-    const clientOptions: LanguageClientOptions = {
+    const clientOptions: LanguageClientOptions =
+    {
         documentSelector: [{ scheme: 'file', language: 'src' }],
-        synchronize: {
+        synchronize:
+        {
             fileEvents: workspace.createFileSystemWatcher('**/*.src')
         },
         outputChannel
@@ -49,8 +55,10 @@ export function activate(context: ExtensionContext) {
     outputChannel.appendLine('=== SRC EXTENSION ACTIVATED ===');
 }
 
-export function deactivate(): Thenable<void> | undefined {
-    if (!client) {
+export function deactivate(): Thenable<void> | undefined
+{
+    if (!client)
+    {
         return undefined;
     }
     return client.stop();

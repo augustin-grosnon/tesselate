@@ -2,7 +2,8 @@ import { Symbol, SymbolTable } from './symbolTable';
 import { SemanticErrorBuilder, SemanticErrorKind } from './semanticErrors';
 import { ASTNode } from '../types';
 
-export interface TypeInfo {
+export interface TypeInfo
+{
     baseType: string;
     isArray: boolean;
     dimensions: number[];
@@ -11,18 +12,22 @@ export interface TypeInfo {
     parameterTypes?: string[];
 }
 
-export class TypeChecker {
+export class TypeChecker
+{
     private symbolTable: SymbolTable;
     private errorBuilder: SemanticErrorBuilder;
     private builtInTypes = new Set(['integer', 'float', 'void']);
 
-    constructor(symbolTable: SymbolTable, errorBuilder: SemanticErrorBuilder) {
+    constructor(symbolTable: SymbolTable, errorBuilder: SemanticErrorBuilder)
+    {
         this.symbolTable = symbolTable;
         this.errorBuilder = errorBuilder;
     }
 
-    inferType(node: ASTNode): TypeInfo | null {
-        switch (node.type) {
+    inferType(node: ASTNode): TypeInfo | null
+    {
+        switch (node.type)
+        {
             case 'IntLit':
                 return { baseType: 'integer', isArray: false, dimensions: [], isFunction: false };
 
@@ -56,17 +61,22 @@ export class TypeChecker {
         }
     }
 
-    private inferIdentifierType(node: ASTNode): TypeInfo | null {
+    private inferIdentifierType(node: ASTNode): TypeInfo | null
+    {
         if (!node.data) return null;
 
         console.log(`[TypeChecker] Looking up identifier '${node.data}', line: ${node.line}, col: ${node.column}`)
         const symbol = this.symbolTable.lookupSymbol(node.data, node.line);
-        if (!symbol) {
+        if (!symbol)
+        {
             console.log(`[TypeChecker] UNDECLARED: '${node.data}' not found! line=${node.line}, col=${node.column}`);
-            if (node.line !== undefined && node.column !== undefined) {
+            if (node.line !== undefined && node.column !== undefined)
+            {
                 console.log(`[TypeChecker] Adding undeclared variable error for '${node.data}'`);
                 this.errorBuilder.undeclaredVariable(node.data, node.line, node.column);
-            } else {
+            }
+            else
+            {
                 console.warn(`[TypeChecker] WARNING: Cannot add error - missing position for '${node.data}'`);
             }
             return null;
@@ -83,7 +93,8 @@ export class TypeChecker {
         };
     }
 
-    private inferArithmeticType(node: ASTNode): TypeInfo | null {
+    private inferArithmeticType(node: ASTNode): TypeInfo | null
+    {
         if (!node.children || node.children.length < 2) return null;
 
         const leftType = this.inferType(node.children[0]);
@@ -91,9 +102,11 @@ export class TypeChecker {
 
         if (!leftType || !rightType) return null;
 
-        if (!this.isNumericType(leftType.baseType) || !this.isNumericType(rightType.baseType)) {
+        if (!this.isNumericType(leftType.baseType) || !this.isNumericType(rightType.baseType))
+        {
             const operator = node.data || (node.type === 'AddOp' ? '+' : '*');
-            if (node.line && node.column) {
+            if (node.line && node.column)
+            {
                 this.errorBuilder.invalidOperandType(
                     operator,
                     !this.isNumericType(leftType.baseType) ? leftType.baseType : rightType.baseType,
@@ -116,15 +129,18 @@ export class TypeChecker {
         };
     }
 
-    private inferFunctionCallType(node: ASTNode): TypeInfo | null {
+    private inferFunctionCallType(node: ASTNode): TypeInfo | null
+    {
         if (!node.children || node.children.length === 0) return null;
 
         const funcNameNode = node.children[0];
         if (funcNameNode.type !== 'Id' || !funcNameNode.data) return null;
 
         const funcSymbol = this.symbolTable.lookupSymbol(funcNameNode.data, node.line);
-        if (!funcSymbol) {
-            if (node.line && node.column) {
+        if (!funcSymbol)
+        {
+            if (node.line && node.column)
+            {
                 this.errorBuilder.undeclaredFunction(funcNameNode.data, node.line, node.column);
             }
             return null;
@@ -134,8 +150,10 @@ export class TypeChecker {
         const actualArgCount = argListNode?.children?.length || 0;
         const expectedArgCount = funcSymbol.parameters?.length || 0;
 
-        if (actualArgCount !== expectedArgCount) {
-            if (node.line && node.column) {
+        if (actualArgCount !== expectedArgCount)
+        {
+            if (node.line && node.column)
+            {
                 this.errorBuilder.argumentCountMismatch(
                     expectedArgCount,
                     actualArgCount,
@@ -144,14 +162,19 @@ export class TypeChecker {
                     funcNameNode.data.length
                 );
             }
-        } else if (argListNode?.children && funcSymbol.parameters) {
-            for (let i = 0; i < actualArgCount; i++) {
+        }
+        else if (argListNode?.children && funcSymbol.parameters)
+        {
+            for (let i = 0; i < actualArgCount; i++)
+            {
                 const argType = this.inferType(argListNode.children[i]);
                 const expectedType = funcSymbol.parameters[i].type;
 
-                if (argType && !this.isTypeCompatible(expectedType, argType.baseType)) {
+                if (argType && !this.isTypeCompatible(expectedType, argType.baseType))
+                {
                     const argNode = argListNode.children[i];
-                    if (argNode.line && argNode.column) {
+                    if (argNode.line && argNode.column)
+                    {
                         this.errorBuilder.argumentTypeMismatch(
                             funcSymbol.parameters[i].name,
                             expectedType,
@@ -173,7 +196,8 @@ export class TypeChecker {
         };
     }
 
-    private inferMemberAccessType(node: ASTNode): TypeInfo | null {
+    private inferMemberAccessType(node: ASTNode): TypeInfo | null
+    {
         if (!node.children || node.children.length < 2) return null;
 
         const objectNode = node.children[0];
@@ -183,8 +207,10 @@ export class TypeChecker {
         if (!objectType) return null;
 
         const classInfo = this.symbolTable.getClass(objectType.baseType);
-        if (!classInfo) {
-            if (node.line && node.column) {
+        if (!classInfo)
+        {
+            if (node.line && node.column)
+            {
                 this.errorBuilder.addError(
                     SemanticErrorKind.InvalidMemberAccess,
                     `Type '${objectType.baseType}' has no members`,
@@ -200,8 +226,10 @@ export class TypeChecker {
 
         const member = classInfo.members.get(memberNode.data) || classInfo.methods.get(memberNode.data);
 
-        if (!member) {
-            if (memberNode.line && memberNode.column) {
+        if (!member)
+        {
+            if (memberNode.line && memberNode.column)
+            {
                 this.errorBuilder.undefinedMember(
                     memberNode.data,
                     objectType.baseType,
@@ -212,7 +240,8 @@ export class TypeChecker {
             return null;
         }
 
-        if ('returnType' in member) {
+        if ('returnType' in member)
+        {
             return {
                 baseType: member.returnType,
                 isArray: false,
@@ -221,7 +250,9 @@ export class TypeChecker {
                 returnType: member.returnType,
                 parameterTypes: member.parameters.map(p => p.type)
             };
-        } else {
+        }
+        else
+        {
             return {
                 baseType: member.type,
                 isArray: false,
@@ -231,17 +262,21 @@ export class TypeChecker {
         }
     }
 
-    private inferArrayAccessType(node: ASTNode): TypeInfo | null {
+    private inferArrayAccessType(node: ASTNode): TypeInfo | null
+    {
         return null;
     }
 
-    checkAssignment(leftType: TypeInfo, rightType: TypeInfo, line: number, column: number, length: number): boolean {
-        if (!this.isTypeCompatible(leftType.baseType, rightType.baseType)) {
+    checkAssignment(leftType: TypeInfo, rightType: TypeInfo, line: number, column: number, length: number): boolean
+    {
+        if (!this.isTypeCompatible(leftType.baseType, rightType.baseType))
+        {
             this.errorBuilder.typeMismatch(leftType.baseType, rightType.baseType, line, column, length);
             return false;
         }
 
-        if (leftType.isArray !== rightType.isArray) {
+        if (leftType.isArray !== rightType.isArray)
+        {
             this.errorBuilder.addError(
                 SemanticErrorKind.TypeMismatch,
                 'Array type mismatch',
@@ -252,8 +287,10 @@ export class TypeChecker {
             return false;
         }
 
-        if (leftType.isArray && rightType.isArray) {
-            if (leftType.dimensions.length !== rightType.dimensions.length) {
+        if (leftType.isArray && rightType.isArray)
+        {
+            if (leftType.dimensions.length !== rightType.dimensions.length)
+            {
                 this.errorBuilder.arrayDimensionMismatch(
                     leftType.dimensions.length,
                     rightType.dimensions.length,
@@ -268,9 +305,12 @@ export class TypeChecker {
         return true;
     }
 
-    checkReturnType(expectedType: string, actualType: TypeInfo | null, line: number, column: number): boolean {
-        if (!actualType) {
-            if (expectedType !== 'void') {
+    checkReturnType(expectedType: string, actualType: TypeInfo | null, line: number, column: number): boolean
+    {
+        if (!actualType)
+        {
+            if (expectedType !== 'void')
+            {
                 this.errorBuilder.addError(
                     SemanticErrorKind.InvalidReturnType,
                     `Expected return type '${expectedType}', got 'void'`,
@@ -283,7 +323,8 @@ export class TypeChecker {
             return true;
         }
 
-        if (!this.isTypeCompatible(expectedType, actualType.baseType)) {
+        if (!this.isTypeCompatible(expectedType, actualType.baseType))
+        {
             this.errorBuilder.addError(
                 SemanticErrorKind.InvalidReturnType,
                 `Expected return type '${expectedType}', got '${actualType.baseType}'`,
@@ -297,13 +338,16 @@ export class TypeChecker {
         return true;
     }
 
-    checkArrayAccess(arrayType: TypeInfo, indexCount: number, line: number, column: number, length: number): TypeInfo | null {
-        if (!arrayType.isArray) {
+    checkArrayAccess(arrayType: TypeInfo, indexCount: number, line: number, column: number, length: number): TypeInfo | null
+    {
+        if (!arrayType.isArray)
+        {
             this.errorBuilder.nonArrayIndexed(arrayType.baseType, line, column, length);
             return null;
         }
 
-        if (indexCount > arrayType.dimensions.length) {
+        if (indexCount > arrayType.dimensions.length)
+        {
             this.errorBuilder.arrayDimensionMismatch(
                 arrayType.dimensions.length,
                 indexCount,
@@ -314,14 +358,17 @@ export class TypeChecker {
             return null;
         }
 
-        if (indexCount === arrayType.dimensions.length) {
+        if (indexCount === arrayType.dimensions.length)
+        {
             return {
                 baseType: arrayType.baseType,
                 isArray: false,
                 dimensions: [],
                 isFunction: false
             };
-        } else {
+        }
+        else
+        {
             return {
                 baseType: arrayType.baseType,
                 isArray: true,
@@ -331,7 +378,8 @@ export class TypeChecker {
         }
     }
 
-    isTypeCompatible(expected: string, actual: string): boolean {
+    isTypeCompatible(expected: string, actual: string): boolean
+    {
         if (expected === actual) return true;
 
         if (expected === 'float' && actual === 'integer') return true;
@@ -339,15 +387,18 @@ export class TypeChecker {
         return false;
     }
 
-    isNumericType(type: string): boolean {
+    isNumericType(type: string): boolean
+    {
         return type === 'integer' || type === 'float';
     }
 
-    isBuiltInType(type: string): boolean {
+    isBuiltInType(type: string): boolean
+    {
         return this.builtInTypes.has(type);
     }
 
-    typeExists(type: string): boolean {
+    typeExists(type: string): boolean
+    {
         return this.isBuiltInType(type) || this.symbolTable.getClass(type) !== undefined;
     }
 }

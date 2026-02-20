@@ -1,6 +1,7 @@
 import { SymbolInfo, ClassInfo, FunctionSignature, ParameterInfo } from '../types';
 
-export interface Scope {
+export interface Scope
+{
     name: string;
     type: 'global' | 'class' | 'function' | 'block';
     parent: Scope | null;
@@ -10,7 +11,8 @@ export interface Scope {
     endLine?: number;
 }
 
-export interface Symbol {
+export interface Symbol
+{
     name: string;
     type: string;
     kind: 'variable' | 'parameter' | 'function' | 'class' | 'method' | 'property';
@@ -28,14 +30,16 @@ export interface Symbol {
     references: Reference[];
 }
 
-export interface Reference {
+export interface Reference
+{
     line: number;
     column: number;
     length: number;
     kind: 'read' | 'write' | 'call' | 'declaration';
 }
 
-export class SymbolTable {
+export class SymbolTable
+{
     private globalScope: Scope;
     private currentScope: Scope;
     private allScopes: Scope[];
@@ -43,8 +47,10 @@ export class SymbolTable {
     private classes: Map<string, ClassInfo>;
     private functions: Map<string, FunctionSignature>;
 
-    constructor() {
-        this.globalScope = {
+    constructor()
+    {
+        this.globalScope =
+        {
             name: 'global',
             type: 'global',
             parent: null,
@@ -58,8 +64,10 @@ export class SymbolTable {
         this.functions = new Map();
     }
 
-    enterScope(name: string, type: Scope['type'], startLine?: number): Scope {
-        const newScope: Scope = {
+    enterScope(name: string, type: Scope['type'], startLine?: number): Scope
+    {
+        const newScope: Scope =
+        {
             name,
             type,
             parent: this.currentScope,
@@ -76,27 +84,33 @@ export class SymbolTable {
         return newScope;
     }
 
-    exitScope(endLine?: number): Scope | null {
-        if (this.currentScope.endLine === undefined) {
+    exitScope(endLine?: number): Scope | null
+    {
+        if (this.currentScope.endLine === undefined)
+        {
             this.currentScope.endLine = endLine;
         }
 
         const parent = this.currentScope.parent;
-        if (parent) {
+        if (parent)
+        {
             this.currentScope = parent;
         }
         return parent;
     }
 
-    addSymbol(symbol: Symbol): boolean {
-        if (this.currentScope.symbols.has(symbol.name)) {
+    addSymbol(symbol: Symbol): boolean
+    {
+        if (this.currentScope.symbols.has(symbol.name))
+        {
             return false;
         }
 
         symbol.scope = this.currentScope;
         this.currentScope.symbols.set(symbol.name, symbol);
 
-        if (!this.symbolsByName.has(symbol.name)) {
+        if (!this.symbolsByName.has(symbol.name))
+        {
             this.symbolsByName.set(symbol.name, []);
         }
         this.symbolsByName.get(symbol.name)!.push(symbol);
@@ -104,21 +118,26 @@ export class SymbolTable {
         return true;
     }
 
-    addReference(symbolName: string, line: number, column: number, length: number, kind: Reference['kind']): boolean {
+    addReference(symbolName: string, line: number, column: number, length: number, kind: Reference['kind']): boolean
+    {
         const symbol = this.lookupSymbol(symbolName, line);
-        if (symbol) {
+        if (symbol)
+        {
             symbol.references.push({ line, column, length, kind });
             return true;
         }
         return false;
     }
 
-    lookupSymbol(name: string, line?: number): Symbol | null {
+    lookupSymbol(name: string, line?: number): Symbol | null
+    {
         let searchScope: Scope | null = line !== undefined ? this.getScopeAtLine(line) : this.currentScope;
 
-        while (searchScope) {
+        while (searchScope)
+        {
             const symbol = searchScope.symbols.get(name);
-            if (symbol) {
+            if (symbol)
+            {
                 return symbol;
             }
             searchScope = searchScope.parent;
@@ -127,21 +146,28 @@ export class SymbolTable {
         return null;
     }
 
-    lookupSymbolInScope(name: string, scope: Scope): Symbol | null {
+    lookupSymbolInScope(name: string, scope: Scope): Symbol | null
+    {
         return scope.symbols.get(name) || null;
     }
 
-    getAllSymbolsWithName(name: string): Symbol[] {
+    getAllSymbolsWithName(name: string): Symbol[]
+    {
         return this.symbolsByName.get(name) || [];
     }
 
-    getScopeAtLine(line: number): Scope {
+    getScopeAtLine(line: number): Scope
+    {
         let bestScope = this.globalScope;
 
-        for (const scope of this.allScopes) {
-            if (scope.startLine !== undefined && scope.startLine <= line) {
-                if (scope.endLine === undefined || scope.endLine >= line) {
-                    if (scope.startLine > (bestScope.startLine || 0)) {
+        for (const scope of this.allScopes)
+        {
+            if (scope.startLine !== undefined && scope.startLine <= line)
+            {
+                if (scope.endLine === undefined || scope.endLine >= line)
+                {
+                    if (scope.startLine > (bestScope.startLine || 0))
+                    {
                         bestScope = scope;
                     }
                 }
@@ -151,52 +177,65 @@ export class SymbolTable {
         return bestScope;
     }
 
-    addClass(name: string, info: ClassInfo): void {
+    addClass(name: string, info: ClassInfo): void
+    {
         this.classes.set(name, info);
     }
 
-    getClass(name: string): ClassInfo | undefined {
+    getClass(name: string): ClassInfo | undefined
+    {
         return this.classes.get(name);
     }
 
-    getAllClasses(): Map<string, ClassInfo> {
+    getAllClasses(): Map<string, ClassInfo>
+    {
         return this.classes;
     }
 
-    addFunction(name: string, signature: FunctionSignature): void {
+    addFunction(name: string, signature: FunctionSignature): void
+    {
         this.functions.set(name, signature);
     }
 
-    getFunction(name: string): FunctionSignature | undefined {
+    getFunction(name: string): FunctionSignature | undefined
+    {
         return this.functions.get(name);
     }
 
-    getAllFunctions(): Map<string, FunctionSignature> {
+    getAllFunctions(): Map<string, FunctionSignature>
+    {
         return this.functions;
     }
 
-    getSymbolsInScope(scope: Scope): Map<string, Symbol> {
+    getSymbolsInScope(scope: Scope): Map<string, Symbol>
+    {
         return scope.symbols;
     }
 
-    getAllSymbols(): Symbol[] {
+    getAllSymbols(): Symbol[]
+    {
         const symbols: Symbol[] = [];
-        for (const symbolList of this.symbolsByName.values()) {
+        for (const symbolList of this.symbolsByName.values())
+        {
             symbols.push(...symbolList);
         }
         return symbols;
     }
 
-    getGlobalScope(): Scope {
+    getGlobalScope(): Scope
+    {
         return this.globalScope;
     }
 
-    getCurrentScope(): Scope {
+    getCurrentScope(): Scope
+    {
         return this.currentScope;
     }
 
-    reset(): void {
-        this.globalScope = {
+    reset(): void
+    {
+        this.globalScope =
+        {
             name: 'global',
             type: 'global',
             parent: null,

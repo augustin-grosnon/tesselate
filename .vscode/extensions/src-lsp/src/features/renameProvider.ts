@@ -3,10 +3,12 @@ import { TextDocument } from 'vscode-languageserver-textdocument';
 import { SemanticAnalyzer } from '../semantic/semanticAnalyzer';
 import { Symbol } from '../semantic/symbolTable';
 
-export class RenameProvider {
+export class RenameProvider
+{
     constructor(private semanticAnalyzer: SemanticAnalyzer) {}
 
-    provideRename(params: RenameParams, document: TextDocument): WorkspaceEdit | null {
+    provideRename(params: RenameParams, document: TextDocument): WorkspaceEdit | null
+    {
         const line = params.position.line + 1;
         const character = params.position.character;
         const text = document.getText();
@@ -25,16 +27,19 @@ export class RenameProvider {
         const edits: TextEdit[] = [];
 
         edits.push({
-            range: {
+            range:
+            {
                 start: { line: symbol.line - 1, character: symbol.column - 1 },
                 end: { line: symbol.line - 1, character: symbol.column - 1 + symbol.length }
             },
             newText: params.newName
         });
 
-        for (const ref of symbol.references) {
+        for (const ref of symbol.references)
+        {
             edits.push({
-                range: {
+                range:
+                {
                     start: { line: ref.line - 1, character: ref.column - 1 },
                     end: { line: ref.line - 1, character: ref.column - 1 + ref.length }
                 },
@@ -43,13 +48,15 @@ export class RenameProvider {
         }
 
         return {
-            changes: {
+            changes:
+            {
                 [params.textDocument.uri]: edits
             }
         };
     }
 
-    prepareRename(line: number, character: number, document: TextDocument): { range: any; placeholder: string } | null {
+    prepareRename(line: number, character: number, document: TextDocument): { range: any; placeholder: string } | null
+    {
         const text = document.getText();
         const lines = text.split('\n');
 
@@ -66,7 +73,8 @@ export class RenameProvider {
         const wordStart = lineText.substring(0, character + 1).lastIndexOf(word);
 
         return {
-            range: {
+            range:
+            {
                 start: { line, character: wordStart },
                 end: { line, character: wordStart + word.length }
             },
@@ -74,7 +82,8 @@ export class RenameProvider {
         };
     }
 
-    private getWordAtPosition(line: string, character: number): string | null {
+    private getWordAtPosition(line: string, character: number): string | null
+    {
         const wordMatch = line.substring(0, character + 1).match(/[a-zA-Z_][a-zA-Z0-9_]*$/);
         return wordMatch ? wordMatch[0] : null;
     }

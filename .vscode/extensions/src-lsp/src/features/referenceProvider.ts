@@ -3,13 +3,15 @@ import { TextDocument } from 'vscode-languageserver-textdocument';
 import { Token } from '../types';
 import { SemanticAnalyzer } from '../semantic/semanticAnalyzer';
 
-export class ReferenceProvider {
+export class ReferenceProvider
+{
     constructor(
         private semanticAnalyzer: SemanticAnalyzer,
         private tokens: Token[]
     ) {}
 
-    provideReferences(params: ReferenceParams, document: TextDocument): Location[] {
+    provideReferences(params: ReferenceParams, document: TextDocument): Location[]
+    {
         const line = params.position.line;
         const character = params.position.character;
         const text = document.getText();
@@ -27,20 +29,24 @@ export class ReferenceProvider {
 
         const locations: Location[] = [];
 
-        if (params.context.includeDeclaration) {
+        if (params.context.includeDeclaration)
+        {
             locations.push({
                 uri: params.textDocument.uri,
-                range: {
+                range:
+                {
                     start: { line: symbol.line - 1, character: symbol.column - 1 },
                     end: { line: symbol.line - 1, character: symbol.column - 1 + symbol.length }
                 }
             });
         }
 
-        for (const ref of symbol.references) {
+        for (const ref of symbol.references)
+        {
             locations.push({
                 uri: params.textDocument.uri,
-                range: {
+                range:
+                {
                     start: { line: ref.line - 1, character: ref.column - 1 },
                     end: { line: ref.line - 1, character: ref.column - 1 + ref.length }
                 }
@@ -50,7 +56,8 @@ export class ReferenceProvider {
         return locations;
     }
 
-    private getWordAtPosition(line: string, character: number): string | null {
+    private getWordAtPosition(line: string, character: number): string | null
+    {
         const wordMatch = line.substring(0, character + 1).match(/[a-zA-Z_][a-zA-Z0-9_]*$/);
         return wordMatch ? wordMatch[0] : null;
     }

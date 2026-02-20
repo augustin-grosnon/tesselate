@@ -2,10 +2,12 @@ import { Location, DefinitionParams } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { SemanticAnalyzer } from '../semantic/semanticAnalyzer';
 
-export class DefinitionProvider {
+export class DefinitionProvider
+{
     constructor(private semanticAnalyzer: SemanticAnalyzer) {}
 
-    provideDefinition(params: DefinitionParams, document: TextDocument): Location | null {
+    provideDefinition(params: DefinitionParams, document: TextDocument): Location | null
+    {
         const line = params.position.line;
         const character = params.position.character;
         const text = document.getText();
@@ -19,10 +21,12 @@ export class DefinitionProvider {
         if (!word) return null;
 
         const symbolInfo = this.semanticAnalyzer.getSymbol(word, line + 1);
-        if (symbolInfo) {
+        if (symbolInfo)
+        {
             return {
                 uri: params.textDocument.uri,
-                range: {
+                range:
+                {
                     start: { line: symbolInfo.line - 1, character: symbolInfo.column - 1 },
                     end: { line: symbolInfo.line - 1, character: symbolInfo.column - 1 + symbolInfo.length }
                 }
@@ -30,10 +34,12 @@ export class DefinitionProvider {
         }
 
         const classInfo = this.semanticAnalyzer.getClass(word);
-        if (classInfo) {
+        if (classInfo)
+        {
             return {
                 uri: params.textDocument.uri,
-                range: {
+                range:
+                {
                     start: { line: classInfo.line - 1, character: classInfo.column - 1 },
                     end: { line: classInfo.line - 1, character: classInfo.column - 1 + word.length }
                 }
@@ -41,10 +47,12 @@ export class DefinitionProvider {
         }
 
         const funcInfo = this.semanticAnalyzer.getFunction(word);
-        if (funcInfo) {
+        if (funcInfo)
+        {
             return {
                 uri: params.textDocument.uri,
-                range: {
+                range:
+                {
                     start: { line: funcInfo.line - 1, character: funcInfo.column - 1 },
                     end: { line: funcInfo.line - 1, character: funcInfo.column - 1 + word.length }
                 }
@@ -54,7 +62,8 @@ export class DefinitionProvider {
         return null;
     }
 
-    private getWordAtPosition(line: string, character: number): string | null {
+    private getWordAtPosition(line: string, character: number): string | null
+    {
         const wordMatch = line.substring(0, character + 1).match(/[a-zA-Z_][a-zA-Z0-9_]*$/);
         return wordMatch ? wordMatch[0] : null;
     }

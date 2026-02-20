@@ -2,10 +2,12 @@ import { SignatureHelp, SignatureInformation, ParameterInformation, SignatureHel
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { SemanticAnalyzer } from '../semantic/semanticAnalyzer';
 
-export class SignatureHelpProvider {
+export class SignatureHelpProvider
+{
     constructor(private semanticAnalyzer: SemanticAnalyzer) {}
 
-    provideSignatureHelp(params: SignatureHelpParams, document: TextDocument): SignatureHelp | null {
+    provideSignatureHelp(params: SignatureHelpParams, document: TextDocument): SignatureHelp | null
+    {
         const line = params.position.line;
         const character = params.position.character;
         const text = document.getText();
@@ -21,7 +23,8 @@ export class SignatureHelpProvider {
         const funcSignature = this.semanticAnalyzer.getFunction(functionCall.name);
         if (!funcSignature) return null;
 
-        const parameters: ParameterInformation[] = funcSignature.parameters.map(param => {
+        const parameters: ParameterInformation[] = funcSignature.parameters.map(param =>
+        {
             const dimStr = param.dimensions && param.dimensions.length > 0
                 ? `[${param.dimensions.join('][')}]`
                 : '';
@@ -31,7 +34,8 @@ export class SignatureHelpProvider {
             };
         });
 
-        const signatureInfo: SignatureInformation = {
+        const signatureInfo: SignatureInformation =
+        {
             label: this.formatSignature(funcSignature),
             documentation: `Function ${funcSignature.name}`,
             parameters,
@@ -45,7 +49,8 @@ export class SignatureHelpProvider {
         };
     }
 
-    private extractFunctionCall(lineText: string): { name: string; activeParameter: number } | null {
+    private extractFunctionCall(lineText: string): { name: string; activeParameter: number } | null
+    {
         const match = lineText.match(/([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)$/);
         if (!match) return null;
 
@@ -60,8 +65,10 @@ export class SignatureHelpProvider {
         };
     }
 
-    private formatSignature(signature: any): string {
-        const params = signature.parameters.map((p: any) => {
+    private formatSignature(signature: any): string
+    {
+        const params = signature.parameters.map((p: any) =>
+        {
             const dimStr = p.dimensions && p.dimensions.length > 0
                 ? `[${p.dimensions.join('][')}]`
                 : '';

@@ -2,13 +2,16 @@ import { CodeAction, CodeActionKind, CodeActionParams, Diagnostic } from 'vscode
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { SemanticAnalyzer } from '../semantic/semanticAnalyzer';
 
-export class CodeActionProvider {
+export class CodeActionProvider
+{
     constructor(private semanticAnalyzer: SemanticAnalyzer) {}
 
-    provideCodeActions(params: CodeActionParams, document: TextDocument): CodeAction[] {
+    provideCodeActions(params: CodeActionParams, document: TextDocument): CodeAction[]
+    {
         const actions: CodeAction[] = [];
 
-        for (const diagnostic of params.context.diagnostics) {
+        for (const diagnostic of params.context.diagnostics)
+        {
             const quickFixes = this.getQuickFixes(diagnostic, document);
             actions.push(...quickFixes);
         }
@@ -19,20 +22,26 @@ export class CodeActionProvider {
         return actions;
     }
 
-    private getQuickFixes(diagnostic: Diagnostic, document: TextDocument): CodeAction[] {
+    private getQuickFixes(diagnostic: Diagnostic, document: TextDocument): CodeAction[]
+    {
         const actions: CodeAction[] = [];
 
-        if (diagnostic.message.includes('Undeclared variable')) {
+        if (diagnostic.message.includes('Undeclared variable'))
+        {
             const varName = this.extractQuotedName(diagnostic.message);
-            if (varName) {
+            if (varName)
+            {
                 actions.push({
                     title: `Declare variable '${varName}'`,
                     kind: CodeActionKind.QuickFix,
                     diagnostics: [diagnostic],
-                    edit: {
-                        changes: {
+                    edit:
+                    {
+                        changes:
+                        {
                             [document.uri]: [{
-                                range: {
+                                range:
+                                {
                                     start: { line: diagnostic.range.start.line, character: 0 },
                                     end: { line: diagnostic.range.start.line, character: 0 }
                                 },
@@ -44,11 +53,14 @@ export class CodeActionProvider {
             }
         }
 
-        if (diagnostic.message.includes('Type mismatch')) {
+        if (diagnostic.message.includes('Type mismatch'))
+        {
             const match = diagnostic.message.match(/expected '(\w+)', got '(\w+)'/);
-            if (match) {
+            if (match)
+            {
                 const [, expectedType, actualType] = match;
-                if (expectedType === 'float' && actualType === 'integer') {
+                if (expectedType === 'float' && actualType === 'integer')
+                    {
                     actions.push({
                         title: `Convert to float`,
                         kind: CodeActionKind.QuickFix,
@@ -58,34 +70,40 @@ export class CodeActionProvider {
             }
         }
 
-        if (diagnostic.message.includes('has no member')) {
+        if (diagnostic.message.includes('has no member'))
+        {
             // TODO: implement, could use edit distance to suggest similar member names
         }
 
         return actions;
     }
 
-    private getRefactoringActions(params: CodeActionParams, document: TextDocument): CodeAction[] {
+    private getRefactoringActions(params: CodeActionParams, document: TextDocument): CodeAction[]
+    {
         const actions: CodeAction[] = [];
         const range = params.range;
 
         if (range.start.line === range.end.line &&
-            range.start.character !== range.end.character) {
+            range.start.character !== range.end.character)
+        {
 
             actions.push({
                 title: 'Extract to variable',
                 kind: CodeActionKind.RefactorExtract,
-                edit: {
+                edit:
+                {
                     // TODO: implement, would need to analyze the selection and create appropriate variable
                 }
             });
         }
 
-        if (range.start.line !== range.end.line) {
+        if (range.start.line !== range.end.line)
+        {
             actions.push({
                 title: 'Extract to method',
                 kind: CodeActionKind.RefactorExtract,
-                edit: {
+                edit:
+                {
                     // TODO: implement, would need to analyze the selection and create method
                 }
             });
@@ -94,7 +112,8 @@ export class CodeActionProvider {
         return actions;
     }
 
-    private extractQuotedName(message: string): string | null {
+    private extractQuotedName(message: string): string | null
+    {
         const match = message.match(/'([^']+)'/);
         return match ? match[1] : null;
     }

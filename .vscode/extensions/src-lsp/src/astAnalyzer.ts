@@ -1,20 +1,25 @@
 import { ASTNode, SymbolInfo, ClassInfo, FunctionSignature, ParameterInfo, ScopeInfo } from './types';
 
-export class ASTAnalyzer {
+export class ASTAnalyzer
+{
     private symbols = new Map<string, SymbolInfo[]>();
     private classes = new Map<string, ClassInfo>();
     private functions = new Map<string, FunctionSignature>();
     private scopes: ScopeInfo[] = [];
     private currentScope: ScopeInfo | null = null;
 
-    constructor(private ast: ASTNode | null) {
-        if (ast) {
+    constructor(private ast: ASTNode | null)
+    {
+        if (ast)
+        {
             this.analyzeAST(ast);
         }
     }
 
-    private analyzeAST(node: ASTNode) {
-        this.currentScope = {
+    private analyzeAST(node: ASTNode)
+    {
+        this.currentScope =
+        {
             name: 'global',
             type: 'global',
             symbols: new Map()
@@ -24,8 +29,10 @@ export class ASTAnalyzer {
         this.visitNode(node);
     }
 
-    private visitNode(node: ASTNode) {
-        switch (node.type) {
+    private visitNode(node: ASTNode)
+    {
+        switch (node.type)
+        {
             case 'Class':
                 this.analyzeClass(node);
                 break;
@@ -44,18 +51,22 @@ export class ASTAnalyzer {
                 break;
         }
 
-        if (node.children) {
-            for (const child of node.children) {
+        if (node.children)
+        {
+            for (const child of node.children)
+            {
                 this.visitNode(child);
             }
         }
     }
 
-    private analyzeClass(node: ASTNode) {
+    private analyzeClass(node: ASTNode)
+    {
         const className = this.findChildData(node, 'Id');
         if (!className) return;
 
-        const classInfo: ClassInfo = {
+        const classInfo: ClassInfo =
+        {
             name: className,
             members: new Map(),
             methods: new Map(),
@@ -64,7 +75,8 @@ export class ASTAnalyzer {
             inherits: this.extractInheritance(node)
         };
 
-        const classScope: ScopeInfo = {
+        const classScope: ScopeInfo =
+        {
             name: className,
             type: 'class',
             parent: this.currentScope || undefined,
@@ -74,19 +86,28 @@ export class ASTAnalyzer {
         const parentScope = this.currentScope;
         this.currentScope = classScope;
 
-        if (node.children) {
-            for (const child of node.children) {
-                if (child.type === 'MemberDeclList') {
+        if (node.children)
+        {
+            for (const child of node.children)
+            {
+                if (child.type === 'MemberDeclList')
+                {
                     this.analyzeMemberDeclList(child, classInfo);
-                } else if (child.type === 'VarDecl' || child.type === 'MemberVar') {
+                }
+                else if (child.type === 'VarDecl' || child.type === 'MemberVar')
+                {
                     const memberInfo = this.extractVarDecl(child);
-                    if (memberInfo) {
+                    if (memberInfo)
+                    {
                         classInfo.members.set(memberInfo.name, memberInfo);
                         this.addSymbol(memberInfo);
                     }
-                } else if (child.type === 'FuncDef' || child.type === 'MemberFuncDecl') {
+                }
+                else if (child.type === 'FuncDef' || child.type === 'MemberFuncDecl')
+                {
                     const methodInfo = this.extractFuncDef(child);
-                    if (methodInfo) {
+                    if (methodInfo)
+                    {
                         classInfo.methods.set(methodInfo.name, methodInfo);
                     }
                 }
@@ -97,13 +118,15 @@ export class ASTAnalyzer {
         this.currentScope = parentScope;
     }
 
-    private analyzeFunction(node: ASTNode) {
+    private analyzeFunction(node: ASTNode)
+    {
         const funcInfo = this.extractFuncDef(node);
         if (!funcInfo) return;
 
         this.functions.set(funcInfo.name, funcInfo);
 
-        const funcScope: ScopeInfo = {
+        const funcScope: ScopeInfo =
+        {
             name: funcInfo.name,
             type: 'function',
             parent: this.currentScope || undefined,
@@ -113,8 +136,10 @@ export class ASTAnalyzer {
         const parentScope = this.currentScope;
         this.currentScope = funcScope;
 
-        for (const param of funcInfo.parameters) {
-            const paramSymbol: SymbolInfo = {
+        for (const param of funcInfo.parameters)
+        {
+            const paramSymbol: SymbolInfo =
+            {
                 name: param.name,
                 type: param.type,
                 kind: 'parameter',
@@ -127,8 +152,10 @@ export class ASTAnalyzer {
         }
 
         const statBlock = node.children?.find(c => c.type === 'StatBlock' || c.type === 'FuncBody');
-        if (statBlock && statBlock.children) {
-            for (const child of statBlock.children) {
+        if (statBlock && statBlock.children)
+        {
+            for (const child of statBlock.children)
+            {
                 this.visitNode(child);
             }
         }
@@ -136,27 +163,37 @@ export class ASTAnalyzer {
         this.currentScope = parentScope;
     }
 
-    private analyzeFunctionDeclaration(node: ASTNode) {
+    private analyzeFunctionDeclaration(node: ASTNode)
+    {
         const funcInfo = this.extractFuncDef(node);
         if (!funcInfo) return;
         this.functions.set(funcInfo.name, funcInfo);
     }
 
-    private analyzeMemberDeclList(node: ASTNode, classInfo: ClassInfo) {
+    private analyzeMemberDeclList(node: ASTNode, classInfo: ClassInfo)
+    {
         if (!node.children) return;
 
-        for (const child of node.children) {
-            if (child.type === 'Visibility' && child.children) {
-                for (const member of child.children) {
-                    if (member.type === 'VarDecl' || member.type === 'MemberVar') {
+        for (const child of node.children)
+        {
+            if (child.type === 'Visibility' && child.children)
+            {
+                for (const member of child.children)
+                {
+                    if (member.type === 'VarDecl' || member.type === 'MemberVar')
+                    {
                         const memberInfo = this.extractVarDecl(member);
-                        if (memberInfo) {
+                        if (memberInfo)
+                        {
                             classInfo.members.set(memberInfo.name, memberInfo);
                             this.addSymbol(memberInfo);
                         }
-                    } else if (member.type === 'FuncDef' || member.type === 'MemberFuncDecl') {
+                    }
+                    else if (member.type === 'FuncDef' || member.type === 'MemberFuncDecl')
+                    {
                         const methodInfo = this.extractFuncDef(member);
-                        if (methodInfo) {
+                        if (methodInfo)
+                        {
                             classInfo.methods.set(methodInfo.name, methodInfo);
                         }
                     }
@@ -165,14 +202,17 @@ export class ASTAnalyzer {
         }
     }
 
-    private analyzeVariable(node: ASTNode) {
+    private analyzeVariable(node: ASTNode)
+    {
         const varInfo = this.extractVarDecl(node);
-        if (varInfo) {
+        if (varInfo)
+        {
             this.addSymbol(varInfo);
         }
     }
 
-    private extractFuncDef(node: ASTNode): FunctionSignature | null {
+    private extractFuncDef(node: ASTNode): FunctionSignature | null
+    {
         if (!node.children) return null;
 
         let name: string | undefined;
@@ -180,23 +220,33 @@ export class ASTAnalyzer {
         let returnType = 'void';
         const parameters: ParameterInfo[] = [];
 
-        for (const child of node.children) {
-            if (child.type === 'Id') {
-                if (!scopeName) {
+        for (const child of node.children)
+        {
+            if (child.type === 'Id')
+            {
+                if (!scopeName)
+                {
                     scopeName = child.data;
-                } else if (!name) {
+                }
+                else if (!name)
+                {
                     name = child.data;
                 }
-            } else if (child.type === 'ParamList') {
+            }
+            else if (child.type === 'ParamList')
+            {
                 this.extractParameters(child, parameters);
-            } else if (child.type === 'Type' || child.type === 'IntType' ||
-                       child.type === 'FloatType' || child.type === 'ClassType' ||
-                       child.type === 'VoidType') {
+            }
+            else if (child.type === 'Type' || child.type === 'IntType' ||
+                     child.type === 'FloatType' || child.type === 'ClassType' ||
+                     child.type === 'VoidType')
+            {
                 returnType = this.extractType(child);
             }
         }
 
-        if (name) {
+        if (name)
+        {
             const fullName = scopeName ? `${scopeName}::${name}` : name;
             return {
                 name: fullName,
@@ -205,7 +255,9 @@ export class ASTAnalyzer {
                 line: node.line || 0,
                 column: node.column || 0
             };
-        } else if (scopeName) {
+        }
+        else if (scopeName)
+        {
             return {
                 name: scopeName,
                 returnType,
@@ -218,16 +270,20 @@ export class ASTAnalyzer {
         return null;
     }
 
-    private extractParameters(paramListNode: ASTNode, parameters: ParameterInfo[]) {
+    private extractParameters(paramListNode: ASTNode, parameters: ParameterInfo[])
+    {
         if (!paramListNode.children) return;
 
-        for (const paramNode of paramListNode.children) {
-            if (paramNode.type === 'VarDecl' || paramNode.type === 'FuncParam') {
+        for (const paramNode of paramListNode.children)
+        {
+            if (paramNode.type === 'VarDecl' || paramNode.type === 'FuncParam')
+            {
                 const type = this.extractTypeFromVarDecl(paramNode);
                 const paramIdNode = paramNode.children?.find(c => c.type === 'Id');
                 const dimListNode = paramNode.children?.find(c => c.type === 'DimList');
 
-                if (type && paramIdNode) {
+                if (type && paramIdNode)
+                {
                     parameters.push({
                         name: paramIdNode.data || '',
                         type: type,
@@ -238,23 +294,28 @@ export class ASTAnalyzer {
         }
     }
 
-    private extractType(typeNode: ASTNode): string {
+    private extractType(typeNode: ASTNode): string
+    {
         if (typeNode.type === 'IntType') return 'integer';
         if (typeNode.type === 'FloatType') return 'float';
         if (typeNode.type === 'VoidType') return 'void';
-        if (typeNode.type === 'ClassType') {
+        if (typeNode.type === 'ClassType')
+        {
             const idNode = typeNode.children?.find(c => c.type === 'Id');
             return idNode?.data || typeNode.data || 'unknown';
         }
         return typeNode.data || 'unknown';
     }
 
-    private extractTypeFromVarDecl(varDeclNode: ASTNode): string | null {
+    private extractTypeFromVarDecl(varDeclNode: ASTNode): string | null
+    {
         if (!varDeclNode.children) return null;
 
-        for (const child of varDeclNode.children) {
+        for (const child of varDeclNode.children)
+        {
             if (child.type === 'Type' || child.type === 'IntType' || 
-                child.type === 'FloatType' || child.type === 'ClassType') {
+                child.type === 'FloatType' || child.type === 'ClassType')
+            {
                 return this.extractType(child);
             }
         }
@@ -262,17 +323,22 @@ export class ASTAnalyzer {
         return null;
     }
 
-    private extractVarDecl(node: ASTNode): SymbolInfo | null {
+    private extractVarDecl(node: ASTNode): SymbolInfo | null
+    {
         if (!node.children) return null;
 
         let typeStr: string | null = null;
         let idNode: ASTNode | undefined = undefined;
 
-        for (const child of node.children) {
+        for (const child of node.children)
+        {
             if (child.type === 'Type' || child.type === 'IntType' ||
-                child.type === 'FloatType' || child.type === 'ClassType') {
+                child.type === 'FloatType' || child.type === 'ClassType')
+            {
                 typeStr = this.extractType(child);
-            } else if (child.type === 'Id' && !idNode) {
+            }
+            else if (child.type === 'Id' && !idNode)
+            {
                 idNode = child;
             }
         }
@@ -290,19 +356,24 @@ export class ASTAnalyzer {
         };
     }
 
-    private extractInheritance(node: ASTNode): string[] | undefined {
+    private extractInheritance(node: ASTNode): string[] | undefined
+    {
         // TODO: Implement based on grammar
         return undefined;
     }
 
-    private extractDimensions(dimListNode: ASTNode | undefined): number[] | undefined {
-        if (!dimListNode || !dimListNode.children || dimListNode.children.length === 0) {
+    private extractDimensions(dimListNode: ASTNode | undefined): number[] | undefined
+    {
+        if (!dimListNode || !dimListNode.children || dimListNode.children.length === 0)
+        {
             return undefined;
         }
 
         const dims: number[] = [];
-        for (const dimNode of dimListNode.children) {
-            if (dimNode.type === 'Dim') {
+        for (const dimNode of dimListNode.children)
+        {
+            if (dimNode.type === 'Dim')
+            {
                 const dim = dimNode.data ? parseInt(dimNode.data, 10) : 0;
                 dims.push(dim);
             }
@@ -310,31 +381,39 @@ export class ASTAnalyzer {
         return dims.length > 0 ? dims : undefined;
     }
 
-    private findChildData(node: ASTNode, type: string): string | null {
+    private findChildData(node: ASTNode, type: string): string | null
+    {
         if (!node.children) return null;
         const child = node.children.find(c => c.type === type);
         return child?.data || null;
     }
 
-    private addSymbol(symbol: SymbolInfo) {
-        if (!this.symbols.has(symbol.name)) {
+    private addSymbol(symbol: SymbolInfo)
+    {
+        if (!this.symbols.has(symbol.name))
+        {
             this.symbols.set(symbol.name, []);
         }
         this.symbols.get(symbol.name)!.push(symbol);
 
-        if (this.currentScope) {
+        if (this.currentScope)
+        {
             this.currentScope.symbols.set(symbol.name, symbol);
         }
     }
 
-    getSymbolInfo(name: string, line: number): SymbolInfo | null {
+    getSymbolInfo(name: string, line: number): SymbolInfo | null
+    {
         const infos = this.symbols.get(name);
         if (!infos || infos.length === 0) return null;
 
         let bestMatch: SymbolInfo | null = null;
-        for (const info of infos) {
-            if (info.line <= line) {
-                if (!bestMatch || info.line > bestMatch.line) {
+        for (const info of infos)
+        {
+            if (info.line <= line)
+            {
+                if (!bestMatch || info.line > bestMatch.line)
+                {
                     bestMatch = info;
                 }
             }
@@ -342,23 +421,28 @@ export class ASTAnalyzer {
         return bestMatch || infos[0];
     }
 
-    getClassInfo(name: string): ClassInfo | undefined {
+    getClassInfo(name: string): ClassInfo | undefined
+    {
         return this.classes.get(name);
     }
 
-    getFunctionSignature(name: string): FunctionSignature | undefined {
+    getFunctionSignature(name: string): FunctionSignature | undefined
+    {
         return this.functions.get(name);
     }
 
-    getAllClasses(): Map<string, ClassInfo> {
+    getAllClasses(): Map<string, ClassInfo>
+    {
         return this.classes;
     }
 
-    getAllFunctions(): Map<string, FunctionSignature> {
+    getAllFunctions(): Map<string, FunctionSignature>
+    {
         return this.functions;
     }
 
-    getAllSymbols(): Map<string, SymbolInfo[]> {
+    getAllSymbols(): Map<string, SymbolInfo[]>
+    {
         return this.symbols;
     }
 }

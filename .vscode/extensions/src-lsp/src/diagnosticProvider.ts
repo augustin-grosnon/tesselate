@@ -2,45 +2,56 @@ import { Diagnostic, DiagnosticSeverity, DiagnosticRelatedInformation } from 'vs
 import { LexerError, SyntaxError } from './types';
 import { SemanticError, SemanticErrorSeverity } from './semantic/semanticErrors';
 
-export class DiagnosticProvider {
-    createLexingDiagnostics(errors: LexerError[]): Diagnostic[] {
+export class DiagnosticProvider
+{
+    createLexingDiagnostics(errors: LexerError[]): Diagnostic[]
+    {
         return errors.map(err => ({
             severity: DiagnosticSeverity.Error,
-            range: {
+            range:
+            {
                 start: { line: err.line - 1, character: err.column - 1 },
                 end: { line: err.line - 1, character: err.column - 1 + err.length }
             },
             message: err.message,
-            source: 'lexer'
+            source: 'lspdriver'
         }));
     }
 
-    createSyntaxDiagnostics(errors: SyntaxError[]): Diagnostic[] {
+    createSyntaxDiagnostics(errors: SyntaxError[]): Diagnostic[]
+    {
         const diagnostics: Diagnostic[] = [];
 
-        for (const syntaxErr of errors) {
+        for (const syntaxErr of errors)
+        {
             if (syntaxErr.line !== undefined &&
                 syntaxErr.column !== undefined &&
-                syntaxErr.length !== undefined) {
+                syntaxErr.length !== undefined)
+            {
                 diagnostics.push({
                     severity: DiagnosticSeverity.Error,
-                    range: {
+                    range:
+                    {
                         start: { line: syntaxErr.line - 1, character: syntaxErr.column - 1 },
                         end: { line: syntaxErr.line - 1, character: syntaxErr.column - 1 + syntaxErr.length }
                     },
                     message: syntaxErr.message,
                     source: 'parser'
                 });
-            } else {
+            }
+            else
+            {
                 const lineMatch = syntaxErr.message.match(/line (\d+):/);
-                if (lineMatch) {
+                if (lineMatch)
+                {
                     const line = parseInt(lineMatch[1], 10);
                     const messageWithoutPrefix = syntaxErr.message
                         .replace(/^Syntax error at line \d+:\s*/, '');
 
                     diagnostics.push({
                         severity: DiagnosticSeverity.Error,
-                        range: {
+                        range:
+                        {
                             start: { line: line - 1, character: 0 },
                             end: { line: line - 1, character: Number.MAX_VALUE }
                         },
@@ -58,26 +69,33 @@ export class DiagnosticProvider {
         lexingErrors: LexerError[],
         syntaxErrors?: SyntaxError[],
         semanticErrors?: SemanticError[]
-    ): Diagnostic[] {
+    ): Diagnostic[]
+    {
         const diagnostics = this.createLexingDiagnostics(lexingErrors);
 
-        if (syntaxErrors) {
+        if (syntaxErrors)
+        {
             diagnostics.push(...this.createSyntaxDiagnostics(syntaxErrors));
         }
 
-        if (semanticErrors) {
+        if (semanticErrors)
+        {
             diagnostics.push(...this.createSemanticDiagnostics(semanticErrors));
         }
 
         return diagnostics;
     }
 
-    createSemanticDiagnostics(errors: SemanticError[]): Diagnostic[] {
-        return errors.map(err => {
+    createSemanticDiagnostics(errors: SemanticError[]): Diagnostic[]
+    {
+        return errors.map(err =>
+        {
             const severity = this.mapSemanticSeverity(err.severity);
-            const diagnostic: Diagnostic = {
+            const diagnostic: Diagnostic =
+            {
                 severity,
-                range: {
+                range:
+                {
                     start: { line: err.line - 1, character: err.column - 1 },
                     end: { line: err.line - 1, character: err.column - 1 + err.length }
                 },
@@ -86,11 +104,14 @@ export class DiagnosticProvider {
                 code: err.kind
             };
 
-            if (err.relatedInfo && err.relatedInfo.length > 0) {
+            if (err.relatedInfo && err.relatedInfo.length > 0)
+            {
                 diagnostic.relatedInformation = err.relatedInfo.map(info => ({
-                    location: {
+                    location:
+                    {
                         uri: '',
-                        range: {
+                        range:
+                        {
                             start: { line: info.line - 1, character: info.column - 1 },
                             end: { line: info.line - 1, character: info.column - 1 + info.length }
                         }
@@ -103,8 +124,10 @@ export class DiagnosticProvider {
         });
     }
 
-    private mapSemanticSeverity(severity: SemanticErrorSeverity): DiagnosticSeverity {
-        switch (severity) {
+    private mapSemanticSeverity(severity: SemanticErrorSeverity): DiagnosticSeverity
+    {
+        switch (severity)
+        {
             case SemanticErrorSeverity.Error:
                 return DiagnosticSeverity.Error;
             case SemanticErrorSeverity.Warning:

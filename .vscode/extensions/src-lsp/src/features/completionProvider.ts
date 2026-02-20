@@ -2,10 +2,12 @@ import { CompletionItem, CompletionItemKind, CompletionParams, TextDocumentPosit
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { SemanticAnalyzer } from '../semantic/semanticAnalyzer';
 
-export class CompletionProvider {
+export class CompletionProvider
+{
     constructor(private semanticAnalyzer: SemanticAnalyzer) {}
 
-    provideCompletion(params: CompletionParams, document: TextDocument): CompletionItem[] {
+    provideCompletion(params: CompletionParams, document: TextDocument): CompletionItem[]
+    {
         const completions: CompletionItem[] = [];
 
         completions.push(...this.getKeywordCompletions());
@@ -17,8 +19,10 @@ export class CompletionProvider {
         return completions;
     }
 
-    private getKeywordCompletions(): CompletionItem[] {
-        const keywords = [
+    private getKeywordCompletions(): CompletionItem[]
+    {
+        const keywords =
+        [
             'if', 'then', 'else', 'while', 'do', 'end', 'return',
             'public', 'private', 'local', 'class', 'inherits',
             'and', 'or', 'not', 'read', 'write', 'main'
@@ -31,7 +35,8 @@ export class CompletionProvider {
         }));
     }
 
-    private getTypeCompletions(): CompletionItem[] {
+    private getTypeCompletions(): CompletionItem[]
+    {
         const types = ['integer', 'float', 'void'];
 
         const typeCompletions: CompletionItem[] = types.map((type): CompletionItem => ({
@@ -41,7 +46,8 @@ export class CompletionProvider {
         }));
 
         const classes = this.semanticAnalyzer.getAllClasses();
-        for (const [name, classInfo] of classes) {
+        for (const [name, classInfo] of classes)
+        {
             typeCompletions.push({
                 label: name,
                 kind: CompletionItemKind.Class,
@@ -53,13 +59,16 @@ export class CompletionProvider {
         return typeCompletions;
     }
 
-    private getSymbolCompletions(params: TextDocumentPositionParams, document: TextDocument): CompletionItem[] {
+    private getSymbolCompletions(params: TextDocumentPositionParams, document: TextDocument): CompletionItem[]
+    {
         const completions: CompletionItem[] = [];
 
         const symbols = this.semanticAnalyzer.getAllSymbols();
-        for (const symbol of symbols) {
+        for (const symbol of symbols)
+        {
             let kind: CompletionItemKind;
-            switch (symbol.kind) {
+            switch (symbol.kind)
+            {
                 case 'variable':
                     kind = CompletionItemKind.Variable;
                     break;
@@ -91,7 +100,8 @@ export class CompletionProvider {
         }
 
         const functions = this.semanticAnalyzer.getAllFunctions();
-        for (const [name, funcInfo] of functions) {
+        for (const [name, funcInfo] of functions)
+        {
             const paramsList = funcInfo.parameters.map(p => `${p.name}: ${p.type}`).join(', ');
 
             completions.push({
@@ -106,10 +116,12 @@ export class CompletionProvider {
         return completions;
     }
 
-    private getClassDocumentation(classInfo: any): string {
+    private getClassDocumentation(classInfo: any): string
+    {
         let doc = `class ${classInfo.name}`;
 
-        if (classInfo.inherits && classInfo.inherits.length > 0) {
+        if (classInfo.inherits && classInfo.inherits.length > 0)
+        {
             doc += ` inherits ${classInfo.inherits.join(', ')}`;
         }
 

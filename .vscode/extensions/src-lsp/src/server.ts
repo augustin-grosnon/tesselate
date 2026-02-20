@@ -1,11 +1,12 @@
-import {
+import
+{
     createConnection, TextDocuments, ProposedFeatures, InitializeParams,
     TextDocumentSyncKind, InitializeResult, SemanticTokensParams
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 
-import { Logger, findLexerBinary } from './utils';
-import { LexerRunner } from './lexerRunner';
+import { Logger, findLSPDriverBinary } from './utils';
+import { LSPDriverRunner } from './lspDriverRunner';
 import { DiagnosticProvider } from './diagnosticProvider';
 import { SemanticTokenProvider, TOKEN_TYPES, TOKEN_MODIFIERS } from './semanticTokenProvider';
 import { ASTAnalyzer } from './astAnalyzer';
@@ -19,17 +20,18 @@ import { SignatureHelpProvider } from './features/signatureHelpProvider';
 import { RenameProvider } from './features/renameProvider';
 import { CodeActionProvider } from './features/codeActionProvider';
 import { DocumentHighlightProvider } from './features/documentHighlightProvider';
-import { LexerOutput } from './types';
+import { LSPDriverOutput } from './types';
 
 const connection = createConnection(ProposedFeatures.all);
 const documents = new TextDocuments(TextDocument);
 
 const logger = new Logger(connection);
-const lexerRunner = new LexerRunner(logger);
+const lspDriverRunner = new LSPDriverRunner(logger);
 const diagnosticProvider = new DiagnosticProvider();
 
-interface DocumentCache {
-    lexerOutput: LexerOutput;
+interface DocumentCache
+{
+    lspDriverOutput: LSPDriverOutput;
     astAnalyzer: ASTAnalyzer;
     semanticAnalyzer: SemanticAnalyzer;
     hoverProvider: HoverProvider;
@@ -45,39 +47,51 @@ interface DocumentCache {
 
 const documentCache = new Map<string,DocumentCache>();
 
-connection.onInitialize((params: InitializeParams) => {
+connection.onInitialize((params: InitializeParams) =>
+{
     logger.log('SRC Language Server initializing...');
 
-    const lexerPath = findLexerBinary();
-    if (lexerPath) {
-        logger.log(`Found LSPDriver at: ${lexerPath}`);
-    } else {
+    const lspDriverPath = findLSPDriverBinary();
+    if (lspDriverPath)
+    {
+        logger.log(`Found LSPDriver at: ${lspDriverPath}`);
+    }
+    else
+    {
         logger.error('LSPDriver binary not found! Run: make');
     }
 
-    const result: InitializeResult = {
-        capabilities: {
+    const result: InitializeResult =
+    {
+        capabilities:
+        {
             textDocumentSync: TextDocumentSyncKind.Incremental,
-            semanticTokensProvider: {
+            semanticTokensProvider:
+            {
                 legend: { tokenTypes: TOKEN_TYPES, tokenModifiers: TOKEN_MODIFIERS },
                 full: true
             },
             hoverProvider: true,
             definitionProvider: true,
-            completionProvider: {
+            completionProvider:
+            {
                 resolveProvider: false,
                 triggerCharacters: ['.', '(']
             },
             documentSymbolProvider: true,
             referencesProvider: true,
-            signatureHelpProvider: {
+            signatureHelpProvider:
+            {
                 triggerCharacters: ['(', ',']
             },
-            renameProvider: {
+            renameProvider:
+            {
                 prepareProvider: true
             },
-            codeActionProvider: {
-                codeActionKinds: [
+            codeActionProvider:
+            {
+                codeActionKinds:
+                [
                     'quickfix',
                     'refactor',
                     'refactor.extract',
@@ -93,76 +107,84 @@ connection.onInitialize((params: InitializeParams) => {
     return result;
 });
 
-connection.onInitialized(() => {
+connection.onInitialized(() =>
+{
     logger.log('SRC Language Server initialized and ready!');
 });
 
-documents.onDidOpen(async (change) => {
+documents.onDidOpen(async (change) =>
+{
     logger.log(`Document opened: ${change.document.uri}`);
     await analyzeDocument(change.document.uri, change.document);
 });
 
-documents.onDidChangeContent(async (change) => {
+documents.onDidChangeContent(async (change) =>
+{
     logger.log(`Document changed: ${change.document.uri}`);
     documentCache.delete(change.document.uri);
     await analyzeDocument(change.document.uri, change.document);
 });
 
-documents.onDidSave(async (change) => {
+documents.onDidSave(async (change) =>
+{
     logger.log(`Document saved: ${change.document.uri}`);
     documentCache.delete(change.document.uri);
     await analyzeDocument(change.document.uri, change.document);
 });
 
-async function analyzeDocument(uri: string, document: TextDocument): Promise<DocumentCache | null> {
+async function analyzeDocument(uri: string, document: TextDocument): Promise<DocumentCache | null>
+{
     logger.log(`[ANALYZE] Document: ${uri}`);
 
-    if (documentCache.has(uri)) {
+    if (documentCache.has(uri))
+    {
         logger.log(`[CACHE HIT] Using cached analysis for ${uri}`);
         return documentCache.get(uri)!;
     }
 
     logger.log(`[CACHE MISS] Running fresh analysis for ${uri}`);
-    const lexerOutput = await lexerRunner.runOnText(document.getText());
-    if (!lexerOutput) {
-        logger.error('[ANALYZE ERROR] No lexer output received');
+    const lspDriverOutput = await lspDriverRunner.runOnText(document.getText());
+    if (!lspDriverOutput)
+    {
+        logger.error('[ANALYZE ERROR] No LSPDriver output received');
         return null;
     }
 
-    logger.log(`[LEXER] Tokens: ${lexerOutput.tokens.length}, Lex errors: ${lexerOutput.lexingErrors?.length || 0}, Syntax errors: ${lexerOutput.syntaxErrors?.length || 0}`);
-    logger.log(`[AST] AST ${lexerOutput.ast ? 'PRESENT' : 'NULL'}`);
+    logger.log(`[LEXER] Tokens: ${lspDriverOutput.tokens.length}, Lex errors: ${lspDriverOutput.lexingErrors?.length || 0}, Syntax errors: ${lspDriverOutput.syntaxErrors?.length || 0}`);
+    logger.log(`[AST] AST ${lspDriverOutput.ast ? 'PRESENT' : 'NULL'}`);
 
     logger.log('[SEMANTIC] Creating SemanticAnalyzer...');
-    const semanticAnalyzer = new SemanticAnalyzer(lexerOutput.ast || null);
+    const semanticAnalyzer = new SemanticAnalyzer(lspDriverOutput.ast || null);
     const semanticErrors = semanticAnalyzer.getErrors();
     logger.log(`[SEMANTIC] Analysis complete: ${semanticErrors.length} semantic errors`);
 
     logger.log('[DIAGNOSTICS] Creating diagnostics...');
     const diagnostics = diagnosticProvider.createAllDiagnostics(
-        lexerOutput.lexingErrors,
-        lexerOutput.syntaxErrors,
+        lspDriverOutput.lexingErrors,
+        lspDriverOutput.syntaxErrors,
         semanticErrors
     );
 
-    logger.log(`[DIAGNOSTICS] Total: ${diagnostics.length} (Lex: ${lexerOutput.lexingErrors?.length || 0}, Syntax: ${lexerOutput.syntaxErrors?.length || 0}, Semantic: ${semanticErrors.length})`);
+    logger.log(`[DIAGNOSTICS] Total: ${diagnostics.length} (Lex: ${lspDriverOutput.lexingErrors?.length || 0}, Syntax: ${lspDriverOutput.syntaxErrors?.length || 0}, Semantic: ${semanticErrors.length})`);
     connection.sendDiagnostics({ uri, diagnostics });
 
     logger.log('[PROVIDERS] Creating all feature providers...');
-    const astAnalyzer = new ASTAnalyzer(lexerOutput.ast || null);
+    const astAnalyzer = new ASTAnalyzer(lspDriverOutput.ast || null);
 
     const hoverProvider = new HoverProvider(semanticAnalyzer);
     const definitionProvider = new DefinitionProvider(semanticAnalyzer);
     const completionProvider = new CompletionProvider(semanticAnalyzer);
-    const documentSymbolProvider = new DocumentSymbolProvider(astAnalyzer, lexerOutput.ast || null);
-    const referenceProvider = new ReferenceProvider(semanticAnalyzer, lexerOutput.tokens);
+    const documentSymbolProvider = new DocumentSymbolProvider(astAnalyzer, lspDriverOutput.ast || null);
+    const referenceProvider = new ReferenceProvider(semanticAnalyzer, lspDriverOutput.tokens);
     const signatureHelpProvider = new SignatureHelpProvider(semanticAnalyzer);
     const renameProvider = new RenameProvider(semanticAnalyzer);
     const codeActionProvider = new CodeActionProvider(semanticAnalyzer);
     const documentHighlightProvider = new DocumentHighlightProvider(semanticAnalyzer);
     logger.log('[PROVIDERS] All providers created successfully');
 
-    const cache: DocumentCache = {
-        lexerOutput,
+    const cache: DocumentCache =
+    {
+        lspDriverOutput,
         astAnalyzer,
         semanticAnalyzer,
         hoverProvider,
@@ -181,22 +203,25 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
     return cache;
 }
 
-connection.languages.semanticTokens.on(async (params: SemanticTokensParams) => {
+connection.languages.semanticTokens.on(async (params: SemanticTokensParams) =>
+{
     logger.log(`[HANDLER: SemanticTokens] Request for: ${params.textDocument.uri}`);
 
     const document = documents.get(params.textDocument.uri);
-    if (!document) {
+    if (!document)
+    {
         logger.error('Document not found');
         return { data: [] };
     }
 
     const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache) {
+    if (!cache)
+    {
         return { data: [] };
     }
 
     const tokenProvider = new SemanticTokenProvider(
-        cache.lexerOutput.tokens,
+        cache.lspDriverOutput.tokens,
         cache.astAnalyzer
     );
 
@@ -207,16 +232,19 @@ connection.languages.semanticTokens.on(async (params: SemanticTokensParams) => {
     return result;
 });
 
-connection.onHover(async (params) => {
+connection.onHover(async (params) =>
+{
     logger.log(`[HANDLER: Hover] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
     const document = documents.get(params.textDocument.uri);
-    if (!document) {
+    if (!document)
+    {
         logger.warn('[HANDLER: Hover] Document not found');
         return null;
     }
 
     const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache) {
+    if (!cache)
+    {
         logger.warn('[HANDLER: Hover] No cache after analysis');
         return null;
     }
@@ -226,16 +254,19 @@ connection.onHover(async (params) => {
     return result;
 });
 
-connection.onDefinition(async (params) => {
+connection.onDefinition(async (params) =>
+{
     logger.log(`[HANDLER: Definition] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
     const document = documents.get(params.textDocument.uri);
-    if (!document) {
+    if (!document)
+    {
         logger.warn('[HANDLER: Definition] Document not found');
         return null;
     }
 
     const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache) {
+    if (!cache)
+    {
         logger.warn('[HANDLER: Definition] No cache after analysis');
         return null;
     }
@@ -245,16 +276,19 @@ connection.onDefinition(async (params) => {
     return result;
 });
 
-connection.onCompletion(async (params) => {
+connection.onCompletion(async (params) =>
+{
     logger.log(`[HANDLER: Completion] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
     const document = documents.get(params.textDocument.uri);
-    if (!document) {
+    if (!document)
+    {
         logger.warn('[HANDLER: Completion] Document not found');
         return null;
     }
 
     const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache) {
+    if (!cache)
+    {
         logger.warn('[HANDLER: Completion] No cache after analysis');
         return null;
     }
@@ -264,16 +298,19 @@ connection.onCompletion(async (params) => {
     return result;
 });
 
-connection.onDocumentSymbol(async (params) => {
+connection.onDocumentSymbol(async (params) =>
+{
     logger.log(`[HANDLER: DocumentSymbol] ${params.textDocument.uri}`);
     const document = documents.get(params.textDocument.uri);
-    if (!document) {
+    if (!document)
+    {
         logger.warn('[HANDLER: DocumentSymbol] Document not found');
         return null;
     }
 
     const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache) {
+    if (!cache)
+    {
         logger.warn('[HANDLER: DocumentSymbol] No cache after analysis');
         return null;
     }
@@ -283,16 +320,19 @@ connection.onDocumentSymbol(async (params) => {
     return result;
 });
 
-connection.onReferences(async (params) => {
+connection.onReferences(async (params) =>
+{
     logger.log(`[HANDLER: References] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
     const document = documents.get(params.textDocument.uri);
-    if (!document) {
+    if (!document)
+    {
         logger.warn('[HANDLER: References] Document not found');
         return null;
     }
 
     const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache) {
+    if (!cache)
+    {
         logger.warn('[HANDLER: References] No cache after analysis');
         return null;
     }
@@ -302,16 +342,19 @@ connection.onReferences(async (params) => {
     return result;
 });
 
-connection.onSignatureHelp(async (params) => {
+connection.onSignatureHelp(async (params) =>
+{
     logger.log(`[HANDLER: SignatureHelp] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
     const document = documents.get(params.textDocument.uri);
-    if (!document) {
+    if (!document)
+    {
         logger.warn('[HANDLER: SignatureHelp] Document not found');
         return null;
     }
 
     const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache) {
+    if (!cache)
+    {
         logger.warn('[HANDLER: SignatureHelp] No cache after analysis');
         return null;
     }
@@ -321,16 +364,19 @@ connection.onSignatureHelp(async (params) => {
     return result;
 });
 
-connection.onRenameRequest(async (params) => {
+connection.onRenameRequest(async (params) =>
+{
     logger.log(`[HANDLER: Rename] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character} -> "${params.newName}"`);
     const document = documents.get(params.textDocument.uri);
-    if (!document) {
+    if (!document)
+    {
         logger.warn('[HANDLER: Rename] Document not found');
         return null;
     }
 
     const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache) {
+    if (!cache)
+    {
         logger.warn('[HANDLER: Rename] No cache after analysis');
         return null;
     }
@@ -340,16 +386,19 @@ connection.onRenameRequest(async (params) => {
     return result;
 });
 
-connection.onPrepareRename(async (params) => {
+connection.onPrepareRename(async (params) =>
+{
     logger.log(`[HANDLER: PrepareRename] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
     const document = documents.get(params.textDocument.uri);
-    if (!document) {
+    if (!document)
+    {
         logger.warn('[HANDLER: PrepareRename] Document not found');
         return null;
     }
 
     const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache) {
+    if (!cache)
+    {
         logger.warn('[HANDLER: PrepareRename] No cache after analysis');
         return null;
     }
@@ -359,16 +408,19 @@ connection.onPrepareRename(async (params) => {
     return result;
 });
 
-connection.onCodeAction(async (params) => {
+connection.onCodeAction(async (params) =>
+{
     logger.log(`[HANDLER: CodeAction] ${params.textDocument.uri} Range: L${params.range.start.line}-L${params.range.end.line}, Diags: ${params.context.diagnostics.length}`);
     const document = documents.get(params.textDocument.uri);
-    if (!document) {
+    if (!document)
+    {
         logger.warn('[HANDLER: CodeAction] Document not found');
         return null;
     }
 
     const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache) {
+    if (!cache)
+    {
         logger.warn('[HANDLER: CodeAction] No cache after analysis');
         return null;
     }
@@ -378,16 +430,19 @@ connection.onCodeAction(async (params) => {
     return result;
 });
 
-connection.onDocumentHighlight(async (params) => {
+connection.onDocumentHighlight(async (params) =>
+{
     logger.log(`[HANDLER: DocumentHighlight] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
     const document = documents.get(params.textDocument.uri);
-    if (!document) {
+    if (!document)
+    {
         logger.warn('[HANDLER: DocumentHighlight] Document not found');
         return null;
     }
 
     const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache) {
+    if (!cache)
+    {
         logger.warn('[HANDLER: DocumentHighlight] No cache after analysis');
         return null;
     }

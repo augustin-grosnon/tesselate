@@ -1,4 +1,5 @@
-export enum SemanticErrorKind {
+export enum SemanticErrorKind
+{
     UndeclaredVariable = 'UndeclaredVariable',
     UndeclaredFunction = 'UndeclaredFunction',
     UndeclaredClass = 'UndeclaredClass',
@@ -29,14 +30,16 @@ export enum SemanticErrorKind {
     ConstantModification = 'ConstantModification'
 }
 
-export enum SemanticErrorSeverity {
+export enum SemanticErrorSeverity
+{
     Error = 'error',
     Warning = 'warning',
     Info = 'info',
     Hint = 'hint'
 }
 
-export interface SemanticError {
+export interface SemanticError
+{
     kind: SemanticErrorKind;
     severity: SemanticErrorSeverity;
     message: string;
@@ -46,14 +49,16 @@ export interface SemanticError {
     relatedInfo?: SemanticRelatedInfo[];
 }
 
-export interface SemanticRelatedInfo {
+export interface SemanticRelatedInfo
+{
     message: string;
     line: number;
     column: number;
     length: number;
 }
 
-export class SemanticErrorBuilder {
+export class SemanticErrorBuilder
+{
     private errors: SemanticError[] = [];
 
     addError(
@@ -63,7 +68,8 @@ export class SemanticErrorBuilder {
         column: number,
         length: number,
         severity: SemanticErrorSeverity = SemanticErrorSeverity.Error
-    ): void {
+    ): void
+    {
         this.errors.push({
             kind,
             severity,
@@ -83,7 +89,8 @@ export class SemanticErrorBuilder {
         length: number,
         relatedInfo: SemanticRelatedInfo[],
         severity: SemanticErrorSeverity = SemanticErrorSeverity.Error
-    ): void {
+    ): void
+    {
         this.errors.push({
             kind,
             severity,
@@ -95,7 +102,8 @@ export class SemanticErrorBuilder {
         });
     }
 
-    undeclaredVariable(name: string, line: number, column: number): void {
+    undeclaredVariable(name: string, line: number, column: number): void
+    {
         this.addError(
             SemanticErrorKind.UndeclaredVariable,
             `Undeclared variable '${name}'`,
@@ -105,7 +113,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    undeclaredFunction(name: string, line: number, column: number): void {
+    undeclaredFunction(name: string, line: number, column: number): void
+    {
         this.addError(
             SemanticErrorKind.UndeclaredFunction,
             `Undeclared function '${name}'`,
@@ -115,7 +124,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    undeclaredClass(name: string, line: number, column: number): void {
+    undeclaredClass(name: string, line: number, column: number): void
+    {
         this.addError(
             SemanticErrorKind.UndeclaredClass,
             `Undeclared class '${name}'`,
@@ -125,7 +135,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    duplicateDeclaration(name: string, line: number, column: number, originalLine: number): void {
+    duplicateDeclaration(name: string, line: number, column: number, originalLine: number): void
+    {
         this.addErrorWithRelated(
             SemanticErrorKind.DuplicateDeclaration,
             `Duplicate declaration of '${name}'`,
@@ -141,7 +152,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    typeMismatch(expected: string, actual: string, line: number, column: number, length: number): void {
+    typeMismatch(expected: string, actual: string, line: number, column: number, length: number): void
+    {
         this.addError(
             SemanticErrorKind.TypeMismatch,
             `Type mismatch: expected '${expected}', got '${actual}'`,
@@ -151,7 +163,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    invalidOperandType(operator: string, type: string, line: number, column: number): void {
+    invalidOperandType(operator: string, type: string, line: number, column: number): void
+    {
         this.addError(
             SemanticErrorKind.InvalidOperandType,
             `Invalid operand type '${type}' for operator '${operator}'`,
@@ -161,7 +174,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    argumentCountMismatch(expected: number, actual: number, line: number, column: number, length: number): void {
+    argumentCountMismatch(expected: number, actual: number, line: number, column: number, length: number): void
+    {
         this.addError(
             SemanticErrorKind.ArgumentCountMismatch,
             `Expected ${expected} argument(s), got ${actual}`,
@@ -171,7 +185,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    argumentTypeMismatch(paramName: string, expected: string, actual: string, line: number, column: number, length: number): void {
+    argumentTypeMismatch(paramName: string, expected: string, actual: string, line: number, column: number, length: number): void
+    {
         this.addError(
             SemanticErrorKind.ArgumentTypeMismatch,
             `Argument '${paramName}': expected type '${expected}', got '${actual}'`,
@@ -181,7 +196,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    undefinedMember(member: string, className: string, line: number, column: number): void {
+    undefinedMember(member: string, className: string, line: number, column: number): void
+    {
         this.addError(
             SemanticErrorKind.UndefinedMember,
             `Class '${className}' has no member '${member}'`,
@@ -191,7 +207,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    invalidArrayAccess(line: number, column: number, length: number): void {
+    invalidArrayAccess(line: number, column: number, length: number): void
+    {
         this.addError(
             SemanticErrorKind.InvalidArrayAccess,
             `Invalid array access`,
@@ -201,7 +218,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    arrayDimensionMismatch(expected: number, actual: number, line: number, column: number, length: number): void {
+    arrayDimensionMismatch(expected: number, actual: number, line: number, column: number, length: number): void
+    {
         this.addError(
             SemanticErrorKind.ArrayDimensionMismatch,
             `Array dimension mismatch: expected ${expected}, got ${actual}`,
@@ -211,7 +229,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    nonArrayIndexed(type: string, line: number, column: number, length: number): void {
+    nonArrayIndexed(type: string, line: number, column: number, length: number): void
+    {
         this.addError(
             SemanticErrorKind.NonArrayIndexed,
             `Cannot index non-array type '${type}'`,
@@ -221,7 +240,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    circularInheritance(className: string, line: number, column: number): void {
+    circularInheritance(className: string, line: number, column: number): void
+    {
         this.addError(
             SemanticErrorKind.CircularInheritance,
             `Circular inheritance detected in class '${className}'`,
@@ -231,7 +251,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    missingReturnStatement(funcName: string, line: number, column: number): void {
+    missingReturnStatement(funcName: string, line: number, column: number): void
+    {
         this.addError(
             SemanticErrorKind.MissingReturnStatement,
             `Function '${funcName}' is missing a return statement`,
@@ -242,7 +263,8 @@ export class SemanticErrorBuilder {
         );
     }
 
-    unreachableCode(line: number, column: number, length: number): void {
+    unreachableCode(line: number, column: number, length: number): void
+    {
         this.addError(
             SemanticErrorKind.UnreachableCode,
             `Unreachable code detected`,
@@ -253,23 +275,28 @@ export class SemanticErrorBuilder {
         );
     }
 
-    getErrors(): SemanticError[] {
+    getErrors(): SemanticError[]
+    {
         return this.errors;
     }
 
-    clear(): void {
+    clear(): void
+    {
         this.errors = [];
     }
 
-    hasErrors(): boolean {
+    hasErrors(): boolean
+    {
         return this.errors.some(e => e.severity === SemanticErrorSeverity.Error);
     }
 
-    getErrorCount(): number {
+    getErrorCount(): number
+    {
         return this.errors.filter(e => e.severity === SemanticErrorSeverity.Error).length;
     }
 
-    getWarningCount(): number {
+    getWarningCount(): number
+    {
         return this.errors.filter(e => e.severity === SemanticErrorSeverity.Warning).length;
     }
 }

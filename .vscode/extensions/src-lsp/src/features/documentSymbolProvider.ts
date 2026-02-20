@@ -1,34 +1,44 @@
 import { DocumentSymbol, DocumentSymbolParams, SymbolKind } from 'vscode-languageserver/node';
 import { ASTAnalyzer } from '../astAnalyzer';
 import { ASTNode } from '../types';
+import { Logger } from '../utils';
 
-export class DocumentSymbolProvider {
+export class DocumentSymbolProvider
+{
     constructor(
         private astAnalyzer: ASTAnalyzer,
-        private ast: ASTNode | null
+        private ast: ASTNode | null,
+        private logger?: Logger
     ) {}
 
-    provideDocumentSymbols(params: DocumentSymbolParams): DocumentSymbol[] {
+    provideDocumentSymbols(params: DocumentSymbolParams): DocumentSymbol[]
+    {
         if (!this.ast) return [];
 
         return this.extractSymbols(this.ast);
     }
 
-    private extractSymbols(node: ASTNode): DocumentSymbol[] {
+    private extractSymbols(node: ASTNode): DocumentSymbol[]
+    {
         const symbols: DocumentSymbol[] = [];
 
-        switch (node.type) {
+        switch (node.type)
+        {
             case 'Prog':
-                if (node.children) {
-                    for (const child of node.children) {
+                if (node.children)
+                {
+                    for (const child of node.children)
+                    {
                         symbols.push(...this.extractSymbols(child));
                     }
                 }
                 break;
 
             case 'ClassList':
-                if (node.children) {
-                    for (const classNode of node.children) {
+                if (node.children)
+                {
+                    for (const classNode of node.children)
+                    {
                         const classSymbol = this.createClassSymbol(classNode);
                         if (classSymbol) symbols.push(classSymbol);
                     }
@@ -36,8 +46,10 @@ export class DocumentSymbolProvider {
                 break;
 
             case 'FuncDefList':
-                if (node.children) {
-                    for (const funcNode of node.children) {
+                if (node.children)
+                {
+                    for (const funcNode of node.children)
+                    {
                         const funcSymbol = this.createFunctionSymbol(funcNode);
                         if (funcSymbol) symbols.push(funcSymbol);
                     }
@@ -48,7 +60,8 @@ export class DocumentSymbolProvider {
         return symbols;
     }
 
-    private createClassSymbol(node: ASTNode): DocumentSymbol | null {
+    private createClassSymbol(node: ASTNode): DocumentSymbol | null
+    {
         if (node.type !== 'Class' || !node.children) return null;
 
         const className = this.findChildData(node, 'Id');
@@ -56,7 +69,8 @@ export class DocumentSymbolProvider {
 
         const classInfo = this.astAnalyzer.getClassInfo(className);
 
-        const symbol: DocumentSymbol = {
+        const symbol: DocumentSymbol =
+        {
             name: className,
             kind: SymbolKind.Class,
             range: this.getRange(node),
@@ -64,34 +78,47 @@ export class DocumentSymbolProvider {
             children: []
         };
 
-        if (classInfo) {
-            for (const [name, member] of classInfo.members) {
+        if (classInfo)
+        {
+            for (const [name, member] of classInfo.members)
+            {
+                const startPos = this.safePosition(member.line, member.column);
+                const endColumn = startPos.character + member.length;
+
                 symbol.children!.push({
                     name: `${name}: ${member.type}`,
                     kind: SymbolKind.Property,
-                    range: {
-                        start: { line: member.line - 1, character: member.column - 1 },
-                        end: { line: member.line - 1, character: member.column - 1 + member.length }
+                    range:
+                    {
+                        start: startPos,
+                        end: { line: startPos.line, character: endColumn }
                     },
-                    selectionRange: {
-                        start: { line: member.line - 1, character: member.column - 1 },
-                        end: { line: member.line - 1, character: member.column - 1 + member.length }
+                    selectionRange:
+                    {
+                        start: startPos,
+                        end: { line: startPos.line, character: endColumn }
                     }
                 });
             }
 
-            for (const [name, method] of classInfo.methods) {
+            for (const [name, method] of classInfo.methods)
+            {
                 const params = method.parameters.map(p => `${p.name}: ${p.type}`).join(', ');
+                const startPos = this.safePosition(method.line, method.column);
+                const endColumn = startPos.character + name.length;
+
                 symbol.children!.push({
                     name: `${name}(${params}): ${method.returnType}`,
                     kind: SymbolKind.Method,
-                    range: {
-                        start: { line: method.line - 1, character: method.column - 1 },
-                        end: { line: method.line - 1, character: method.column - 1 + name.length }
+                    range:
+                    {
+                        start: startPos,
+                        end: { line: startPos.line, character: endColumn }
                     },
-                    selectionRange: {
-                        start: { line: method.line - 1, character: method.column - 1 },
-                        end: { line: method.line - 1, character: method.column - 1 + name.length }
+                    selectionRange:
+                    {
+                        start: startPos,
+                        end: { line: startPos.line, character: endColumn }
                     }
                 });
             }
@@ -100,7 +127,8 @@ export class DocumentSymbolProvider {
         return symbol;
     }
 
-    private createFunctionSymbol(node: ASTNode): DocumentSymbol | null {
+    private createFunctionSymbol(node: ASTNode): DocumentSymbol | null
+    {
         if (node.type !== 'FuncDef' || !node.children) return null;
 
         const funcName = this.findChildData(node, 'Id');
@@ -121,18 +149,27 @@ export class DocumentSymbolProvider {
         };
     }
 
-    private getRange(node: ASTNode) {
+    private getRange(node: ASTNode)
+    {
         const line = (node.line || 1) - 1;
         const column = (node.column || 1) - 1;
         const length = node.length || 1;
 
         return {
-            start: { line, character: column },
-            end: { line, character: column + length }
+            start: { line: Math.max(0, line), character: Math.max(0, column) },
+            end: { line: Math.max(0, line), character: Math.max(0, column + length) }
         };
     }
 
-    private findChildData(node: ASTNode, type: string): string | null {
+    private safePosition(line: number, column: number)
+    {
+        const safeLine = Math.max(0, (line || 1) - 1);
+        const safeColumn = Math.max(0, (column || 1) - 1);
+        return { line: safeLine, character: safeColumn };
+    }
+
+    private findChildData(node: ASTNode, type: string): string | null
+    {
         if (!node.children) return null;
         const child = node.children.find(c => c.type === type);
         return child?.data || null;
