@@ -250,7 +250,10 @@ class Parser
         static const std::initializer_list<TokenType> FOLLOW_LOCALVARS;
 
         static void addChildrenFrom(ASTNode *target, ASTNode *source);
-        static ASTNode *attachToContext(ASTNode *context, ASTNode *node);
+        static auto attachToContext(ASTNode *context, ASTNode *node) -> ASTNode *;
+
+        template<typename NodeType>
+        static auto setLocationFromToken(NodeType *node, const Token *token) -> NodeType *;
 };
 
 template<typename NodeType>
@@ -280,6 +283,16 @@ auto Parser::makeWithData(std::string_view lexeme, size_t length) -> NodeType *
 {
     auto *node = makeNode<NodeType>();
     node->setData(std::string(lexeme.data(), length));
+    return node;
+}
+
+template<typename NodeType>
+auto Parser::setLocationFromToken(NodeType *node, const Token *token) -> NodeType *
+{
+    if (node && token)
+    {
+        node->setLocation(token->line, token->column);
+    }
     return node;
 }
 

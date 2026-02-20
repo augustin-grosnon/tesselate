@@ -1,6 +1,7 @@
 #ifndef COMPILER_AST_ASTNODE_HPP_
 #define COMPILER_AST_ASTNODE_HPP_
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 #include <string>
@@ -61,6 +62,7 @@ enum class ASTNodeType : uint8_t
     LocalVar,
     // TODO: add and integrate relative operators (currently using RelOp with operator as data)
     // TODO: check AddOp for '-', might not be correct (but that's what we currently do)
+    // TODO: removy every single useless/unused node type, and use the ones that are defined and not used but should be used
 };
 
 class ASTNode
@@ -72,6 +74,8 @@ class ASTNode
         [[nodiscard]] auto getType() const -> ASTNodeType { return type_; }
         [[nodiscard]] auto getChildren() const -> const std::vector<ASTNode*>& { return children_; }
         [[nodiscard]] auto getData() const -> const std::string& { return data_; }
+        [[nodiscard]] auto getLine() const -> size_t { return line_; }
+        [[nodiscard]] auto getColumn() const -> size_t { return column_; }
 
         auto addChild(ASTNode *child) -> ASTNode *;
 
@@ -84,6 +88,8 @@ class ASTNode
         void setData(const std::string &data);
         void setData(std::string &&data);
 
+        auto setLocation(size_t line, size_t column) -> ASTNode *;
+
         virtual void accept(ASTVisitor &visitor) = 0;
 
     protected:
@@ -91,6 +97,8 @@ class ASTNode
         std::vector<ASTNode*> children_;
         std::string data_;
         Arena &arena_;
+        size_t line_ = 0;
+        size_t column_ = 0;
 };
 
 template<typename... Args>

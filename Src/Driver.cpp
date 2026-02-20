@@ -1,17 +1,14 @@
 #include "Lexer.hpp"
 #include "Parser.hpp"
 #include "Arena.hpp"
-#include "TokenHelpers.hpp"
 #include "FileIO.hpp"
 #include "TokenWriter.hpp"
 #include "ASTWriter.hpp"
 #include <cstddef>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <iostream>
 #include <chrono>
-#include <algorithm>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -28,7 +25,7 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
     auto fileStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
     auto source = mmapSourceFile(filePath);
-    if (!source) return;
+    if (!source) { return; }
 
     const std::string filePathStr = filePath.string();
     const auto sourceName = filePath.stem().string();
@@ -44,7 +41,7 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
     FileWriter errorsOut(lexerDir / (sourceName + ".outlexerrors"));
     FileWriter flaciOut(lexerDir / (sourceName + ".outlextokensflaci"));
 
-    if (!tokensOut || !errorsOut || !flaciOut) return;
+    if (!tokensOut || !errorsOut || !flaciOut) { return; }
 
     size_t currentLine{};
     bool firstInLineToken{true};
@@ -72,7 +69,7 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
     parser.parse();
 
     auto *astRoot = parser.getASTRoot();
-    if (astRoot)
+    if (astRoot != nullptr)
     {
         TextASTWriter textWriter(parserDir.string() + ".outast");
         textWriter.write(astRoot);

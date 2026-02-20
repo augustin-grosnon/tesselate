@@ -40,6 +40,13 @@ void ASTNode::setData(std::string &&data)
     data_ = std::move(data);
 }
 
+auto ASTNode::setLocation(size_t line, size_t column) -> ASTNode *
+{
+    line_ = line;
+    column_ = column;
+    return this;
+}
+
 // TODO: check if this is necessary as we basically have the exact same for eveything, might use an abstract class implementing this method instead
 void ProgNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void ClassListNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }

@@ -40,9 +40,16 @@ export class SemanticAnalyzer {
                 this.visitClass(node);
                 break;
             case 'FuncDef':
+            case 'MemberFunc':
+            case 'FreeFunc':
                 this.visitFunctionDef(node);
                 break;
+            case 'MemberFuncDecl':
+                this.visitMemberFuncDecl(node);
+                break;
             case 'VarDecl':
+            case 'MemberVar':
+            case 'LocalVar':
                 this.visitVarDecl(node);
                 break;
             case 'AssignStat':
@@ -64,12 +71,29 @@ export class SemanticAnalyzer {
             case 'FuncCall':
                 this.visitFunctionCall(node);
                 break;
+            case 'FuncBody':
+                if (node.children) {
+                    for (const child of node.children) {
+                        this.visitNode(child);
+                    }
+                }
+                break;
             default:
                 if (node.children) {
                     for (const child of node.children) {
                         this.visitNode(child);
                     }
                 }
+        }
+    }
+
+    private visitMemberFuncDecl(node: ASTNode): void {
+        const signature = this.extractFunctionSignature(node);
+        if (signature && this.currentClass) {
+            const classInfo = this.symbolTable.getClass(this.currentClass);
+            if (classInfo) {
+                classInfo.methods.set(signature.name, signature);
+            }
         }
     }
 
@@ -116,9 +140,42 @@ export class SemanticAnalyzer {
 
         this.symbolTable.enterScope(className, 'class', node.line);
 
+        const memberDeclList = node.children?.find(c => c.type === 'MemberDeclList');
+        if (memberDeclList?.children) {
+            for (const child of memberDeclList.children) {
+                this.visitNode(child);
+            }
+        }
+
         if (node.children) {
             for (const child of node.children) {
-                if (child.type === 'VarDecl') {
+                if (child.type === 'Visibility') {
+                    if (child.children) {
+                        for (const memberNode of child.children) {
+                            if (memberNode.type === 'VarDecl' || memberNode.type === 'MemberVar') {
+                                const memberSymbol = this.processVarDecl(memberNode, 'property');
+                                if (memberSymbol) {
+                                    classInfo.members.set(memberSymbol.name, {
+                                        name: memberSymbol.name,
+                                        type: memberSymbol.type,
+                                        kind: 'property',
+                                        line: memberSymbol.line,
+                                        column: memberSymbol.column,
+                                        length: memberSymbol.length
+                                    });
+                                }
+                            } else if (memberNode.type === 'FuncDef' || memberNode.type === 'MemberFunc' || memberNode.type === 'MemberFuncDecl') {
+                                const methodSignature = this.extractFunctionSignature(memberNode);
+                                if (methodSignature) {
+                                    classInfo.methods.set(methodSignature.name, methodSignature);
+                                    if (memberNode.type === 'FuncDef' || memberNode.type === 'MemberFunc') {
+                                        this.visitFunctionDef(memberNode);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (child.type === 'VarDecl' || child.type === 'MemberVar') {
                     const memberSymbol = this.processVarDecl(child, 'property');
                     if (memberSymbol) {
                         classInfo.members.set(memberSymbol.name, {
@@ -130,11 +187,13 @@ export class SemanticAnalyzer {
                             length: memberSymbol.length
                         });
                     }
-                } else if (child.type === 'FuncDef') {
+                } else if (child.type === 'FuncDef' || child.type === 'MemberFunc' || child.type === 'MemberFuncDecl') {
                     const methodSignature = this.extractFunctionSignature(child);
                     if (methodSignature) {
                         classInfo.methods.set(methodSignature.name, methodSignature);
-                        this.visitFunctionDef(child);
+                        if (child.type === 'FuncDef' || child.type === 'MemberFunc') {
+                            this.visitFunctionDef(child);
+                        }
                     }
                 }
             }
@@ -145,14 +204,12 @@ export class SemanticAnalyzer {
     }
 
     private visitFunctionDef(node: ASTNode): void {
-        const funcName = this.findChildData(node, 'Id');
-        if (!funcName) return;
-
-        this.currentFunction = funcName;
-        this.hasReturnStatement = false;
-
         const signature = this.extractFunctionSignature(node);
         if (!signature) return;
+
+        const funcName = signature.name;
+        this.currentFunction = funcName;
+        this.hasReturnStatement = false;
 
         this.symbolTable.addFunction(funcName, signature);
 
@@ -174,9 +231,10 @@ export class SemanticAnalyzer {
             this.symbolTable.addSymbol(paramSymbol);
         }
 
-        const statBlock = node.children?.find(c => c.type === 'StatBlock');
-        if (statBlock) {
-            this.visitNode(statBlock);
+        // Function body - could be FuncBody or StatBlock
+        const funcBody = node.children?.find(c => c.type === 'FuncBody' || c.type === 'StatBlock');
+        if (funcBody) {
+            this.visitNode(funcBody);
         }
 
         if (signature.returnType !== 'void' && !this.hasReturnStatement) {
@@ -192,17 +250,34 @@ export class SemanticAnalyzer {
     }
 
     private processVarDecl(node: ASTNode, kind: Symbol['kind']): Symbol | null {
-        const typeNode = node.children?.find(c => c.type === 'Type');
+        const typeNode = node.children?.find(c =>
+            c.type === 'IntType' || c.type === 'FloatType' ||
+            c.type === 'ClassType' || c.type === 'Type'
+        );
+
         const idNode = node.children?.find(c => c.type === 'Id');
         const dimListNode = node.children?.find(c => c.type === 'DimList');
 
-        if (!typeNode || !idNode || !typeNode.data || !idNode.data) return null;
+        if (!typeNode || !idNode || !idNode.data) return null;
 
-        const varType = typeNode.data;
+        let varType = '';
+        if (typeNode.type === 'IntType') {
+            varType = 'integer';
+        } else if (typeNode.type === 'FloatType') {
+            varType = 'float';
+        } else if (typeNode.type === 'ClassType') {
+            const idChild = typeNode.children?.find(c => c.type === 'Id');
+            varType = idChild?.data || 'unknown';
+        } else if (typeNode.data) {
+            varType = typeNode.data;
+        }
+
         const varName = idNode.data;
 
-        if (!this.typeChecker.typeExists(varType)) {
-            this.errorBuilder.undeclaredClass(varType, typeNode.line || 0, typeNode.column || 0);
+        if (typeNode.type === 'ClassType' || typeNode.type === 'Type') {
+            if (!this.typeChecker.typeExists(varType)) {
+                this.errorBuilder.undeclaredClass(varType, typeNode.line || 0, typeNode.column || 0);
+            }
         }
 
         const dimensions = this.extractDimensions(dimListNode);
@@ -339,12 +414,39 @@ export class SemanticAnalyzer {
     }
 
     private extractFunctionSignature(node: ASTNode): FunctionSignature | null {
-        const returnTypeNode = node.children?.find(c => c.type === 'Type');
-        const idNode = node.children?.find(c => c.type === 'Id');
+        let funcName = '';
+        const allIds = node.children?.filter(c => c.type === 'Id') || [];
+        if (allIds.length > 1) {
+            funcName = allIds.map(id => id.data).filter(Boolean).join('::');
+        } else if (allIds.length === 1 && allIds[0].data) {
+            funcName = allIds[0].data;
+        }
+
+        if (!funcName) return null;
+
+        const returnTypeNode = node.children?.find(c =>
+            c.type === 'IntType' || c.type === 'FloatType' ||
+            c.type === 'ClassType' || c.type === 'VoidType' ||
+            c.type === 'Type'
+        );
+
+        let returnType = 'void';
+        if (returnTypeNode) {
+            if (returnTypeNode.type === 'IntType') {
+                returnType = 'integer';
+            } else if (returnTypeNode.type === 'FloatType') {
+                returnType = 'float';
+            } else if (returnTypeNode.type === 'VoidType') {
+                returnType = 'void';
+            } else if (returnTypeNode.type === 'ClassType') {
+                const idChild = returnTypeNode.children?.find(c => c.type === 'Id');
+                returnType = idChild?.data || 'unknown';
+            } else if (returnTypeNode.data) {
+                returnType = returnTypeNode.data;
+            }
+        }
+
         const paramListNode = node.children?.find(c => c.type === 'ParamList');
-
-        if (!idNode || !idNode.data) return null;
-
         const parameters: ParameterInfo[] = [];
         if (paramListNode?.children) {
             for (const paramNode of paramListNode.children) {
@@ -356,26 +458,42 @@ export class SemanticAnalyzer {
         }
 
         return {
-            name: idNode.data,
-            returnType: returnTypeNode?.data || 'void',
+            name: funcName,
+            returnType,
             parameters,
-            line: idNode.line || 0,
-            column: idNode.column || 0
+            line: allIds[0]?.line || node.line || 0,
+            column: allIds[0]?.column || node.column || 0
         };
     }
 
     private extractParameter(node: ASTNode): ParameterInfo | null {
-        if (node.type !== 'VarDecl') return null;
+        if (node.type !== 'VarDecl' && node.type !== 'FuncParam') return null;
 
-        const typeNode = node.children?.find(c => c.type === 'Type');
+        const typeNode = node.children?.find(c =>
+            c.type === 'IntType' || c.type === 'FloatType' ||
+            c.type === 'ClassType' || c.type === 'Type'
+        );
+
         const idNode = node.children?.find(c => c.type === 'Id');
         const dimListNode = node.children?.find(c => c.type === 'DimList');
 
-        if (!typeNode || !idNode || !typeNode.data || !idNode.data) return null;
+        if (!typeNode || !idNode || !idNode.data) return null;
+
+        let typeName = '';
+        if (typeNode.type === 'IntType') {
+            typeName = 'integer';
+        } else if (typeNode.type === 'FloatType') {
+            typeName = 'float';
+        } else if (typeNode.type === 'ClassType') {
+            const idChild = typeNode.children?.find(c => c.type === 'Id');
+            typeName = idChild?.data || 'unknown';
+        } else if (typeNode.data) {
+            typeName = typeNode.data;
+        }
 
         return {
             name: idNode.data,
-            type: typeNode.data,
+            type: typeName,
             dimensions: this.extractDimensions(dimListNode)
         };
     }

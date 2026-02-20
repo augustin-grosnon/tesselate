@@ -30,9 +30,16 @@ export class ASTAnalyzer {
                 this.analyzeClass(node);
                 break;
             case 'FuncDef':
+            case 'MemberFunc':
+            case 'FreeFunc':
                 this.analyzeFunction(node);
                 break;
+            case 'MemberFuncDecl':
+                this.analyzeFunctionDeclaration(node);
+                break;
             case 'VarDecl':
+            case 'MemberVar':
+            case 'LocalVar':
                 this.analyzeVariable(node);
                 break;
         }
@@ -69,13 +76,15 @@ export class ASTAnalyzer {
 
         if (node.children) {
             for (const child of node.children) {
-                if (child.type === 'VarDecl') {
+                if (child.type === 'MemberDeclList') {
+                    this.analyzeMemberDeclList(child, classInfo);
+                } else if (child.type === 'VarDecl' || child.type === 'MemberVar') {
                     const memberInfo = this.extractVarDecl(child);
                     if (memberInfo) {
                         classInfo.members.set(memberInfo.name, memberInfo);
                         this.addSymbol(memberInfo);
                     }
-                } else if (child.type === 'FuncDef') {
+                } else if (child.type === 'FuncDef' || child.type === 'MemberFuncDecl') {
                     const methodInfo = this.extractFuncDef(child);
                     if (methodInfo) {
                         classInfo.methods.set(methodInfo.name, methodInfo);
@@ -117,7 +126,7 @@ export class ASTAnalyzer {
             this.addSymbol(paramSymbol);
         }
 
-        const statBlock = node.children?.find(c => c.type === 'StatBlock');
+        const statBlock = node.children?.find(c => c.type === 'StatBlock' || c.type === 'FuncBody');
         if (statBlock && statBlock.children) {
             for (const child of statBlock.children) {
                 this.visitNode(child);
@@ -125,6 +134,35 @@ export class ASTAnalyzer {
         }
 
         this.currentScope = parentScope;
+    }
+
+    private analyzeFunctionDeclaration(node: ASTNode) {
+        const funcInfo = this.extractFuncDef(node);
+        if (!funcInfo) return;
+        this.functions.set(funcInfo.name, funcInfo);
+    }
+
+    private analyzeMemberDeclList(node: ASTNode, classInfo: ClassInfo) {
+        if (!node.children) return;
+
+        for (const child of node.children) {
+            if (child.type === 'Visibility' && child.children) {
+                for (const member of child.children) {
+                    if (member.type === 'VarDecl' || member.type === 'MemberVar') {
+                        const memberInfo = this.extractVarDecl(member);
+                        if (memberInfo) {
+                            classInfo.members.set(memberInfo.name, memberInfo);
+                            this.addSymbol(memberInfo);
+                        }
+                    } else if (member.type === 'FuncDef' || member.type === 'MemberFuncDecl') {
+                        const methodInfo = this.extractFuncDef(member);
+                        if (methodInfo) {
+                            classInfo.methods.set(methodInfo.name, methodInfo);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private analyzeVariable(node: ASTNode) {
@@ -135,56 +173,115 @@ export class ASTAnalyzer {
     }
 
     private extractFuncDef(node: ASTNode): FunctionSignature | null {
-        if (node.type !== 'FuncDef' || !node.children) return null;
+        if (!node.children) return null;
 
-        const returnTypeNode = node.children.find(c => c.type === 'Type');
-        const returnType = returnTypeNode?.data || 'void';
-
-        const idNode = node.children.find(c => c.type === 'Id');
-        const name = idNode?.data;
-        if (!name) return null;
-
-        const paramListNode = node.children.find(c => c.type === 'ParamList');
+        let name: string | undefined;
+        let scopeName: string | undefined;
+        let returnType = 'void';
         const parameters: ParameterInfo[] = [];
 
-        if (paramListNode && paramListNode.children) {
-            for (const paramNode of paramListNode.children) {
-                if (paramNode.type === 'VarDecl') {
-                    const typeNode = paramNode.children?.find(c => c.type === 'Type');
-                    const paramIdNode = paramNode.children?.find(c => c.type === 'Id');
-                    const dimListNode = paramNode.children?.find(c => c.type === 'DimList');
-
-                    if (typeNode && paramIdNode) {
-                        parameters.push({
-                            name: paramIdNode.data || '',
-                            type: typeNode.data || '',
-                            dimensions: this.extractDimensions(dimListNode)
-                        });
-                    }
+        for (const child of node.children) {
+            if (child.type === 'Id') {
+                if (!scopeName) {
+                    scopeName = child.data;
+                } else if (!name) {
+                    name = child.data;
                 }
+            } else if (child.type === 'ParamList') {
+                this.extractParameters(child, parameters);
+            } else if (child.type === 'Type' || child.type === 'IntType' ||
+                       child.type === 'FloatType' || child.type === 'ClassType' ||
+                       child.type === 'VoidType') {
+                returnType = this.extractType(child);
             }
         }
 
-        return {
-            name,
-            returnType,
-            parameters,
-            line: node.line || 0,
-            column: node.column || 0
-        };
+        if (name) {
+            const fullName = scopeName ? `${scopeName}::${name}` : name;
+            return {
+                name: fullName,
+                returnType,
+                parameters,
+                line: node.line || 0,
+                column: node.column || 0
+            };
+        } else if (scopeName) {
+            return {
+                name: scopeName,
+                returnType,
+                parameters,
+                line: node.line || 0,
+                column: node.column || 0
+            };
+        }
+
+        return null;
+    }
+
+    private extractParameters(paramListNode: ASTNode, parameters: ParameterInfo[]) {
+        if (!paramListNode.children) return;
+
+        for (const paramNode of paramListNode.children) {
+            if (paramNode.type === 'VarDecl' || paramNode.type === 'FuncParam') {
+                const type = this.extractTypeFromVarDecl(paramNode);
+                const paramIdNode = paramNode.children?.find(c => c.type === 'Id');
+                const dimListNode = paramNode.children?.find(c => c.type === 'DimList');
+
+                if (type && paramIdNode) {
+                    parameters.push({
+                        name: paramIdNode.data || '',
+                        type: type,
+                        dimensions: this.extractDimensions(dimListNode)
+                    });
+                }
+            }
+        }
+    }
+
+    private extractType(typeNode: ASTNode): string {
+        if (typeNode.type === 'IntType') return 'integer';
+        if (typeNode.type === 'FloatType') return 'float';
+        if (typeNode.type === 'VoidType') return 'void';
+        if (typeNode.type === 'ClassType') {
+            const idNode = typeNode.children?.find(c => c.type === 'Id');
+            return idNode?.data || typeNode.data || 'unknown';
+        }
+        return typeNode.data || 'unknown';
+    }
+
+    private extractTypeFromVarDecl(varDeclNode: ASTNode): string | null {
+        if (!varDeclNode.children) return null;
+
+        for (const child of varDeclNode.children) {
+            if (child.type === 'Type' || child.type === 'IntType' || 
+                child.type === 'FloatType' || child.type === 'ClassType') {
+                return this.extractType(child);
+            }
+        }
+
+        return null;
     }
 
     private extractVarDecl(node: ASTNode): SymbolInfo | null {
-        if (node.type !== 'VarDecl' || !node.children) return null;
+        if (!node.children) return null;
 
-        const typeNode = node.children.find(c => c.type === 'Type');
-        const idNode = node.children.find(c => c.type === 'Id');
+        let typeStr: string | null = null;
+        let idNode: ASTNode | undefined = undefined;
 
-        if (!typeNode || !idNode) return null;
+        for (const child of node.children) {
+            if (child.type === 'Type' || child.type === 'IntType' ||
+                child.type === 'FloatType' || child.type === 'ClassType') {
+                typeStr = this.extractType(child);
+            } else if (child.type === 'Id' && !idNode) {
+                idNode = child;
+            }
+        }
+
+        if (!typeStr || !idNode) return null;
 
         return {
             name: idNode.data || '',
-            type: typeNode.data || '',
+            type: typeStr,
             kind: 'variable',
             line: node.line || 0,
             column: node.column || 0,

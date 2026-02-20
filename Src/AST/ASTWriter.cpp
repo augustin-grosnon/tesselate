@@ -824,6 +824,37 @@ void JsonASTWriter::writeNodeStart(const std::string &name, const std::string &d
     }
 }
 
+void JsonASTWriter::writeNodeStart(const std::string &name, const std::string &data, size_t line, size_t column)
+{
+    writeIndent();
+    output_ << "{\n";
+    ++depth_;
+
+    writeIndent();
+    output_ << R"("type": ")" << name << "\"";
+
+    if (!data.empty())
+    {
+        output_ << ",\n";
+        writeIndent();
+        output_ << R"("data": ")" << escapeJsonString(data) << "\"";
+    }
+
+    if (line > 0)
+    {
+        output_ << ",\n";
+        writeIndent();
+        output_ << R"("line": )" << line;
+    }
+
+    if (column > 0)
+    {
+        output_ << ",\n";
+        writeIndent();
+        output_ << R"("column": )" << column;
+    }
+}
+
 void JsonASTWriter::writeNodeEnd()
 {
     output_ << "\n";
@@ -866,343 +897,343 @@ void JsonASTWriter::visitChildren(ASTNode &node)
 
 void JsonASTWriter::visit(ProgNode &node)
 {
-    writeNodeStart("Prog");
+    writeNodeStart("Prog", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(ClassListNode &node)
 {
-    writeNodeStart("ClassList");
+    writeNodeStart("ClassList", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(ClassNode &node)
 {
-    writeNodeStart("Class", node.getData());
+    writeNodeStart("Class", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(FuncDefListNode &node)
 {
-    writeNodeStart("FuncDefList");
+    writeNodeStart("FuncDefList", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(FuncDefNode &node)
 {
-    writeNodeStart("FuncDef");
+    writeNodeStart("FuncDef", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(ParamListNode &node)
 {
-    writeNodeStart("ParamList");
+    writeNodeStart("ParamList", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(StatBlockNode &node)
 {
-    writeNodeStart("StatBlock");
+    writeNodeStart("StatBlock", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(VarDeclNode &node)
 {
-    writeNodeStart("VarDecl");
+    writeNodeStart("VarDecl", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(TypeNode &node)
 {
-    writeNodeStart("Type", node.getData());
+    writeNodeStart("Type", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(IdNode &node)
 {
-    writeNodeStart("Id", node.getData());
+    writeNodeStart("Id", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(DimListNode &node)
 {
-    writeNodeStart("DimList");
+    writeNodeStart("DimList", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(DimNode &node)
 {
-    writeNodeStart("Dim", node.getData());
+    writeNodeStart("Dim", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(AssignStatNode &node)
 {
-    writeNodeStart("AssignStat");
+    writeNodeStart("AssignStat", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(IfStatNode &node)
 {
-    writeNodeStart("IfStat");
+    writeNodeStart("IfStat", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(WhileStatNode &node)
 {
-    writeNodeStart("WhileStat");
+    writeNodeStart("WhileStat", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(ReadStatNode &node)
 {
-    writeNodeStart("ReadStat");
+    writeNodeStart("ReadStat", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(WriteStatNode &node)
 {
-    writeNodeStart("WriteStat");
+    writeNodeStart("WriteStat", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(ReturnStatNode &node)
 {
-    writeNodeStart("ReturnStat");
+    writeNodeStart("ReturnStat", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(FuncCallNode &node)
 {
-    writeNodeStart("FuncCall");
+    writeNodeStart("FuncCall", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(AddOpNode &node)
 {
-    writeNodeStart("AddOp", node.getData());
+    writeNodeStart("AddOp", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(MultOpNode &node)
 {
-    writeNodeStart("MultOp", node.getData());
+    writeNodeStart("MultOp", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(RelOpNode &node)
 {
-    writeNodeStart("RelOp", node.getData());
+    writeNodeStart("RelOp", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(NotOpNode &node)
 {
-    writeNodeStart("NotOp");
+    writeNodeStart("NotOp", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(IntLitNode &node)
 {
-    writeNodeStart("IntLit", node.getData());
+    writeNodeStart("IntLit", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(FloatLitNode &node)
 {
-    writeNodeStart("FloatLit", node.getData());
+    writeNodeStart("FloatLit", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(StringLitNode &node)
 {
-    writeNodeStart("StringLit", node.getData());
+    writeNodeStart("StringLit", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(IndexListNode &node)
 {
-    writeNodeStart("IndexList");
+    writeNodeStart("IndexList", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(DotOpNode &node)
 {
-    writeNodeStart("DotOp");
+    writeNodeStart("DotOp", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(DataMemberNode &node)
 {
-    writeNodeStart("DataMember", node.getData());
+    writeNodeStart("DataMember", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(MemberDeclListNode &node)
 {
-    writeNodeStart("MemberDeclList");
+    writeNodeStart("MemberDeclList", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(LocalVarsNode &node)
 {
-    writeNodeStart("LocalVars");
+    writeNodeStart("LocalVars", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(InheritListNode &node)
 {
-    writeNodeStart("InheritList");
+    writeNodeStart("InheritList", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(VisibilityNode &node)
 {
-    writeNodeStart("Visibility", node.getData());
+    writeNodeStart("Visibility", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(ArrayAccessNode &node)
 {
-    writeNodeStart("ArrayAccess");
+    writeNodeStart("ArrayAccess", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(ScopeResolutionNode &node)
 {
-    writeNodeStart("ScopeResolution", node.getData());
+    writeNodeStart("ScopeResolution", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(MemberFuncDeclNode &node)
 {
-    writeNodeStart("MemberFuncDecl");
+    writeNodeStart("MemberFuncDecl", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(FreeFuncNode &node)
 {
-    writeNodeStart("FreeFunc");
+    writeNodeStart("FreeFunc", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(MemberFuncNode &node)
 {
-    writeNodeStart("MemberFunc");
+    writeNodeStart("MemberFunc", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(FuncHeadNode &node)
 {
-    writeNodeStart("FuncHead");
+    writeNodeStart("FuncHead", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(FuncBodyNode &node)
 {
-    writeNodeStart("FuncBody");
+    writeNodeStart("FuncBody", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(FuncParamNode &node)
 {
-    writeNodeStart("FuncParam");
+    writeNodeStart("FuncParam", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(IntTypeNode &node)
 {
-    writeNodeStart("IntType", node.getData());
+    writeNodeStart("IntType", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(FloatTypeNode &node)
 {
-    writeNodeStart("FloatType", node.getData());
+    writeNodeStart("FloatType", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(VoidTypeNode &node)
 {
-    writeNodeStart("VoidType", node.getData());
+    writeNodeStart("VoidType", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(ClassTypeNode &node)
 {
-    writeNodeStart("ClassType", node.getData());
+    writeNodeStart("ClassType", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(ArrayTypeNode &node)
 {
-    writeNodeStart("ArrayType");
+    writeNodeStart("ArrayType", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(FuncSignatureNode &node)
 {
-    writeNodeStart("FuncSignature");
+    writeNodeStart("FuncSignature", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(MemberVarNode &node)
 {
-    writeNodeStart("MemberVar");
+    writeNodeStart("MemberVar", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
 
 void JsonASTWriter::visit(LocalVarNode &node)
 {
-    writeNodeStart("LocalVar");
+    writeNodeStart("LocalVar", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }

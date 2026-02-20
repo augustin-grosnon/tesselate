@@ -3,6 +3,7 @@
 
 #include "ASTVisitor.hpp"
 #include "ASTNode.hpp"
+#include <cstddef>
 #include <fstream>
 #include <string>
 
@@ -215,6 +216,7 @@ class JsonASTWriter : public ASTVisitor
 
         void writeIndent();
         void writeNodeStart(const std::string &name, const std::string &data = "");
+        void writeNodeStart(const std::string &name, const std::string &data, size_t line, size_t column);
         void writeNodeEnd();
         void visitChildren(ASTNode &node);
         static auto escapeJsonString(const std::string &str) -> std::string;
