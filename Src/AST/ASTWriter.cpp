@@ -794,7 +794,7 @@ std::string JsonASTWriter::escapeJsonString(const std::string &str)
                 if (static_cast<unsigned char>(chr) < 0x20)
                 {
                     char buf[7];
-                    snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned char>(chr));
+                    int _ = snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned char>(chr));
                     result += buf;
                 }
                 else

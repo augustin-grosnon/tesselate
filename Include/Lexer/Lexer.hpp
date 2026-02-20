@@ -1,11 +1,11 @@
 #ifndef COMPILER_LEXER_LEXER_HPP_
 #define COMPILER_LEXER_LEXER_HPP_
 
-#include <cstddef>
-#include <functional>
 #include "Token.hpp"
 #include "Arena.hpp"
 #include "KeywordTable.hpp"
+#include <cstddef>
+#include <functional>
 
 class Lexer
 {

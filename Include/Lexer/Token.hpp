@@ -1,10 +1,10 @@
 #ifndef COMPILER_LEXER_TOKEN_HPP_
 #define COMPILER_LEXER_TOKEN_HPP_
 
+#include "Arena.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <new>
-#include "Arena.hpp"
 
 enum class TokenType : uint8_t
 {
@@ -115,6 +115,6 @@ struct Token
         *token = {.type=type, .lexeme=lexeme, .length=length, .line=line, .column=column};
         return token;
     }
-};
+} __attribute__((aligned(64)));
 
 #endif /* COMPILER_LEXER_TOKEN_HPP_ */

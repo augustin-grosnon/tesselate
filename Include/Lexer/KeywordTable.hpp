@@ -122,6 +122,8 @@ constexpr auto KeywordTable::lookup(const char *text, size_t length) -> TokenTyp
                 return TokenType::Inherits;
             }
             break;
+        default:
+            break;
     }
     return TokenType::Identifier;
 }

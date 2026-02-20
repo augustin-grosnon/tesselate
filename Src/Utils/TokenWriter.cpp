@@ -1,8 +1,8 @@
 #include "TokenWriter.hpp"
 #include "FileIO.hpp"
+#include "LexerErrorDescriptions.hpp"
 #include "Token.hpp"
 #include "TokenHelpers.hpp"
-#include "LexerErrorDescriptions.hpp"
 #include <cstring>
 #include <string>
 
@@ -28,13 +28,13 @@ void appendEscapedText(FileWriter &out, const char *text, size_t length, bool es
             const char *end = text + length;
             while (it < end)
             {
-                cret = static_cast<const char*>(std::memchr(it, '\r', end - it));
+                cret = static_cast<const char*>(std::memchr(it, '\r', static_cast<size_t>(end - it)));
                 if (cret == nullptr)
                 {
-                    out.append(it, end - it);
+                    out.append(it, static_cast<size_t>(end - it));
                     break;
                 }
-                if (cret > it) { out.append(it, cret - it); }
+                if (cret > it) { out.append(it, static_cast<size_t>(cret - it)); }
                 it = cret + 1;
             }
         }
@@ -58,7 +58,7 @@ void appendEscapedText(FileWriter &out, const char *text, size_t length, bool es
 
             if (special > iter)
             {
-                out.append(iter, special - iter);
+                out.append(iter, static_cast<size_t>(special - iter));
             }
 
             if (special >= end) { break; }
@@ -71,6 +71,7 @@ void appendEscapedText(FileWriter &out, const char *text, size_t length, bool es
                 case '\t': out.append("\\t", 2); break;
                 case '\\': out.append("\\\\", 2); break;
                 case '"':  out.append("\\\"", 2); break;
+                default: break;
             }
             iter = special + 1;
         }

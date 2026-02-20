@@ -2,15 +2,15 @@
 #define COMPILER_UTILS_TOKENTYPETOSTRING_HPP_
 
 #include "Token.hpp"
-#include <cstddef>
 #include <array>
+#include <cstddef>
 #include <utility>
 
 struct TokenStringView
 {
     const char *str;
     size_t len;
-};
+} __attribute__((aligned(16)));
 
 constexpr auto tokenTypeToStringView(TokenType type) -> TokenStringView
 {

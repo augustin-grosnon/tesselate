@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <string>
 
-bool needsEscaping(TokenType type);
+auto needsEscaping(TokenType type) -> bool;
 
 void appendEscapedText(FileWriter &out, const char *text, size_t length, bool escapeNeeded);
 

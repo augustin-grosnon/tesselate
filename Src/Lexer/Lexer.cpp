@@ -94,7 +94,7 @@ inline auto Lexer::skipComments() -> Token *
             ++end;
         }
 
-        const size_t length = end - startCmt - (end > startCmt and *(end - 1) == '\r' ? 1 : 0);
+        const size_t length = static_cast<size_t>(end - startCmt) - (end > startCmt and *(end - 1) == '\r' ? 1 : 0);
         auto *token = makeToken(TokenType::InlineComment, startCmt, length);
         token->line = startLine;
         token->column = startCol;
@@ -146,7 +146,7 @@ inline auto Lexer::skipComments() -> Token *
         }
 
         const TokenType type = (isAtEnd() and depth > 0) ? TokenType::UnterminatedBlockComment : TokenType::BlockComment;
-        auto *token = makeToken(type, startCmt, current_ - startCmt);
+        auto *token = makeToken(type, startCmt, static_cast<size_t>(current_ - startCmt));
         token->line = startLine;
         token->column = startCol;
         return token;
@@ -157,7 +157,7 @@ inline auto Lexer::skipComments() -> Token *
 
 inline auto Lexer::makeToken(TokenType type) -> Token *
 {
-    return makeToken(type, start_, current_ - start_);
+    return makeToken(type, start_, static_cast<size_t>(current_ - start_));
 }
 
 inline auto Lexer::makeToken(TokenType type, const char *lexStart, size_t length) -> Token *
@@ -168,7 +168,7 @@ inline auto Lexer::makeToken(TokenType type, const char *lexStart, size_t length
     }
     if (length == 0)
     {
-        length = current_ - start_;
+        length = static_cast<size_t>(current_ - start_);
     }
     Token *token = Token::create(arena_, type, lexStart, length, line_, startColumn_);
     start_ = current_;
@@ -299,7 +299,7 @@ inline auto Lexer::makeNumber() -> Token *
         }
     }
 
-    size_t length = current_ - numStart;
+    auto length = static_cast<size_t>(current_ - numStart);
 
     if (invalid)
     {
@@ -326,8 +326,8 @@ inline auto Lexer::makeIdentifier() -> Token *
         ++ptr;
     }
 
-    size_t length = ptr - idStart;
-    column_ += (ptr - current_);
+    auto length = static_cast<size_t>(ptr - idStart);
+    column_ += static_cast<size_t>(ptr - current_);
     current_ = ptr;
 
     TokenType type = (*idStart == '_')
@@ -354,8 +354,8 @@ auto Lexer::nextToken() -> Token *
 
         startColumn_ = column_;
         char chr = advance();
-        if (isAlpha(chr) or chr == '_') return makeIdentifier();
-        if (isDigit(chr)) return makeNumber();
+        if (isAlpha(chr) or chr == '_') { return makeIdentifier(); }
+        if (isDigit(chr)) { return makeNumber(); }
 
         switch (chr)
         {

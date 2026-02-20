@@ -1,24 +1,24 @@
 #include "Lexer.hpp"
-#include "Parser.hpp"
+#include "ASTWriter.hpp"
 #include "Arena.hpp"
+#include "LexerErrorDescriptions.hpp"
+#include "Parser.hpp"
 #include "Token.hpp"
 #include "TokenHelpers.hpp"
-#include "LexerErrorDescriptions.hpp"
-#include "ASTWriter.hpp"
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
-#include <iostream>
+#include <cstring>
 #include <fstream>
+#include <iostream>
 #include <iterator>
 #include <memory>
-#include <string>
-#include <sstream>
-#include <array>
-#include <algorithm>
 #include <span>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
-#include <cstring>
 
 static void escapeJsonString(std::ostream &out, std::span<const char> text)
 {
@@ -85,7 +85,7 @@ static auto parseSyntaxError(const std::string &errorLine, size_t &line, size_t 
 
     ptr += 21;
 
-    char *end;
+    char *end = nullptr;
     line = std::strtoul(ptr, &end, 10);
     if (end == ptr) { return false; }
     ptr = end;
@@ -225,7 +225,7 @@ static void outputJSON(const std::string &source)
         {
             std::cout << astFile.rdbuf();
             astFile.close();
-            std::remove((tempBase + ".json.temp").c_str());
+            int _ = std::remove((tempBase + ".json.temp").c_str());
         }
         else
         {
@@ -240,7 +240,7 @@ static void outputJSON(const std::string &source)
     std::cout << "}" << '\n';
 }
 
-int main(int argc, char **argv)
+auto main(int argc, char **argv) -> int
 {
     if (argc != 2)
     {

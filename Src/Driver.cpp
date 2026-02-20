@@ -1,26 +1,27 @@
 #include "Lexer.hpp"
-#include "Parser.hpp"
+#include "ASTWriter.hpp"
 #include "Arena.hpp"
 #include "FileIO.hpp"
+#include "Parser.hpp"
+#include "Token.hpp"
 #include "TokenWriter.hpp"
-#include "ASTWriter.hpp"
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
-#include <string>
 #include <iostream>
-#include <chrono>
+#include <string>
 #include <vector>
 
 namespace fs = std::filesystem;
 
-static fs::path getOutputDirectory(const fs::path &filePath, const std::string &subdir)
+static auto getOutputDirectory(const fs::path &filePath, const std::string &subdir) -> fs::path
 {
     fs::path outputDir = "Test/Output";
     fs::path relativePath = fs::relative(filePath.parent_path(), "Test/Src");
     return outputDir / subdir / relativePath / filePath.stem();
 }
 
-void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bool enableTiming)
+static void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bool enableTiming)
 {
     auto fileStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
@@ -48,7 +49,7 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
     bool firstInLineFlaci{true};
     size_t tokenCount{};
 
-    lexer.forEachToken([&](Token *token) {
+    lexer.forEachToken([&](Token *token) -> void {
         writeToken(tokensOut, flaciOut, errorsOut, token, filePathStr, currentLine, firstInLineToken, firstInLineFlaci);
         ++tokenCount;
     });
@@ -90,16 +91,16 @@ void processFile(const fs::path &filePath, Arena &arena, size_t &totalTokens, bo
         std::cout << std::right << tokenCount << " tokens | ";
         std::cout.width(8);
         std::cout.precision(3);
-        std::cout << std::fixed << (lexDuration.count() / 1000.0) << " ms lex | ";
+        std::cout << std::fixed << (static_cast<double>(lexDuration.count()) / 1000.0) << " ms lex | ";
         std::cout.width(8);
-        std::cout << std::fixed << (parseDuration.count() / 1000.0) << " ms parse | ";
+        std::cout << std::fixed << (static_cast<double>(parseDuration.count()) / 1000.0) << " ms parse | ";
         std::cout.width(8);
-        std::cout << std::fixed << (fileDuration.count() / 1000.0) << " ms total: ";
+        std::cout << std::fixed << (static_cast<double>(fileDuration.count()) / 1000.0) << " ms total: ";
         std::cout << filePath.string() << '\n';
     }
 }
 
-void processDirectory(const fs::path &dirPath, Arena &arena, size_t &totalTokens, bool enableTiming)
+static void processDirectory(const fs::path &dirPath, Arena &arena, size_t &totalTokens, bool enableTiming)
 {
     for (const auto &entry : fs::recursive_directory_iterator(dirPath))
     {
@@ -110,7 +111,7 @@ void processDirectory(const fs::path &dirPath, Arena &arena, size_t &totalTokens
     }
 }
 
-int main(int argc, char *argv[])
+auto main(int argc, char *argv[]) -> int
 {
     Arena arena;
     size_t totalTokens{};
@@ -169,7 +170,7 @@ int main(int argc, char *argv[])
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
         std::cout << "\nTotal: " << totalTokens << " tokens in ";
         std::cout.precision(2);
-        std::cout << std::fixed << (duration.count() / 1000.0) << " seconds\n";
+        std::cout << std::fixed << (static_cast<double>(duration.count()) / 1000.0) << " seconds\n";
     }
 
     return 0;

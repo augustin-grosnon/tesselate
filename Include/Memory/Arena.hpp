@@ -7,11 +7,11 @@ class Arena final
 {
     public:
         explicit Arena(size_t blockSize = defaultBlockSize_);
-
+        ~Arena();
         Arena(const Arena &) = delete;
         auto operator=(const Arena &) -> Arena & = delete;
-
-        ~Arena();
+        Arena(Arena&&) = delete;
+        auto operator=(Arena&&) -> Arena & = delete;
 
         auto allocate(size_t size, size_t alignment = alignof(std::max_align_t)) -> void *;
 
@@ -33,7 +33,7 @@ class Arena final
             size_t used;
             size_t size;
             Block *next;
-        };
+        } __attribute__((aligned(32)));
 
         Block *head_;
         Block *current_;

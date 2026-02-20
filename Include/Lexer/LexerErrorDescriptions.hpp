@@ -2,8 +2,8 @@
 #define COMPILER_LEXER_LEXERERRORDESCRIPTIONS_HPP_
 
 #include "Token.hpp"
-#include <array>
 #include <algorithm>
+#include <array>
 
 struct LexerErrorDescriptionEntry
 {
@@ -11,7 +11,7 @@ struct LexerErrorDescriptionEntry
     const char *description;
 
     constexpr auto operator==(TokenType otherType) const noexcept -> bool { return type == otherType; }
-};
+} __attribute__((aligned(16)));
 
 inline constexpr std::array ERROR_DESCRIPTIONS
 {

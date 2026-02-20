@@ -1,17 +1,17 @@
 #include "Parser.hpp"
-#include <initializer_list>
-#include <memory>
-#include <string>
-#include <string_view>
-#include <TokenHelpers.hpp>
-#include <tuple>
-#include <utility>
-#include <vector>
 #include "ASTNode.hpp"
 #include "Arena.hpp"
 #include "Lexer.hpp"
 #include "Token.hpp"
+#include <TokenHelpers.hpp>
 #include <algorithm>
+#include <initializer_list>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 const std::initializer_list<TokenType> Parser::FIRST_START = {TokenType::Identifier, TokenType::Main, TokenType::Class};
 const std::initializer_list<TokenType> Parser::FIRST_PROGRAM = {TokenType::Class, TokenType::Identifier, TokenType::Main};
@@ -765,14 +765,17 @@ auto Parser::TYPE() -> ASTNode *
             classType->addChild(idNode);
             return classType;
         }
-        else if (typeToken->type == TokenType::Integer)
+
+        if (typeToken->type == TokenType::Integer)
         {
             return setLocationFromToken(makeWithData<IntTypeNode>(typeToken->lexeme, typeToken->length), typeToken);
         }
-        else if (typeToken->type == TokenType::Float)
+
+        if (typeToken->type == TokenType::Float)
         {
             return setLocationFromToken(makeWithData<FloatTypeNode>(typeToken->lexeme, typeToken->length), typeToken);
         }
+
         return setLocationFromToken(makeWithData<TypeNode>(typeToken->lexeme, typeToken->length), typeToken);
     }
     return makeNode<TypeNode>();
@@ -1127,7 +1130,7 @@ auto Parser::IDSTATEMENTTAIL(ASTNode *idNode, ASTNode *indices) -> ASTNode *
 
         if (nextTail != nullptr && nextTail->getType() == ASTNodeType::AssignStat)
         {
-            auto &children = const_cast<std::vector<ASTNode*>&>(nextTail->getChildren());
+            auto &children = nextTail->getChildren();
             if (children.size() >= 2)
             {
                 auto *rvalue = children[1];
@@ -1145,7 +1148,8 @@ auto Parser::IDSTATEMENTTAIL(ASTNode *idNode, ASTNode *indices) -> ASTNode *
             }
             return nextTail;
         }
-        else if (nextTail != nullptr && nextTail->getType() == ASTNodeType::FuncCall)
+
+        if (nextTail != nullptr && nextTail->getType() == ASTNodeType::FuncCall)
         {
             ASTNode *memberAccess = nextIdNode;
             if (nextIndices != nullptr && nextIndices->getChildren().size() > 0)
@@ -1157,21 +1161,19 @@ auto Parser::IDSTATEMENTTAIL(ASTNode *idNode, ASTNode *indices) -> ASTNode *
             nextTail->addChild(dotOp);
             return nextTail;
         }
-        else
-        {
-            ASTNode *memberAccess = nextIdNode;
-            if (nextIndices != nullptr && nextIndices->getChildren().size() > 0)
-            {
-                memberAccess = make<ArrayAccessNode>(nextIdNode, nextIndices);
-            }
 
-            auto *dotOp = make<DotOpNode>(accessor, memberAccess);
-            if (nextTail != nullptr)
-            {
-                dotOp->addChild(nextTail);
-            }
-            return dotOp;
+        ASTNode *memberAccess = nextIdNode;
+        if (nextIndices != nullptr && nextIndices->getChildren().size() > 0)
+        {
+            memberAccess = make<ArrayAccessNode>(nextIdNode, nextIndices);
         }
+
+        auto *dotOp = make<DotOpNode>(accessor, memberAccess);
+        if (nextTail != nullptr)
+        {
+            dotOp->addChild(nextTail);
+        }
+        return dotOp;
     }
 
     syntaxError("Expected '=', '(', or '.' after identifier", true);
@@ -1320,7 +1322,7 @@ auto Parser::ARITHEXPR() -> ASTNode *
             leftmost = leftmost->getChildren()[0];
         }
 
-        auto &children = const_cast<std::vector<ASTNode*>&>(leftmost->getChildren());
+        auto &children = leftmost->getChildren();
         children.insert(children.begin(), term);
         return tail;
     }
@@ -1342,7 +1344,7 @@ auto Parser::TERM() -> ASTNode *
             leftmost = leftmost->getChildren()[0];
         }
 
-        auto &children = const_cast<std::vector<ASTNode*>&>(leftmost->getChildren());
+        auto &children = leftmost->getChildren();
         children.insert(children.begin(), factor);
         return tail;
     }
@@ -1675,7 +1677,7 @@ auto Parser::RELOP() -> ASTNode *
 
 auto Parser::INHERITCLAUSE() -> ASTNode *
 {
-    // TODO: check if there might be an error with INHERITCLAUSE related to its structure
+    // TODO(agrosnon): check if there might be an error with INHERITCLAUSE related to its structure
     if (checkToken(TokenType::Inherits))
     {
         writeDerivation("INHERITCLAUSE -> inherits id INHERITLIST");
@@ -2019,7 +2021,7 @@ auto Parser::ARITHEXPRTAIL() -> ASTNode *
                 leftmost = leftmost->getChildren()[0];
             }
 
-            auto &children = const_cast<std::vector<ASTNode*>&>(leftmost->getChildren());
+            auto &children = leftmost->getChildren();
             children.insert(children.begin(), leftOp);
             return tail;
         }
@@ -2060,7 +2062,7 @@ auto Parser::TERMTAIL() -> ASTNode *
                 leftmost = leftmost->getChildren()[0];
             }
 
-            auto &children = const_cast<std::vector<ASTNode*>&>(leftmost->getChildren());
+            auto &children = leftmost->getChildren();
             children.insert(children.begin(), leftOp);
             return tail;
         }

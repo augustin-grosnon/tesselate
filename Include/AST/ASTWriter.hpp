@@ -10,8 +10,8 @@
 class TextASTWriter : public ASTVisitor
 {
     public:
-        TextASTWriter(const std::string &filename);
-        ~TextASTWriter();
+        explicit TextASTWriter(const std::string &filename);
+        ~TextASTWriter() override;
         TextASTWriter(const TextASTWriter&) = delete;
         auto operator=(const TextASTWriter&) -> TextASTWriter & = delete;
         TextASTWriter(TextASTWriter&&) = delete;
@@ -83,8 +83,12 @@ class TextASTWriter : public ASTVisitor
 class DotASTWriter : public ASTVisitor
 {
     public:
-        DotASTWriter(const std::string &filename);
-        ~DotASTWriter();
+        explicit DotASTWriter(const std::string &filename);
+        ~DotASTWriter() override;
+        DotASTWriter(const DotASTWriter&) = delete;
+        auto operator=(const DotASTWriter&) -> DotASTWriter & = delete;
+        DotASTWriter(DotASTWriter&&) = delete;
+        auto operator=(DotASTWriter&&) -> DotASTWriter & = delete;
 
         void write(ASTNode *root);
 
@@ -154,8 +158,12 @@ class DotASTWriter : public ASTVisitor
 class JsonASTWriter : public ASTVisitor
 {
     public:
-        JsonASTWriter(const std::string &filename);
-        ~JsonASTWriter();
+        explicit JsonASTWriter(const std::string &filename);
+        ~JsonASTWriter() override;
+        JsonASTWriter(const JsonASTWriter&) = delete;
+        auto operator=(const JsonASTWriter&) -> JsonASTWriter & = delete;
+        JsonASTWriter(JsonASTWriter&&) = delete;
+        auto operator=(JsonASTWriter&&) -> JsonASTWriter & = delete;
 
         void write(ASTNode *root);
 

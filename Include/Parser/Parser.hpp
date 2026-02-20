@@ -1,16 +1,16 @@
 #ifndef COMPILER_PARSER_PARSER_HPP_
 #define COMPILER_PARSER_PARSER_HPP_
 
+#include "Token.hpp"
+#include "Lexer.hpp"
 #include <cstddef>
+#include <fstream>
 #include <initializer_list>
+#include <memory>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
-#include <string>
-#include <fstream>
-#include "Token.hpp"
-#include <Lexer.hpp>
-#include <memory>
-#include <string_view>
 
 class ASTNode;
 class Arena;

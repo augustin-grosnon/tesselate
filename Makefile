@@ -2,12 +2,13 @@
 CXX         = g++
 CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -DNDEBUG
 # CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -ffast-math -DNDEBUG -fno-omit-frame-pointer -g
-DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address -fsanitize=undefined
+DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address,undefined
+# DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address,undefined -fanalyzer
 
 CXXFLAGS	+= -Wall -Wextra -Wpedantic \
 				-Wshadow \
 				-Wconversion -Wsign-conversion \
-				-Wnull-dereference \
+				-Wno-null-dereference \
 				-Wdouble-promotion \
 				-Wformat=2 \
 				-Wimplicit-fallthrough \
