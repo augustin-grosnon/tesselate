@@ -263,6 +263,96 @@ void TextASTWriter::visit(ArrayAccessNode &node)
     visitChildren(node);
 }
 
+void TextASTWriter::visit(ScopeResolutionNode &node)
+{
+    writeNode("ScopeResolution", node.getData());
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(MemberFuncDeclNode &node)
+{
+    writeNode("MemberFuncDecl");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(FreeFuncNode &node)
+{
+    writeNode("FreeFunc");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(MemberFuncNode &node)
+{
+    writeNode("MemberFunc");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(FuncHeadNode &node)
+{
+    writeNode("FuncHead");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(FuncBodyNode &node)
+{
+    writeNode("FuncBody");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(FuncParamNode &node)
+{
+    writeNode("FuncParam");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(IntTypeNode &node)
+{
+    writeNode("IntType", node.getData());
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(FloatTypeNode &node)
+{
+    writeNode("FloatType", node.getData());
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(VoidTypeNode &node)
+{
+    writeNode("VoidType", node.getData());
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(ClassTypeNode &node)
+{
+    writeNode("ClassType", node.getData());
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(ArrayTypeNode &node)
+{
+    writeNode("ArrayType");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(FuncSignatureNode &node)
+{
+    writeNode("FuncSignature");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(MemberVarNode &node)
+{
+    writeNode("MemberVar");
+    visitChildren(node);
+}
+
+void TextASTWriter::visit(LocalVarNode &node)
+{
+    writeNode("LocalVar");
+    visitChildren(node);
+}
+
 DotASTWriter::DotASTWriter(const std::string &filename)
     : nodeId_(0)
 {
@@ -561,6 +651,96 @@ void DotASTWriter::visit(VisibilityNode &node)
 void DotASTWriter::visit(ArrayAccessNode &node)
 {
     int identifier = writeNode("ArrayAccess");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(ScopeResolutionNode &node)
+{
+    int identifier = writeNode("ScopeResolution", node.getData());
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(MemberFuncDeclNode &node)
+{
+    int identifier = writeNode("MemberFuncDecl");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(FreeFuncNode &node)
+{
+    int identifier = writeNode("FreeFunc");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(MemberFuncNode &node)
+{
+    int identifier = writeNode("MemberFunc");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(FuncHeadNode &node)
+{
+    int identifier = writeNode("FuncHead");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(FuncBodyNode &node)
+{
+    int identifier = writeNode("FuncBody");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(FuncParamNode &node)
+{
+    int identifier = writeNode("FuncParam");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(IntTypeNode &node)
+{
+    int identifier = writeNode("IntType", node.getData());
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(FloatTypeNode &node)
+{
+    int identifier = writeNode("FloatType", node.getData());
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(VoidTypeNode &node)
+{
+    int identifier = writeNode("VoidType", node.getData());
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(ClassTypeNode &node)
+{
+    int identifier = writeNode("ClassType", node.getData());
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(ArrayTypeNode &node)
+{
+    int identifier = writeNode("ArrayType");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(FuncSignatureNode &node)
+{
+    int identifier = writeNode("FuncSignature");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(MemberVarNode &node)
+{
+    int identifier = writeNode("MemberVar");
+    visitChildren(node, identifier);
+}
+
+void DotASTWriter::visit(LocalVarNode &node)
+{
+    int identifier = writeNode("LocalVar");
     visitChildren(node, identifier);
 }
 
@@ -918,6 +1098,111 @@ void JsonASTWriter::visit(VisibilityNode &node)
 void JsonASTWriter::visit(ArrayAccessNode &node)
 {
     writeNodeStart("ArrayAccess");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(ScopeResolutionNode &node)
+{
+    writeNodeStart("ScopeResolution", node.getData());
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(MemberFuncDeclNode &node)
+{
+    writeNodeStart("MemberFuncDecl");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(FreeFuncNode &node)
+{
+    writeNodeStart("FreeFunc");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(MemberFuncNode &node)
+{
+    writeNodeStart("MemberFunc");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(FuncHeadNode &node)
+{
+    writeNodeStart("FuncHead");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(FuncBodyNode &node)
+{
+    writeNodeStart("FuncBody");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(FuncParamNode &node)
+{
+    writeNodeStart("FuncParam");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(IntTypeNode &node)
+{
+    writeNodeStart("IntType", node.getData());
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(FloatTypeNode &node)
+{
+    writeNodeStart("FloatType", node.getData());
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(VoidTypeNode &node)
+{
+    writeNodeStart("VoidType", node.getData());
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(ClassTypeNode &node)
+{
+    writeNodeStart("ClassType", node.getData());
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(ArrayTypeNode &node)
+{
+    writeNodeStart("ArrayType");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(FuncSignatureNode &node)
+{
+    writeNodeStart("FuncSignature");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(MemberVarNode &node)
+{
+    writeNodeStart("MemberVar");
+    visitChildren(node);
+    writeNodeEnd();
+}
+
+void JsonASTWriter::visit(LocalVarNode &node)
+{
+    writeNodeStart("LocalVar");
     visitChildren(node);
     writeNodeEnd();
 }

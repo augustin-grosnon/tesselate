@@ -75,7 +75,7 @@ class Parser
         auto CLASSDECL() -> ASTNode *;
         auto FUNCDEF() -> ASTNode *;
         auto FUNCHEAD() -> ASTNode *;
-        auto FUNCHEADTAIL() -> ASTNode *;
+        auto FUNCHEADTAIL(Token *scopeOrFuncToken) -> ASTNode *;
         auto FUNCBODY() -> ASTNode *;
         auto VARDECL() -> ASTNode *;
         auto MEMBERDECL() -> ASTNode *;

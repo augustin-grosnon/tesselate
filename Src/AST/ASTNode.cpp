@@ -9,7 +9,7 @@ ASTNode::ASTNode(ASTNodeType type, Arena &arena)
 {
 }
 
-ASTNode *ASTNode::addChild(ASTNode *child)
+auto ASTNode::addChild(ASTNode *child) -> ASTNode *
 {
     if (child != nullptr)
     {
@@ -18,13 +18,13 @@ ASTNode *ASTNode::addChild(ASTNode *child)
     return this;
 }
 
-ASTNode *ASTNode::withData(const std::string &data)
+auto ASTNode::withData(const std::string &data) -> ASTNode *
 {
     data_ = data;
     return this;
 }
 
-ASTNode *ASTNode::withData(std::string &&data)
+auto ASTNode::withData(std::string &&data) -> ASTNode *
 {
     data_ = std::move(data);
     return this;
@@ -75,3 +75,18 @@ void LocalVarsNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void InheritListNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void VisibilityNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void ArrayAccessNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void ScopeResolutionNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void MemberFuncDeclNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void FreeFuncNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void MemberFuncNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void FuncHeadNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void FuncBodyNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void FuncParamNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void IntTypeNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void FloatTypeNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void VoidTypeNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void ClassTypeNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void ArrayTypeNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void FuncSignatureNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void MemberVarNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
+void LocalVarNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }

@@ -52,6 +52,21 @@ class TextASTWriter : public ASTVisitor
         void visit(InheritListNode &node) override;
         void visit(VisibilityNode &node) override;
         void visit(ArrayAccessNode &node) override;
+        void visit(ScopeResolutionNode &node) override;
+        void visit(MemberFuncDeclNode &node) override;
+        void visit(FreeFuncNode &node) override;
+        void visit(MemberFuncNode &node) override;
+        void visit(FuncHeadNode &node) override;
+        void visit(FuncBodyNode &node) override;
+        void visit(FuncParamNode &node) override;
+        void visit(IntTypeNode &node) override;
+        void visit(FloatTypeNode &node) override;
+        void visit(VoidTypeNode &node) override;
+        void visit(ClassTypeNode &node) override;
+        void visit(ArrayTypeNode &node) override;
+        void visit(FuncSignatureNode &node) override;
+        void visit(MemberVarNode &node) override;
+        void visit(LocalVarNode &node) override;
 
     private:
         std::ofstream output_;
@@ -106,6 +121,21 @@ class DotASTWriter : public ASTVisitor
         void visit(InheritListNode &node) override;
         void visit(VisibilityNode &node) override;
         void visit(ArrayAccessNode &node) override;
+        void visit(ScopeResolutionNode &node) override;
+        void visit(MemberFuncDeclNode &node) override;
+        void visit(FreeFuncNode &node) override;
+        void visit(MemberFuncNode &node) override;
+        void visit(FuncHeadNode &node) override;
+        void visit(FuncBodyNode &node) override;
+        void visit(FuncParamNode &node) override;
+        void visit(IntTypeNode &node) override;
+        void visit(FloatTypeNode &node) override;
+        void visit(VoidTypeNode &node) override;
+        void visit(ClassTypeNode &node) override;
+        void visit(ArrayTypeNode &node) override;
+        void visit(FuncSignatureNode &node) override;
+        void visit(MemberVarNode &node) override;
+        void visit(LocalVarNode &node) override;
 
     private:
         std::ofstream output_;
@@ -113,11 +143,11 @@ class DotASTWriter : public ASTVisitor
 
         void writeHeader();
         void writeFooter();
-        int writeNode(const std::string &name, const std::string &data = "");
+        auto writeNode(const std::string &name, const std::string &data = "") -> int;
         void writeEdge(int parent, int child);
         void writeEmptyList(int parent);
         void visitChildren(ASTNode &node, int parentId);
-        static std::string escapeLabel(const std::string &text);
+        static auto escapeLabel(const std::string &text) -> std::string;
 };
 
 class JsonASTWriter : public ASTVisitor
@@ -162,6 +192,21 @@ class JsonASTWriter : public ASTVisitor
         void visit(InheritListNode &node) override;
         void visit(VisibilityNode &node) override;
         void visit(ArrayAccessNode &node) override;
+        void visit(ScopeResolutionNode &node) override;
+        void visit(MemberFuncDeclNode &node) override;
+        void visit(FreeFuncNode &node) override;
+        void visit(MemberFuncNode &node) override;
+        void visit(FuncHeadNode &node) override;
+        void visit(FuncBodyNode &node) override;
+        void visit(FuncParamNode &node) override;
+        void visit(IntTypeNode &node) override;
+        void visit(FloatTypeNode &node) override;
+        void visit(VoidTypeNode &node) override;
+        void visit(ClassTypeNode &node) override;
+        void visit(ArrayTypeNode &node) override;
+        void visit(FuncSignatureNode &node) override;
+        void visit(MemberVarNode &node) override;
+        void visit(LocalVarNode &node) override;
 
     private:
         std::ofstream output_;
@@ -172,7 +217,7 @@ class JsonASTWriter : public ASTVisitor
         void writeNodeStart(const std::string &name, const std::string &data = "");
         void writeNodeEnd();
         void visitChildren(ASTNode &node);
-        static std::string escapeJsonString(const std::string &str);
+        static auto escapeJsonString(const std::string &str) -> std::string;
 };
 
 #endif /* COMPILER_AST_ASTWRITER_HPP_ */
