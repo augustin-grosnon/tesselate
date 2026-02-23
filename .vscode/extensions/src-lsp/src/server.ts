@@ -28,9 +28,11 @@ const documents = new TextDocuments(TextDocument);
 const logger = new Logger(connection);
 const lspDriverRunner = new LSPDriverRunner(logger);
 const diagnosticProvider = new DiagnosticProvider();
+const ANALYSIS_DEBOUNCE_MS = 100;
 
 interface DocumentCache
 {
+    documentVersion: number;
     lspDriverOutput: LSPDriverOutput;
     astAnalyzer: ASTAnalyzer;
     semanticAnalyzer: SemanticAnalyzer;
@@ -46,6 +48,44 @@ interface DocumentCache
 }
 
 const documentCache = new Map<string,DocumentCache>();
+const latestAnalysisRequest = new Map<string, number>();
+const pendingAnalysisTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function beginAnalysisRequest(uri: string): number
+{
+    const next = (latestAnalysisRequest.get(uri) || 0) + 1;
+    latestAnalysisRequest.set(uri, next);
+    return next;
+}
+
+function isLatestAnalysisRequest(uri: string, requestId: number): boolean
+{
+    return latestAnalysisRequest.get(uri) === requestId;
+}
+
+function scheduleAnalyzeDocument(uri: string, document: TextDocument, reason: string): void
+{
+    const existingTimer = pendingAnalysisTimers.get(uri);
+    if (existingTimer)
+    {
+        clearTimeout(existingTimer);
+        logger.log(`[ANALYZE SCHEDULE] Coalesced pending analysis for ${uri} (reason=${reason})`);
+    }
+    else
+    {
+        logger.log(`[ANALYZE SCHEDULE] Queued analysis for ${uri} (reason=${reason})`);
+    }
+
+    const timer = setTimeout(async () =>
+    {
+        pendingAnalysisTimers.delete(uri);
+        const latestDocument = documents.get(uri) || document;
+        logger.log(`[ANALYZE SCHEDULE] Running debounced analysis for ${uri} after ${ANALYSIS_DEBOUNCE_MS}ms`);
+        await analyzeDocument(uri, latestDocument);
+    }, ANALYSIS_DEBOUNCE_MS);
+
+    pendingAnalysisTimers.set(uri, timer);
+}
 
 connection.onInitialize((params: InitializeParams) =>
 {
@@ -122,31 +162,65 @@ documents.onDidChangeContent(async (change) =>
 {
     logger.log(`Document changed: ${change.document.uri}`);
     documentCache.delete(change.document.uri);
-    await analyzeDocument(change.document.uri, change.document);
+    scheduleAnalyzeDocument(change.document.uri, change.document, 'onDidChangeContent');
 });
 
 documents.onDidSave(async (change) =>
 {
     logger.log(`Document saved: ${change.document.uri}`);
     documentCache.delete(change.document.uri);
-    await analyzeDocument(change.document.uri, change.document);
+    scheduleAnalyzeDocument(change.document.uri, change.document, 'onDidSave');
+});
+
+documents.onDidClose((change) =>
+{
+    logger.log(`Document closed: ${change.document.uri}`);
+
+    const timer = pendingAnalysisTimers.get(change.document.uri);
+    if (timer)
+    {
+        clearTimeout(timer);
+        pendingAnalysisTimers.delete(change.document.uri);
+    }
+
+    documentCache.delete(change.document.uri);
+    connection.sendDiagnostics({ uri: change.document.uri, diagnostics: [] });
 });
 
 async function analyzeDocument(uri: string, document: TextDocument): Promise<DocumentCache | null>
 {
-    logger.log(`[ANALYZE] Document: ${uri}`);
+    const requestId = beginAnalysisRequest(uri);
+    const requestedVersion = document.version;
+    logger.log(`[ANALYZE] Document: ${uri} (v${requestedVersion}, req=${requestId})`);
 
     if (documentCache.has(uri))
     {
-        logger.log(`[CACHE HIT] Using cached analysis for ${uri}`);
-        return documentCache.get(uri)!;
+        const cache = documentCache.get(uri)!;
+        if (cache.documentVersion === requestedVersion)
+        {
+            logger.log(`[CACHE HIT] Using cached analysis for ${uri} (v${requestedVersion})`);
+            return cache;
+        }
+
+        logger.log(`[CACHE STALE] Cached v${cache.documentVersion}, requested v${requestedVersion}. Reanalyzing.`);
+        documentCache.delete(uri);
     }
 
-    logger.log(`[CACHE MISS] Running fresh analysis for ${uri}`);
+    logger.log(`[CACHE MISS] Running fresh analysis for ${uri} (v${requestedVersion})`);
     const lspDriverOutput = await lspDriverRunner.runOnText(document.getText());
+
+    const currentDocument = documents.get(uri);
+    const currentVersion = currentDocument?.version;
+    if (!isLatestAnalysisRequest(uri, requestId) || currentVersion !== requestedVersion)
+    {
+        logger.log(`[ANALYZE STALE] Discarding req=${requestId}. Requested v${requestedVersion}, current v${currentVersion ?? 'unknown'}`);
+        return null;
+    }
+
     if (!lspDriverOutput)
     {
-        logger.error('[ANALYZE ERROR] No LSPDriver output received');
+        logger.error(`[ANALYZE ERROR] No LSPDriver output received (v${requestedVersion})`);
+        connection.sendDiagnostics({ uri, diagnostics: [] });
         return null;
     }
 
@@ -164,12 +238,14 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
 
     logger.log('[DIAGNOSTICS] Creating diagnostics...');
     const diagnostics = diagnosticProvider.createAllDiagnostics(
+        uri,
         lspDriverOutput.lexingErrors,
         lspDriverOutput.syntaxErrors,
         semanticErrors
     );
 
     logger.log(`[DIAGNOSTICS] Total: ${diagnostics.length} (Lex: ${lspDriverOutput.lexingErrors?.length || 0}, Syntax: ${lspDriverOutput.syntaxErrors?.length || 0}, Semantic: ${semanticErrors.length})`);
+    logger.log(`[DIAGNOSTICS] Publishing for ${uri} at version ${requestedVersion} (req=${requestId})`);
     connection.sendDiagnostics({ uri, diagnostics });
 
     logger.log('[PROVIDERS] Creating all feature providers...');
@@ -188,6 +264,7 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
 
     const cache: DocumentCache =
     {
+        documentVersion: requestedVersion,
         lspDriverOutput,
         astAnalyzer,
         semanticAnalyzer,
@@ -203,7 +280,7 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
     };
 
     documentCache.set(uri, cache);
-    logger.log(`[CACHE] Cached analysis for ${uri}`);
+    logger.log(`[CACHE] Cached analysis for ${uri} (v${requestedVersion}, req=${requestId})`);
     return cache;
 }
 
@@ -226,7 +303,8 @@ connection.languages.semanticTokens.on(async (params: SemanticTokensParams) =>
 
     const tokenProvider = new SemanticTokenProvider(
         cache.lspDriverOutput.tokens,
-        cache.astAnalyzer
+        cache.astAnalyzer,
+        cache.semanticAnalyzer
     );
 
     const builder = tokenProvider.buildSemanticTokens();

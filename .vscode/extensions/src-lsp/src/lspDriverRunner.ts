@@ -75,8 +75,10 @@ export class LSPDriverRunner
 
     async runOnText(text: string): Promise<LSPDriverOutput | null>
     {
-        const tmpFile = path.join(os.tmpdir(), `lspdriver-${Date.now()}.src`);
-        this.logger.log(`Writing temp file: ${tmpFile}`);
+        const tempDirPrefix = path.join(os.tmpdir(), 'lspdriver-');
+        const tempDir = fs.mkdtempSync(tempDirPrefix);
+        const tmpFile = path.join(tempDir, 'document.src');
+        this.logger.log(`Writing temp file: ${tmpFile} (chars=${text.length})`);
 
         try
         {
@@ -92,11 +94,11 @@ export class LSPDriverRunner
 
         try
         {
-            fs.unlinkSync(tmpFile);
+            fs.rmSync(tempDir, { recursive: true, force: true });
         }
         catch (e)
         {
-            this.logger.warn(`Failed to delete temp file: ${e}`);
+            this.logger.warn(`Failed to delete temp directory: ${e}`);
         }
 
         return result;

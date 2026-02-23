@@ -91,10 +91,11 @@ export class SemanticAnalyzer
                 this.typeChecker.inferType(node);
                 if (node.data)
                 {
+                    const idPos = this.resolvePosition(node);
                     this.symbolTable.addReference(
                         node.data,
-                        node.line || 0,
-                        node.column || 0,
+                        idPos.line,
+                        idPos.column,
                         node.data.length,
                         'read'
                     );
@@ -142,11 +143,12 @@ export class SemanticAnalyzer
         {
             if (foundReturn && child.type !== 'LocalVars')
             {
+                const childPos = this.resolvePosition(child);
                 this.errorBuilder.addError(
                     'dead-code' as any,
                     'Unreachable code after return statement',
-                    child.line || 0,
-                    child.column || 0,
+                    childPos.line,
+                    childPos.column,
                     1,
                     'warning' as any
                 );
@@ -213,8 +215,8 @@ export class SemanticAnalyzer
             inherits: this.extractInheritance(node),
             members: new Map(),
             methods: new Map(),
-            line: node.line || 0,
-            column: node.column || 0,
+            line: this.resolvePosition(node).line,
+            column: this.resolvePosition(node).column,
             referenceCount: 0
         };
 
@@ -232,20 +234,21 @@ export class SemanticAnalyzer
 
         const inherits = this.extractInheritance(node);
         classInfo.inherits = inherits;
+        const classPos = this.resolvePosition(node);
         for (const parent of inherits)
         {
             this.incrementClassReference(parent);
             const parentClass = this.symbolTable.getClass(parent);
             const parentDeclaredBefore = this.validatedClassDeclarations.has(parent) ||
-                ((parentClass?.line || Number.MAX_SAFE_INTEGER) < (node.line || 0));
+                ((parentClass?.line || Number.MAX_SAFE_INTEGER) < classPos.line);
 
             if (!parentClass || !parentDeclaredBefore)
             {
                 this.errorBuilder.addError(
                     SemanticErrorKind.UndeclaredClass,
                     `Class '${parent}' must be declared before '${className}' in inheritance`,
-                    node.line || 0,
-                    node.column || 0,
+                    classPos.line,
+                    classPos.column,
                     parent.length
                 );
             }
@@ -323,8 +326,8 @@ export class SemanticAnalyzer
                 name: param.name,
                 type: param.type,
                 kind: 'parameter',
-                line: param.line || node.line || 0,
-                column: param.column || node.column || 0,
+                line: param.line || signature.line,
+                column: param.column || signature.column,
                 length: param.name.length,
                 scope: this.symbolTable.getCurrentScope(),
                 isArray: (param.dimensions?.length || 0) > 0,
@@ -340,7 +343,7 @@ export class SemanticAnalyzer
         {
             if (!this.symbolTable.getClass(ownerClassName))
             {
-                this.errorBuilder.undeclaredClass(ownerClassName, node.line || 0, node.column || 0);
+                this.errorBuilder.undeclaredClass(ownerClassName, signature.line, signature.column);
             }
             this.addClassMembersToCurrentScope(ownerClassName);
         }
@@ -353,7 +356,7 @@ export class SemanticAnalyzer
 
         if (signature.returnType !== 'void' && !this.hasReturnStatement)
         {
-            this.errorBuilder.missingReturnStatement(funcName, node.line || 0, node.column || 0);
+            this.errorBuilder.missingReturnStatement(funcName, signature.line, signature.column);
         }
 
         this.symbolTable.exitScope();
@@ -424,9 +427,10 @@ export class SemanticAnalyzer
         {
             if (hasSeenReturn && child.type !== 'VarDecl' && child.type !== 'LocalVar' && child.type !== 'MemberVar')
             {
+                const childPos = this.resolvePosition(child);
                 this.errorBuilder.unreachableCode(
-                    child.line || 0,
-                    child.column || 0,
+                    childPos.line,
+                    childPos.column,
                     1
                 );
             }
@@ -480,9 +484,10 @@ export class SemanticAnalyzer
 
         if (typeNode.type === 'ClassType' || typeNode.type === 'Type')
             {
+            const typePos = this.resolvePosition(typeNode, node);
             if (!this.typeChecker.typeExists(varType))
             {
-                this.errorBuilder.undeclaredClass(varType, typeNode.line || 0, typeNode.column || 0);
+                this.errorBuilder.undeclaredClass(varType, typePos.line, typePos.column);
             }
             else if (!this.typeChecker.isBuiltInType(varType))
             {
@@ -491,13 +496,14 @@ export class SemanticAnalyzer
         }
 
         const dimensions = this.extractDimensions(dimListNode);
+        const idPos = this.resolvePosition(idNode, node);
         const symbol: Symbol =
         {
             name: varName,
             type: varType,
             kind,
-            line: idNode.line || 0,
-            column: idNode.column || 0,
+            line: idPos.line,
+            column: idPos.column,
             length: varName.length,
             scope: this.symbolTable.getCurrentScope(),
             isArray: dimensions.length > 0,
@@ -530,21 +536,23 @@ export class SemanticAnalyzer
 
         if (leftType && rightType)
         {
+            const assignmentPos = this.resolvePosition(leftNode, node);
             this.typeChecker.checkAssignment(
                 leftType,
                 rightType,
-                node.line || 0,
-                node.column || 0,
+                assignmentPos.line,
+                assignmentPos.column,
                 node.length || 1
             );
         }
 
         if (leftNode.type === 'Id' && leftNode.data)
         {
+            const leftPos = this.resolvePosition(leftNode, node);
             this.symbolTable.addReference(
                 leftNode.data,
-                leftNode.line || 0,
-                leftNode.column || 0,
+                leftPos.line,
+                leftPos.column,
                 leftNode.data.length,
                 'write' // ! are we sure about that?
             );
@@ -609,11 +617,12 @@ export class SemanticAnalyzer
         }
         const returnType = returnExpr ? this.typeChecker.inferType(returnExpr) : null;
 
+        const returnPos = this.resolvePosition(node);
         this.typeChecker.checkReturnType(
             funcSignature.returnType,
             returnType,
-            node.line || 0,
-            node.column || 0
+            returnPos.line,
+            returnPos.column
         );
     }
 
@@ -673,10 +682,11 @@ export class SemanticAnalyzer
         if (funcNameNode?.type === 'Id' && funcNameNode.data)
         {
             this.incrementFunctionReference(funcNameNode.data);
+            const callPos = this.resolvePosition(funcNameNode, node);
             this.symbolTable.addReference(
                 funcNameNode.data,
-                funcNameNode.line || 0,
-                funcNameNode.column || 0,
+                callPos.line,
+                callPos.column,
                 funcNameNode.data.length,
                 'call'
             );
@@ -714,9 +724,10 @@ export class SemanticAnalyzer
 
     private validateFunctionSignatureTypes(signature: FunctionSignature, node: ASTNode): void
     {
+        const signaturePos = this.resolvePosition(node);
         if (!this.typeChecker.isBuiltInType(signature.returnType) && !this.typeChecker.typeExists(signature.returnType))
         {
-            this.errorBuilder.undeclaredClass(signature.returnType, node.line || 0, node.column || 0);
+            this.errorBuilder.undeclaredClass(signature.returnType, signature.line || signaturePos.line, signature.column || signaturePos.column);
         }
         else if (!this.typeChecker.isBuiltInType(signature.returnType))
         {
@@ -727,7 +738,11 @@ export class SemanticAnalyzer
         {
             if (!this.typeChecker.isBuiltInType(param.type) && !this.typeChecker.typeExists(param.type))
             {
-                this.errorBuilder.undeclaredClass(param.type, param.line || node.line || 0, param.column || node.column || 0);
+                this.errorBuilder.undeclaredClass(
+                    param.type,
+                    param.line || signature.line || signaturePos.line,
+                    param.column || signature.column || signaturePos.column
+                );
             }
             else if (!this.typeChecker.isBuiltInType(param.type))
             {
@@ -811,8 +826,8 @@ export class SemanticAnalyzer
             name: funcName,
             returnType,
             parameters,
-            line: allIds[0]?.line || node.line || 0,
-            column: allIds[0]?.column || node.column || 0,
+            line: allIds[0]?.line || this.resolvePosition(node).line,
+            column: allIds[0]?.column || this.resolvePosition(node).column,
             referenceCount: 0
         };
     }
@@ -911,6 +926,52 @@ export class SemanticAnalyzer
     {
         const child = node.children?.find(c => c.type === type);
         return child?.data || null;
+    }
+
+    private resolvePosition(node: ASTNode | undefined, fallback?: ASTNode): { line: number; column: number }
+    {
+        const direct = this.findFirstPosition(node);
+        if (direct)
+        {
+            return direct;
+        }
+
+        const fallbackPos = this.findFirstPosition(fallback);
+        if (fallbackPos)
+        {
+            return fallbackPos;
+        }
+
+        return { line: 1, column: 1 };
+    }
+
+    private findFirstPosition(node: ASTNode | undefined): { line: number; column: number } | null
+    {
+        if (!node)
+        {
+            return null;
+        }
+
+        if (node.line !== undefined && node.line > 0)
+        {
+            return { line: node.line, column: (node.column !== undefined && node.column > 0) ? node.column : 1 };
+        }
+
+        if (!node.children)
+        {
+            return null;
+        }
+
+        for (const child of node.children)
+        {
+            const childPos = this.findFirstPosition(child);
+            if (childPos)
+            {
+                return childPos;
+            }
+        }
+
+        return null;
     }
 
     private checkPostConditions(): void

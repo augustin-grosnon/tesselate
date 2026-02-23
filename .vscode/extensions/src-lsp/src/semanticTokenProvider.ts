@@ -1,6 +1,7 @@
 import { SemanticTokensBuilder } from 'vscode-languageserver/node';
-import { Token, SymbolInfo } from './types';
+import { Token } from './types';
 import { ASTAnalyzer } from './astAnalyzer';
+import { SemanticAnalyzer } from './semantic/semanticAnalyzer';
 
 export const TOKEN_TYPES =
 [
@@ -15,7 +16,8 @@ export class SemanticTokenProvider
 {
     constructor(
         private tokens: Token[],
-        private astAnalyzer: ASTAnalyzer
+        private astAnalyzer: ASTAnalyzer,
+        private semanticAnalyzer?: SemanticAnalyzer
     ) {}
 
     buildSemanticTokens(): SemanticTokensBuilder
@@ -113,6 +115,11 @@ export class SemanticTokenProvider
             return 13;
         }
 
+        if (['dot', 'colon', 'doublecolon', 'openpar', 'closepar', 'openbrace', 'closebrace', 'opensquare', 'closesquare'].includes(token.type))
+        {
+            return 13;
+        }
+
         if (token.type === 'id')
         {
             return this.getIdentifierType(token, prevToken, nextToken);
@@ -127,14 +134,62 @@ export class SemanticTokenProvider
         nextToken: Token | null
     ): number
     {
-        if (prevToken && prevToken.lexeme === '.')
+        if (prevToken && ['class', 'inherits'].includes(prevToken.type))
+        {
+            return 2;
+        }
+
+        if (nextToken && nextToken.lexeme === '::')
+        {
+            return 2;
+        }
+
+        if (prevToken && prevToken.lexeme === '::')
         {
             return 12;
         }
 
+        const semanticSymbol = this.semanticAnalyzer?.getSymbol(token.lexeme, token.line);
+        if (prevToken && prevToken.lexeme === '.')
+        {
+            if (nextToken && nextToken.lexeme === '(')
+            {
+                return 12;
+            }
+            return 11;
+        }
+
         if (nextToken && nextToken.lexeme === '(')
         {
+            if (semanticSymbol && semanticSymbol.kind === 'variable')
+            {
+                return 5;
+            }
             return 3;
+        }
+
+        if (semanticSymbol)
+        {
+            switch (semanticSymbol.kind)
+            {
+                case 'class': return 2;
+                case 'function': return 3;
+                case 'method': return 12;
+                case 'property': return 11;
+                case 'parameter': return 4;
+                case 'variable': return 5;
+            }
+        }
+
+        if (this.semanticAnalyzer?.getClass(token.lexeme)) return 2;
+
+        if (this.semanticAnalyzer?.getFunction(token.lexeme)) return 3;
+        for (const funcInfo of this.semanticAnalyzer?.getAllFunctions().values() || [])
+        {
+            if (funcInfo.name.endsWith(`::${token.lexeme}`))
+            {
+                return 12;
+            }
         }
 
         const symbolInfo = this.astAnalyzer.getSymbolInfo(token.lexeme, token.line);

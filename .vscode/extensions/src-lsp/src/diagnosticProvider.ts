@@ -66,6 +66,7 @@ export class DiagnosticProvider
     }
 
     createAllDiagnostics(
+        uri: string,
         lexingErrors: LexerError[],
         syntaxErrors?: SyntaxError[],
         semanticErrors?: SemanticError[]
@@ -80,24 +81,27 @@ export class DiagnosticProvider
 
         if (semanticErrors)
         {
-            diagnostics.push(...this.createSemanticDiagnostics(semanticErrors));
+            diagnostics.push(...this.createSemanticDiagnostics(uri, semanticErrors));
         }
 
         return diagnostics;
     }
 
-    createSemanticDiagnostics(errors: SemanticError[]): Diagnostic[]
+    createSemanticDiagnostics(uri: string, errors: SemanticError[]): Diagnostic[]
     {
         return errors.map(err =>
         {
             const severity = this.mapSemanticSeverity(err.severity);
+            const startLine = Math.max(0, (err.line || 1) - 1);
+            const startChar = Math.max(0, (err.column || 1) - 1);
+            const safeLength = Math.max(1, err.length || 1);
             const diagnostic: Diagnostic =
             {
                 severity,
                 range:
                 {
-                    start: { line: err.line - 1, character: err.column - 1 },
-                    end: { line: err.line - 1, character: err.column - 1 + err.length }
+                    start: { line: startLine, character: startChar },
+                    end: { line: startLine, character: startChar + safeLength }
                 },
                 message: err.message,
                 source: 'semantic',
@@ -109,11 +113,19 @@ export class DiagnosticProvider
                 diagnostic.relatedInformation = err.relatedInfo.map(info => ({
                     location:
                     {
-                        uri: '',
+                        uri,
                         range:
                         {
-                            start: { line: info.line - 1, character: info.column - 1 },
-                            end: { line: info.line - 1, character: info.column - 1 + info.length }
+                            start:
+                            {
+                                line: Math.max(0, (info.line || 1) - 1),
+                                character: Math.max(0, (info.column || 1) - 1)
+                            },
+                            end:
+                            {
+                                line: Math.max(0, (info.line || 1) - 1),
+                                character: Math.max(0, (info.column || 1) - 1) + Math.max(1, info.length || 1)
+                            }
                         }
                     },
                     message: info.message

@@ -72,16 +72,10 @@ export class TypeChecker
         const symbol = this.symbolTable.lookupSymbol(node.data, node.line);
         if (!symbol)
         {
+            const pos = this.resolvePosition(node);
             this.logger?.log(`[TypeChecker] UNDECLARED: '${node.data}' not found! line=${node.line}, col=${node.column}`);
-            if (node.line !== undefined && node.column !== undefined)
-            {
-                this.logger?.log(`[TypeChecker] Adding undeclared variable error for '${node.data}'`);
-                this.errorBuilder.undeclaredVariable(node.data, node.line, node.column);
-            }
-            else
-            {
-                this.logger?.warn(`[TypeChecker] WARNING: Cannot add error - missing position for '${node.data}'`);
-            }
+            this.logger?.log(`[TypeChecker] Adding undeclared variable error for '${node.data}' @ L${pos.line}:${pos.column}`);
+            this.errorBuilder.undeclaredVariable(node.data, pos.line, pos.column);
             return null;
         }
 
@@ -107,16 +101,14 @@ export class TypeChecker
 
         if (!this.isNumericType(leftType.baseType) || !this.isNumericType(rightType.baseType))
         {
+            const pos = this.resolvePosition(node);
             const operator = node.data || (node.type === 'AddOp' ? '+' : '*');
-            if (node.line && node.column)
-            {
-                this.errorBuilder.invalidOperandType(
-                    operator,
-                    !this.isNumericType(leftType.baseType) ? leftType.baseType : rightType.baseType,
-                    node.line,
-                    node.column
-                );
-            }
+            this.errorBuilder.invalidOperandType(
+                operator,
+                !this.isNumericType(leftType.baseType) ? leftType.baseType : rightType.baseType,
+                pos.line,
+                pos.column
+            );
             return null;
         }
 
@@ -138,14 +130,12 @@ export class TypeChecker
 
         const funcNameNode = node.children[0];
         if (funcNameNode.type !== 'Id' || !funcNameNode.data) return null;
+        const funcNamePos = this.resolvePosition(funcNameNode, node);
 
         const funcSymbol = this.symbolTable.lookupSymbol(funcNameNode.data, node.line);
         if (!funcSymbol)
         {
-            if (node.line && node.column)
-            {
-                this.errorBuilder.undeclaredFunction(funcNameNode.data, node.line, node.column);
-            }
+            this.errorBuilder.undeclaredFunction(funcNameNode.data, funcNamePos.line, funcNamePos.column);
             return null;
         }
 
@@ -155,16 +145,13 @@ export class TypeChecker
 
         if (actualArgCount !== expectedArgCount)
         {
-            if (node.line && node.column)
-            {
-                this.errorBuilder.argumentCountMismatch(
-                    expectedArgCount,
-                    actualArgCount,
-                    node.line,
-                    node.column,
-                    funcNameNode.data.length
-                );
-            }
+            this.errorBuilder.argumentCountMismatch(
+                expectedArgCount,
+                actualArgCount,
+                funcNamePos.line,
+                funcNamePos.column,
+                funcNameNode.data.length
+            );
         }
         else if (argListNode?.children && funcSymbol.parameters)
         {
@@ -176,17 +163,15 @@ export class TypeChecker
                 if (argType && !this.isTypeCompatible(expectedType, argType.baseType))
                 {
                     const argNode = argListNode.children[i];
-                    if (argNode.line && argNode.column)
-                    {
-                        this.errorBuilder.argumentTypeMismatch(
-                            funcSymbol.parameters[i].name,
-                            expectedType,
-                            argType.baseType,
-                            argNode.line,
-                            argNode.column,
-                            argNode.length || 1
-                        );
-                    }
+                    const argPos = this.resolvePosition(argNode, node);
+                    this.errorBuilder.argumentTypeMismatch(
+                        funcSymbol.parameters[i].name,
+                        expectedType,
+                        argType.baseType,
+                        argPos.line,
+                        argPos.column,
+                        argNode.length || 1
+                    );
                 }
             }
         }
@@ -211,20 +196,18 @@ export class TypeChecker
 
         const objectType = this.inferType(objectNode);
         if (!objectType) return null;
+        const nodePos = this.resolvePosition(node);
 
         const classInfo = this.symbolTable.getClass(objectType.baseType);
         if (!classInfo)
         {
-            if (node.line && node.column)
-            {
-                this.errorBuilder.addError(
-                    SemanticErrorKind.InvalidMemberAccess,
-                    `Type '${objectType.baseType}' has no members`,
-                    node.line,
-                    node.column,
-                    objectType.baseType.length
-                );
-            }
+            this.errorBuilder.addError(
+                SemanticErrorKind.InvalidMemberAccess,
+                `Type '${objectType.baseType}' has no members`,
+                nodePos.line,
+                nodePos.column,
+                objectType.baseType.length
+            );
             return null;
         }
 
@@ -237,15 +220,13 @@ export class TypeChecker
 
         if (!member)
         {
-            if (memberNode.line && memberNode.column)
-            {
-                this.errorBuilder.undefinedMember(
-                    memberNode.data,
-                    objectType.baseType,
-                    memberNode.line,
-                    memberNode.column
-                );
-            }
+            const memberPos = this.resolvePosition(memberNode, node);
+            this.errorBuilder.undefinedMember(
+                memberNode.data,
+                objectType.baseType,
+                memberPos.line,
+                memberPos.column
+            );
             return null;
         }
 
@@ -258,16 +239,14 @@ export class TypeChecker
 
                 if (actualArgs.length !== expectedArgs.length)
                 {
-                    if (methodCallNode.line && methodCallNode.column)
-                    {
-                        this.errorBuilder.argumentCountMismatch(
-                            expectedArgs.length,
-                            actualArgs.length,
-                            methodCallNode.line,
-                            methodCallNode.column,
-                            memberNode.data.length
-                        );
-                    }
+                    const methodPos = this.resolvePosition(methodCallNode, memberNode);
+                    this.errorBuilder.argumentCountMismatch(
+                        expectedArgs.length,
+                        actualArgs.length,
+                        methodPos.line,
+                        methodPos.column,
+                        memberNode.data.length
+                    );
                 }
                 else
                 {
@@ -278,17 +257,15 @@ export class TypeChecker
                         if (actualType && !this.isTypeCompatible(expectedType, actualType.baseType))
                         {
                             const argNode = actualArgs[i];
-                            if (argNode.line && argNode.column)
-                            {
-                                this.errorBuilder.argumentTypeMismatch(
-                                    expectedArgs[i].name,
-                                    expectedType,
-                                    actualType.baseType,
-                                    argNode.line,
-                                    argNode.column,
-                                    argNode.length || 1
-                                );
-                            }
+                            const argPos = this.resolvePosition(argNode, methodCallNode);
+                            this.errorBuilder.argumentTypeMismatch(
+                                expectedArgs[i].name,
+                                expectedType,
+                                actualType.baseType,
+                                argPos.line,
+                                argPos.column,
+                                argNode.length || 1
+                            );
                         }
                     }
                 }
@@ -452,5 +429,51 @@ export class TypeChecker
     typeExists(type: string): boolean
     {
         return this.isBuiltInType(type) || this.symbolTable.getClass(type) !== undefined;
+    }
+
+    private resolvePosition(node: ASTNode | undefined, fallback?: ASTNode): { line: number; column: number }
+    {
+        const direct = this.findFirstPosition(node);
+        if (direct)
+        {
+            return direct;
+        }
+
+        const fallbackPos = this.findFirstPosition(fallback);
+        if (fallbackPos)
+        {
+            return fallbackPos;
+        }
+
+        return { line: 1, column: 1 };
+    }
+
+    private findFirstPosition(node: ASTNode | undefined): { line: number; column: number } | null
+    {
+        if (!node)
+        {
+            return null;
+        }
+
+        if (node.line !== undefined && node.line > 0)
+        {
+            return { line: node.line, column: (node.column !== undefined && node.column > 0) ? node.column : 1 };
+        }
+
+        if (!node.children)
+        {
+            return null;
+        }
+
+        for (const child of node.children)
+        {
+            const childPos = this.findFirstPosition(child);
+            if (childPos)
+            {
+                return childPos;
+            }
+        }
+
+        return null;
     }
 }
