@@ -1,4 +1,5 @@
 import { ASTNode, SymbolInfo, ClassInfo, FunctionSignature, ParameterInfo, ScopeInfo } from './types';
+import { Logger } from './utils';
 
 export class ASTAnalyzer
 {
@@ -7,9 +8,11 @@ export class ASTAnalyzer
     private functions = new Map<string, FunctionSignature>();
     private scopes: ScopeInfo[] = [];
     private currentScope: ScopeInfo | null = null;
+    private logger?: Logger;
 
-    constructor(private ast: ASTNode | null)
+    constructor(private ast: ASTNode | null, logger?: Logger)
     {
+        this.logger = logger;
         if (ast)
         {
             this.analyzeAST(ast);
@@ -25,6 +28,7 @@ export class ASTAnalyzer
             symbols: new Map()
         };
         this.scopes.push(this.currentScope);
+        this.logger?.log(`[ASTAnalyzer] Starting AST analysis with global scope`);
 
         this.visitNode(node);
     }
@@ -35,20 +39,20 @@ export class ASTAnalyzer
         {
             case 'Class':
                 this.analyzeClass(node);
-                break;
+                return;
             case 'FuncDef':
             case 'MemberFunc':
             case 'FreeFunc':
                 this.analyzeFunction(node);
-                break;
+                return;
             case 'MemberFuncDecl':
                 this.analyzeFunctionDeclaration(node);
-                break;
+                return;
             case 'VarDecl':
             case 'MemberVar':
             case 'LocalVar':
                 this.analyzeVariable(node);
-                break;
+                return;
         }
 
         if (node.children)
@@ -83,6 +87,7 @@ export class ASTAnalyzer
             symbols: new Map()
         };
         this.scopes.push(classScope);
+        this.logger?.log(`[ASTAnalyzer] Entering class scope '${classScope.name}'`);
         const parentScope = this.currentScope;
         this.currentScope = classScope;
 
@@ -133,6 +138,7 @@ export class ASTAnalyzer
             symbols: new Map()
         };
         this.scopes.push(funcScope);
+        this.logger?.log(`[ASTAnalyzer] Entering function scope '${funcScope.name}'`);
         const parentScope = this.currentScope;
         this.currentScope = funcScope;
 
@@ -394,7 +400,7 @@ export class ASTAnalyzer
         {
             this.symbols.set(symbol.name, []);
         }
-        this.symbols.get(symbol.name)!.push(symbol);
+        this.symbols.get(symbol.name)?.push(symbol);
 
         if (this.currentScope)
         {
@@ -405,6 +411,11 @@ export class ASTAnalyzer
     getSymbolInfo(name: string, line: number): SymbolInfo | null
     {
         const infos = this.symbols.get(name);
+        this.logger?.log(`[ASTAnalyzer] getSymbolInfo: Looking up symbol '${name}' at line ${line}, found ${infos ? infos.length : 0} candidates`);
+        for (const info of infos || [])
+        {
+            this.logger?.log(`[ASTAnalyzer] Candidate: '${info.name}' of type '${info.type}' at line ${info.line}, column ${info.column}, scope '${info.scope}'`);
+        }
         if (!infos || infos.length === 0) return null;
 
         let bestMatch: SymbolInfo | null = null;

@@ -85,7 +85,7 @@ export class DocumentSymbolProvider
                 const startPos = this.safePosition(member.line, member.column);
                 const endColumn = startPos.character + member.length;
 
-                symbol.children!.push({
+                symbol.children?.push({
                     name: `${name}: ${member.type}`,
                     kind: SymbolKind.Property,
                     range:
@@ -107,7 +107,7 @@ export class DocumentSymbolProvider
                 const startPos = this.safePosition(method.line, method.column);
                 const endColumn = startPos.character + name.length;
 
-                symbol.children!.push({
+                symbol.children?.push({
                     name: `${name}(${params}): ${method.returnType}`,
                     kind: SymbolKind.Method,
                     range:

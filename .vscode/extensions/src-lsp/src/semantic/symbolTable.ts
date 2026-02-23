@@ -1,4 +1,5 @@
 import { SymbolInfo, ClassInfo, FunctionSignature, ParameterInfo } from '../types';
+import { Logger } from '../utils';
 
 export interface Scope
 {
@@ -46,8 +47,9 @@ export class SymbolTable
     private symbolsByName: Map<string, Symbol[]>;
     private classes: Map<string, ClassInfo>;
     private functions: Map<string, FunctionSignature>;
+    private logger?: Logger;
 
-    constructor()
+    constructor(logger?: Logger)
     {
         this.globalScope =
         {
@@ -62,6 +64,7 @@ export class SymbolTable
         this.symbolsByName = new Map();
         this.classes = new Map();
         this.functions = new Map();
+        this.logger = logger;
     }
 
     enterScope(name: string, type: Scope['type'], startLine?: number): Scope
@@ -103,6 +106,7 @@ export class SymbolTable
     {
         if (this.currentScope.symbols.has(symbol.name))
         {
+            this.logger?.log(`[SymbolTable] Symbol '${symbol.name}' already exists in scope '${this.currentScope.name}'`);
             return false;
         }
 
@@ -112,8 +116,10 @@ export class SymbolTable
         if (!this.symbolsByName.has(symbol.name))
         {
             this.symbolsByName.set(symbol.name, []);
+            this.logger?.log(`[SymbolTable] Adding new symbol '${symbol.name}' to symbol table`);
         }
-        this.symbolsByName.get(symbol.name)!.push(symbol);
+        this.symbolsByName.get(symbol.name)?.push(symbol);
+        this.logger?.log(`[SymbolTable] Added symbol '${symbol.name}' of type '${symbol.type}' to scope '${this.currentScope.name}'`);
 
         return true;
     }
@@ -124,6 +130,7 @@ export class SymbolTable
         if (symbol)
         {
             symbol.references.push({ line, column, length, kind });
+            this.logger?.log(`[SymbolTable] Added reference to symbol '${symbolName}' in scope '${symbol.scope.name}'`);
             return true;
         }
         return false;
@@ -131,16 +138,35 @@ export class SymbolTable
 
     lookupSymbol(name: string, line?: number): Symbol | null
     {
-        let searchScope: Scope | null = line !== undefined ? this.getScopeAtLine(line) : this.currentScope;
-
-        while (searchScope)
+        const searchFromScope = (startScope: Scope | null): Symbol | null =>
         {
-            const symbol = searchScope.symbols.get(name);
-            if (symbol)
+            let scope = startScope;
+            while (scope)
             {
-                return symbol;
+                const symbol = scope.symbols.get(name);
+                if (symbol)
+                {
+                    return symbol;
+                }
+                scope = scope.parent;
             }
-            searchScope = searchScope.parent;
+            return null;
+        };
+
+        const lineBasedScope = line !== undefined ? this.getScopeAtLine(line) : this.currentScope;
+        const lineBasedResult = searchFromScope(lineBasedScope);
+        if (lineBasedResult)
+        {
+            return lineBasedResult;
+        }
+
+        if (line !== undefined && lineBasedScope !== this.currentScope)
+        {
+            const currentScopeResult = searchFromScope(this.currentScope);
+            if (currentScopeResult)
+            {
+                return currentScopeResult;
+            }
         }
 
         return null;
@@ -166,7 +192,7 @@ export class SymbolTable
             {
                 if (scope.endLine === undefined || scope.endLine >= line)
                 {
-                    if (scope.startLine > (bestScope.startLine || 0))
+                    if (scope.startLine > (bestScope.startLine !== undefined ? bestScope.startLine : -1))
                     {
                         bestScope = scope;
                     }
@@ -179,6 +205,7 @@ export class SymbolTable
 
     addClass(name: string, info: ClassInfo): void
     {
+        this.logger?.log(`[SymbolTable] Adding class '${name}' to symbol table`);
         this.classes.set(name, info);
     }
 
@@ -194,6 +221,7 @@ export class SymbolTable
 
     addFunction(name: string, signature: FunctionSignature): void
     {
+        this.logger?.log(`[SymbolTable] Adding function '${name}' to symbol table`);
         this.functions.set(name, signature);
     }
 

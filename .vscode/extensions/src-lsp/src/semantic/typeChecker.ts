@@ -1,6 +1,7 @@
 import { Symbol, SymbolTable } from './symbolTable';
 import { SemanticErrorBuilder, SemanticErrorKind } from './semanticErrors';
 import { ASTNode } from '../types';
+import { Logger } from '../utils';
 
 export interface TypeInfo
 {
@@ -17,11 +18,13 @@ export class TypeChecker
     private symbolTable: SymbolTable;
     private errorBuilder: SemanticErrorBuilder;
     private builtInTypes = new Set(['integer', 'float', 'void']);
+    private logger? : Logger;
 
-    constructor(symbolTable: SymbolTable, errorBuilder: SemanticErrorBuilder)
+    constructor(symbolTable: SymbolTable, errorBuilder: SemanticErrorBuilder, logger?: Logger)
     {
         this.symbolTable = symbolTable;
         this.errorBuilder = errorBuilder;
+        this.logger = logger;
     }
 
     inferType(node: ASTNode): TypeInfo | null
@@ -65,24 +68,24 @@ export class TypeChecker
     {
         if (!node.data) return null;
 
-        console.log(`[TypeChecker] Looking up identifier '${node.data}', line: ${node.line}, col: ${node.column}`)
+        this.logger?.log(`[TypeChecker] Looking up identifier '${node.data}', line: ${node.line}, col: ${node.column}`)
         const symbol = this.symbolTable.lookupSymbol(node.data, node.line);
         if (!symbol)
         {
-            console.log(`[TypeChecker] UNDECLARED: '${node.data}' not found! line=${node.line}, col=${node.column}`);
+            this.logger?.log(`[TypeChecker] UNDECLARED: '${node.data}' not found! line=${node.line}, col=${node.column}`);
             if (node.line !== undefined && node.column !== undefined)
             {
-                console.log(`[TypeChecker] Adding undeclared variable error for '${node.data}'`);
+                this.logger?.log(`[TypeChecker] Adding undeclared variable error for '${node.data}'`);
                 this.errorBuilder.undeclaredVariable(node.data, node.line, node.column);
             }
             else
             {
-                console.warn(`[TypeChecker] WARNING: Cannot add error - missing position for '${node.data}'`);
+                this.logger?.warn(`[TypeChecker] WARNING: Cannot add error - missing position for '${node.data}'`);
             }
             return null;
         }
 
-        console.log(`[TypeChecker] Found '${node.data}' in scope: ${symbol.scope?.name}`);
+        this.logger?.log(`[TypeChecker] Found '${node.data}' in scope: ${symbol.scope?.name}`);
         return {
             baseType: symbol.type,
             isArray: symbol.isArray,
@@ -202,6 +205,9 @@ export class TypeChecker
 
         const objectNode = node.children[0];
         const memberNode = node.children[1];
+        const methodCallNode = node.children.length > 2 && node.children[2].type === 'FuncCall'
+            ? node.children[2]
+            : null;
 
         const objectType = this.inferType(objectNode);
         if (!objectType) return null;
@@ -224,7 +230,10 @@ export class TypeChecker
 
         if (memberNode.type !== 'Id' || !memberNode.data) return null;
 
-        const member = classInfo.members.get(memberNode.data) || classInfo.methods.get(memberNode.data);
+        const member =
+            classInfo.members.get(memberNode.data) ||
+            classInfo.methods.get(memberNode.data) ||
+            classInfo.methods.get(`${objectType.baseType}::${memberNode.data}`);
 
         if (!member)
         {
@@ -242,6 +251,49 @@ export class TypeChecker
 
         if ('returnType' in member)
         {
+            if (methodCallNode)
+            {
+                const actualArgs = methodCallNode.children?.find(c => c.type === 'ParamList')?.children || [];
+                const expectedArgs = member.parameters || [];
+
+                if (actualArgs.length !== expectedArgs.length)
+                {
+                    if (methodCallNode.line && methodCallNode.column)
+                    {
+                        this.errorBuilder.argumentCountMismatch(
+                            expectedArgs.length,
+                            actualArgs.length,
+                            methodCallNode.line,
+                            methodCallNode.column,
+                            memberNode.data.length
+                        );
+                    }
+                }
+                else
+                {
+                    for (let i = 0; i < actualArgs.length; i++)
+                    {
+                        const actualType = this.inferType(actualArgs[i]);
+                        const expectedType = expectedArgs[i].type;
+                        if (actualType && !this.isTypeCompatible(expectedType, actualType.baseType))
+                        {
+                            const argNode = actualArgs[i];
+                            if (argNode.line && argNode.column)
+                            {
+                                this.errorBuilder.argumentTypeMismatch(
+                                    expectedArgs[i].name,
+                                    expectedType,
+                                    actualType.baseType,
+                                    argNode.line,
+                                    argNode.column,
+                                    argNode.length || 1
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+
             return {
                 baseType: member.returnType,
                 isArray: false,

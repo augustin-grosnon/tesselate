@@ -154,7 +154,7 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
     logger.log(`[AST] AST ${lspDriverOutput.ast ? 'PRESENT' : 'NULL'}`);
 
     logger.log('[SEMANTIC] Creating SemanticAnalyzer...');
-    const semanticAnalyzer = new SemanticAnalyzer(lspDriverOutput.ast || null);
+    const semanticAnalyzer = new SemanticAnalyzer(lspDriverOutput.ast || null, logger);
     const semanticErrors = semanticAnalyzer.getErrors();
     logger.log(`[SEMANTIC] Analysis complete: ${semanticErrors.length} semantic errors`);
 
@@ -169,7 +169,7 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
     connection.sendDiagnostics({ uri, diagnostics });
 
     logger.log('[PROVIDERS] Creating all feature providers...');
-    const astAnalyzer = new ASTAnalyzer(lspDriverOutput.ast || null);
+    const astAnalyzer = new ASTAnalyzer(lspDriverOutput.ast || null, logger);
 
     const hoverProvider = new HoverProvider(semanticAnalyzer);
     const definitionProvider = new DefinitionProvider(semanticAnalyzer);

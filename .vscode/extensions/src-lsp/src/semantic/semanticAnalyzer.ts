@@ -2,6 +2,7 @@ import { ASTNode, ClassInfo, FunctionSignature, ParameterInfo } from '../types';
 import { SymbolTable, Symbol, Scope } from './symbolTable';
 import { TypeChecker, TypeInfo } from './typeChecker';
 import { SemanticErrorBuilder, SemanticError } from './semanticErrors';
+import { Logger } from '../utils';
 
 export class SemanticAnalyzer
 {
@@ -11,22 +12,24 @@ export class SemanticAnalyzer
     private currentClass: string | null = null;
     private currentFunction: string | null = null;
     private hasReturnStatement = false;
+    private logger?: Logger;
 
-    constructor(private ast: ASTNode | null)
+    constructor(private ast: ASTNode | null, logger?: Logger)
     {
-        this.symbolTable = new SymbolTable();
+        this.symbolTable = new SymbolTable(logger);
         this.errorBuilder = new SemanticErrorBuilder();
-        this.typeChecker = new TypeChecker(this.symbolTable, this.errorBuilder);
+        this.typeChecker = new TypeChecker(this.symbolTable, this.errorBuilder, logger);
+        this.logger = logger;
 
         if (ast)
         {
-            console.log('[SemanticAnalyzer] AST provided, starting analysis...');
+            this.logger?.log('[SemanticAnalyzer] AST provided, starting analysis...');
             this.analyze();
-            console.log(`[SemanticAnalyzer] Analysis complete: ${this.errorBuilder.getErrors().length} errors`);
+            this.logger?.log(`[SemanticAnalyzer] Analysis complete: ${this.errorBuilder.getErrors().length} errors`);
         }
         else
         {
-            console.log('[SemanticAnalyzer] No AST provided, skipping analysis');
+            this.logger?.log('[SemanticAnalyzer] No AST provided, skipping analysis');
         }
     }
 
@@ -47,6 +50,7 @@ export class SemanticAnalyzer
             case 'Class':
                 this.visitClass(node);
                 break;
+            // TODO: add FuncDefList after class def, currently using auto child exploration but it should be explicit
             case 'FuncDef':
             case 'MemberFunc':
             case 'FreeFunc':
@@ -79,6 +83,9 @@ export class SemanticAnalyzer
             case 'FuncCall':
                 this.visitFunctionCall(node);
                 break;
+            case 'DotOp':
+                this.typeChecker.inferType(node);
+                break;
             case 'Id':
                 this.typeChecker.inferType(node);
                 if (node.data)
@@ -97,20 +104,7 @@ export class SemanticAnalyzer
                 this.visitStatBlock(node);
                 break;
             case 'LocalVars':
-                if (node.children)
-                {
-                    for (const child of node.children)
-                    {
-                        if (child.type === 'VarDecl' || child.type === 'LocalVar')
-                        {
-                            this.visitVarDecl(child);
-                        }
-                        else
-                        {
-                            this.visitNode(child);
-                        }
-                    }
-                }
+                this.visitLocalVars(node);
                 break;
             default:
                 this.typeChecker.inferType(node);
@@ -159,6 +153,23 @@ export class SemanticAnalyzer
             if (child.type === 'ReturnStat')
             {
                 foundReturn = true;
+            }
+        }
+    }
+
+    private visitLocalVars(node: ASTNode) : void
+    {
+        if (!node.children) return;
+
+        for (const child of node.children)
+        {
+            if (child.type === 'VarDecl' || child.type === 'LocalVar')
+            {
+                this.visitVarDecl(child);
+            }
+            else
+            {
+                this.visitNode(child);
             }
         }
     }
@@ -218,85 +229,46 @@ export class SemanticAnalyzer
         const memberDeclList = node.children?.find(c => c.type === 'MemberDeclList');
         if (memberDeclList?.children)
         {
-            for (const child of memberDeclList.children)
+            for (const visibilityNode of memberDeclList.children)
             {
-                this.visitNode(child);
-            }
-        }
+                if (!visibilityNode.children) continue;
 
-        if (node.children)
-        {
-            for (const child of node.children)
-            {
-                if (child.type === 'Visibility')
+                for (const memberNode of visibilityNode.children)
                 {
-                    if (child.children)
+                    if (memberNode.type === 'VarDecl' || memberNode.type === 'MemberVar')
                     {
-                        for (const memberNode of child.children)
+                        const memberSymbol = this.processVarDecl(memberNode, 'property');
+                        if (memberSymbol)
                         {
-                            if (memberNode.type === 'VarDecl' || memberNode.type === 'MemberVar')
+                            classInfo.members.set(memberSymbol.name,
                             {
-                                const memberSymbol = this.processVarDecl(memberNode, 'property');
-                                if (memberSymbol)
-                                {
-                                    classInfo.members.set(memberSymbol.name,
-                                    {
-                                        name: memberSymbol.name,
-                                        type: memberSymbol.type,
-                                        kind: 'property',
-                                        line: memberSymbol.line,
-                                        column: memberSymbol.column,
-                                        length: memberSymbol.length
-                                    });
-                                }
-                            }
-                            else if (memberNode.type === 'FuncDef' || memberNode.type === 'MemberFunc' || memberNode.type === 'MemberFuncDecl')
-                            {
-                                const methodSignature = this.extractFunctionSignature(memberNode);
-                                if (methodSignature)
-                                {
-                                    classInfo.methods.set(methodSignature.name, methodSignature);
-                                    if (memberNode.type === 'FuncDef' || memberNode.type === 'MemberFunc')
-                                    {
-                                        this.visitFunctionDef(memberNode);
-                                    }
-                                }
-                            }
+                                name: memberSymbol.name,
+                                type: memberSymbol.type,
+                                kind: 'property',
+                                line: memberSymbol.line,
+                                column: memberSymbol.column,
+                                length: memberSymbol.length
+                            });
                         }
                     }
-                }
-                else if (child.type === 'VarDecl' || child.type === 'MemberVar')
-                {
-                    const memberSymbol = this.processVarDecl(child, 'property');
-                    if (memberSymbol)
+                    else if (memberNode.type === 'FuncDef' || memberNode.type === 'MemberFunc' || memberNode.type === 'MemberFuncDecl')
                     {
-                        classInfo.members.set(memberSymbol.name,
-                            {
-                            name: memberSymbol.name,
-                            type: memberSymbol.type,
-                            kind: 'property',
-                            line: memberSymbol.line,
-                            column: memberSymbol.column,
-                            length: memberSymbol.length
-                        });
-                    }
-                }
-                else if (child.type === 'FuncDef' || child.type === 'MemberFunc' || child.type === 'MemberFuncDecl')
-                {
-                    const methodSignature = this.extractFunctionSignature(child);
-                    if (methodSignature)
-                    {
-                        classInfo.methods.set(methodSignature.name, methodSignature);
-                        if (child.type === 'FuncDef' || child.type === 'MemberFunc')
+                        const methodSignature = this.extractFunctionSignature(memberNode);
+                        if (methodSignature)
                         {
-                            this.visitFunctionDef(child);
+                            classInfo.methods.set(methodSignature.name, methodSignature);
+                            const hasBody = memberNode.children?.some(c => c.type === 'FuncBody' || c.type === 'StatBlock');
+                            if (hasBody)
+                            {
+                                this.visitFunctionDef(memberNode);
+                            }
                         }
                     }
                 }
             }
         }
 
-        this.symbolTable.exitScope(node.line);
+        this.symbolTable.exitScope();
         this.currentClass = null;
     }
 
@@ -329,9 +301,16 @@ export class SemanticAnalyzer
                 references: []
             };
             this.symbolTable.addSymbol(paramSymbol);
+            this.logger?.log(`[SemanticAnalyzer] Added parameter '${param.name}' of type '${param.type}' to function '${funcName}'`);
         }
 
-        const funcBody = node.children?.find(c => c.type === 'FuncBody' || c.type === 'StatBlock');
+        const ownerClassName = this.resolveMethodOwnerClass(funcName);
+        if (ownerClassName)
+        {
+            this.addClassMembersToCurrentScope(ownerClassName);
+        }
+
+        const funcBody = node.children?.find(c => c.type === 'FuncBody' || c.type === 'StatBlock'); // TODO: remove FuncBody from parser and from extension, we already have StatBlock
         if (funcBody)
         {
             this.visitFunctionBody(funcBody);
@@ -342,8 +321,62 @@ export class SemanticAnalyzer
             this.errorBuilder.missingReturnStatement(funcName, node.line || 0, node.column || 0);
         }
 
-        this.symbolTable.exitScope(node.line);
+        this.symbolTable.exitScope();
         this.currentFunction = null;
+    }
+
+    private resolveMethodOwnerClass(funcName: string): string | null
+    {
+        if (this.currentClass)
+        {
+            return this.currentClass;
+        }
+
+        const separatorIndex = funcName.indexOf('::');
+        if (separatorIndex > 0)
+        {
+            return funcName.substring(0, separatorIndex);
+        }
+
+        return null;
+    }
+
+    private addClassMembersToCurrentScope(className: string): void
+    {
+        const classInfo = this.symbolTable.getClass(className);
+        if (!classInfo)
+        {
+            this.logger?.warn(`[SemanticAnalyzer] Method owner class '${className}' not found while entering method scope`);
+            return;
+        }
+
+        const currentScope = this.symbolTable.getCurrentScope();
+
+        for (const member of classInfo.members.values())
+        {
+            if (this.symbolTable.lookupSymbolInScope(member.name, currentScope))
+            {
+                continue;
+            }
+
+            const memberSymbol: Symbol =
+            {
+                name: member.name,
+                type: member.type,
+                kind: 'property',
+                line: member.line,
+                column: member.column,
+                length: member.length,
+                scope: currentScope,
+                isArray: false,
+                dimensions: [],
+                classParent: className,
+                references: []
+            };
+
+            this.symbolTable.addSymbol(memberSymbol);
+            this.logger?.log(`[SemanticAnalyzer] Added class member '${member.name}' from '${className}' to method scope '${currentScope.name}'`);
+        }
     }
 
     private visitFunctionBody(node: ASTNode): void
@@ -353,7 +386,7 @@ export class SemanticAnalyzer
         let hasSeenReturn = false;
 
         for (const child of node.children)
-            {
+        {
             if (hasSeenReturn && child.type !== 'VarDecl' && child.type !== 'LocalVar' && child.type !== 'MemberVar')
             {
                 this.errorBuilder.unreachableCode(
@@ -413,7 +446,7 @@ export class SemanticAnalyzer
         if (typeNode.type === 'ClassType' || typeNode.type === 'Type')
             {
             if (!this.typeChecker.typeExists(varType))
-                {
+            {
                 this.errorBuilder.undeclaredClass(varType, typeNode.line || 0, typeNode.column || 0);
             }
         }
@@ -440,7 +473,6 @@ export class SemanticAnalyzer
             return null;
         }
 
-        console.log(`[SemanticAnalyzer] Adding symbol '${varName}' of type '${varType}' to scope '${this.symbolTable.getCurrentScope()?.name || 'unknown'}'`);
         this.symbolTable.addSymbol(symbol);
         return symbol;
     }
@@ -449,10 +481,10 @@ export class SemanticAnalyzer
     {
         if (!node.children || node.children.length < 2) return;
 
-        const rightNode = node.children[0];
-        const leftNode = node.children[1];
+        const leftNode = node.children[0];
+        const rightNode = this.normalizeMemberCallExpression(node.children[1]);
 
-        console.log(`[SemanticAnalyzer] Assignment: target=${leftNode.type}${leftNode.data ? '('+leftNode.data+')' : ''}, value=${rightNode.type}${rightNode.data ? '('+rightNode.data+')' : ''}`);
+        this.logger?.log(`[SemanticAnalyzer] Assignment: target=${leftNode.type}${leftNode.data ? '('+leftNode.data+')' : ''}, value=${rightNode.type}${rightNode.data ? '('+rightNode.data+')' : ''}`);
 
         const leftType = this.typeChecker.inferType(leftNode);
         const rightType = this.typeChecker.inferType(rightNode);
@@ -475,7 +507,7 @@ export class SemanticAnalyzer
                 leftNode.line || 0,
                 leftNode.column || 0,
                 leftNode.data.length,
-                'write'
+                'write' // ! are we sure about that?
             );
         }
     }
@@ -552,10 +584,46 @@ export class SemanticAnalyzer
         {
             for (const child of node.children)
             {
-                this.typeChecker.inferType(child);
-                this.visitNode(child);
+                const normalized = this.normalizeMemberCallExpression(child);
+                this.typeChecker.inferType(normalized);
+                if (normalized === child)
+                {
+                    this.visitNode(child);
+                }
             }
         }
+    }
+
+    private normalizeMemberCallExpression(node: ASTNode): ASTNode
+    {
+        if (node.type !== 'StatBlock' || !node.children || node.children.length < 2)
+        {
+            return node;
+        }
+
+        const dotNode = node.children.find(c => c.type === 'DotOp');
+        const receiverNode = node.children.find(c => c.type === 'Id');
+
+        if (!dotNode || !dotNode.children || dotNode.children.length < 2 || !receiverNode)
+        {
+            return node;
+        }
+
+        const maybeMethod = dotNode.children[0];
+        const maybeCall = dotNode.children[1];
+
+        if (maybeMethod.type !== 'Id' || maybeCall.type !== 'FuncCall')
+        {
+            return node;
+        }
+
+        return {
+            type: 'DotOp',
+            line: dotNode.line,
+            column: dotNode.column,
+            length: dotNode.length,
+            children: [receiverNode, maybeMethod, maybeCall]
+        };
     }
 
     private visitFunctionCall(node: ASTNode): void
