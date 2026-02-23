@@ -1,7 +1,7 @@
 import { ASTNode, ClassInfo, FunctionSignature, ParameterInfo } from '../types';
 import { SymbolTable, Symbol, Scope } from './symbolTable';
 import { TypeChecker, TypeInfo } from './typeChecker';
-import { SemanticErrorBuilder, SemanticError } from './semanticErrors';
+import { SemanticErrorBuilder, SemanticError, SemanticErrorKind } from './semanticErrors';
 import { Logger } from '../utils';
 
 export class SemanticAnalyzer
@@ -12,6 +12,7 @@ export class SemanticAnalyzer
     private currentClass: string | null = null;
     private currentFunction: string | null = null;
     private hasReturnStatement = false;
+    private validatedClassDeclarations = new Set<string>();
     private logger?: Logger;
 
     constructor(private ast: ASTNode | null, logger?: Logger)
@@ -84,7 +85,7 @@ export class SemanticAnalyzer
                 this.visitFunctionCall(node);
                 break;
             case 'DotOp':
-                this.typeChecker.inferType(node);
+                this.visitMemberAccess(node);
                 break;
             case 'Id':
                 this.typeChecker.inferType(node);
@@ -123,6 +124,7 @@ export class SemanticAnalyzer
         const signature = this.extractFunctionSignature(node);
         if (signature && this.currentClass)
         {
+            this.validateFunctionSignatureTypes(signature, node);
             const classInfo = this.symbolTable.getClass(this.currentClass);
             if (classInfo)
             {
@@ -178,6 +180,8 @@ export class SemanticAnalyzer
     {
         if (!node.children) return;
 
+        this.validatedClassDeclarations.clear();
+
         for (const child of node.children)
         {
             if (child.type === 'ClassList' && child.children)
@@ -206,10 +210,12 @@ export class SemanticAnalyzer
         const classInfo: ClassInfo =
         {
             name: className,
+            inherits: this.extractInheritance(node),
             members: new Map(),
             methods: new Map(),
             line: node.line || 0,
-            column: node.column || 0
+            column: node.column || 0,
+            referenceCount: 0
         };
 
         this.symbolTable.addClass(className, classInfo);
@@ -223,6 +229,27 @@ export class SemanticAnalyzer
         this.currentClass = className;
         const classInfo = this.symbolTable.getClass(className);
         if (!classInfo) return;
+
+        const inherits = this.extractInheritance(node);
+        classInfo.inherits = inherits;
+        for (const parent of inherits)
+        {
+            this.incrementClassReference(parent);
+            const parentClass = this.symbolTable.getClass(parent);
+            const parentDeclaredBefore = this.validatedClassDeclarations.has(parent) ||
+                ((parentClass?.line || Number.MAX_SAFE_INTEGER) < (node.line || 0));
+
+            if (!parentClass || !parentDeclaredBefore)
+            {
+                this.errorBuilder.addError(
+                    SemanticErrorKind.UndeclaredClass,
+                    `Class '${parent}' must be declared before '${className}' in inheritance`,
+                    node.line || 0,
+                    node.column || 0,
+                    parent.length
+                );
+            }
+        }
 
         this.symbolTable.enterScope(className, 'class', node.line);
 
@@ -256,6 +283,7 @@ export class SemanticAnalyzer
                         const methodSignature = this.extractFunctionSignature(memberNode);
                         if (methodSignature)
                         {
+                            methodSignature.referenceCount = methodSignature.referenceCount || 0;
                             classInfo.methods.set(methodSignature.name, methodSignature);
                             const hasBody = memberNode.children?.some(c => c.type === 'FuncBody' || c.type === 'StatBlock');
                             if (hasBody)
@@ -269,6 +297,7 @@ export class SemanticAnalyzer
         }
 
         this.symbolTable.exitScope();
+        this.validatedClassDeclarations.add(className);
         this.currentClass = null;
     }
 
@@ -276,6 +305,8 @@ export class SemanticAnalyzer
     {
         const signature = this.extractFunctionSignature(node);
         if (!signature) return;
+
+        this.validateFunctionSignatureTypes(signature, node);
 
         const funcName = signature.name;
         this.currentFunction = funcName;
@@ -307,6 +338,10 @@ export class SemanticAnalyzer
         const ownerClassName = this.resolveMethodOwnerClass(funcName);
         if (ownerClassName)
         {
+            if (!this.symbolTable.getClass(ownerClassName))
+            {
+                this.errorBuilder.undeclaredClass(ownerClassName, node.line || 0, node.column || 0);
+            }
             this.addClassMembersToCurrentScope(ownerClassName);
         }
 
@@ -448,6 +483,10 @@ export class SemanticAnalyzer
             if (!this.typeChecker.typeExists(varType))
             {
                 this.errorBuilder.undeclaredClass(varType, typeNode.line || 0, typeNode.column || 0);
+            }
+            else if (!this.typeChecker.isBuiltInType(varType))
+            {
+                this.incrementClassReference(varType);
             }
         }
 
@@ -633,6 +672,7 @@ export class SemanticAnalyzer
         const funcNameNode = node.children?.[0];
         if (funcNameNode?.type === 'Id' && funcNameNode.data)
         {
+            this.incrementFunctionReference(funcNameNode.data);
             this.symbolTable.addReference(
                 funcNameNode.data,
                 funcNameNode.line || 0,
@@ -641,6 +681,69 @@ export class SemanticAnalyzer
                 'call'
             );
         }
+    }
+
+    private visitMemberAccess(node: ASTNode): void
+    {
+        this.typeChecker.inferType(node);
+
+        if (!node.children || node.children.length < 2) return;
+
+        const receiver = node.children[0];
+        const member = node.children[1];
+
+        if (receiver.type !== 'Id' || !receiver.data || member.type !== 'Id' || !member.data)
+        {
+            return;
+        }
+
+        const receiverSymbol = this.symbolTable.lookupSymbol(receiver.data, receiver.line);
+        const receiverType = receiverSymbol?.type;
+        if (!receiverType) return;
+
+        const classInfo = this.symbolTable.getClass(receiverType);
+        if (!classInfo) return;
+
+        const isMethodCall = node.children.length > 2 && node.children[2].type === 'FuncCall';
+        if (isMethodCall)
+        {
+            this.incrementFunctionReference(`${receiverType}::${member.data}`);
+            this.incrementMethodReference(classInfo, member.data, receiverType);
+        }
+    }
+
+    private validateFunctionSignatureTypes(signature: FunctionSignature, node: ASTNode): void
+    {
+        if (!this.typeChecker.isBuiltInType(signature.returnType) && !this.typeChecker.typeExists(signature.returnType))
+        {
+            this.errorBuilder.undeclaredClass(signature.returnType, node.line || 0, node.column || 0);
+        }
+        else if (!this.typeChecker.isBuiltInType(signature.returnType))
+        {
+            this.incrementClassReference(signature.returnType);
+        }
+
+        for (const param of signature.parameters)
+        {
+            if (!this.typeChecker.isBuiltInType(param.type) && !this.typeChecker.typeExists(param.type))
+            {
+                this.errorBuilder.undeclaredClass(param.type, param.line || node.line || 0, param.column || node.column || 0);
+            }
+            else if (!this.typeChecker.isBuiltInType(param.type))
+            {
+                this.incrementClassReference(param.type);
+            }
+        }
+    }
+
+    private extractInheritance(node: ASTNode): string[]
+    {
+        const inheritList = node.children?.find(c => c.type === 'InheritList');
+        if (!inheritList?.children) return [];
+
+        return inheritList.children
+            .filter(c => c.type === 'Id' && !!c.data)
+            .map(c => c.data as string);
     }
 
     private extractFunctionSignature(node: ASTNode): FunctionSignature | null
@@ -709,8 +812,42 @@ export class SemanticAnalyzer
             returnType,
             parameters,
             line: allIds[0]?.line || node.line || 0,
-            column: allIds[0]?.column || node.column || 0
+            column: allIds[0]?.column || node.column || 0,
+            referenceCount: 0
         };
+    }
+
+    private incrementClassReference(className: string): void
+    {
+        if (!className || this.typeChecker.isBuiltInType(className)) return;
+        const classInfo = this.symbolTable.getClass(className);
+        if (!classInfo) return;
+        classInfo.referenceCount = (classInfo.referenceCount || 0) + 1;
+    }
+
+    private incrementFunctionReference(functionName: string): void
+    {
+        const signature = this.symbolTable.getFunction(functionName);
+        if (signature)
+        {
+            signature.referenceCount = (signature.referenceCount || 0) + 1;
+            return;
+        }
+
+        const methodMatch = functionName.match(/^([a-zA-Z_][a-zA-Z0-9_]*)::([a-zA-Z_][a-zA-Z0-9_]*)$/);
+        if (!methodMatch) return;
+        const className = methodMatch[1];
+        const methodName = methodMatch[2];
+        const classInfo = this.symbolTable.getClass(className);
+        if (!classInfo) return;
+        this.incrementMethodReference(classInfo, methodName, className);
+    }
+
+    private incrementMethodReference(classInfo: ClassInfo, methodName: string, className: string): void
+    {
+        const methodSignature = classInfo.methods.get(methodName) || classInfo.methods.get(`${className}::${methodName}`);
+        if (!methodSignature) return;
+        methodSignature.referenceCount = (methodSignature.referenceCount || 0) + 1;
     }
 
     private extractParameter(node: ASTNode): ParameterInfo | null

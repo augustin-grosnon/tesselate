@@ -61,6 +61,7 @@ export interface FunctionSignature
     parameters: ParameterInfo[];
     line: number;
     column: number;
+    referenceCount?: number;
 }
 
 export interface ParameterInfo
@@ -80,6 +81,7 @@ export interface ClassInfo
     methods: Map<string, FunctionSignature>;
     line: number;
     column: number;
+    referenceCount?: number;
 }
 
 export interface ScopeInfo

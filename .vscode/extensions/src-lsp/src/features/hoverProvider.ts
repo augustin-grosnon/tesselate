@@ -1,10 +1,11 @@
 import { Hover, HoverParams } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { SemanticAnalyzer } from '../semantic/semanticAnalyzer';
+import { Logger } from '../utils';
 
 export class HoverProvider
 {
-    constructor(private semanticAnalyzer: SemanticAnalyzer) {}
+    constructor(private semanticAnalyzer: SemanticAnalyzer, private logger?: Logger) {}
 
     provideHover(params: HoverParams, document: TextDocument): Hover | null
     {
@@ -13,38 +14,93 @@ export class HoverProvider
         const text = document.getText();
         const lines = text.split('\n');
 
-        if (line >= lines.length) return null;
+        if (line >= lines.length)
+        {
+            this.logger?.log(`[HoverProvider] Line out of bounds: line=${line}, total=${lines.length}`);
+            return null;
+        }
 
         const lineText = lines[line];
         const word = this.getWordAtPosition(lineText, character);
+        this.logger?.log(`[HoverProvider] Resolve hover at L${line + 1}:${character + 1}, word='${word || '<none>'}'`);
 
-        if (!word) return null;
+        if (!word)
+        {
+            this.logger?.log('[HoverProvider] No word at cursor position');
+            return null;
+        }
 
-        const symbolInfo = this.semanticAnalyzer.getSymbol(word, line + 1);
+        const methodInfo = this.resolveMethodHover(lineText, character, line + 1);
+        if (methodInfo)
+        {
+            this.logger?.log(`[HoverProvider] Method hover resolved: ${methodInfo.name}`);
+            return this.createFunctionHover(methodInfo, 'method');
+        }
+
+        const symbolInfo = this.semanticAnalyzer.getSymbol(word, line + 1) || this.resolveSymbolFallback(word, line + 1);
         if (symbolInfo)
         {
+            this.logger?.log(`[HoverProvider] Symbol hover resolved: ${symbolInfo.name} (${symbolInfo.kind})`);
             return this.createSymbolHover(symbolInfo);
         }
 
         const classInfo = this.semanticAnalyzer.getClass(word);
         if (classInfo)
         {
+            this.logger?.log(`[HoverProvider] Class hover resolved: ${classInfo.name}`);
             return this.createClassHover(classInfo);
         }
 
         const funcInfo = this.semanticAnalyzer.getFunction(word);
         if (funcInfo)
         {
-            return this.createFunctionHover(funcInfo);
+            this.logger?.log(`[HoverProvider] Function hover resolved: ${funcInfo.name}`);
+            return this.createFunctionHover(funcInfo, 'function');
         }
+
+        const fallbackMethod = this.findAnyMethodByName(word);
+        if (fallbackMethod)
+        {
+            this.logger?.log(`[HoverProvider] Method fallback hover resolved: ${fallbackMethod.name}`);
+            return this.createFunctionHover(fallbackMethod, 'method');
+        }
+
+        this.logger?.log(`[HoverProvider] No hover match for '${word}' at line ${line + 1}`);
 
         return null;
     }
 
     private getWordAtPosition(line: string, character: number): string | null
     {
-        const wordMatch = line.substring(0, character + 1).match(/[a-zA-Z_][a-zA-Z0-9_]*$/);
-        return wordMatch ? wordMatch[0] : null;
+        if (!line.length) return null;
+
+        let index = Math.min(Math.max(character, 0), line.length - 1);
+        if (!this.isWordChar(line[index]) && index > 0 && this.isWordChar(line[index - 1]))
+        {
+            index -= 1;
+        }
+
+        if (!this.isWordChar(line[index])) return null;
+
+        let start = index;
+        while (start > 0 && this.isWordChar(line[start - 1]))
+        {
+            start--;
+        }
+
+        let end = index;
+        while (end + 1 < line.length && this.isWordChar(line[end + 1]))
+        {
+            end++;
+        }
+
+        const word = line.substring(start, end + 1);
+        return /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(word) ? word : null;
+    }
+
+    private isWordChar(char: string): boolean
+    {
+        return /[a-zA-Z0-9_]/.test(char);
     }
 
     private createSymbolHover(symbolInfo: any): Hover
@@ -108,6 +164,8 @@ export class HoverProvider
             hoverText += ` inherits ${classInfo.inherits.join(', ')}`;
         }
 
+        hoverText += `\nReferences: ${classInfo.referenceCount || 0}`;
+
         hoverText += '\n\n**Members:**\n';
         for (const [name, member] of classInfo.members)
         {
@@ -118,7 +176,7 @@ export class HoverProvider
         for (const [name, method] of classInfo.methods)
         {
             const params = method.parameters.map((p: any) => `${p.name}: ${p.type}`).join(', ');
-            hoverText += `- ${name}(${params}): ${method.returnType}\n`;
+            hoverText += `- ${name}(${params}): ${method.returnType} [refs: ${method.referenceCount || 0}]\n`;
         }
 
         return {
@@ -130,7 +188,7 @@ export class HoverProvider
         };
     }
 
-    private createFunctionHover(funcInfo: any): Hover
+    private createFunctionHover(funcInfo: any, kind: 'function' | 'method'): Hover
     {
         const params = funcInfo.parameters.map((p: any) =>
         {
@@ -142,7 +200,7 @@ export class HoverProvider
             return paramStr;
         }).join(', ');
 
-        const hoverText = `(function) ${funcInfo.name}(${params}): ${funcInfo.returnType}`;
+        const hoverText = `(${kind}) ${funcInfo.name}(${params}): ${funcInfo.returnType}\nReferences: ${funcInfo.referenceCount || 0}`;
 
         return {
             contents:
@@ -151,5 +209,79 @@ export class HoverProvider
                 value: `\`\`\`src\n${hoverText}\n\`\`\``
             }
         };
+    }
+
+    private resolveMethodHover(lineText: string, character: number, line: number)
+    {
+        const dotPattern = /([a-zA-Z_][a-zA-Z0-9_]*)\s*\.\s*([a-zA-Z_][a-zA-Z0-9_]*)/g;
+        let match: RegExpExecArray | null;
+
+        while ((match = dotPattern.exec(lineText)) !== null)
+        {
+            const receiver = match[1];
+            const methodName = match[2];
+            const methodStart = match.index + match[0].lastIndexOf(methodName);
+            const methodEnd = methodStart + methodName.length;
+
+            if (character < methodStart || character > methodEnd)
+            {
+                continue;
+            }
+
+            const receiverSymbol = this.semanticAnalyzer.getSymbol(receiver, line);
+            const receiverType = receiverSymbol?.type;
+            if (!receiverType)
+            {
+                continue;
+            }
+
+            const classInfo = this.semanticAnalyzer.getClass(receiverType);
+            const classMethod = classInfo?.methods.get(methodName) || classInfo?.methods.get(`${receiverType}::${methodName}`);
+            if (classMethod)
+            {
+                return classMethod;
+            }
+
+            const definedMethod = this.semanticAnalyzer.getFunction(`${receiverType}::${methodName}`);
+            if (definedMethod)
+            {
+                return definedMethod;
+            }
+        }
+
+        return null;
+    }
+
+    private findAnyMethodByName(methodName: string)
+    {
+        for (const funcInfo of this.semanticAnalyzer.getAllFunctions().values())
+        {
+            if (funcInfo.name === methodName || funcInfo.name.endsWith(`::${methodName}`))
+            {
+                return funcInfo;
+            }
+        }
+        return null;
+    }
+
+    private resolveSymbolFallback(name: string, line: number)
+    {
+        const allSymbols = this.semanticAnalyzer.getAllSymbols().filter(s => s.name === name);
+        if (allSymbols.length === 0)
+        {
+            return null;
+        }
+
+        let best = allSymbols[0];
+        for (const symbol of allSymbols)
+        {
+            if (symbol.line <= line && symbol.line >= best.line)
+            {
+                best = symbol;
+            }
+        }
+
+        this.logger?.log(`[HoverProvider] Fallback symbol match: ${best.name} (${best.kind}) declared at L${best.line}`);
+        return best;
     }
 }
