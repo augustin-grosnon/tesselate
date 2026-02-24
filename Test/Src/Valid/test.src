@@ -1,1 +1,7 @@
+t() : integer
+  do
+    // return (55 or 2 * 1 + 4 and 3);
+    return (55 or 4 * 2 + 1 and 3);
+  end
+
 main local do end

@@ -110,6 +110,7 @@ class Parser
         auto RELEXPR() -> ASTNode *;
         auto ARITHEXPR() -> ASTNode *;
         auto TERM() -> ASTNode *;
+        auto parsePrecedenceExpr(int minPrec = 1) -> ASTNode *;
         auto FACTOR() -> ASTNode *;
         auto FACTORTAIL() -> ASTNode *;
         auto VARIABLE() -> ASTNode *;

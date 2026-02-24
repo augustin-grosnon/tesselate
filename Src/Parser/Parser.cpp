@@ -5,6 +5,7 @@
 #include "Token.hpp"
 #include <TokenHelpers.hpp>
 #include <algorithm>
+#include <cstddef>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -12,6 +13,66 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+static auto getOperatorPrecedence(const ASTNode *node) -> int
+{
+    if (node == nullptr)
+    {
+        return 0;
+    }
+    switch (node->getType())
+    {
+        case ASTNodeType::AddOp:
+            if (node->getData() == "or")
+            {
+                return 1;
+            }
+            return 3;
+        case ASTNodeType::MultOp:
+            if (node->getData() == "and")
+            {
+                return 2;
+            }
+            return 4;
+        default:
+            return 0;
+    }
+}
+
+static void normalizePrecedence(ASTNode *node)
+{
+    if (node == nullptr)
+    {
+        return;
+    }
+
+    for (ASTNode *child : node->getChildren())
+    {
+        normalizePrecedence(child);
+    }
+
+    auto &children = node->getChildren();
+    for (size_t i = 0; i + 1 < children.size(); ++i)
+    {
+        ASTNode *first = children[i];
+        ASTNode *second = children[i + 1];
+
+        int p1 = getOperatorPrecedence(first);
+        int p2 = getOperatorPrecedence(second);
+
+        if (p1 > p2 && p1 > 0 && p2 > 0)
+        {
+            children.erase(children.begin() + static_cast<std::ptrdiff_t>(i));
+            auto &secondChildren = second->getChildren();
+            secondChildren.insert(secondChildren.begin(), first);
+
+            if (i > 0)
+            {
+                --i;
+            }
+        }
+    }
+}
 
 const std::initializer_list<TokenType> Parser::FIRST_START = {TokenType::Identifier, TokenType::Main, TokenType::Class};
 const std::initializer_list<TokenType> Parser::FIRST_PROGRAM = {TokenType::Class, TokenType::Identifier, TokenType::Main};
@@ -1270,8 +1331,10 @@ auto Parser::EXPR() -> ASTNode *
     if (oper != nullptr)
     {
         oper->addChild(left);
+        normalizePrecedence(oper);
         return oper;
     }
+    normalizePrecedence(left);
     return left;
 }
 
@@ -1309,24 +1372,78 @@ auto Parser::RELEXPR() -> ASTNode *
 
 auto Parser::ARITHEXPR() -> ASTNode *
 {
-    writeDerivation("ARITHEXPR -> TERM ARITHEXPRTAIL");
-    auto *term = TERM();
-    auto *tail = ARITHEXPRTAIL();
-    if (tail != nullptr)
+    writeDerivation("ARITHEXPR -> precedence_expr");
+    return parsePrecedenceExpr(1);
+}
+
+static auto tokenPrecedence(TokenType type) -> int
+{
+    switch (type)
     {
-        ASTNode *leftmost = tail;
-        while (!leftmost->getChildren().empty() &&
-               (leftmost->getChildren()[0]->getType() == ASTNodeType::AddOp ||
-                leftmost->getChildren()[0]->getType() == ASTNodeType::MultOp))
+        case TokenType::Mult:
+        case TokenType::Div:
+            return 4;
+        case TokenType::Plus:
+        case TokenType::Minus:
+            return 3;
+        case TokenType::And:
+            return 2;
+        case TokenType::Or:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+auto Parser::parsePrecedenceExpr(int minPrec) -> ASTNode *
+{
+    auto *left = FACTOR();
+
+    while (true)
+    {
+        Token *la = lookahead();
+        if (la == nullptr)
         {
-            leftmost = leftmost->getChildren()[0];
+            break;
         }
 
-        auto &children = leftmost->getChildren();
-        children.insert(children.begin(), term);
-        return tail;
+        int prec = tokenPrecedence(la->type);
+        if (prec < minPrec)
+        {
+            break;
+        }
+
+        ASTNode *oper = nullptr;
+        if (la->type == TokenType::Plus || la->type == TokenType::Minus || la->type == TokenType::Or)
+        {
+            oper = ADDOP();
+        }
+        else if (la->type == TokenType::Mult || la->type == TokenType::Div || la->type == TokenType::And)
+        {
+            oper = MULTOP();
+        }
+        else
+        {
+            break;
+        }
+
+        if (oper == nullptr)
+        {
+            break;
+        }
+
+        auto *right = parsePrecedenceExpr(prec + 1);
+
+        oper->addChild(left);
+        if (right != nullptr)
+        {
+            oper->addChild(right);
+        }
+
+        left = oper;
     }
-    return term;
+
+    return left;
 }
 
 auto Parser::TERM() -> ASTNode *
@@ -1338,8 +1455,7 @@ auto Parser::TERM() -> ASTNode *
     {
         ASTNode *leftmost = tail;
         while (!leftmost->getChildren().empty() &&
-               (leftmost->getChildren()[0]->getType() == ASTNodeType::MultOp ||
-                leftmost->getChildren()[0]->getType() == ASTNodeType::AddOp))
+               (leftmost->getChildren()[0]->getType() == ASTNodeType::MultOp))
         {
             leftmost = leftmost->getChildren()[0];
         }
@@ -2013,12 +2129,32 @@ auto Parser::ARITHEXPRTAIL() -> ASTNode *
             leftOp->setLocation(oper->getLine(), oper->getColumn());
             leftOp->addChild(term);
 
-            ASTNode *leftmost = tail;
-            while (!leftmost->getChildren().empty() &&
-                   (leftmost->getChildren()[0]->getType() == ASTNodeType::AddOp ||
-                    leftmost->getChildren()[0]->getType() == ASTNodeType::MultOp))
+            int leftOpPrec = getOperatorPrecedence(leftOp);
+
+            if ((tail->getType() == ASTNodeType::AddOp || tail->getType() == ASTNodeType::MultOp))
             {
-                leftmost = leftmost->getChildren()[0];
+                int tailPrec = getOperatorPrecedence(tail);
+                if (tailPrec > leftOpPrec)
+                {
+                    leftOp->addChild(tail);
+                    return leftOp;
+                }
+            }
+
+            ASTNode *leftmost = tail;
+            while (!leftmost->getChildren().empty())
+            {
+                ASTNode *first = leftmost->getChildren()[0];
+                if ((first->getType() == ASTNodeType::AddOp || first->getType() == ASTNodeType::MultOp))
+                {
+                    int firstPrec = getOperatorPrecedence(first);
+                    if (firstPrec < leftOpPrec)
+                    {
+                        leftmost = first;
+                        continue;
+                    }
+                }
+                break;
             }
 
             auto &children = leftmost->getChildren();
@@ -2054,12 +2190,32 @@ auto Parser::TERMTAIL() -> ASTNode *
             leftOp->setLocation(oper->getLine(), oper->getColumn());
             leftOp->addChild(factor);
 
-            ASTNode *leftmost = tail;
-            while (!leftmost->getChildren().empty() &&
-                   (leftmost->getChildren()[0]->getType() == ASTNodeType::MultOp ||
-                    leftmost->getChildren()[0]->getType() == ASTNodeType::AddOp))
+            int leftOpPrec = getOperatorPrecedence(leftOp);
+
+            if ((tail->getType() == ASTNodeType::MultOp || tail->getType() == ASTNodeType::AddOp))
             {
-                leftmost = leftmost->getChildren()[0];
+                int tailPrec = getOperatorPrecedence(tail);
+                if (tailPrec > leftOpPrec)
+                {
+                    leftOp->addChild(tail);
+                    return leftOp;
+                }
+            }
+
+            ASTNode *leftmost = tail;
+            while (!leftmost->getChildren().empty())
+            {
+                ASTNode *first = leftmost->getChildren()[0];
+                if ((first->getType() == ASTNodeType::MultOp || first->getType() == ASTNodeType::AddOp))
+                {
+                    int firstPrec = getOperatorPrecedence(first);
+                    if (firstPrec < leftOpPrec)
+                    {
+                        leftmost = first;
+                        continue;
+                    }
+                }
+                break;
             }
 
             auto &children = leftmost->getChildren();
@@ -2102,5 +2258,3 @@ auto Parser::attachToContext(ASTNode *context, ASTNode *node) -> ASTNode *
     }
     return node;
 }
-
-// * for functions, the local variables could be defined at the same level as the rest inside of the statement block
