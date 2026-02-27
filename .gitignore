@@ -12,6 +12,7 @@ ast.png
 compile_commands.json
 *.log
 .cache
+log.json
 
 # perf
 perf.data

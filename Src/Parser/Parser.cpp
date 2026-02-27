@@ -1830,16 +1830,7 @@ auto Parser::LOCALVARS() -> ASTNode *
     {
         writeDerivation("LOCALVARS -> local VARDECLLIST");
         match(TokenType::Local);
-        auto *varDeclList = VARDECLLIST();
-        auto *localVars = makeNode<LocalVarsNode>();
-        if (varDeclList != nullptr)
-        {
-            for (auto *child : varDeclList->getChildren())
-            {
-                localVars->addChild(child);
-            }
-        }
-        return localVars;
+        return VARDECLLIST();
     }
 
     writeDerivation("LOCALVARS -> EPSILON");
@@ -1940,7 +1931,7 @@ auto Parser::INHERITLIST() -> ASTNode *
 
 auto Parser::VARDECLLIST() -> ASTNode *
 {
-    auto *list = makeNode<StatBlockNode>();
+    auto *list = makeNode<LocalVarsNode>();
     while (checkOneOf({TokenType::Integer, TokenType::Float, TokenType::Identifier}))
     {
         writeDerivation("VARDECLLIST -> VARDECL VARDECLLIST");
