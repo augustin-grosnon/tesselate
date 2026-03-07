@@ -2,16 +2,46 @@
 #define COMPILER_MEMORY_ARENA_HPP_
 
 #include <cstddef>
+#include <memory_resource>
+#include <string_view>
+#include <type_traits>
+
+#ifdef ARENA_STATS
+#include <iosfwd>
+#endif
 
 class Arena final
 {
+    struct Dtor
+    {
+        void (*call)(void *);
+        void *object;
+        Dtor *next;
+    } __attribute__((aligned(32)));
+
+    struct Block
+    {
+        std::byte *data;
+        size_t used;
+        size_t size;
+        Block *next;
+    } __attribute__((aligned(32)));
+
     public:
+        struct Mark
+        {
+            Block *block;
+            size_t used;
+            size_t bytesAllocated;
+            Dtor *dtors;
+        } __attribute__((aligned(32)));
+
         explicit Arena(size_t blockSize = defaultBlockSize_);
         ~Arena();
         Arena(const Arena &) = delete;
         auto operator=(const Arena &) -> Arena & = delete;
-        Arena(Arena&&) = delete;
-        auto operator=(Arena&&) -> Arena & = delete;
+        Arena(Arena &&) = delete;
+        auto operator=(Arena &&) -> Arena & = delete;
 
         auto allocate(size_t size, size_t alignment = alignof(std::max_align_t)) -> void *;
 
@@ -19,35 +49,93 @@ class Arena final
         auto create(Args &&... args) -> T *
         {
             void *memory = allocate(sizeof(T), alignof(T));
-            return new (memory) T(static_cast<Args &&>(args)...);
+            T *result = new (memory) T(static_cast<Args &&>(args)...);
+            if constexpr (!std::is_trivially_destructible_v<T>)
+            {
+                registerDestructor(result, [](void *p) -> auto { static_cast<T *>(p)->~T(); });
+            }
+            return result;
         }
 
         void reset();
 
-        [[nodiscard]] auto bytesAllocated() const -> size_t;
+        [[nodiscard]] auto bytesAllocated() const noexcept -> size_t;
+        [[nodiscard]] auto mark() const noexcept -> Mark;
+        void rollback(const Mark &m);
+        [[nodiscard]] auto resource() noexcept -> std::pmr::memory_resource *;
+        auto copyStr(std::string_view sv)    -> std::string_view;
+
+#ifdef ARENA_STATS
+        struct Stats
+        {
+            size_t totalBytesRequested = 0;
+            size_t totalBytesConsumed = 0;
+            size_t allocationCount = 0;
+            size_t blockCount = 0;
+            size_t blockAllocCount = 0;
+            size_t peakBytesAllocated = 0;
+            size_t dtorCount = 0;
+        };
+
+        [[nodiscard]] auto getStats() const -> Stats;
+        void printStats(std::ostream &out) const;
+#endif
 
     private:
-        struct Block
+        struct PmrAdapter final : std::pmr::memory_resource
         {
-            std::byte *data;
-            size_t used;
-            size_t size;
-            Block *next;
-        } __attribute__((aligned(32)));
+            Arena *owner_;
+
+            explicit PmrAdapter(Arena *owner) noexcept : owner_(owner) {}
+
+            auto do_allocate(size_t bytes, size_t align) -> void * override
+            {
+                return owner_->allocate(bytes, align);
+            }
+            void do_deallocate(void * /*ptr*/, size_t /*bytes*/, size_t /*align*/) noexcept override {}
+            [[nodiscard]] auto do_is_equal(const std::pmr::memory_resource &other) const noexcept -> bool override
+            {
+                return this == &other;
+            }
+        } __attribute__((packed));
 
         Block *head_;
+        Block *tail_;
         Block *current_;
         size_t blockSize_;
         size_t bytesAllocated_;
+        Dtor *dtors_;
+        PmrAdapter pmrAdapter_;
+
+        void registerDestructor(void *obj, void (*call)(void *));
+        void callDtorsUntil(const Dtor *sentinel);
+        void callAndClearDtors();
 
         auto allocateBlock(size_t minSize) -> Block *;
+        auto allocateRaw(size_t size, size_t alignment) -> void *;
 
         static constexpr auto alignUp(size_t value, size_t alignment) noexcept -> size_t
         {
             return (value + alignment - 1) & ~(alignment - 1);
         }
 
-        static constexpr size_t defaultBlockSize_ = static_cast<size_t>(64 * 1024);
+        // static constexpr size_t defaultBlockSize_ = static_cast<size_t>(64 * 1024);
+        static constexpr size_t defaultBlockSize_ = static_cast<size_t>(256 * 1024);
+
+#ifdef ARENA_STATS
+        Stats stats_;
+#endif
+
+#ifdef ARENA_USE_SYSTEM_ALLOC
+        struct SysAlloc
+        {
+            void *ptr;
+            size_t alignment;
+            SysAlloc *next;
+        };
+        SysAlloc *sysAllocs_;
+        void freeSysAllocs();
+#endif
 };
 
 #endif  /* COMPILER_MEMORY_ARENA_HPP_ */

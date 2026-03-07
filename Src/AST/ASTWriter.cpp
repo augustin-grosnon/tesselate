@@ -1,27 +1,17 @@
 #include "ASTWriter.hpp"
 #include "ASTNode.hpp"
 #include <cstdio>
-#include <iomanip>
-#include <ios>
 #include <string>
+#include <string_view>
 
 TextASTWriter::TextASTWriter(const std::string &filename)
-    : depth_(0)
+    : output_(filename), depth_(0)
 {
-    output_.open(filename);
-}
-
-TextASTWriter::~TextASTWriter()
-{
-    if (output_.is_open())
-    {
-        output_.close();
-    }
 }
 
 void TextASTWriter::write(ASTNode *root)
 {
-    if ((root != nullptr) && output_.is_open())
+    if ((root != nullptr) && output_)
     {
         root->accept(*this);
     }
@@ -31,19 +21,24 @@ void TextASTWriter::writeIndent()
 {
     for (int i = 0; i < depth_; ++i)
     {
-        output_ << "| ";
+        output_.append("| ", 2);
     }
 }
 
-void TextASTWriter::writeNode(const std::string &name, const std::string &data)
+void TextASTWriter::writeNode(std::string_view name, std::string_view data)
 {
     writeIndent();
-    output_ << std::left << std::setw(indentSize_) << name;
+    output_.append(name.data(), name.size());
+    for (auto pad = static_cast<int>(name.size()); pad < indentSize_; ++pad)
+    {
+        output_.append(' ');
+    }
     if (!data.empty())
     {
-        output_ << "| " << data;
+        output_.append("| ", 2);
+        output_.append(data.data(), data.size());
     }
-    output_ << '\n';
+    output_.append('\n');
 }
 
 void TextASTWriter::visitChildren(ASTNode &node)
@@ -209,12 +204,6 @@ void TextASTWriter::visit(FloatLitNode &node)
     visitChildren(node);
 }
 
-void TextASTWriter::visit(StringLitNode &node)
-{
-    writeNode("StringLit", node.getData());
-    visitChildren(node);
-}
-
 void TextASTWriter::visit(IndexListNode &node)
 {
     writeNode("IndexList");
@@ -224,12 +213,6 @@ void TextASTWriter::visit(IndexListNode &node)
 void TextASTWriter::visit(DotOpNode &node)
 {
     writeNode("DotOp");
-    visitChildren(node);
-}
-
-void TextASTWriter::visit(DataMemberNode &node)
-{
-    writeNode("DataMember", node.getData());
     visitChildren(node);
 }
 
@@ -263,45 +246,9 @@ void TextASTWriter::visit(ArrayAccessNode &node)
     visitChildren(node);
 }
 
-void TextASTWriter::visit(ScopeResolutionNode &node)
-{
-    writeNode("ScopeResolution", node.getData());
-    visitChildren(node);
-}
-
-void TextASTWriter::visit(MemberFuncDeclNode &node)
-{
-    writeNode("MemberFuncDecl");
-    visitChildren(node);
-}
-
-void TextASTWriter::visit(FreeFuncNode &node)
-{
-    writeNode("FreeFunc");
-    visitChildren(node);
-}
-
 void TextASTWriter::visit(MemberFuncNode &node)
 {
     writeNode("MemberFunc");
-    visitChildren(node);
-}
-
-void TextASTWriter::visit(FuncHeadNode &node)
-{
-    writeNode("FuncHead");
-    visitChildren(node);
-}
-
-void TextASTWriter::visit(FuncBodyNode &node)
-{
-    writeNode("FuncBody");
-    visitChildren(node);
-}
-
-void TextASTWriter::visit(FuncParamNode &node)
-{
-    writeNode("FuncParam");
     visitChildren(node);
 }
 
@@ -335,41 +282,14 @@ void TextASTWriter::visit(ArrayTypeNode &node)
     visitChildren(node);
 }
 
-void TextASTWriter::visit(FuncSignatureNode &node)
-{
-    writeNode("FuncSignature");
-    visitChildren(node);
-}
-
-void TextASTWriter::visit(MemberVarNode &node)
-{
-    writeNode("MemberVar");
-    visitChildren(node);
-}
-
-void TextASTWriter::visit(LocalVarNode &node)
-{
-    writeNode("LocalVar");
-    visitChildren(node);
-}
-
 DotASTWriter::DotASTWriter(const std::string &filename)
-    : nodeId_(0)
+    : output_(filename), nodeId_(0)
 {
-    output_.open(filename);
-}
-
-DotASTWriter::~DotASTWriter()
-{
-    if (output_.is_open())
-    {
-        output_.close();
-    }
 }
 
 void DotASTWriter::write(ASTNode *root)
 {
-    if ((root != nullptr) && output_.is_open())
+    if ((root != nullptr) && output_)
     {
         writeHeader();
         root->accept(*this);
@@ -379,54 +299,62 @@ void DotASTWriter::write(ASTNode *root)
 
 void DotASTWriter::writeHeader()
 {
-    output_ << "digraph AST {\n";
-    output_ << "node [shape=record];\n";
-    output_ << " node [fontname=Sans];";
-    output_ << "charset=\"UTF-8\" splines=true splines=spline rankdir =LR\n";
+    output_.append("digraph AST {\n", 14);
+    output_.append("node [shape=record];\n", 21);
+    output_.append(" node [fontname=Sans];", 22);
+    output_.append("charset=\"UTF-8\" splines=true splines=spline rankdir =LR\n", 56);
 }
 
 void DotASTWriter::writeFooter()
 {
-    output_ << "}\n";
+    output_.append("}\n", 2);
 }
 
-std::string DotASTWriter::escapeLabel(const std::string &text)
+void DotASTWriter::appendEscaped(std::string_view text)
 {
-    std::string result;
-    result.reserve(text.length());
     for (char chr : text)
     {
         if (chr == '<' || chr == '>' || chr == '{' || chr == '}' || chr == '|' || chr == '"' || chr == '\\')
         {
-            result += '\\';
+            output_.append('\\');
         }
-        result += chr;
+        output_.append(chr);
     }
-    return result;
 }
 
-int DotASTWriter::writeNode(const std::string &name, const std::string &data)
+auto DotASTWriter::writeNode(std::string_view name, std::string_view data) -> int
 {
     int currentId = nodeId_++;
-    output_ << currentId << "[label=\"" << escapeLabel(name);
+    output_.appendInt(static_cast<size_t>(currentId));
+    output_.append("[label=\"", 8);
+    appendEscaped(name);
     if (!data.empty())
     {
-        output_ << " | " << escapeLabel(data);
+        output_.append(" | ", 3);
+        appendEscaped(data);
     }
-    output_ << "\"];\n";
+    output_.append("\"];\n", 4);
     return currentId;
 }
 
 void DotASTWriter::writeEdge(int parent, int child)
 {
-    output_ << parent << "->" << child << ";\n";
+    output_.appendInt(static_cast<size_t>(parent));
+    output_.append('-', '>');
+    output_.appendInt(static_cast<size_t>(child));
+    output_.append(';', '\n');
 }
 
 void DotASTWriter::writeEmptyList(int parent)
 {
     nodeId_++;
-    output_ << "none" << parent << "[shape=point];\n";
-    output_ << parent << "->none" << parent << ";\n";
+    output_.append("none", 4);
+    output_.appendInt(static_cast<size_t>(parent));
+    output_.append("[shape=point];\n", 15);
+    output_.appendInt(static_cast<size_t>(parent));
+    output_.append("->none", 6);
+    output_.appendInt(static_cast<size_t>(parent));
+    output_.append(';', '\n');
 }
 
 void DotASTWriter::visitChildren(ASTNode &node, int parentId)
@@ -600,12 +528,6 @@ void DotASTWriter::visit(FloatLitNode &node)
     visitChildren(node, identifier);
 }
 
-void DotASTWriter::visit(StringLitNode &node)
-{
-    int identifier = writeNode("StringLit", node.getData());
-    visitChildren(node, identifier);
-}
-
 void DotASTWriter::visit(IndexListNode &node)
 {
     int identifier = writeNode("IndexList");
@@ -615,12 +537,6 @@ void DotASTWriter::visit(IndexListNode &node)
 void DotASTWriter::visit(DotOpNode &node)
 {
     int identifier = writeNode("DotOp");
-    visitChildren(node, identifier);
-}
-
-void DotASTWriter::visit(DataMemberNode &node)
-{
-    int identifier = writeNode("DataMember", node.getData());
     visitChildren(node, identifier);
 }
 
@@ -654,45 +570,9 @@ void DotASTWriter::visit(ArrayAccessNode &node)
     visitChildren(node, identifier);
 }
 
-void DotASTWriter::visit(ScopeResolutionNode &node)
-{
-    int identifier = writeNode("ScopeResolution", node.getData());
-    visitChildren(node, identifier);
-}
-
-void DotASTWriter::visit(MemberFuncDeclNode &node)
-{
-    int identifier = writeNode("MemberFuncDecl");
-    visitChildren(node, identifier);
-}
-
-void DotASTWriter::visit(FreeFuncNode &node)
-{
-    int identifier = writeNode("FreeFunc");
-    visitChildren(node, identifier);
-}
-
 void DotASTWriter::visit(MemberFuncNode &node)
 {
     int identifier = writeNode("MemberFunc");
-    visitChildren(node, identifier);
-}
-
-void DotASTWriter::visit(FuncHeadNode &node)
-{
-    int identifier = writeNode("FuncHead");
-    visitChildren(node, identifier);
-}
-
-void DotASTWriter::visit(FuncBodyNode &node)
-{
-    int identifier = writeNode("FuncBody");
-    visitChildren(node, identifier);
-}
-
-void DotASTWriter::visit(FuncParamNode &node)
-{
-    int identifier = writeNode("FuncParam");
     visitChildren(node, identifier);
 }
 
@@ -726,44 +606,17 @@ void DotASTWriter::visit(ArrayTypeNode &node)
     visitChildren(node, identifier);
 }
 
-void DotASTWriter::visit(FuncSignatureNode &node)
-{
-    int identifier = writeNode("FuncSignature");
-    visitChildren(node, identifier);
-}
-
-void DotASTWriter::visit(MemberVarNode &node)
-{
-    int identifier = writeNode("MemberVar");
-    visitChildren(node, identifier);
-}
-
-void DotASTWriter::visit(LocalVarNode &node)
-{
-    int identifier = writeNode("LocalVar");
-    visitChildren(node, identifier);
-}
-
 JsonASTWriter::JsonASTWriter(const std::string &filename)
-    : depth_(0), isFirstChild_(true)
+    : output_(filename), depth_(0), isFirstChild_(true)
 {
-    output_.open(filename);
-}
-
-JsonASTWriter::~JsonASTWriter()
-{
-    if (output_.is_open())
-    {
-        output_.close();
-    }
 }
 
 void JsonASTWriter::write(ASTNode *root)
 {
-    if ((root != nullptr) && output_.is_open())
+    if ((root != nullptr) && output_)
     {
         root->accept(*this);
-        output_ << '\n';
+        output_.append('\n');
     }
 }
 
@@ -771,96 +624,124 @@ void JsonASTWriter::writeIndent()
 {
     for (int i = 0; i < depth_; ++i)
     {
-        output_ << "  ";
+        output_.append("  ", 2);
     }
 }
 
-std::string JsonASTWriter::escapeJsonString(const std::string &str)
+void JsonASTWriter::appendJsonEscaped(std::string_view str)
 {
-    std::string result;
-    result.reserve(str.length());
     for (char chr : str)
     {
         switch (chr)
         {
-            case '"': result += "\\\""; break;
-            case '\\': result += "\\\\"; break;
-            case '\b': result += "\\b"; break;
-            case '\f': result += "\\f"; break;
-            case '\n': result += "\\n"; break;
-            case '\r': result += "\\r"; break;
-            case '\t': result += "\\t"; break;
+            case '"':
+                output_.append('\\');
+                output_.append('"');
+                break;
+            case '\\':
+                output_.append('\\');
+                output_.append('\\');
+                break;
+            case '\b':
+                output_.append('\\');
+                output_.append('b');
+                break;
+            case '\f':
+                output_.append('\\');
+                output_.append('f');
+                break;
+            case '\n':
+                output_.append('\\');
+                output_.append('n');
+                break;
+            case '\r':
+                output_.append('\\');
+                output_.append('r');
+                break;
+            case '\t':
+                output_.append('\\');
+                output_.append('t');
+                break;
             default:
                 if (static_cast<unsigned char>(chr) < 0x20)
                 {
                     char buf[7];
-                    int _ = snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned char>(chr));
-                    result += buf;
+                    const int n = std::snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned char>(chr));
+                    output_.append(static_cast<const char *>(buf), static_cast<size_t>(n));
                 }
                 else
                 {
-                    result += chr;
+                    output_.append(chr);
                 }
                 break;
         }
     }
-    return result;
 }
 
-void JsonASTWriter::writeNodeStart(const std::string &name, const std::string &data)
+void JsonASTWriter::writeNodeStart(std::string_view name, std::string_view data)
 {
     writeIndent();
-    output_ << "{\n";
+    output_.append("{\n", 2);
     ++depth_;
 
     writeIndent();
-    output_ << R"("type": ")" << name << "\"";
+    output_.append(R"("type": ")", 9);
+    output_.append(name.data(), name.size());
+    output_.append('"');
 
     if (!data.empty())
     {
-        output_ << ",\n";
+        output_.append(",\n", 2);
         writeIndent();
-        output_ << R"("data": ")" << escapeJsonString(data) << "\"";
+        output_.append(R"("data": ")", 9);
+        appendJsonEscaped(data);
+        output_.append('"');
     }
 }
 
-void JsonASTWriter::writeNodeStart(const std::string &name, const std::string &data, size_t line, size_t column)
+void JsonASTWriter::writeNodeStart(std::string_view name, std::string_view data, size_t line, size_t column)
 {
     writeIndent();
-    output_ << "{\n";
+    output_.append("{\n", 2);
     ++depth_;
 
     writeIndent();
-    output_ << R"("type": ")" << name << "\"";
+    output_.append(R"("type": ")", 9);
+    output_.append(name.data(), name.size());
+    output_.append('"');
 
     if (!data.empty())
     {
-        output_ << ",\n";
+        output_.append(",\n", 2);
         writeIndent();
-        output_ << R"("data": ")" << escapeJsonString(data) << "\"";
+        output_.append(R"("data": ")", 9);
+        appendJsonEscaped(data);
+        output_.append('"');
     }
 
     if (line > 0)
     {
-        output_ << ",\n";
+        output_.append(",\n", 2);
         writeIndent();
-        output_ << R"("line": )" << line;
+        output_.append("\"line\": ", 8);
+        output_.appendInt(line);
     }
 
     if (column > 0)
     {
-        output_ << ",\n";
+        output_.append(",\n", 2);
         writeIndent();
-        output_ << R"("column": )" << column;
+        output_.append("\"column\": ", 10);
+        output_.appendInt(column);
     }
 }
 
 void JsonASTWriter::writeNodeEnd()
 {
-    output_ << "\n";
+    output_.append('\n');
     --depth_;
     writeIndent();
-    output_ << "}";
+    output_.append('}');
 }
 
 void JsonASTWriter::visitChildren(ASTNode &node)
@@ -869,9 +750,9 @@ void JsonASTWriter::visitChildren(ASTNode &node)
 
     if (!children.empty())
     {
-        output_ << ",\n";
+        output_.append(",\n", 2);
         writeIndent();
-        output_ << "\"children\": [\n";
+        output_.append("\"children\": [\n", 14);
         ++depth_;
 
         bool first = true;
@@ -881,17 +762,17 @@ void JsonASTWriter::visitChildren(ASTNode &node)
             {
                 if (!first)
                 {
-                    output_ << ",\n";
+                    output_.append(",\n", 2);
                 }
                 first = false;
                 child->accept(*this);
             }
         }
 
-        output_ << "\n";
+        output_.append('\n');
         --depth_;
         writeIndent();
-        output_ << "]";
+        output_.append(']');
     }
 }
 
@@ -1070,13 +951,6 @@ void JsonASTWriter::visit(FloatLitNode &node)
     writeNodeEnd();
 }
 
-void JsonASTWriter::visit(StringLitNode &node)
-{
-    writeNodeStart("StringLit", node.getData(), node.getLine(), node.getColumn());
-    visitChildren(node);
-    writeNodeEnd();
-}
-
 void JsonASTWriter::visit(IndexListNode &node)
 {
     writeNodeStart("IndexList", "", node.getLine(), node.getColumn());
@@ -1087,13 +961,6 @@ void JsonASTWriter::visit(IndexListNode &node)
 void JsonASTWriter::visit(DotOpNode &node)
 {
     writeNodeStart("DotOp", "", node.getLine(), node.getColumn());
-    visitChildren(node);
-    writeNodeEnd();
-}
-
-void JsonASTWriter::visit(DataMemberNode &node)
-{
-    writeNodeStart("DataMember", node.getData(), node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
@@ -1133,51 +1000,9 @@ void JsonASTWriter::visit(ArrayAccessNode &node)
     writeNodeEnd();
 }
 
-void JsonASTWriter::visit(ScopeResolutionNode &node)
-{
-    writeNodeStart("ScopeResolution", node.getData(), node.getLine(), node.getColumn());
-    visitChildren(node);
-    writeNodeEnd();
-}
-
-void JsonASTWriter::visit(MemberFuncDeclNode &node)
-{
-    writeNodeStart("MemberFuncDecl", "", node.getLine(), node.getColumn());
-    visitChildren(node);
-    writeNodeEnd();
-}
-
-void JsonASTWriter::visit(FreeFuncNode &node)
-{
-    writeNodeStart("FreeFunc", "", node.getLine(), node.getColumn());
-    visitChildren(node);
-    writeNodeEnd();
-}
-
 void JsonASTWriter::visit(MemberFuncNode &node)
 {
     writeNodeStart("MemberFunc", "", node.getLine(), node.getColumn());
-    visitChildren(node);
-    writeNodeEnd();
-}
-
-void JsonASTWriter::visit(FuncHeadNode &node)
-{
-    writeNodeStart("FuncHead", "", node.getLine(), node.getColumn());
-    visitChildren(node);
-    writeNodeEnd();
-}
-
-void JsonASTWriter::visit(FuncBodyNode &node)
-{
-    writeNodeStart("FuncBody", "", node.getLine(), node.getColumn());
-    visitChildren(node);
-    writeNodeEnd();
-}
-
-void JsonASTWriter::visit(FuncParamNode &node)
-{
-    writeNodeStart("FuncParam", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }
@@ -1213,27 +1038,6 @@ void JsonASTWriter::visit(ClassTypeNode &node)
 void JsonASTWriter::visit(ArrayTypeNode &node)
 {
     writeNodeStart("ArrayType", "", node.getLine(), node.getColumn());
-    visitChildren(node);
-    writeNodeEnd();
-}
-
-void JsonASTWriter::visit(FuncSignatureNode &node)
-{
-    writeNodeStart("FuncSignature", "", node.getLine(), node.getColumn());
-    visitChildren(node);
-    writeNodeEnd();
-}
-
-void JsonASTWriter::visit(MemberVarNode &node)
-{
-    writeNodeStart("MemberVar", "", node.getLine(), node.getColumn());
-    visitChildren(node);
-    writeNodeEnd();
-}
-
-void JsonASTWriter::visit(LocalVarNode &node)
-{
-    writeNodeStart("LocalVar", "", node.getLine(), node.getColumn());
     visitChildren(node);
     writeNodeEnd();
 }

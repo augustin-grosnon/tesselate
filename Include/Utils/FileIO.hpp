@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <memory>
 
+// TODO(agrosnon): separate files
+
 class MappedFile
 {
     public:
@@ -29,6 +31,7 @@ class MappedFile
 class FileWriter
 {
     public:
+        FileWriter();
         explicit FileWriter(const std::filesystem::path &path);
         ~FileWriter();
         FileWriter(const FileWriter&) = delete;
@@ -37,6 +40,9 @@ class FileWriter
         auto operator=(FileWriter&&) -> FileWriter & = delete;
 
         explicit operator bool() const;
+        void open(const std::filesystem::path &path);
+
+        // TODO(agrosnon): add operators to make usage easier
 
         void append(const char *ptr, size_t n);
         void append(char chr);

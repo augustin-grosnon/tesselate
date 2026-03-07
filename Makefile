@@ -1,9 +1,11 @@
 # CXX         = clang
 CXX         = g++
-CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -DNDEBUG
+CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -DNDEBUG -g3
 # CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -ffast-math -DNDEBUG -fno-omit-frame-pointer -g
 DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address,undefined
 # DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address,undefined -fanalyzer
+
+ARENA_FLAGS ?=
 
 CXXFLAGS	+= -Wall -Wextra -Wpedantic \
 				-Wshadow \
@@ -34,6 +36,7 @@ CXXFLAGS	+= -Wall -Wextra -Wpedantic \
 # 				-Wno-c++98-compat-pedantic
 
 CXXFLAGS    += -g3 -fno-omit-frame-pointer
+CXXFLAGS    += $(ARENA_FLAGS)
 
 INCLUDE_DIRS := Include Include/Lexer Include/Parser Include/Memory Include/Utils Include/AST
 SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory Src/Utils Src/AST
@@ -93,4 +96,28 @@ debug: fclean
 	@echo -e "$(YELLOW)[DEBUG]$(RESET) Building in debug mode"
 	@$(MAKE) CXXFLAGS="$(DEBUG_FLAGS)" -s
 
-.PHONY: all clean fclean re dirs
+
+arena-stats: fclean
+	@echo -e "$(YELLOW)[ARENA]$(RESET) Building with ARENA_STATS"
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS" -s
+
+arena-log: fclean
+	@echo -e "$(YELLOW)[ARENA]$(RESET) Building with ARENA_STATS + ARENA_LOG"
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_LOG" -s
+
+arena-sysalloc: fclean
+	@echo -e "$(YELLOW)[ARENA]$(RESET) Building with ARENA_STATS + ARENA_USE_SYSTEM_ALLOC"
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_USE_SYSTEM_ALLOC" -s
+
+arena-bench: fclean
+	@echo -e "$(YELLOW)[BENCH]$(RESET) Building arena variant..."
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS" NAME="ASTDriver-arena" ADDITIONAL_NAME="ASTdriver-arena" -s
+	@$(MAKE) clean -s
+	@echo -e "$(YELLOW)[BENCH]$(RESET) Building system-alloc variant..."
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_USE_SYSTEM_ALLOC" NAME="ASTDriver-sysalloc" ADDITIONAL_NAME="ASTdriver-sysalloc" -s
+	@echo -e "$(GREEN)[BENCH]$(RESET) === Arena allocator ==="
+	@./ASTDriver-arena
+	@echo -e "$(GREEN)[BENCH]$(RESET) === System allocator ==="
+	@./ASTDriver-sysalloc
+
+.PHONY: all clean fclean re dirs debug arena-stats arena-log arena-sysalloc arena-bench

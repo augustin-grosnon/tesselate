@@ -23,9 +23,51 @@ export interface SyntaxError
     length?: number;
 }
 
+export enum ASTNodeType
+{
+    Prog = 'Prog',
+    ClassList = 'ClassList',
+    Class = 'Class',
+    FuncDefList = 'FuncDefList',
+    FuncDef = 'FuncDef',
+    ParamList = 'ParamList',
+    StatBlock = 'StatBlock',
+    VarDecl = 'VarDecl',
+    Type = 'Type',
+    Id = 'Id',
+    DimList = 'DimList',
+    Dim = 'Dim',
+    AssignStat = 'AssignStat',
+    IfStat = 'IfStat',
+    WhileStat = 'WhileStat',
+    ReadStat = 'ReadStat',
+    WriteStat = 'WriteStat',
+    ReturnStat = 'ReturnStat',
+    FuncCall = 'FuncCall',
+    AddOp = 'AddOp',
+    MultOp = 'MultOp',
+    RelOp = 'RelOp',
+    NotOp = 'NotOp',
+    IntLit = 'IntLit',
+    FloatLit = 'FloatLit',
+    IndexList = 'IndexList',
+    DotOp = 'DotOp',
+    MemberDeclList = 'MemberDeclList',
+    LocalVars = 'LocalVars',
+    InheritList = 'InheritList',
+    Visibility = 'Visibility',
+    ArrayAccess = 'ArrayAccess',
+    MemberFunc = 'MemberFunc',
+    IntType = 'IntType',
+    FloatType = 'FloatType',
+    VoidType = 'VoidType',
+    ClassType = 'ClassType',
+    ArrayType = 'ArrayType',
+}
+
 export interface ASTNode
 {
-    type: string;
+    type: ASTNodeType;
     data?: string;
     children?: ASTNode[];
     line?: number;

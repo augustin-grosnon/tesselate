@@ -1,6 +1,6 @@
 import { Symbol, SymbolTable } from './symbolTable';
 import { SemanticErrorBuilder, SemanticErrorKind } from './semanticErrors';
-import { ASTNode } from '../types';
+import { ASTNode, ASTNodeType } from '../types';
 import { Logger } from '../utils';
 
 export interface TypeInfo
@@ -31,32 +31,32 @@ export class TypeChecker
     {
         switch (node.type)
         {
-            case 'IntLit':
+            case ASTNodeType.IntLit:
                 return { baseType: 'integer', isArray: false, dimensions: [], isFunction: false };
 
-            case 'FloatLit':
+            case ASTNodeType.FloatLit:
                 return { baseType: 'float', isArray: false, dimensions: [], isFunction: false };
 
-            case 'Id':
+            case ASTNodeType.Id:
                 return this.inferIdentifierType(node);
 
-            case 'AddOp':
-            case 'MultOp':
+            case ASTNodeType.AddOp:
+            case ASTNodeType.MultOp:
                 return this.inferArithmeticType(node);
 
-            case 'RelOp':
+            case ASTNodeType.RelOp:
                 return { baseType: 'integer', isArray: false, dimensions: [], isFunction: false };
 
-            case 'NotOp':
+            case ASTNodeType.NotOp:
                 return { baseType: 'integer', isArray: false, dimensions: [], isFunction: false };
 
-            case 'FuncCall':
+            case ASTNodeType.FuncCall:
                 return this.inferFunctionCallType(node);
 
-            case 'DotOp':
+            case ASTNodeType.DotOp:
                 return this.inferMemberAccessType(node);
 
-            case 'IndexList':
+            case ASTNodeType.IndexList:
                 return this.inferArrayAccessType(node);
 
             default:
@@ -102,7 +102,7 @@ export class TypeChecker
         if (!this.isNumericType(leftType.baseType) || !this.isNumericType(rightType.baseType))
         {
             const pos = this.resolvePosition(node);
-            const operator = node.data || (node.type === 'AddOp' ? '+' : '*');
+            const operator = node.data || (node.type === ASTNodeType.AddOp ? '+' : '*');
             this.errorBuilder.invalidOperandType(
                 operator,
                 !this.isNumericType(leftType.baseType) ? leftType.baseType : rightType.baseType,
@@ -129,7 +129,7 @@ export class TypeChecker
         if (!node.children || node.children.length === 0) return null;
 
         const funcNameNode = node.children[0];
-        if (funcNameNode.type !== 'Id' || !funcNameNode.data) return null;
+        if (funcNameNode.type !== ASTNodeType.Id || !funcNameNode.data) return null;
         const funcNamePos = this.resolvePosition(funcNameNode, node);
 
         const funcSymbol = this.symbolTable.lookupSymbol(funcNameNode.data, node.line);
@@ -139,7 +139,7 @@ export class TypeChecker
             return null;
         }
 
-        const argListNode = node.children.find(c => c.type === 'ArgList');
+        const argListNode = node.children.find(c => c.type === ASTNodeType.ParamList);
         const actualArgCount = argListNode?.children?.length || 0;
         const expectedArgCount = funcSymbol.parameters?.length || 0;
 
@@ -190,7 +190,7 @@ export class TypeChecker
 
         const objectNode = node.children[0];
         const memberNode = node.children[1];
-        const methodCallNode = node.children.length > 2 && node.children[2].type === 'FuncCall'
+        const methodCallNode = node.children.length > 2 && node.children[2].type === ASTNodeType.FuncCall
             ? node.children[2]
             : null;
 
@@ -211,7 +211,7 @@ export class TypeChecker
             return null;
         }
 
-        if (memberNode.type !== 'Id' || !memberNode.data) return null;
+        if (memberNode.type !== ASTNodeType.Id || !memberNode.data) return null;
 
         const member =
             classInfo.members.get(memberNode.data) ||
@@ -234,7 +234,7 @@ export class TypeChecker
         {
             if (methodCallNode)
             {
-                const actualArgs = methodCallNode.children?.find(c => c.type === 'ParamList')?.children || [];
+                const actualArgs = methodCallNode.children?.find(c => c.type === ASTNodeType.ParamList)?.children || [];
                 const expectedArgs = member.parameters || [];
 
                 if (actualArgs.length !== expectedArgs.length)

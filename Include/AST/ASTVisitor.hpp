@@ -26,30 +26,19 @@ class RelOpNode;
 class NotOpNode;
 class IntLitNode;
 class FloatLitNode;
-class StringLitNode;
 class IndexListNode;
 class DotOpNode;
-class DataMemberNode;
 class MemberDeclListNode;
 class LocalVarsNode;
 class InheritListNode;
 class VisibilityNode;
 class ArrayAccessNode;
-class ScopeResolutionNode;
-class MemberFuncDeclNode;
-class FreeFuncNode;
 class MemberFuncNode;
-class FuncHeadNode;
-class FuncBodyNode;
-class FuncParamNode;
 class IntTypeNode;
 class FloatTypeNode;
 class VoidTypeNode;
 class ClassTypeNode;
 class ArrayTypeNode;
-class FuncSignatureNode;
-class MemberVarNode;
-class LocalVarNode;
 
 class ASTVisitor
 {
@@ -86,30 +75,19 @@ class ASTVisitor
         virtual void visit(NotOpNode &node) = 0;
         virtual void visit(IntLitNode &node) = 0;
         virtual void visit(FloatLitNode &node) = 0;
-        virtual void visit(StringLitNode &node) = 0;
         virtual void visit(IndexListNode &node) = 0;
         virtual void visit(DotOpNode &node) = 0;
-        virtual void visit(DataMemberNode &node) = 0;
         virtual void visit(MemberDeclListNode &node) = 0;
         virtual void visit(LocalVarsNode &node) = 0;
         virtual void visit(InheritListNode &node) = 0;
         virtual void visit(VisibilityNode &node) = 0;
         virtual void visit(ArrayAccessNode &node) = 0;
-        virtual void visit(ScopeResolutionNode &node) = 0;
-        virtual void visit(MemberFuncDeclNode &node) = 0;
-        virtual void visit(FreeFuncNode &node) = 0;
         virtual void visit(MemberFuncNode &node) = 0;
-        virtual void visit(FuncHeadNode &node) = 0;
-        virtual void visit(FuncBodyNode &node) = 0;
-        virtual void visit(FuncParamNode &node) = 0;
         virtual void visit(IntTypeNode &node) = 0;
         virtual void visit(FloatTypeNode &node) = 0;
         virtual void visit(VoidTypeNode &node) = 0;
         virtual void visit(ClassTypeNode &node) = 0;
         virtual void visit(ArrayTypeNode &node) = 0;
-        virtual void visit(FuncSignatureNode &node) = 0;
-        virtual void visit(MemberVarNode &node) = 0;
-        virtual void visit(LocalVarNode &node) = 0;
 };
 
 #endif /* COMPILER_AST_ASTVISITOR_HPP_ */

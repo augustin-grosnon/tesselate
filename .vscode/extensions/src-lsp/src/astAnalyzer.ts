@@ -1,4 +1,4 @@
-import { ASTNode, SymbolInfo, ClassInfo, FunctionSignature, ParameterInfo, ScopeInfo } from './types';
+import { ASTNode, SymbolInfo, ClassInfo, FunctionSignature, ParameterInfo, ScopeInfo, ASTNodeType } from './types';
 import { Logger } from './utils';
 
 export class ASTAnalyzer
@@ -10,7 +10,7 @@ export class ASTAnalyzer
     private currentScope: ScopeInfo | null = null;
     private logger?: Logger;
 
-    constructor(private ast: ASTNode | null, logger?: Logger)
+    constructor(ast: ASTNode | null, logger?: Logger)
     {
         this.logger = logger;
         if (ast)
@@ -37,20 +37,17 @@ export class ASTAnalyzer
     {
         switch (node.type)
         {
-            case 'Class':
+            case ASTNodeType.Class:
                 this.analyzeClass(node);
                 return;
-            case 'FuncDef':
-            case 'MemberFunc':
-            case 'FreeFunc':
+            case ASTNodeType.FuncDef:
+            case ASTNodeType.MemberFunc:
                 this.analyzeFunction(node);
                 return;
-            case 'MemberFuncDecl':
-                this.analyzeFunctionDeclaration(node);
-                return;
-            case 'VarDecl':
-            case 'MemberVar':
-            case 'LocalVar':
+            // case ASTNodeType.MemberFuncDecl:
+            //     this.analyzeFunctionDeclaration(node);
+            //     return;
+            case ASTNodeType.VarDecl:
                 this.analyzeVariable(node);
                 return;
         }
@@ -66,7 +63,7 @@ export class ASTAnalyzer
 
     private analyzeClass(node: ASTNode)
     {
-        const className = this.findChildData(node, 'Id');
+        const className = this.findChildData(node, ASTNodeType.Id);
         if (!className) return;
 
         const classInfo: ClassInfo =
@@ -95,11 +92,11 @@ export class ASTAnalyzer
         {
             for (const child of node.children)
             {
-                if (child.type === 'MemberDeclList')
+                if (child.type === ASTNodeType.MemberDeclList)
                 {
                     this.analyzeMemberDeclList(child, classInfo);
                 }
-                else if (child.type === 'VarDecl' || child.type === 'MemberVar')
+                else if (child.type === ASTNodeType.VarDecl)
                 {
                     const memberInfo = this.extractVarDecl(child);
                     if (memberInfo)
@@ -108,7 +105,8 @@ export class ASTAnalyzer
                         this.addSymbol(memberInfo);
                     }
                 }
-                else if (child.type === 'FuncDef' || child.type === 'MemberFuncDecl')
+                // else if (child.type === ASTNodeType.FuncDef || child.type === ASTNodeType.MemberFuncDecl)
+                else if (child.type === ASTNodeType.FuncDef || child.type === ASTNodeType.MemberFunc)
                 {
                     const methodInfo = this.extractFuncDef(child);
                     if (methodInfo)
@@ -157,7 +155,7 @@ export class ASTAnalyzer
             this.addSymbol(paramSymbol);
         }
 
-        const statBlock = node.children?.find(c => c.type === 'StatBlock' || c.type === 'FuncBody');
+        const statBlock = node.children?.find(c => c.type === ASTNodeType.StatBlock);
         if (statBlock && statBlock.children)
         {
             for (const child of statBlock.children)
@@ -182,11 +180,11 @@ export class ASTAnalyzer
 
         for (const child of node.children)
         {
-            if (child.type === 'Visibility' && child.children)
+            if (child.type === ASTNodeType.Visibility && child.children)
             {
                 for (const member of child.children)
                 {
-                    if (member.type === 'VarDecl' || member.type === 'MemberVar')
+                    if (member.type === ASTNodeType.VarDecl)
                     {
                         const memberInfo = this.extractVarDecl(member);
                         if (memberInfo)
@@ -195,7 +193,7 @@ export class ASTAnalyzer
                             this.addSymbol(memberInfo);
                         }
                     }
-                    else if (member.type === 'FuncDef' || member.type === 'MemberFuncDecl')
+                    else if (member.type === ASTNodeType.FuncDef || member.type === ASTNodeType.MemberFunc)
                     {
                         const methodInfo = this.extractFuncDef(member);
                         if (methodInfo)
@@ -228,7 +226,7 @@ export class ASTAnalyzer
 
         for (const child of node.children)
         {
-            if (child.type === 'Id')
+            if (child.type === ASTNodeType.Id)
             {
                 if (!scopeName)
                 {
@@ -239,13 +237,13 @@ export class ASTAnalyzer
                     name = child.data;
                 }
             }
-            else if (child.type === 'ParamList')
+            else if (child.type === ASTNodeType.ParamList)
             {
                 this.extractParameters(child, parameters);
             }
-            else if (child.type === 'Type' || child.type === 'IntType' ||
-                     child.type === 'FloatType' || child.type === 'ClassType' ||
-                     child.type === 'VoidType')
+            else if (child.type === ASTNodeType.Type || child.type === ASTNodeType.IntType ||
+                     child.type === ASTNodeType.FloatType || child.type === ASTNodeType.ClassType ||
+                     child.type === ASTNodeType.VoidType)
             {
                 returnType = this.extractType(child);
             }
@@ -282,11 +280,11 @@ export class ASTAnalyzer
 
         for (const paramNode of paramListNode.children)
         {
-            if (paramNode.type === 'VarDecl' || paramNode.type === 'FuncParam')
+            if (paramNode.type === ASTNodeType.VarDecl)
             {
                 const type = this.extractTypeFromVarDecl(paramNode);
-                const paramIdNode = paramNode.children?.find(c => c.type === 'Id');
-                const dimListNode = paramNode.children?.find(c => c.type === 'DimList');
+                const paramIdNode = paramNode.children?.find(c => c.type === ASTNodeType.Id);
+                const dimListNode = paramNode.children?.find(c => c.type === ASTNodeType.DimList);
 
                 if (type && paramIdNode)
                 {
@@ -302,12 +300,12 @@ export class ASTAnalyzer
 
     private extractType(typeNode: ASTNode): string
     {
-        if (typeNode.type === 'IntType') return 'integer';
-        if (typeNode.type === 'FloatType') return 'float';
-        if (typeNode.type === 'VoidType') return 'void';
-        if (typeNode.type === 'ClassType')
+        if (typeNode.type === ASTNodeType.IntType) return 'integer';
+        if (typeNode.type === ASTNodeType.FloatType) return 'float';
+        if (typeNode.type === ASTNodeType.VoidType) return 'void';
+        if (typeNode.type === ASTNodeType.ClassType)
         {
-            const idNode = typeNode.children?.find(c => c.type === 'Id');
+            const idNode = typeNode.children?.find(c => c.type === ASTNodeType.Id);
             return idNode?.data || typeNode.data || 'unknown';
         }
         return typeNode.data || 'unknown';
@@ -319,8 +317,8 @@ export class ASTAnalyzer
 
         for (const child of varDeclNode.children)
         {
-            if (child.type === 'Type' || child.type === 'IntType' || 
-                child.type === 'FloatType' || child.type === 'ClassType')
+            if (child.type === ASTNodeType.Type || child.type === ASTNodeType.IntType ||
+                child.type === ASTNodeType.FloatType || child.type === ASTNodeType.ClassType)
             {
                 return this.extractType(child);
             }
@@ -338,12 +336,12 @@ export class ASTAnalyzer
 
         for (const child of node.children)
         {
-            if (child.type === 'Type' || child.type === 'IntType' ||
-                child.type === 'FloatType' || child.type === 'ClassType')
+            if (child.type === ASTNodeType.Type || child.type === ASTNodeType.IntType ||
+                child.type === ASTNodeType.FloatType || child.type === ASTNodeType.ClassType)
             {
                 typeStr = this.extractType(child);
             }
-            else if (child.type === 'Id' && !idNode)
+            else if (child.type === ASTNodeType.Id && !idNode)
             {
                 idNode = child;
             }
@@ -378,7 +376,7 @@ export class ASTAnalyzer
         const dims: number[] = [];
         for (const dimNode of dimListNode.children)
         {
-            if (dimNode.type === 'Dim')
+            if (dimNode.type === ASTNodeType.Dim)
             {
                 const dim = dimNode.data ? parseInt(dimNode.data, 10) : 0;
                 dims.push(dim);
@@ -387,7 +385,7 @@ export class ASTAnalyzer
         return dims.length > 0 ? dims : undefined;
     }
 
-    private findChildData(node: ASTNode, type: string): string | null
+    private findChildData(node: ASTNode, type: ASTNodeType): string | null
     {
         if (!node.children) return null;
         const child = node.children.find(c => c.type === type);

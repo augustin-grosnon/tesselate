@@ -3,15 +3,16 @@
 
 #include "ASTVisitor.hpp"
 #include "ASTNode.hpp"
+#include "FileIO.hpp"
 #include <cstddef>
-#include <fstream>
 #include <string>
+#include <string_view>
 
 class TextASTWriter : public ASTVisitor
 {
     public:
         explicit TextASTWriter(const std::string &filename);
-        ~TextASTWriter() override;
+        ~TextASTWriter() override = default;
         TextASTWriter(const TextASTWriter&) = delete;
         auto operator=(const TextASTWriter&) -> TextASTWriter & = delete;
         TextASTWriter(TextASTWriter&&) = delete;
@@ -44,37 +45,26 @@ class TextASTWriter : public ASTVisitor
         void visit(NotOpNode &node) override;
         void visit(IntLitNode &node) override;
         void visit(FloatLitNode &node) override;
-        void visit(StringLitNode &node) override;
         void visit(IndexListNode &node) override;
         void visit(DotOpNode &node) override;
-        void visit(DataMemberNode &node) override;
         void visit(MemberDeclListNode &node) override;
         void visit(LocalVarsNode &node) override;
         void visit(InheritListNode &node) override;
         void visit(VisibilityNode &node) override;
         void visit(ArrayAccessNode &node) override;
-        void visit(ScopeResolutionNode &node) override;
-        void visit(MemberFuncDeclNode &node) override;
-        void visit(FreeFuncNode &node) override;
         void visit(MemberFuncNode &node) override;
-        void visit(FuncHeadNode &node) override;
-        void visit(FuncBodyNode &node) override;
-        void visit(FuncParamNode &node) override;
         void visit(IntTypeNode &node) override;
         void visit(FloatTypeNode &node) override;
         void visit(VoidTypeNode &node) override;
         void visit(ClassTypeNode &node) override;
         void visit(ArrayTypeNode &node) override;
-        void visit(FuncSignatureNode &node) override;
-        void visit(MemberVarNode &node) override;
-        void visit(LocalVarNode &node) override;
 
     private:
-        std::ofstream output_;
+        FileWriter output_;
         int depth_;
 
         void writeIndent();
-        void writeNode(const std::string &name, const std::string &data = "");
+        void writeNode(std::string_view name, std::string_view data = {});
         void visitChildren(ASTNode &node);
 
         static const int indentSize_ = 14;
@@ -84,7 +74,7 @@ class DotASTWriter : public ASTVisitor
 {
     public:
         explicit DotASTWriter(const std::string &filename);
-        ~DotASTWriter() override;
+        ~DotASTWriter() override = default;
         DotASTWriter(const DotASTWriter&) = delete;
         auto operator=(const DotASTWriter&) -> DotASTWriter & = delete;
         DotASTWriter(DotASTWriter&&) = delete;
@@ -117,49 +107,38 @@ class DotASTWriter : public ASTVisitor
         void visit(NotOpNode &node) override;
         void visit(IntLitNode &node) override;
         void visit(FloatLitNode &node) override;
-        void visit(StringLitNode &node) override;
         void visit(IndexListNode &node) override;
         void visit(DotOpNode &node) override;
-        void visit(DataMemberNode &node) override;
         void visit(MemberDeclListNode &node) override;
         void visit(LocalVarsNode &node) override;
         void visit(InheritListNode &node) override;
         void visit(VisibilityNode &node) override;
         void visit(ArrayAccessNode &node) override;
-        void visit(ScopeResolutionNode &node) override;
-        void visit(MemberFuncDeclNode &node) override;
-        void visit(FreeFuncNode &node) override;
         void visit(MemberFuncNode &node) override;
-        void visit(FuncHeadNode &node) override;
-        void visit(FuncBodyNode &node) override;
-        void visit(FuncParamNode &node) override;
         void visit(IntTypeNode &node) override;
         void visit(FloatTypeNode &node) override;
         void visit(VoidTypeNode &node) override;
         void visit(ClassTypeNode &node) override;
         void visit(ArrayTypeNode &node) override;
-        void visit(FuncSignatureNode &node) override;
-        void visit(MemberVarNode &node) override;
-        void visit(LocalVarNode &node) override;
 
     private:
-        std::ofstream output_;
+        FileWriter output_;
         int nodeId_;
 
         void writeHeader();
         void writeFooter();
-        auto writeNode(const std::string &name, const std::string &data = "") -> int;
+        auto writeNode(std::string_view name, std::string_view data = {}) -> int;
         void writeEdge(int parent, int child);
         void writeEmptyList(int parent);
         void visitChildren(ASTNode &node, int parentId);
-        static auto escapeLabel(const std::string &text) -> std::string;
+        void appendEscaped(std::string_view text);
 };
 
 class JsonASTWriter : public ASTVisitor
 {
     public:
         explicit JsonASTWriter(const std::string &filename);
-        ~JsonASTWriter() override;
+        ~JsonASTWriter() override = default;
         JsonASTWriter(const JsonASTWriter&) = delete;
         auto operator=(const JsonASTWriter&) -> JsonASTWriter & = delete;
         JsonASTWriter(JsonASTWriter&&) = delete;
@@ -192,42 +171,31 @@ class JsonASTWriter : public ASTVisitor
         void visit(NotOpNode &node) override;
         void visit(IntLitNode &node) override;
         void visit(FloatLitNode &node) override;
-        void visit(StringLitNode &node) override;
         void visit(IndexListNode &node) override;
         void visit(DotOpNode &node) override;
-        void visit(DataMemberNode &node) override;
         void visit(MemberDeclListNode &node) override;
         void visit(LocalVarsNode &node) override;
         void visit(InheritListNode &node) override;
         void visit(VisibilityNode &node) override;
         void visit(ArrayAccessNode &node) override;
-        void visit(ScopeResolutionNode &node) override;
-        void visit(MemberFuncDeclNode &node) override;
-        void visit(FreeFuncNode &node) override;
         void visit(MemberFuncNode &node) override;
-        void visit(FuncHeadNode &node) override;
-        void visit(FuncBodyNode &node) override;
-        void visit(FuncParamNode &node) override;
         void visit(IntTypeNode &node) override;
         void visit(FloatTypeNode &node) override;
         void visit(VoidTypeNode &node) override;
         void visit(ClassTypeNode &node) override;
         void visit(ArrayTypeNode &node) override;
-        void visit(FuncSignatureNode &node) override;
-        void visit(MemberVarNode &node) override;
-        void visit(LocalVarNode &node) override;
 
     private:
-        std::ofstream output_;
+        FileWriter output_;
         int depth_;
         bool isFirstChild_;
 
         void writeIndent();
-        void writeNodeStart(const std::string &name, const std::string &data = "");
-        void writeNodeStart(const std::string &name, const std::string &data, size_t line, size_t column);
+        void writeNodeStart(std::string_view name, std::string_view data = {});
+        void writeNodeStart(std::string_view name, std::string_view data, size_t line, size_t column);
         void writeNodeEnd();
         void visitChildren(ASTNode &node);
-        static auto escapeJsonString(const std::string &str) -> std::string;
+        void appendJsonEscaped(std::string_view str);
 };
 
 #endif /* COMPILER_AST_ASTWRITER_HPP_ */

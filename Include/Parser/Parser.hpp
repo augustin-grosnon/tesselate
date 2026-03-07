@@ -1,10 +1,10 @@
 #ifndef COMPILER_PARSER_PARSER_HPP_
 #define COMPILER_PARSER_PARSER_HPP_
 
-#include "Token.hpp"
+#include "FileIO.hpp"
 #include "Lexer.hpp"
+#include "Token.hpp"
 #include <cstddef>
-#include <fstream>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -29,8 +29,8 @@ class Parser
         ASTNode *astRoot_;
         Token *previous_;
         Token *next_;
-        std::ofstream derivation_;
-        std::ofstream errors_;
+        FileWriter derivation_;
+        FileWriter errors_;
         bool hasError_;
         bool shouldLogDerivation_;
         bool shouldLogErrors_;
@@ -43,7 +43,7 @@ class Parser
         auto make(Args*... children) -> NodeType *;
 
         template<typename NodeType>
-        auto makeWithData(const std::string &data) -> NodeType *;
+        auto makeWithData(std::string_view data) -> NodeType *;
 
         template<typename NodeType>
         auto makeWithData(std::string_view lexeme, size_t length) -> NodeType *;
@@ -138,8 +138,8 @@ class Parser
         auto STATEMENTLIST() -> ASTNode *;
         auto STATBLOCKLIST() -> ASTNode *;
         auto INDICELIST() -> ASTNode *;
-        auto CHAINEDCALLS() -> ASTNode *;
-        auto DOTCHAIN() -> ASTNode *;
+        auto CHAINEDCALLS(ASTNode *left) -> ASTNode *;
+        auto DOTCHAIN(ASTNode *left) -> ASTNode *;
         auto ARITHEXPRTAIL() -> ASTNode *;
         auto TERMTAIL() -> ASTNode *;
 
@@ -282,7 +282,7 @@ auto Parser::make(Args*... children) -> NodeType *
 }
 
 template<typename NodeType>
-auto Parser::makeWithData(const std::string &data) -> NodeType *
+auto Parser::makeWithData(std::string_view data) -> NodeType *
 {
     auto *node = makeNode<NodeType>();
     node->setData(data);
@@ -293,7 +293,7 @@ template<typename NodeType>
 auto Parser::makeWithData(std::string_view lexeme, size_t length) -> NodeType *
 {
     auto *node = makeNode<NodeType>();
-    node->setData(std::string(lexeme.data(), length));
+    node->setData(std::string_view(lexeme.data(), length));
     return node;
 }
 

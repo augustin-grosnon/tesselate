@@ -173,5 +173,10 @@ auto main(int argc, char *argv[]) -> int
         std::cout << std::fixed << (static_cast<double>(duration.count()) / 1000.0) << " seconds\n";
     }
 
+#ifdef ARENA_STATS
+    std::cout << '\n';
+    arena.printStats(std::cout);
+#endif
+
     return 0;
 }

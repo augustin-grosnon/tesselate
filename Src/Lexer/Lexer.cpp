@@ -3,7 +3,6 @@
 #include "KeywordTable.hpp"
 #include "Token.hpp"
 #include <cstddef>
-#include <functional>
 #include <tuple>
 
 static  constexpr auto isAlpha(char chr) noexcept -> bool
@@ -443,13 +442,4 @@ auto Lexer::begin() -> Lexer::Iterator
 auto Lexer::end() -> Lexer::Iterator
 {
     return {this, &endToken_};
-}
-
-void Lexer::forEachToken(const std::function<void(Token *)> &callback)
-{
-    for (Token *token = nextToken(); token->type != TokenType::EndOfFile; token = nextToken())
-    {
-        callback(token);
-    }
-    callback(&endToken_);
 }

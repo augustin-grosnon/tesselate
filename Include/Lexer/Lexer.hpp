@@ -5,7 +5,6 @@
 #include "Arena.hpp"
 #include "KeywordTable.hpp"
 #include <cstddef>
-#include <functional>
 
 class Lexer
 {
@@ -35,7 +34,15 @@ class Lexer
         auto end() -> Iterator;
 
         // * includes EOF
-        void forEachToken(const std::function<void(Token *)> &callback);
+        template <typename Fn>
+        void forEachToken(const Fn &callback)
+        {
+            for (Token *token = nextToken(); token->type != TokenType::EndOfFile; token = nextToken())
+            {
+                callback(token);
+            }
+            callback(&endToken_);
+        }
 
     private:
         const char *start_;

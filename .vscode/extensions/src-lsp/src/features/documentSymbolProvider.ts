@@ -1,6 +1,6 @@
 import { DocumentSymbol, DocumentSymbolParams, SymbolKind } from 'vscode-languageserver/node';
 import { ASTAnalyzer } from '../astAnalyzer';
-import { ASTNode } from '../types';
+import { ASTNode, ASTNodeType } from '../types';
 import { Logger } from '../utils';
 
 export class DocumentSymbolProvider
@@ -24,7 +24,7 @@ export class DocumentSymbolProvider
 
         switch (node.type)
         {
-            case 'Prog':
+            case ASTNodeType.Prog:
                 if (node.children)
                 {
                     for (const child of node.children)
@@ -34,7 +34,7 @@ export class DocumentSymbolProvider
                 }
                 break;
 
-            case 'ClassList':
+            case ASTNodeType.ClassList:
                 if (node.children)
                 {
                     for (const classNode of node.children)
@@ -45,7 +45,7 @@ export class DocumentSymbolProvider
                 }
                 break;
 
-            case 'FuncDefList':
+            case ASTNodeType.FuncDefList:
                 if (node.children)
                 {
                     for (const funcNode of node.children)
@@ -62,9 +62,9 @@ export class DocumentSymbolProvider
 
     private createClassSymbol(node: ASTNode): DocumentSymbol | null
     {
-        if (node.type !== 'Class' || !node.children) return null;
+        if (node.type !== ASTNodeType.Class || !node.children) return null;
 
-        const className = this.findChildData(node, 'Id');
+        const className = this.findChildData(node, ASTNodeType.Id);
         if (!className) return null;
 
         const classInfo = this.astAnalyzer.getClassInfo(className);
@@ -129,9 +129,9 @@ export class DocumentSymbolProvider
 
     private createFunctionSymbol(node: ASTNode): DocumentSymbol | null
     {
-        if (node.type !== 'FuncDef' || !node.children) return null;
+        if (node.type !== ASTNodeType.FuncDef || !node.children) return null;
 
-        const funcName = this.findChildData(node, 'Id');
+        const funcName = this.findChildData(node, ASTNodeType.Id);
         if (!funcName) return null;
 
         const funcInfo = this.astAnalyzer.getFunctionSignature(funcName);
@@ -168,7 +168,7 @@ export class DocumentSymbolProvider
         return { line: safeLine, character: safeColumn };
     }
 
-    private findChildData(node: ASTNode, type: string): string | null
+    private findChildData(node: ASTNode, type: ASTNodeType): string | null
     {
         if (!node.children) return null;
         const child = node.children.find(c => c.type === type);

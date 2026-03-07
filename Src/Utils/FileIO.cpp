@@ -43,10 +43,30 @@ auto MappedFile::operator=(MappedFile &&other) noexcept -> MappedFile &
 
 MappedFile::operator bool() const { return (data_ != nullptr) && data_ != MAP_FAILED; }
 
+FileWriter::FileWriter()
+    : fd_(-1), pos_(0)
+{
+}
+
 FileWriter::FileWriter(const std::filesystem::path &path)
-    : fd_(open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644)), pos_(0)
+    : fd_(::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644)), pos_(0)
 {
     if (fd_ >= 0)
+    {
+        buf_ = std::make_unique<char[]>(BUF_SIZE);
+    }
+}
+
+void FileWriter::open(const std::filesystem::path &path)
+{
+    if (fd_ >= 0)
+    {
+        flush();
+        ::close(fd_);
+        fd_ = -1;
+    }
+    fd_ = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd_ >= 0 && !buf_)
     {
         buf_ = std::make_unique<char[]>(BUF_SIZE);
     }
@@ -58,6 +78,7 @@ FileWriter::~FileWriter()
     if (fd_ >= 0)
     {
         close(fd_);
+        fd_ = -1;
     }
 }
 

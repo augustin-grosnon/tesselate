@@ -4,7 +4,7 @@
 #include "Arena.hpp"
 #include <cstddef>
 #include <cstdint>
-#include <string>
+#include <string_view>
 #include <vector>
 
 class ASTVisitor;
@@ -36,33 +36,22 @@ enum class ASTNodeType : uint8_t
     NotOp,
     IntLit,
     FloatLit,
-    StringLit,
     IndexList,
     DotOp,
-    DataMember,
     MemberDeclList,
     LocalVars,
     InheritList,
     Visibility,
     ArrayAccess,
-    ScopeResolution,
-    MemberFuncDecl,
-    FreeFunc,
     MemberFunc,
-    FuncHead,
-    FuncBody,
-    FuncParam,
     IntType,
     FloatType,
-    VoidType,
+    VoidType, // TODO: use? or remove
     ClassType,
-    ArrayType,
-    FuncSignature,
-    MemberVar,
-    LocalVar,
+    ArrayType, // TODO: use? or remove
+
     // TODO(agrosnon): add and integrate relative operators (currently using RelOp with operator as data)
-    // TODO(agrosnon): check AddOp for '-', might not be correct (but that's what we currently do)
-    // TODO(agrosnon): removy every single useless/unused node type, and use the ones that are defined and not used but should be used
+    // TODO(agrosnon): check AddOp for '-', might not be correct (but that's what we currently do), would need to have a separate one for sub
 };
 
 class ASTNode
@@ -76,9 +65,9 @@ class ASTNode
         auto operator=(ASTNode&&) -> ASTNode & = delete;
 
         [[nodiscard]] auto getType() const -> ASTNodeType { return type_; }
-        [[nodiscard]] auto getChildren() const -> const std::vector<ASTNode*>& { return children_; }
-        [[nodiscard]] auto getChildren() -> std::vector<ASTNode*>& { return children_; }
-        [[nodiscard]] auto getData() const -> const std::string& { return data_; }
+        [[nodiscard]] auto getChildren() const -> const std::pmr::vector<ASTNode*>& { return children_; }
+        [[nodiscard]] auto getChildren() -> std::pmr::vector<ASTNode*>& { return children_; }
+        [[nodiscard]] auto getData() const -> std::string_view { return data_; }
         [[nodiscard]] auto getLine() const -> size_t { return line_; }
         [[nodiscard]] auto getColumn() const -> size_t { return column_; }
 
@@ -87,21 +76,19 @@ class ASTNode
         template<typename... Args>
         auto addChildren(Args*... children) -> ASTNode *;
 
-        auto withData(const std::string &data) -> ASTNode *;
-        auto withData(std::string &&data) -> ASTNode *;
+        auto withData(std::string_view data) -> ASTNode *;
 
-        void setData(const std::string &data);
-        void setData(std::string &&data);
+        void setData(std::string_view data);
 
         auto setLocation(size_t line, size_t column) -> ASTNode *;
 
         virtual void accept(ASTVisitor &visitor) = 0;
 
     protected:
-        ASTNodeType type_;
-        std::vector<ASTNode*> children_;
-        std::string data_;
-        Arena &arena_;
+        ASTNodeType              type_;
+        std::pmr::vector<ASTNode*> children_;
+        std::string_view         data_;
+        Arena                   &arena_;
         size_t line_ = 0;
         size_t column_ = 0;
 };
@@ -288,13 +275,6 @@ class FloatLitNode : public ASTNode
         void accept(ASTVisitor &visitor) override;
 };
 
-class StringLitNode : public ASTNode
-{
-    public:
-        explicit StringLitNode(Arena &arena) : ASTNode(ASTNodeType::StringLit, arena) {}
-        void accept(ASTVisitor &visitor) override;
-};
-
 class IndexListNode : public ASTNode
 {
     public:
@@ -306,13 +286,6 @@ class DotOpNode : public ASTNode
 {
     public:
         explicit DotOpNode(Arena &arena) : ASTNode(ASTNodeType::DotOp, arena) {}
-        void accept(ASTVisitor &visitor) override;
-};
-
-class DataMemberNode : public ASTNode
-{
-    public:
-        explicit DataMemberNode(Arena &arena) : ASTNode(ASTNodeType::DataMember, arena) {}
         void accept(ASTVisitor &visitor) override;
 };
 
@@ -351,52 +324,10 @@ class ArrayAccessNode : public ASTNode
         void accept(ASTVisitor &visitor) override;
 };
 
-class ScopeResolutionNode : public ASTNode
-{
-    public:
-        explicit ScopeResolutionNode(Arena &arena) : ASTNode(ASTNodeType::ScopeResolution, arena) {}
-        void accept(ASTVisitor &visitor) override;
-};
-
-class MemberFuncDeclNode : public ASTNode
-{
-    public:
-        explicit MemberFuncDeclNode(Arena &arena) : ASTNode(ASTNodeType::MemberFuncDecl, arena) {}
-        void accept(ASTVisitor &visitor) override;
-};
-
-class FreeFuncNode : public ASTNode
-{
-    public:
-        explicit FreeFuncNode(Arena &arena) : ASTNode(ASTNodeType::FreeFunc, arena) {}
-        void accept(ASTVisitor &visitor) override;
-};
-
 class MemberFuncNode : public ASTNode
 {
     public:
         explicit MemberFuncNode(Arena &arena) : ASTNode(ASTNodeType::MemberFunc, arena) {}
-        void accept(ASTVisitor &visitor) override;
-};
-
-class FuncHeadNode : public ASTNode
-{
-    public:
-        explicit FuncHeadNode(Arena &arena) : ASTNode(ASTNodeType::FuncHead, arena) {}
-        void accept(ASTVisitor &visitor) override;
-};
-
-class FuncBodyNode : public ASTNode
-{
-    public:
-        explicit FuncBodyNode(Arena &arena) : ASTNode(ASTNodeType::FuncBody, arena) {}
-        void accept(ASTVisitor &visitor) override;
-};
-
-class FuncParamNode : public ASTNode
-{
-    public:
-        explicit FuncParamNode(Arena &arena) : ASTNode(ASTNodeType::FuncParam, arena) {}
         void accept(ASTVisitor &visitor) override;
 };
 
@@ -432,27 +363,6 @@ class ArrayTypeNode : public ASTNode
 {
     public:
         explicit ArrayTypeNode(Arena &arena) : ASTNode(ASTNodeType::ArrayType, arena) {}
-        void accept(ASTVisitor &visitor) override;
-};
-
-class FuncSignatureNode : public ASTNode
-{
-    public:
-        explicit FuncSignatureNode(Arena &arena) : ASTNode(ASTNodeType::FuncSignature, arena) {}
-        void accept(ASTVisitor &visitor) override;
-};
-
-class MemberVarNode : public ASTNode
-{
-    public:
-        explicit MemberVarNode(Arena &arena) : ASTNode(ASTNodeType::MemberVar, arena) {}
-        void accept(ASTVisitor &visitor) override;
-};
-
-class LocalVarNode : public ASTNode
-{
-    public:
-        explicit LocalVarNode(Arena &arena) : ASTNode(ASTNodeType::LocalVar, arena) {}
         void accept(ASTVisitor &visitor) override;
 };
 
