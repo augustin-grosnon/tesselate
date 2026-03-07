@@ -21,6 +21,9 @@ export enum SemanticErrorKind
 
     UndefinedMember = 'UndefinedMember',
     InvalidMemberAccess = 'InvalidMemberAccess',
+    PrivateMemberAccess = 'PrivateMemberAccess',
+    OrphanMethodDefinition = 'OrphanMethodDefinition',
+    SignatureMismatch = 'SignatureMismatch',
     CircularInheritance = 'CircularInheritance',
 
     UnreachableCode = 'UnreachableCode',
@@ -204,6 +207,39 @@ export class SemanticErrorBuilder
             line,
             column,
             member.length
+        );
+    }
+
+    privateMemberAccess(member: string, className: string, line: number, column: number): void
+    {
+        this.addError(
+            SemanticErrorKind.PrivateMemberAccess,
+            `'${member}' is private in class '${className}'`,
+            line,
+            column,
+            member.length
+        );
+    }
+
+    orphanMethodDefinition(method: string, className: string, line: number, column: number): void
+    {
+        this.addError(
+            SemanticErrorKind.OrphanMethodDefinition,
+            `'${method}' is not declared in class '${className}'`,
+            line,
+            column,
+            method.length
+        );
+    }
+
+    signatureMismatch(method: string, className: string, reason: string, line: number, column: number): void
+    {
+        this.addError(
+            SemanticErrorKind.SignatureMismatch,
+            `Definition of '${className}::${method}' does not match its declaration: ${reason}`,
+            line,
+            column,
+            method.length
         );
     }
 

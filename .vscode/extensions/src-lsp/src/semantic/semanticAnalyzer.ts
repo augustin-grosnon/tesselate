@@ -265,6 +265,8 @@ export class SemanticAnalyzer
             {
                 if (!visibilityNode.children) continue;
 
+                const visibility: 'public' | 'private' = visibilityNode.data === 'private' ? 'private' : 'public';
+
                 for (const memberNode of visibilityNode.children)
                 {
                     if (memberNode.type === ASTNodeType.VarDecl)
@@ -279,7 +281,8 @@ export class SemanticAnalyzer
                                 kind: 'property',
                                 line: memberSymbol.line,
                                 column: memberSymbol.column,
-                                length: memberSymbol.length
+                                length: memberSymbol.length,
+                                visibility,
                             });
                         }
                     }
@@ -289,6 +292,7 @@ export class SemanticAnalyzer
                         if (methodSignature)
                         {
                             methodSignature.referenceCount = methodSignature.referenceCount || 0;
+                            methodSignature.visibility = visibility;
                             classInfo.methods.set(methodSignature.name, methodSignature);
                             const hasBody = memberNode.children?.some(c => c.type === ASTNodeType.StatBlock);
                             if (hasBody)
@@ -314,6 +318,56 @@ export class SemanticAnalyzer
         this.validateFunctionSignatureTypes(signature, node);
 
         const funcName = signature.name;
+
+        if (!this.currentClass && funcName.includes('::'))
+        {
+            const definingClass = funcName.split('::')[0];
+            const shortName = funcName.split('::')[1];
+            const ownerClassInfo = this.symbolTable.getClass(definingClass);
+            if (ownerClassInfo)
+            {
+                const declared = ownerClassInfo.methods.get(shortName) ?? ownerClassInfo.methods.get(funcName);
+                if (!declared)
+                {
+                    this.errorBuilder.orphanMethodDefinition(shortName, definingClass, signature.line, signature.column);
+                }
+                else
+                {
+                    if (declared.returnType !== signature.returnType)
+                    {
+                        this.errorBuilder.signatureMismatch(
+                            shortName, definingClass,
+                            `return type declared as '${declared.returnType}', definition has '${signature.returnType}'`,
+                            signature.line, signature.column
+                        );
+                    }
+
+                    if (declared.parameters.length !== signature.parameters.length)
+                    {
+                        this.errorBuilder.signatureMismatch(
+                            shortName, definingClass,
+                            `declared with ${declared.parameters.length} parameter(s), definition has ${signature.parameters.length}`,
+                            signature.line, signature.column
+                        );
+                    }
+                    else
+                    {
+                        for (let i = 0; i < declared.parameters.length; i++)
+                        {
+                            if (declared.parameters[i].type !== signature.parameters[i].type)
+                            {
+                                this.errorBuilder.signatureMismatch(
+                                    shortName, definingClass,
+                                    `parameter ${i + 1}: declared as '${declared.parameters[i].type}', definition has '${signature.parameters[i].type}'`,
+                                    signature.line, signature.column
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         this.currentFunction = funcName;
         this.hasReturnStatement = false;
 
@@ -350,6 +404,8 @@ export class SemanticAnalyzer
             this.addClassMembersToCurrentScope(ownerClassName);
         }
 
+        this.typeChecker.setCurrentClassContext(ownerClassName);
+
         const funcBody = node.children?.find(c => c.type === ASTNodeType.StatBlock);
         if (funcBody)
         {
@@ -361,6 +417,7 @@ export class SemanticAnalyzer
             this.errorBuilder.missingReturnStatement(funcName, signature.line, signature.column);
         }
 
+        this.typeChecker.setCurrentClassContext(null);
         this.symbolTable.exitScope();
         this.currentFunction = null;
     }

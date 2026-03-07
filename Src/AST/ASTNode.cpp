@@ -38,7 +38,7 @@ auto ASTNode::setLocation(size_t line, size_t column) -> ASTNode *
     return this;
 }
 
-// TODO(agrosnon): check if this is necessary as we basically have the exact same for eveything, might use an abstract class implementing this method instead
+// TODO: check if this is necessary as we basically have the exact same for eveything, might use an abstract class implementing this method instead
 void ProgNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void ClassListNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }
 void ClassNode::accept(ASTVisitor &visitor) { visitor.visit(*this); }

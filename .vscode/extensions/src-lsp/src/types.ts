@@ -94,6 +94,7 @@ export interface SymbolInfo
     length: number;
     scope?: string;
     parent?: string;
+    visibility?: 'public' | 'private';
 }
 
 export interface FunctionSignature
@@ -104,6 +105,7 @@ export interface FunctionSignature
     line: number;
     column: number;
     referenceCount?: number;
+    visibility?: 'public' | 'private';
 }
 
 export interface ParameterInfo

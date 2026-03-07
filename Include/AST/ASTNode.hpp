@@ -50,8 +50,8 @@ enum class ASTNodeType : uint8_t
     ClassType,
     ArrayType, // TODO: use? or remove
 
-    // TODO(agrosnon): add and integrate relative operators (currently using RelOp with operator as data)
-    // TODO(agrosnon): check AddOp for '-', might not be correct (but that's what we currently do), would need to have a separate one for sub
+    // TODO: add and integrate relative operators (currently using RelOp with operator as data)
+    // TODO: check AddOp for '-', might not be correct (but that's what we currently do), would need to have a separate one for sub
 };
 
 class ASTNode

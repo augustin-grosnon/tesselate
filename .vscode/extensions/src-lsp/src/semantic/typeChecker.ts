@@ -19,12 +19,18 @@ export class TypeChecker
     private errorBuilder: SemanticErrorBuilder;
     private builtInTypes = new Set(['integer', 'float', 'void']);
     private logger? : Logger;
+    private currentClassContext: string | null = null;
 
     constructor(symbolTable: SymbolTable, errorBuilder: SemanticErrorBuilder, logger?: Logger)
     {
         this.symbolTable = symbolTable;
         this.errorBuilder = errorBuilder;
         this.logger = logger;
+    }
+
+    setCurrentClassContext(className: string | null): void
+    {
+        this.currentClassContext = className;
     }
 
     inferType(node: ASTNode): TypeInfo | null
@@ -228,6 +234,18 @@ export class TypeChecker
                 memberPos.column
             );
             return null;
+        }
+
+        const memberVisibility: 'public' | 'private' = member.visibility ?? 'public';
+        if (memberVisibility === 'private' && this.currentClassContext !== objectType.baseType)
+        {
+            const memberPos = this.resolvePosition(memberNode, node);
+            this.errorBuilder.privateMemberAccess(
+                memberNode.data,
+                objectType.baseType,
+                memberPos.line,
+                memberPos.column
+            );
         }
 
         if ('returnType' in member)

@@ -5,7 +5,7 @@
 #include <filesystem>
 #include <memory>
 
-// TODO(agrosnon): separate files
+// TODO: separate files
 
 class MappedFile
 {
@@ -42,7 +42,7 @@ class FileWriter
         explicit operator bool() const;
         void open(const std::filesystem::path &path);
 
-        // TODO(agrosnon): add operators to make usage easier
+        // TODO: add operators to make usage easier
 
         void append(const char *ptr, size_t n);
         void append(char chr);

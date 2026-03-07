@@ -1776,7 +1776,7 @@ auto Parser::RELOP() -> ASTNode *
 
 auto Parser::INHERITCLAUSE() -> ASTNode *
 {
-    // TODO(agrosnon): check if there might be an error with INHERITCLAUSE related to its structure
+    // TODO: check if there might be an error with INHERITCLAUSE related to its structure
     if (checkToken(TokenType::Inherits))
     {
         writeDerivation("INHERITCLAUSE -> inherits id INHERITLIST");
