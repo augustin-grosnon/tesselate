@@ -56,7 +56,14 @@ export class SemanticAnalyzer
                 this.visitFunctionDef(node);
                 break;
             case ASTNodeType.MemberFunc:
-                this.visitMemberFuncDecl(node);
+                if (node.children?.some(c => c.type === ASTNodeType.StatBlock))
+                {
+                    this.visitFunctionDef(node);
+                }
+                else
+                {
+                    this.visitMemberFuncDecl(node);
+                }
                 break;
             case ASTNodeType.VarDecl:
                 this.visitVarDecl(node);
@@ -610,7 +617,30 @@ export class SemanticAnalyzer
         {
             this.visitNode(returnExpr);
         }
-        const returnType = returnExpr ? this.typeChecker.inferType(returnExpr) : null;
+
+        let returnType: TypeInfo | null = null;
+        if (returnExpr)
+        {
+            if (returnExpr.type === ASTNodeType.Id && returnExpr.data)
+            {
+                const symbol = this.symbolTable.lookupSymbol(returnExpr.data, returnExpr.line);
+                if (symbol)
+                {
+                    returnType = {
+                        baseType: symbol.type,
+                        isArray: symbol.isArray ?? false,
+                        dimensions: symbol.dimensions ?? [],
+                        isFunction: symbol.kind === 'function' || symbol.kind === 'method',
+                        returnType: symbol.returnType,
+                        parameterTypes: symbol.parameters?.map((p: ParameterInfo) => p.type)
+                    };
+                }
+            }
+            else
+            {
+                returnType = this.typeChecker.inferType(returnExpr);
+            }
+        }
 
         const returnPos = this.resolvePosition(node);
         this.typeChecker.checkReturnType(
