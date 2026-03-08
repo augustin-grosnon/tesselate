@@ -3,10 +3,12 @@
 
 #include "Arena.hpp"
 #include "ASTVisitor.hpp"
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 enum class ASTNodeType : uint8_t
@@ -52,9 +54,39 @@ enum class ASTNodeType : uint8_t
 
     // TODO: add and integrate relative operators (currently using RelOp with operator as data)
     // TODO: check AddOp for '-', might not be correct (but that's what we currently do), would need to have a separate one for sub
+
+    Unknown
 };
 
 static_assert(sizeof(ASTNodeType) == 1, "ASTNodeType must fit in 1 byte (uint8_t)");
+
+namespace ast_node_literals
+{
+    using std::literals::string_view_literals::operator""sv;
+
+    inline constexpr auto NODE_TYPE_NAMES = std::array{
+        "Prog"sv, "ClassList"sv, "Class"sv, "FuncDefList"sv, "FuncDef"sv,
+        "ParamList"sv, "StatBlock"sv, "VarDecl"sv, "Type"sv, "Id"sv,
+        "DimList"sv, "Dim"sv, "AssignStat"sv, "IfStat"sv, "WhileStat"sv,
+        "ReadStat"sv, "WriteStat"sv, "ReturnStat"sv, "FuncCall"sv,
+        "AddOp"sv, "MultOp"sv, "RelOp"sv, "NotOp"sv,
+        "IntLit"sv, "FloatLit"sv,
+        "IndexList"sv, "DotOp"sv, "MemberDeclList"sv, "LocalVars"sv,
+        "InheritList"sv, "Visibility"sv, "ArrayAccess"sv, "MemberFunc"sv,
+        "IntType"sv, "FloatType"sv, "VoidType"sv, "ClassType"sv, "ArrayType"sv,
+        "Unknown"sv
+    };
+} /* namespace ast_node_literals */
+
+static_assert(ast_node_literals::NODE_TYPE_NAMES.size() == static_cast<std::size_t>(std::to_underlying(ASTNodeType::Unknown)) + 1,
+              "NODE_TYPE_NAMES size mismatch with ASTNodeType enum");
+
+[[nodiscard]] constexpr auto astNodeTypeName(ASTNodeType type) noexcept -> std::string_view
+{
+    using std::literals::string_view_literals::operator""sv;
+    const auto idx = static_cast<std::size_t>(std::to_underlying(type));
+    return (idx < ast_node_literals::NODE_TYPE_NAMES.size()) ? ast_node_literals::NODE_TYPE_NAMES[idx] : "unknown"sv;
+}
 
 class ASTNode
 {
@@ -72,6 +104,8 @@ class ASTNode
         [[nodiscard]] auto getData() const -> std::string_view { return data_; }
         [[nodiscard]] auto getLine() const -> size_t { return line_; }
         [[nodiscard]] auto getColumn() const -> size_t { return column_; }
+
+        [[nodiscard]] virtual auto getName() const noexcept -> std::string_view = 0;
 
         auto addChild(ASTNode *child) -> ASTNode *;
 
@@ -106,11 +140,15 @@ template<typename Derived, ASTNodeType NodeTypeValue>
 class ASTNodeBase : public ASTNode
 {
     friend class Arena;
+    friend Derived;
 
     public:
+        [[nodiscard]] auto getName() const noexcept -> std::string_view override { return astNodeTypeName(NodeTypeValue); }
+
         void accept(ASTVisitor &visitor) override
         {
-            visitor.visit(static_cast<Derived &>(*this));
+            // visitor.visit(static_cast<Derived &>(*this));
+            visitor.visit(*this);
         }
 
     private:
@@ -120,7 +158,7 @@ class ASTNodeBase : public ASTNode
 class ProgNode : public ASTNodeBase<ProgNode, ASTNodeType::Prog>
 {
     public:
-        using ASTNodeBase::ASTNodeBase; // TODO: check how that works exactly
+        using ASTNodeBase::ASTNodeBase;
 };
 
 class ClassListNode : public ASTNodeBase<ClassListNode, ASTNodeType::ClassList>

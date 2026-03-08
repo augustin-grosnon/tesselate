@@ -40,7 +40,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
     const auto fileStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
     auto source = mmapSourceFile(filePath);
-    if (!source) { return; }
+    if (!source) [[unlikely]] { return; }
 
     const auto sourceName = filePath.stem().native();
 
@@ -56,7 +56,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
     FileWriter errorsOut(lexerDir / (sourceName + ".outlexerrors"));
     FileWriter flaciOut(lexerDir / (sourceName + ".outlextokensflaci"));
 
-    if (!tokensOut || !errorsOut || !flaciOut) { return; }
+    if (!tokensOut || !errorsOut || !flaciOut) [[unlikely]] { return; }
 
     size_t currentLine{};
     bool firstInLineToken{true};

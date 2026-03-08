@@ -99,7 +99,7 @@ class Arena final
             {
                 return this == &other;
             }
-        };
+        } __attribute__((packed));
 
         Block *head_;
         Block *tail_;

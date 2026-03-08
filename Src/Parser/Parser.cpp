@@ -411,7 +411,7 @@ void Parser::matchTerminal(const std::initializer_list<TokenType> &types, std::s
     }
 }
 
-void Parser::matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, std::string_view errorMessage)
+void Parser::matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string_view>> &typesAndProductions, std::string_view errorMessage)
 {
     for (const auto &[type, production] : typesAndProductions)
     {
@@ -425,7 +425,7 @@ void Parser::matchTerminalWithDerivation(const std::initializer_list<std::tuple<
     syntaxError(errorMessage);
 }
 
-void Parser::matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, std::string_view errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious)
+void Parser::matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string_view>> &typesAndProductions, std::string_view errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious)
 {
     for (const auto &[type, production] : typesAndProductions)
     {

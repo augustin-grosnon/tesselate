@@ -20,44 +20,7 @@ class TextASTWriter : public ASTVisitor
 
         void write(ASTNode *root);
 
-        void visit(ProgNode &node) override;
-        void visit(ClassListNode &node) override;
-        void visit(ClassNode &node) override;
-        void visit(FuncDefListNode &node) override;
-        void visit(FuncDefNode &node) override;
-        void visit(ParamListNode &node) override;
-        void visit(StatBlockNode &node) override;
-        void visit(VarDeclNode &node) override;
-        void visit(TypeNode &node) override;
-        void visit(IdNode &node) override;
-        void visit(DimListNode &node) override;
-        void visit(DimNode &node) override;
-        void visit(AssignStatNode &node) override;
-        void visit(IfStatNode &node) override;
-        void visit(WhileStatNode &node) override;
-        void visit(ReadStatNode &node) override;
-        void visit(WriteStatNode &node) override;
-        void visit(ReturnStatNode &node) override;
-        void visit(FuncCallNode &node) override;
-        void visit(AddOpNode &node) override;
-        void visit(MultOpNode &node) override;
-        void visit(RelOpNode &node) override;
-        void visit(NotOpNode &node) override;
-        void visit(IntLitNode &node) override;
-        void visit(FloatLitNode &node) override;
-        void visit(IndexListNode &node) override;
-        void visit(DotOpNode &node) override;
-        void visit(MemberDeclListNode &node) override;
-        void visit(LocalVarsNode &node) override;
-        void visit(InheritListNode &node) override;
-        void visit(VisibilityNode &node) override;
-        void visit(ArrayAccessNode &node) override;
-        void visit(MemberFuncNode &node) override;
-        void visit(IntTypeNode &node) override;
-        void visit(FloatTypeNode &node) override;
-        void visit(VoidTypeNode &node) override;
-        void visit(ClassTypeNode &node) override;
-        void visit(ArrayTypeNode &node) override;
+        void visit(ASTNode &node) override;
 
     private:
         FileWriter output_;
@@ -82,44 +45,7 @@ class DotASTWriter : public ASTVisitor
 
         void write(ASTNode *root);
 
-        void visit(ProgNode &node) override;
-        void visit(ClassListNode &node) override;
-        void visit(ClassNode &node) override;
-        void visit(FuncDefListNode &node) override;
-        void visit(FuncDefNode &node) override;
-        void visit(ParamListNode &node) override;
-        void visit(StatBlockNode &node) override;
-        void visit(VarDeclNode &node) override;
-        void visit(TypeNode &node) override;
-        void visit(IdNode &node) override;
-        void visit(DimListNode &node) override;
-        void visit(DimNode &node) override;
-        void visit(AssignStatNode &node) override;
-        void visit(IfStatNode &node) override;
-        void visit(WhileStatNode &node) override;
-        void visit(ReadStatNode &node) override;
-        void visit(WriteStatNode &node) override;
-        void visit(ReturnStatNode &node) override;
-        void visit(FuncCallNode &node) override;
-        void visit(AddOpNode &node) override;
-        void visit(MultOpNode &node) override;
-        void visit(RelOpNode &node) override;
-        void visit(NotOpNode &node) override;
-        void visit(IntLitNode &node) override;
-        void visit(FloatLitNode &node) override;
-        void visit(IndexListNode &node) override;
-        void visit(DotOpNode &node) override;
-        void visit(MemberDeclListNode &node) override;
-        void visit(LocalVarsNode &node) override;
-        void visit(InheritListNode &node) override;
-        void visit(VisibilityNode &node) override;
-        void visit(ArrayAccessNode &node) override;
-        void visit(MemberFuncNode &node) override;
-        void visit(IntTypeNode &node) override;
-        void visit(FloatTypeNode &node) override;
-        void visit(VoidTypeNode &node) override;
-        void visit(ClassTypeNode &node) override;
-        void visit(ArrayTypeNode &node) override;
+        void visit(ASTNode &node) override;
 
     private:
         FileWriter output_;
@@ -146,44 +72,7 @@ class JsonASTWriter : public ASTVisitor
 
         void write(ASTNode *root);
 
-        void visit(ProgNode &node) override;
-        void visit(ClassListNode &node) override;
-        void visit(ClassNode &node) override;
-        void visit(FuncDefListNode &node) override;
-        void visit(FuncDefNode &node) override;
-        void visit(ParamListNode &node) override;
-        void visit(StatBlockNode &node) override;
-        void visit(VarDeclNode &node) override;
-        void visit(TypeNode &node) override;
-        void visit(IdNode &node) override;
-        void visit(DimListNode &node) override;
-        void visit(DimNode &node) override;
-        void visit(AssignStatNode &node) override;
-        void visit(IfStatNode &node) override;
-        void visit(WhileStatNode &node) override;
-        void visit(ReadStatNode &node) override;
-        void visit(WriteStatNode &node) override;
-        void visit(ReturnStatNode &node) override;
-        void visit(FuncCallNode &node) override;
-        void visit(AddOpNode &node) override;
-        void visit(MultOpNode &node) override;
-        void visit(RelOpNode &node) override;
-        void visit(NotOpNode &node) override;
-        void visit(IntLitNode &node) override;
-        void visit(FloatLitNode &node) override;
-        void visit(IndexListNode &node) override;
-        void visit(DotOpNode &node) override;
-        void visit(MemberDeclListNode &node) override;
-        void visit(LocalVarsNode &node) override;
-        void visit(InheritListNode &node) override;
-        void visit(VisibilityNode &node) override;
-        void visit(ArrayAccessNode &node) override;
-        void visit(MemberFuncNode &node) override;
-        void visit(IntTypeNode &node) override;
-        void visit(FloatTypeNode &node) override;
-        void visit(VoidTypeNode &node) override;
-        void visit(ClassTypeNode &node) override;
-        void visit(ArrayTypeNode &node) override;
+        void visit(ASTNode &node) override;
 
     private:
         FileWriter output_;

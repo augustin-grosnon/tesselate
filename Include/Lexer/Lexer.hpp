@@ -43,7 +43,7 @@ class Lexer
 
         // * includes EOF
         template <std::invocable<Token *> Fn>
-        void forEachToken(Fn &&callback)
+        void forEachToken(Fn callback)
         {
             for (Token *token = nextToken(); token->type != TokenType::EndOfFile; token = nextToken())
             {

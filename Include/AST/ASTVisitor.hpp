@@ -1,6 +1,7 @@
 #ifndef COMPILER_AST_ASTVISITOR_HPP_
 #define COMPILER_AST_ASTVISITOR_HPP_
 
+class ASTNode;
 class ProgNode;
 class ClassListNode;
 class ClassNode;
@@ -50,44 +51,13 @@ class ASTVisitor
         ASTVisitor(ASTVisitor&&) = delete;
         auto operator=(ASTVisitor&&) -> ASTVisitor & = delete;
 
-        virtual void visit(ProgNode &node) = 0;
-        virtual void visit(ClassListNode &node) = 0;
-        virtual void visit(ClassNode &node) = 0;
-        virtual void visit(FuncDefListNode &node) = 0;
-        virtual void visit(FuncDefNode &node) = 0;
-        virtual void visit(ParamListNode &node) = 0;
-        virtual void visit(StatBlockNode &node) = 0;
-        virtual void visit(VarDeclNode &node) = 0;
-        virtual void visit(TypeNode &node) = 0;
-        virtual void visit(IdNode &node) = 0;
-        virtual void visit(DimListNode &node) = 0;
-        virtual void visit(DimNode &node) = 0;
-        virtual void visit(AssignStatNode &node) = 0;
-        virtual void visit(IfStatNode &node) = 0;
-        virtual void visit(WhileStatNode &node) = 0;
-        virtual void visit(ReadStatNode &node) = 0;
-        virtual void visit(WriteStatNode &node) = 0;
-        virtual void visit(ReturnStatNode &node) = 0;
-        virtual void visit(FuncCallNode &node) = 0;
-        virtual void visit(AddOpNode &node) = 0;
-        virtual void visit(MultOpNode &node) = 0;
-        virtual void visit(RelOpNode &node) = 0;
-        virtual void visit(NotOpNode &node) = 0;
-        virtual void visit(IntLitNode &node) = 0;
-        virtual void visit(FloatLitNode &node) = 0;
-        virtual void visit(IndexListNode &node) = 0;
-        virtual void visit(DotOpNode &node) = 0;
-        virtual void visit(MemberDeclListNode &node) = 0;
-        virtual void visit(LocalVarsNode &node) = 0;
-        virtual void visit(InheritListNode &node) = 0;
-        virtual void visit(VisibilityNode &node) = 0;
-        virtual void visit(ArrayAccessNode &node) = 0;
-        virtual void visit(MemberFuncNode &node) = 0;
-        virtual void visit(IntTypeNode &node) = 0;
-        virtual void visit(FloatTypeNode &node) = 0;
-        virtual void visit(VoidTypeNode &node) = 0;
-        virtual void visit(ClassTypeNode &node) = 0;
-        virtual void visit(ArrayTypeNode &node) = 0;
+        virtual void visit(ASTNode &node) = 0;
+
+        // template <typename Node>
+        // void visit(Node &node)
+        // {
+        //     visitGeneric(node);
+        // }
 };
 
 #endif /* COMPILER_AST_ASTVISITOR_HPP_ */

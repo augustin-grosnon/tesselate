@@ -160,10 +160,11 @@ static void outputJSON(const std::string &source)
     }
     std::cout << "],";
 
-    std::string tempBase = "/tmp/lsp_parser_temp";
+    static constexpr char kTempBase[] = "/tmp/lsp_parser_temp";
+    static constexpr char kTempJson[]  = "/tmp/lsp_parser_temp.json.temp";
     Lexer parserLexer(source.c_str(), arena);
     std::vector<std::string> errorList;
-    Parser parser(parserLexer, arena, tempBase, false, false, &errorList);
+    Parser parser(parserLexer, arena, kTempBase, false, false, &errorList);
     parser.parse();
     ASTNode *ast = parser.getASTRoot();
 
@@ -192,17 +193,17 @@ static void outputJSON(const std::string &source)
     if (ast != nullptr)
     {
         {
-            JsonASTWriter astWriter(tempBase + ".json.temp");
+            JsonASTWriter astWriter(kTempJson);
             astWriter.write(ast);
         }
 
-        std::ifstream astFile(tempBase + ".json.temp");
+        std::ifstream astFile(static_cast<const char *>(kTempJson));
         if (astFile.is_open())
         {
             std::cout << astFile.rdbuf();
             astFile.close();
             std::error_code ec;
-            fs::remove(tempBase + ".json.temp", ec);
+            fs::remove(kTempJson, ec);
         }
         else
         {

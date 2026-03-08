@@ -21,7 +21,7 @@ struct StatsAccumulator
 
 struct StatsAccumulator
 {
-    void merge([[maybe_unused]] const Arena & /*TODO: add name for clarity*/) noexcept {}
+    void merge([[maybe_unused]] const Arena & /*arena*/) noexcept {}
 };
 
 #endif /* ARENA_STATS */

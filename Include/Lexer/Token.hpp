@@ -116,7 +116,7 @@ struct Token
         *token = {.type=type, .lexeme=lexeme, .length=length, .line=line, .column=column};
         return token;
     }
-};
+} __attribute__((aligned(64)));
 
 static_assert(alignof(Token) <= 64);
 static_assert(sizeof(TokenType) == 1);

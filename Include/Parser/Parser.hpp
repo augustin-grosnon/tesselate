@@ -75,8 +75,8 @@ class Parser
         template<std::invocable Func>
         void parseListMultiToken(const std::initializer_list<TokenType> &triggerTokens, std::string_view epsilonProduction, std::string_view recursiveProduction, Func elementParser);
         void matchTerminal(const std::initializer_list<TokenType> &types, std::string_view production, std::string_view errorMessage);
-        void matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, std::string_view errorMessage);
-        void matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, std::string_view errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false);
+        void matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string_view>> &typesAndProductions, std::string_view errorMessage);
+        void matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string_view>> &typesAndProductions, std::string_view errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false);
         [[nodiscard]] auto checkToken(TokenType type) -> bool;
         [[nodiscard]] auto checkOneOf(const std::initializer_list<TokenType> &types) -> bool;
 

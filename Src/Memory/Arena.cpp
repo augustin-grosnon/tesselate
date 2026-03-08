@@ -8,6 +8,7 @@
 #include <memory_resource>
 #include <new>
 #include <string_view>
+#include <utility>
 
 #ifdef ARENA_STATS
 #include <iomanip>
@@ -81,8 +82,7 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
     if (sa == nullptr) { std::abort(); }
     sa->ptr = p;
     sa->alignment = alignment;
-    sa->next = sysAllocs_;
-    sysAllocs_ = sa;
+    sa->next = std::exchange(sysAllocs_, sa);
 
     bytesAllocated_ += size;
 
@@ -212,10 +212,9 @@ void Arena::registerDestructor(void *obj, void (*call)(void *))
     auto *d = static_cast<Dtor *>(allocateRaw(sizeof(Dtor), alignof(Dtor)));
 #endif
 
-    d->call   = call;
+    d->call = call;
     d->object = obj;
-    d->next   = dtors_;
-    dtors_    = d;
+    d->next = std::exchange(dtors_, d);
 
 #ifdef ARENA_STATS
     ++stats_.dtorCount;
@@ -229,8 +228,7 @@ void Arena::callDtorsUntil(const Dtor *sentinel)
 {
     while (dtors_ != sentinel)
     {
-        Dtor *d = dtors_;
-        dtors_  = d->next;
+        Dtor *d = std::exchange(dtors_, dtors_->next);
         d->call(d->object);
 #ifdef ARENA_USE_SYSTEM_ALLOC
         std::free(d);
