@@ -344,7 +344,10 @@ auto Arena::allocateBlock(size_t minSize) -> Arena::Block *
 
 auto Arena::getStats() const -> Arena::Stats
 {
-    return stats_;
+    Stats s = stats_;
+    s.liveBytes = bytesAllocated_;
+    s.blockSize = blockSize_;
+    return s;
 }
 
 void Arena::printStats(std::ostream &out) const

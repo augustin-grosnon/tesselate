@@ -2,7 +2,7 @@
 #define COMPILER_UTILS_TOKENWRITER_HPP_
 
 #include "Token.hpp"
-#include "FileIO.hpp"
+#include "FileWriter.hpp"
 #include <cstddef>
 #include <string>
 

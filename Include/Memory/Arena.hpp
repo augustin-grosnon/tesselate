@@ -75,6 +75,8 @@ class Arena final
             size_t blockAllocCount = 0;
             size_t peakBytesAllocated = 0;
             size_t dtorCount = 0;
+            size_t liveBytes = 0;
+            size_t blockSize = 0;
         };
 
         [[nodiscard]] auto getStats() const -> Stats;

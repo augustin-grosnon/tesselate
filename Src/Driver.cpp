@@ -1,8 +1,10 @@
-#include "Lexer.hpp"
 #include "ASTWriter.hpp"
 #include "Arena.hpp"
-#include "FileIO.hpp"
+#include "FileWriter.hpp"
+#include "Lexer.hpp"
+#include "MappedFile.hpp"
 #include "Parser.hpp"
+#include "StatsAccumulator.hpp"
 #include "ThreadPool.hpp"
 #include "Token.hpp"
 #include "TokenWriter.hpp"
@@ -18,55 +20,7 @@
 #include <system_error>
 #include <vector>
 
-#ifdef ARENA_STATS
-#include <iomanip>
-#endif
-
 namespace fs = std::filesystem;
-
-struct StatsAccumulator // TODO: move to a separate file
-{
-#ifdef ARENA_STATS
-    std::mutex   mutex;
-    Arena::Stats total{};
-
-    void merge(const Arena &arena) noexcept
-    {
-        const Arena::Stats s = arena.getStats();
-        std::scoped_lock lock(mutex);
-        total.totalBytesRequested += s.totalBytesRequested;
-        total.totalBytesConsumed += s.totalBytesConsumed;
-        total.allocationCount += s.allocationCount;
-        total.blockAllocCount += s.blockAllocCount;
-        total.dtorCount += s.dtorCount;
-        total.blockCount += s.blockCount;
-        total.peakBytesAllocated = std::max(total.peakBytesAllocated, s.peakBytesAllocated);
-    }
-
-    void print(std::ostream &out) const
-    {
-        auto row = [&](const char *label, size_t value)
-        {
-            out << "│  " << std::left << std::setw(35) << label
-                << "│ " << std::right << std::setw(9) << value << " │\n";
-        };
-
-        out << "┌─────────────────────────────────────────────────┐\n"
-            << "│        Aggregated Arena Memory Statistics       │\n"
-            << "├─────────────────────────────────────┬───────────┤\n";
-        row("Total bytes requested",    total.totalBytesRequested);
-        row("Total bytes consumed",     total.totalBytesConsumed);
-        row("Allocation count",         total.allocationCount);
-        row("Block alloc count",        total.blockAllocCount);
-        row("Total block count",        total.blockCount);
-        row("Total dtor count",         total.dtorCount);
-        row("Peak bytes allocated",     total.peakBytesAllocated);
-        out << "└─────────────────────────────────────┴───────────┘\n";
-    }
-#else
-    void merge([[maybe_unused]] const Arena & /*TODO: add name for clarity*/) noexcept {}
-#endif
-};
 
 static auto getOutputDirectory(const fs::path &filePath, const std::string &subdir) -> fs::path
 {
@@ -235,6 +189,11 @@ auto main(int argc, char *argv[]) -> int
 
     const auto start = (enableTiming && processingBatch) ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
+    if (allFiles.size() == 1)
+    {
+        processFile(allFiles.front(), totalTokens, printMutex, enableTiming, stats);
+    }
+    else
     {
         ThreadPool pool;
         for (const auto &filePath : allFiles)

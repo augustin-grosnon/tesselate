@@ -97,7 +97,6 @@ debug: fclean
 	@echo -e "$(YELLOW)[DEBUG]$(RESET) Building in debug mode"
 	@$(MAKE) CXXFLAGS="$(DEBUG_FLAGS)" -s
 
-
 arena-stats: fclean
 	@echo -e "$(YELLOW)[ARENA]$(RESET) Building with ARENA_STATS"
 	@$(MAKE) ARENA_FLAGS="-DARENA_STATS" -s

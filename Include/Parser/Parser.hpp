@@ -2,7 +2,7 @@
 #define COMPILER_PARSER_PARSER_HPP_
 
 #include "ASTNode.hpp"
-#include "FileIO.hpp"
+#include "FileWriter.hpp"
 #include "Lexer.hpp"
 #include "Token.hpp"
 #include <concepts>
