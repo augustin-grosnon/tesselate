@@ -63,6 +63,30 @@ function isLatestAnalysisRequest(uri: string, requestId: number): boolean
     return latestAnalysisRequest.get(uri) === requestId;
 }
 
+async function withDocumentCache<T>(
+    handlerName: string,
+    uri: string,
+    fallback: T,
+    fn: (cache: DocumentCache, document: TextDocument) => T
+): Promise<T>
+{
+    const document = documents.get(uri);
+    if (!document)
+    {
+        logger.warn(`[HANDLER: ${handlerName}] Document not found`);
+        return fallback;
+    }
+
+    const cache = await analyzeDocument(uri, document);
+    if (!cache)
+    {
+        logger.warn(`[HANDLER: ${handlerName}] No cache after analysis`);
+        return fallback;
+    }
+
+    return fn(cache, document);
+}
+
 function scheduleAnalyzeDocument(uri: string, document: TextDocument, reason: string): void
 {
     const existingTimer = pendingAnalysisTimers.get(uri);
@@ -287,251 +311,127 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
 connection.languages.semanticTokens.on(async (params: SemanticTokensParams) =>
 {
     logger.log(`[HANDLER: SemanticTokens] Request for: ${params.textDocument.uri}`);
-
-    const document = documents.get(params.textDocument.uri);
-    if (!document)
+    return withDocumentCache('SemanticTokens', params.textDocument.uri, { data: [] as number[] }, (cache) =>
     {
-        logger.error('Document not found');
-        return { data: [] };
-    }
-
-    const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache)
-    {
-        return { data: [] };
-    }
-
-    const tokenProvider = new SemanticTokenProvider(
-        cache.lspDriverOutput.tokens,
-        cache.astAnalyzer,
-        cache.semanticAnalyzer
-    );
-
-    const builder = tokenProvider.buildSemanticTokens();
-    const result = builder.build();
-
-    logger.log(`Built semantic tokens with ${result.data.length} values`);
-    return result;
+        const tokenProvider = new SemanticTokenProvider(
+            cache.lspDriverOutput.tokens,
+            cache.astAnalyzer,
+            cache.semanticAnalyzer
+        );
+        const result = tokenProvider.buildSemanticTokens().build();
+        logger.log(`[HANDLER: SemanticTokens] Built ${result.data.length} values`);
+        return result;
+    });
 });
 
 connection.onHover(async (params) =>
 {
     logger.log(`[HANDLER: Hover] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
-    const document = documents.get(params.textDocument.uri);
-    if (!document)
+    return withDocumentCache('Hover', params.textDocument.uri, null, (cache, doc) =>
     {
-        logger.warn('[HANDLER: Hover] Document not found');
-        return null;
-    }
-
-    const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache)
-    {
-        logger.warn('[HANDLER: Hover] No cache after analysis');
-        return null;
-    }
-
-    const result = cache.hoverProvider.provideHover(params, document);
-    logger.log(`[HANDLER: Hover] Result: ${result ? 'provided' : 'null'}`);
-    return result;
+        const result = cache.hoverProvider.provideHover(params, doc);
+        logger.log(`[HANDLER: Hover] Result: ${result ? 'provided' : 'null'}`);
+        return result;
+    });
 });
 
 connection.onDefinition(async (params) =>
 {
     logger.log(`[HANDLER: Definition] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
-    const document = documents.get(params.textDocument.uri);
-    if (!document)
+    return withDocumentCache('Definition', params.textDocument.uri, null, (cache, doc) =>
     {
-        logger.warn('[HANDLER: Definition] Document not found');
-        return null;
-    }
-
-    const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache)
-    {
-        logger.warn('[HANDLER: Definition] No cache after analysis');
-        return null;
-    }
-
-    const result = cache.definitionProvider.provideDefinition(params, document);
-    logger.log(`[HANDLER: Definition] Result: ${result ? 'provided' : 'null'}`);
-    return result;
+        const result = cache.definitionProvider.provideDefinition(params, doc);
+        logger.log(`[HANDLER: Definition] Result: ${result ? 'provided' : 'null'}`);
+        return result;
+    });
 });
 
 connection.onCompletion(async (params) =>
 {
     logger.log(`[HANDLER: Completion] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
-    const document = documents.get(params.textDocument.uri);
-    if (!document)
+    return withDocumentCache('Completion', params.textDocument.uri, null, (cache, doc) =>
     {
-        logger.warn('[HANDLER: Completion] Document not found');
-        return null;
-    }
-
-    const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache)
-    {
-        logger.warn('[HANDLER: Completion] No cache after analysis');
-        return null;
-    }
-
-    const result = cache.completionProvider.provideCompletion(params, document);
-    logger.log(`[HANDLER: Completion] Returned ${result ? result.length || 0 : 0} items`);
-    return result;
+        const result = cache.completionProvider.provideCompletion(params, doc);
+        logger.log(`[HANDLER: Completion] Returned ${result ? result.length || 0 : 0} items`);
+        return result;
+    });
 });
 
 connection.onDocumentSymbol(async (params) =>
 {
     logger.log(`[HANDLER: DocumentSymbol] ${params.textDocument.uri}`);
-    const document = documents.get(params.textDocument.uri);
-    if (!document)
+    return withDocumentCache('DocumentSymbol', params.textDocument.uri, null, (cache) =>
     {
-        logger.warn('[HANDLER: DocumentSymbol] Document not found');
-        return null;
-    }
-
-    const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache)
-    {
-        logger.warn('[HANDLER: DocumentSymbol] No cache after analysis');
-        return null;
-    }
-
-    const result = cache.documentSymbolProvider.provideDocumentSymbols(params);
-    logger.log(`[HANDLER: DocumentSymbol] Returned ${result ? result.length || 0 : 0} symbols`);
-    return result;
+        const result = cache.documentSymbolProvider.provideDocumentSymbols(params);
+        logger.log(`[HANDLER: DocumentSymbol] Returned ${result ? result.length || 0 : 0} symbols`);
+        return result;
+    });
 });
 
 connection.onReferences(async (params) =>
 {
     logger.log(`[HANDLER: References] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
-    const document = documents.get(params.textDocument.uri);
-    if (!document)
+    return withDocumentCache('References', params.textDocument.uri, null, (cache, doc) =>
     {
-        logger.warn('[HANDLER: References] Document not found');
-        return null;
-    }
-
-    const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache)
-    {
-        logger.warn('[HANDLER: References] No cache after analysis');
-        return null;
-    }
-
-    const result = cache.referenceProvider.provideReferences(params, document);
-    logger.log(`[HANDLER: References] Found ${result ? result.length || 0 : 0} references`);
-    return result;
+        const result = cache.referenceProvider.provideReferences(params, doc);
+        logger.log(`[HANDLER: References] Found ${result ? result.length || 0 : 0} references`);
+        return result;
+    });
 });
 
 connection.onSignatureHelp(async (params) =>
 {
     logger.log(`[HANDLER: SignatureHelp] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
-    const document = documents.get(params.textDocument.uri);
-    if (!document)
+    return withDocumentCache('SignatureHelp', params.textDocument.uri, null, (cache, doc) =>
     {
-        logger.warn('[HANDLER: SignatureHelp] Document not found');
-        return null;
-    }
-
-    const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache)
-    {
-        logger.warn('[HANDLER: SignatureHelp] No cache after analysis');
-        return null;
-    }
-
-    const result = cache.signatureHelpProvider.provideSignatureHelp(params, document);
-    logger.log(`[HANDLER: SignatureHelp] Result: ${result ? 'provided' : 'null'}`);
-    return result;
+        const result = cache.signatureHelpProvider.provideSignatureHelp(params, doc);
+        logger.log(`[HANDLER: SignatureHelp] Result: ${result ? 'provided' : 'null'}`);
+        return result;
+    });
 });
 
 connection.onRenameRequest(async (params) =>
 {
     logger.log(`[HANDLER: Rename] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character} -> "${params.newName}"`);
-    const document = documents.get(params.textDocument.uri);
-    if (!document)
+    return withDocumentCache('Rename', params.textDocument.uri, null, (cache, doc) =>
     {
-        logger.warn('[HANDLER: Rename] Document not found');
-        return null;
-    }
-
-    const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache)
-    {
-        logger.warn('[HANDLER: Rename] No cache after analysis');
-        return null;
-    }
-
-    const result = cache.renameProvider.provideRename(params, document);
-    logger.log(`[HANDLER: Rename] Result: ${result ? 'provided' : 'null'}`);
-    return result;
+        const result = cache.renameProvider.provideRename(params, doc);
+        logger.log(`[HANDLER: Rename] Result: ${result ? 'provided' : 'null'}`);
+        return result;
+    });
 });
 
 connection.onPrepareRename(async (params) =>
 {
     logger.log(`[HANDLER: PrepareRename] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
-    const document = documents.get(params.textDocument.uri);
-    if (!document)
+    return withDocumentCache('PrepareRename', params.textDocument.uri, null, (cache, doc) =>
     {
-        logger.warn('[HANDLER: PrepareRename] Document not found');
-        return null;
-    }
-
-    const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache)
-    {
-        logger.warn('[HANDLER: PrepareRename] No cache after analysis');
-        return null;
-    }
-
-    const result = cache.renameProvider.prepareRename(params.position.line, params.position.character, document);
-    logger.log(`[HANDLER: PrepareRename] Result: ${result ? 'provided' : 'null'}`);
-    return result;
+        const result = cache.renameProvider.prepareRename(params.position.line, params.position.character, doc);
+        logger.log(`[HANDLER: PrepareRename] Result: ${result ? 'provided' : 'null'}`);
+        return result;
+    });
 });
 
 connection.onCodeAction(async (params) =>
 {
     logger.log(`[HANDLER: CodeAction] ${params.textDocument.uri} Range: L${params.range.start.line}-L${params.range.end.line}, Diags: ${params.context.diagnostics.length}`);
-    const document = documents.get(params.textDocument.uri);
-    if (!document)
+    return withDocumentCache('CodeAction', params.textDocument.uri, null, (cache, doc) =>
     {
-        logger.warn('[HANDLER: CodeAction] Document not found');
-        return null;
-    }
-
-    const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache)
-    {
-        logger.warn('[HANDLER: CodeAction] No cache after analysis');
-        return null;
-    }
-
-    const result = cache.codeActionProvider.provideCodeActions(params, document);
-    logger.log(`[HANDLER: CodeAction] Returned ${result ? result.length || 0 : 0} actions`);
-    return result;
+        const result = cache.codeActionProvider.provideCodeActions(params, doc);
+        logger.log(`[HANDLER: CodeAction] Returned ${result ? result.length || 0 : 0} actions`);
+        return result;
+    });
 });
 
 connection.onDocumentHighlight(async (params) =>
 {
     logger.log(`[HANDLER: DocumentHighlight] ${params.textDocument.uri} @ L${params.position.line}:${params.position.character}`);
-    const document = documents.get(params.textDocument.uri);
-    if (!document)
+    return withDocumentCache('DocumentHighlight', params.textDocument.uri, null, (cache, doc) =>
     {
-        logger.warn('[HANDLER: DocumentHighlight] Document not found');
-        return null;
-    }
-
-    const cache = await analyzeDocument(params.textDocument.uri, document);
-    if (!cache)
-    {
-        logger.warn('[HANDLER: DocumentHighlight] No cache after analysis');
-        return null;
-    }
-
-    const result = cache.documentHighlightProvider.provideDocumentHighlights(params, document);
-    logger.log(`[HANDLER: DocumentHighlight] Found ${result ? result.length || 0 : 0} highlights`);
-    return result;
+        const result = cache.documentHighlightProvider.provideDocumentHighlights(params, doc);
+        logger.log(`[HANDLER: DocumentHighlight] Found ${result ? result.length || 0 : 0} highlights`);
+        return result;
+    });
 });
 
 documents.listen(connection);

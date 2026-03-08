@@ -1,5 +1,9 @@
 import { ASTNode, SymbolInfo, ClassInfo, FunctionSignature, ParameterInfo, ScopeInfo, ASTNodeType } from './types';
 import { Logger } from './utils';
+import {
+    findChildData, extractDimensions, extractInheritance,
+    extractTypeName, isValueTypeNode,
+} from './astUtils';
 
 export class ASTAnalyzer
 {
@@ -73,7 +77,7 @@ export class ASTAnalyzer
             methods: new Map(),
             line: node.line || 0,
             column: node.column || 0,
-            inherits: this.extractInheritance(node)
+            inherits: extractInheritance(node)
         };
 
         const classScope: ScopeInfo =
@@ -228,47 +232,26 @@ export class ASTAnalyzer
         {
             if (child.type === ASTNodeType.Id)
             {
-                if (!scopeName)
-                {
-                    scopeName = child.data;
-                }
-                else if (!name)
-                {
-                    name = child.data;
-                }
+                if (!scopeName) { scopeName = child.data; }
+                else if (!name) { name = child.data; }
             }
             else if (child.type === ASTNodeType.ParamList)
             {
                 this.extractParameters(child, parameters);
             }
-            else if (child.type === ASTNodeType.Type || child.type === ASTNodeType.IntType ||
-                     child.type === ASTNodeType.FloatType || child.type === ASTNodeType.ClassType ||
-                     child.type === ASTNodeType.VoidType)
+            else if (isValueTypeNode(child) || child.type === ASTNodeType.VoidType)
             {
-                returnType = this.extractType(child);
+                returnType = extractTypeName(child);
             }
         }
 
         if (name)
         {
-            const fullName = scopeName ? `${scopeName}::${name}` : name;
-            return {
-                name: fullName,
-                returnType,
-                parameters,
-                line: node.line || 0,
-                column: node.column || 0
-            };
+            return { name: `${scopeName}::${name}`, returnType, parameters, line: node.line || 0, column: node.column || 0 };
         }
         else if (scopeName)
         {
-            return {
-                name: scopeName,
-                returnType,
-                parameters,
-                line: node.line || 0,
-                column: node.column || 0
-            };
+            return { name: scopeName, returnType, parameters, line: node.line || 0, column: node.column || 0 };
         }
 
         return null;
@@ -282,76 +265,34 @@ export class ASTAnalyzer
         {
             if (paramNode.type === ASTNodeType.VarDecl)
             {
-                const type = this.extractTypeFromVarDecl(paramNode);
+                const typeNode = paramNode.children?.find(c => isValueTypeNode(c));
                 const paramIdNode = paramNode.children?.find(c => c.type === ASTNodeType.Id);
                 const dimListNode = paramNode.children?.find(c => c.type === ASTNodeType.DimList);
 
-                if (type && paramIdNode)
+                if (typeNode && paramIdNode)
                 {
                     parameters.push({
                         name: paramIdNode.data || '',
-                        type: type,
-                        dimensions: this.extractDimensions(dimListNode)
+                        type: extractTypeName(typeNode),
+                        dimensions: extractDimensions(dimListNode)
                     });
                 }
             }
         }
     }
 
-    private extractType(typeNode: ASTNode): string
-    {
-        if (typeNode.type === ASTNodeType.IntType) return 'integer';
-        if (typeNode.type === ASTNodeType.FloatType) return 'float';
-        if (typeNode.type === ASTNodeType.VoidType) return 'void';
-        if (typeNode.type === ASTNodeType.ClassType)
-        {
-            const idNode = typeNode.children?.find(c => c.type === ASTNodeType.Id);
-            return idNode?.data || typeNode.data || 'unknown';
-        }
-        return typeNode.data || 'unknown';
-    }
-
-    private extractTypeFromVarDecl(varDeclNode: ASTNode): string | null
-    {
-        if (!varDeclNode.children) return null;
-
-        for (const child of varDeclNode.children)
-        {
-            if (child.type === ASTNodeType.Type || child.type === ASTNodeType.IntType ||
-                child.type === ASTNodeType.FloatType || child.type === ASTNodeType.ClassType)
-            {
-                return this.extractType(child);
-            }
-        }
-
-        return null;
-    }
-
     private extractVarDecl(node: ASTNode): SymbolInfo | null
     {
         if (!node.children) return null;
 
-        let typeStr: string | null = null;
-        let idNode: ASTNode | undefined = undefined;
+        const typeNode = node.children.find(c => isValueTypeNode(c));
+        const idNode = node.children.find(c => c.type === ASTNodeType.Id);
 
-        for (const child of node.children)
-        {
-            if (child.type === ASTNodeType.Type || child.type === ASTNodeType.IntType ||
-                child.type === ASTNodeType.FloatType || child.type === ASTNodeType.ClassType)
-            {
-                typeStr = this.extractType(child);
-            }
-            else if (child.type === ASTNodeType.Id && !idNode)
-            {
-                idNode = child;
-            }
-        }
-
-        if (!typeStr || !idNode) return null;
+        if (!typeNode || !idNode) return null;
 
         return {
             name: idNode.data || '',
-            type: typeStr,
+            type: extractTypeName(typeNode),
             kind: 'variable',
             line: node.line || 0,
             column: node.column || 0,
@@ -362,34 +303,19 @@ export class ASTAnalyzer
 
     private extractInheritance(node: ASTNode): string[] | undefined
     {
-        // TODO: Implement based on grammar
-        return undefined;
+        const result = extractInheritance(node);
+        return result.length > 0 ? result : undefined;
     }
 
     private extractDimensions(dimListNode: ASTNode | undefined): number[] | undefined
     {
-        if (!dimListNode || !dimListNode.children || dimListNode.children.length === 0)
-        {
-            return undefined;
-        }
-
-        const dims: number[] = [];
-        for (const dimNode of dimListNode.children)
-        {
-            if (dimNode.type === ASTNodeType.Dim)
-            {
-                const dim = dimNode.data ? parseInt(dimNode.data, 10) : 0;
-                dims.push(dim);
-            }
-        }
+        const dims = extractDimensions(dimListNode);
         return dims.length > 0 ? dims : undefined;
     }
 
     private findChildData(node: ASTNode, type: ASTNodeType): string | null
     {
-        if (!node.children) return null;
-        const child = node.children.find(c => c.type === type);
-        return child?.data || null;
+        return findChildData(node, type);
     }
 
     private addSymbol(symbol: SymbolInfo)

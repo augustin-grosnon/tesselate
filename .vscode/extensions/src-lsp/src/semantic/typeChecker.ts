@@ -2,6 +2,7 @@ import { Symbol, SymbolTable } from './symbolTable';
 import { SemanticErrorBuilder, SemanticErrorKind } from './semanticErrors';
 import { ASTNode, ASTNodeType } from '../types';
 import { Logger } from '../utils';
+import { resolvePosition } from '../astUtils';
 
 export interface TypeInfo
 {
@@ -134,20 +135,55 @@ export class TypeChecker
     {
         if (!node.children || node.children.length === 0) return null;
 
-        const funcNameNode = node.children[0];
-        if (funcNameNode.type !== ASTNodeType.Id || !funcNameNode.data) return null;
+        const dotOpChild = node.children.find(c => c.type === ASTNodeType.DotOp);
+        if (dotOpChild)
+        {
+            const methodIdNode = node.children.find(c => c.type === ASTNodeType.Id);
+            const receiverNode = dotOpChild.children?.[0];
+            if (methodIdNode && receiverNode)
+            {
+                const syntheticDotOp: ASTNode = {
+                    type: ASTNodeType.DotOp,
+                    children: [
+                        receiverNode,
+                        methodIdNode,
+                        { type: ASTNodeType.FuncCall, children: [], line: methodIdNode.line, column: methodIdNode.column }
+                    ],
+                    line: node.line,
+                    column: node.column
+                };
+                return this.inferMemberAccessType(syntheticDotOp);
+            }
+        }
+
+        const funcNameNode = node.children.find(c => c.type === ASTNodeType.Id);
+        if (!funcNameNode || !funcNameNode.data) return null;
         const funcNamePos = this.resolvePosition(funcNameNode, node);
 
-        const funcSymbol = this.symbolTable.lookupSymbol(funcNameNode.data, node.line);
-        if (!funcSymbol)
+        let parameters: Array<{ name: string; type: string }> | undefined;
+        let returnType: string;
+
+        const scopeSymbol = this.symbolTable.lookupSymbol(funcNameNode.data, node.line);
+        if (scopeSymbol && (scopeSymbol.kind === 'function' || scopeSymbol.kind === 'method'))
         {
-            this.errorBuilder.undeclaredFunction(funcNameNode.data, funcNamePos.line, funcNamePos.column);
-            return null;
+            parameters = scopeSymbol.parameters;
+            returnType = scopeSymbol.returnType || 'void';
+        }
+        else
+        {
+            const funcSig = this.symbolTable.getFunction(funcNameNode.data);
+            if (!funcSig)
+            {
+                this.errorBuilder.undeclaredFunction(funcNameNode.data, funcNamePos.line, funcNamePos.column);
+                return null;
+            }
+            parameters = funcSig.parameters;
+            returnType = funcSig.returnType;
         }
 
         const argListNode = node.children.find(c => c.type === ASTNodeType.ParamList);
         const actualArgCount = argListNode?.children?.length || 0;
-        const expectedArgCount = funcSymbol.parameters?.length || 0;
+        const expectedArgCount = parameters?.length || 0;
 
         if (actualArgCount !== expectedArgCount)
         {
@@ -159,19 +195,19 @@ export class TypeChecker
                 funcNameNode.data.length
             );
         }
-        else if (argListNode?.children && funcSymbol.parameters)
+        else if (argListNode?.children && parameters)
         {
             for (let i = 0; i < actualArgCount; i++)
             {
                 const argType = this.inferType(argListNode.children[i]);
-                const expectedType = funcSymbol.parameters[i].type;
+                const expectedType = parameters[i].type;
 
                 if (argType && !this.isTypeCompatible(expectedType, argType.baseType))
                 {
                     const argNode = argListNode.children[i];
                     const argPos = this.resolvePosition(argNode, node);
                     this.errorBuilder.argumentTypeMismatch(
-                        funcSymbol.parameters[i].name,
+                        parameters[i].name,
                         expectedType,
                         argType.baseType,
                         argPos.line,
@@ -183,7 +219,7 @@ export class TypeChecker
         }
 
         return {
-            baseType: funcSymbol.returnType || 'void',
+            baseType: returnType,
             isArray: false,
             dimensions: [],
             isFunction: false
@@ -217,18 +253,31 @@ export class TypeChecker
             return null;
         }
 
-        if (memberNode.type !== ASTNodeType.Id || !memberNode.data) return null;
+        let memberName: string | undefined;
+        let expressionCallNode: ASTNode | null = null;
+
+        if (memberNode.type === ASTNodeType.Id)
+        {
+            memberName = memberNode.data;
+        }
+        else if (memberNode.type === ASTNodeType.FuncCall)
+        {
+            memberName = memberNode.children?.find(c => c.type === ASTNodeType.Id)?.data;
+            expressionCallNode = memberNode;
+        }
+
+        if (!memberName) return null;
 
         const member =
-            classInfo.members.get(memberNode.data) ||
-            classInfo.methods.get(memberNode.data) ||
-            classInfo.methods.get(`${objectType.baseType}::${memberNode.data}`);
+            classInfo.members.get(memberName) ||
+            classInfo.methods.get(memberName) ||
+            classInfo.methods.get(`${objectType.baseType}::${memberName}`);
 
         if (!member)
         {
             const memberPos = this.resolvePosition(memberNode, node);
             this.errorBuilder.undefinedMember(
-                memberNode.data,
+                memberName,
                 objectType.baseType,
                 memberPos.line,
                 memberPos.column
@@ -241,7 +290,7 @@ export class TypeChecker
         {
             const memberPos = this.resolvePosition(memberNode, node);
             this.errorBuilder.privateMemberAccess(
-                memberNode.data,
+                memberName,
                 objectType.baseType,
                 memberPos.line,
                 memberPos.column
@@ -250,20 +299,21 @@ export class TypeChecker
 
         if ('returnType' in member)
         {
-            if (methodCallNode)
+            const effectiveCallNode = methodCallNode ?? expressionCallNode;
+            if (effectiveCallNode)
             {
-                const actualArgs = methodCallNode.children?.find(c => c.type === ASTNodeType.ParamList)?.children || [];
+                const actualArgs = effectiveCallNode.children?.find(c => c.type === ASTNodeType.ParamList)?.children || [];
                 const expectedArgs = member.parameters || [];
 
                 if (actualArgs.length !== expectedArgs.length)
                 {
-                    const methodPos = this.resolvePosition(methodCallNode, memberNode);
+                    const methodPos = this.resolvePosition(effectiveCallNode, memberNode);
                     this.errorBuilder.argumentCountMismatch(
                         expectedArgs.length,
                         actualArgs.length,
                         methodPos.line,
                         methodPos.column,
-                        memberNode.data.length
+                        memberName.length
                     );
                 }
                 else
@@ -275,7 +325,7 @@ export class TypeChecker
                         if (actualType && !this.isTypeCompatible(expectedType, actualType.baseType))
                         {
                             const argNode = actualArgs[i];
-                            const argPos = this.resolvePosition(argNode, methodCallNode);
+                            const argPos = this.resolvePosition(argNode, effectiveCallNode);
                             this.errorBuilder.argumentTypeMismatch(
                                 expectedArgs[i].name,
                                 expectedType,
@@ -451,47 +501,6 @@ export class TypeChecker
 
     private resolvePosition(node: ASTNode | undefined, fallback?: ASTNode): { line: number; column: number }
     {
-        const direct = this.findFirstPosition(node);
-        if (direct)
-        {
-            return direct;
-        }
-
-        const fallbackPos = this.findFirstPosition(fallback);
-        if (fallbackPos)
-        {
-            return fallbackPos;
-        }
-
-        return { line: 1, column: 1 };
-    }
-
-    private findFirstPosition(node: ASTNode | undefined): { line: number; column: number } | null
-    {
-        if (!node)
-        {
-            return null;
-        }
-
-        if (node.line !== undefined && node.line > 0)
-        {
-            return { line: node.line, column: (node.column !== undefined && node.column > 0) ? node.column : 1 };
-        }
-
-        if (!node.children)
-        {
-            return null;
-        }
-
-        for (const child of node.children)
-        {
-            const childPos = this.findFirstPosition(child);
-            if (childPos)
-            {
-                return childPos;
-            }
-        }
-
-        return null;
+        return resolvePosition(node, fallback);
     }
 }

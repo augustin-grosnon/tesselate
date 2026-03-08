@@ -3,6 +3,10 @@ import { SymbolTable, Symbol, Scope } from './symbolTable';
 import { TypeChecker, TypeInfo } from './typeChecker';
 import { SemanticErrorBuilder, SemanticError, SemanticErrorKind } from './semanticErrors';
 import { Logger } from '../utils';
+import {
+    findChildData, extractDimensions, extractInheritance,
+    extractTypeName, isTypeNode, isValueTypeNode, resolvePosition,
+} from '../astUtils';
 
 export class SemanticAnalyzer
 {
@@ -51,7 +55,9 @@ export class SemanticAnalyzer
             case ASTNodeType.Class:
                 this.visitClass(node);
                 break;
-            // TODO: add FuncDefList after class def, currently using auto child exploration but it should be explicit
+            case ASTNodeType.FuncDefList:
+                node.children?.forEach(c => this.visitNode(c));
+                break;
             case ASTNodeType.FuncDef:
                 this.visitFunctionDef(node);
                 break;
@@ -510,35 +516,13 @@ export class SemanticAnalyzer
 
     private processVarDecl(node: ASTNode, kind: Symbol['kind']): Symbol | null
     {
-        const typeNode = node.children?.find(c =>
-            c.type === ASTNodeType.IntType || c.type === ASTNodeType.FloatType ||
-            c.type === ASTNodeType.ClassType || c.type === ASTNodeType.Type
-        );
-
+        const typeNode = node.children?.find(c => isValueTypeNode(c));
         const idNode = node.children?.find(c => c.type === ASTNodeType.Id);
         const dimListNode = node.children?.find(c => c.type === ASTNodeType.DimList);
 
         if (!typeNode || !idNode || !idNode.data) return null;
 
-        let varType = '';
-        if (typeNode.type === ASTNodeType.IntType)
-        {
-            varType = 'integer';
-        }
-        else if (typeNode.type === ASTNodeType.FloatType)
-        {
-            varType = 'float';
-        }
-        else if (typeNode.type === ASTNodeType.ClassType)
-        {
-            const idChild = typeNode.children?.find(c => c.type === ASTNodeType.Id);
-            varType = idChild?.data || 'unknown';
-        }
-        else if (typeNode.data)
-        {
-            varType = typeNode.data;
-        }
-
+        const varType = extractTypeName(typeNode);
         const varName = idNode.data;
 
         if (typeNode.type === ASTNodeType.ClassType || typeNode.type === ASTNodeType.Type)
@@ -835,12 +819,7 @@ export class SemanticAnalyzer
 
     private extractInheritance(node: ASTNode): string[]
     {
-        const inheritList = node.children?.find(c => c.type === ASTNodeType.InheritList);
-        if (!inheritList?.children) return [];
-
-        return inheritList.children
-            .filter(c => c.type === ASTNodeType.Id && !!c.data)
-            .map(c => c.data as string);
+        return extractInheritance(node);
     }
 
     private extractFunctionSignature(node: ASTNode): FunctionSignature | null
@@ -858,37 +837,8 @@ export class SemanticAnalyzer
 
         if (!funcName) return null;
 
-        const returnTypeNode = node.children?.find(c =>
-            c.type === ASTNodeType.IntType || c.type === ASTNodeType.FloatType ||
-            c.type === ASTNodeType.ClassType || c.type === ASTNodeType.VoidType ||
-            c.type === ASTNodeType.Type
-        );
-
-        let returnType = 'void';
-        if (returnTypeNode)
-            {
-            if (returnTypeNode.type === ASTNodeType.IntType)
-            {
-                returnType = 'integer';
-            }
-            else if (returnTypeNode.type === ASTNodeType.FloatType)
-            {
-                returnType = 'float';
-            }
-            else if (returnTypeNode.type === ASTNodeType.VoidType)
-            {
-                returnType = 'void';
-            }
-            else if (returnTypeNode.type === ASTNodeType.ClassType)
-            {
-                const idChild = returnTypeNode.children?.find(c => c.type === ASTNodeType.Id);
-                returnType = idChild?.data || 'unknown';
-            }
-            else if (returnTypeNode.data)
-            {
-                returnType = returnTypeNode.data;
-            }
-        }
+        const returnTypeNode = node.children?.find(c => isTypeNode(c));
+        const returnType = returnTypeNode ? extractTypeName(returnTypeNode) : 'void';
 
         const paramListNode = node.children?.find(c => c.type === ASTNodeType.ParamList);
         const parameters: ParameterInfo[] = [];
@@ -951,38 +901,15 @@ export class SemanticAnalyzer
     {
         if (node.type !== ASTNodeType.VarDecl) return null;
 
-        const typeNode = node.children?.find(c =>
-            c.type === ASTNodeType.IntType || c.type === ASTNodeType.FloatType ||
-            c.type === ASTNodeType.ClassType || c.type === ASTNodeType.Type
-        );
-
+        const typeNode = node.children?.find(c => isValueTypeNode(c));
         const idNode = node.children?.find(c => c.type === ASTNodeType.Id);
         const dimListNode = node.children?.find(c => c.type === ASTNodeType.DimList);
 
         if (!typeNode || !idNode || !idNode.data) return null;
 
-        let typeName = '';
-        if (typeNode.type === ASTNodeType.IntType)
-        {
-            typeName = 'integer';
-        }
-        else if (typeNode.type === ASTNodeType.FloatType)
-        {
-            typeName = 'float';
-        }
-        else if (typeNode.type === ASTNodeType.ClassType)
-        {
-            const idChild = typeNode.children?.find(c => c.type === ASTNodeType.Id);
-            typeName = idChild?.data || 'unknown';
-        }
-        else if (typeNode.data)
-        {
-            typeName = typeNode.data;
-        }
-
         return {
             name: idNode.data,
-            type: typeName,
+            type: extractTypeName(typeNode),
             dimensions: this.extractDimensions(dimListNode),
             line: idNode.line,
             column: idNode.column
@@ -991,69 +918,17 @@ export class SemanticAnalyzer
 
     private extractDimensions(dimListNode: ASTNode | undefined): number[]
     {
-        if (!dimListNode?.children) return [];
-
-        const dims: number[] = [];
-        for (const dimNode of dimListNode.children)
-        {
-            if (dimNode.type === ASTNodeType.Dim && dimNode.data)
-            {
-                dims.push(parseInt(dimNode.data, 10) || 0);
-            }
-        }
-        return dims;
+        return extractDimensions(dimListNode);
     }
 
-    private findChildData(node: ASTNode, type: ASTNodeType): string | null // TODO: synthesize with other parts of the code where we have the same method and similar other parts of the class
+    private findChildData(node: ASTNode, type: ASTNodeType): string | null
     {
-        const child = node.children?.find(c => c.type === type);
-        return child?.data || null;
+        return findChildData(node, type);
     }
 
     private resolvePosition(node: ASTNode | undefined, fallback?: ASTNode): { line: number; column: number }
     {
-        const direct = this.findFirstPosition(node);
-        if (direct)
-        {
-            return direct;
-        }
-
-        const fallbackPos = this.findFirstPosition(fallback);
-        if (fallbackPos)
-        {
-            return fallbackPos;
-        }
-
-        return { line: 1, column: 1 };
-    }
-
-    private findFirstPosition(node: ASTNode | undefined): { line: number; column: number } | null
-    {
-        if (!node)
-        {
-            return null;
-        }
-
-        if (node.line !== undefined && node.line > 0)
-        {
-            return { line: node.line, column: (node.column !== undefined && node.column > 0) ? node.column : 1 };
-        }
-
-        if (!node.children)
-        {
-            return null;
-        }
-
-        for (const child of node.children)
-        {
-            const childPos = this.findFirstPosition(child);
-            if (childPos)
-            {
-                return childPos;
-            }
-        }
-
-        return null;
+        return resolvePosition(node, fallback);
     }
 
     private checkPostConditions(): void

@@ -329,7 +329,7 @@ main
     integer value;
     float val_float;
     float arr_float[5];
-    float arr_float[5][][12];
+    float arr_float2[5][][12];
   do
     arr[0] = 64;
     arr[1] = 34;
@@ -344,7 +344,7 @@ main
     f2 = f2.build(-2.0, 1.0, 0.0);
     write(f1.evaluate(5));
     write(f2.evaluate(5));
-    test();
+    is_42_tests(42);
     write(test_1(100));
     value = 42;
     while (is_42_tests(value + 1) == 0)
