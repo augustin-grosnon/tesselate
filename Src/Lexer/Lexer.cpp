@@ -1,7 +1,7 @@
-#include "Arena.hpp"
-#include "KeywordTable.hpp"
-#include "Lexer.hpp"
-#include "Token.hpp"
+#include "Memory/Arena.hpp"
+#include "Lexer/KeywordTable.hpp"
+#include "Lexer/Lexer.hpp"
+#include "Lexer/Token.hpp"
 #include <cstddef>
 #include <string_view>
 #include <tuple>

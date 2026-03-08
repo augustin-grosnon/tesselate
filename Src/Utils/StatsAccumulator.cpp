@@ -1,4 +1,4 @@
-#include "StatsAccumulator.hpp"
+#include "Utils/StatsAccumulator.hpp"
 
 #ifdef ARENA_STATS
 

@@ -1,5 +1,5 @@
-#include "ASTNode.hpp"
-#include "ASTWriter.hpp"
+#include "AST/ASTNode.hpp"
+#include "AST/ASTWriter.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>

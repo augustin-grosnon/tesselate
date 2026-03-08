@@ -31,7 +31,7 @@ CXXFLAGS    += -g3 -fno-omit-frame-pointer
 CXXFLAGS    += $(ARENA_FLAGS)
 LDFLAGS     += -pthread
 
-INCLUDE_DIRS := Include Include/Lexer Include/Parser Include/Memory Include/Utils Include/AST
+INCLUDE_DIRS := Include
 SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory Src/Utils Src/AST
 BUILDDIR     = build
 

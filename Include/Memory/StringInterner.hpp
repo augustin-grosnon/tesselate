@@ -1,7 +1,7 @@
 #ifndef COMPILER_MEMORY_STRING_INTERNER_HPP_
 #define COMPILER_MEMORY_STRING_INTERNER_HPP_
 
-#include "Arena.hpp"
+#include "Memory/Arena.hpp"
 #include <cstddef>
 #include <string_view>
 #include <unordered_set>

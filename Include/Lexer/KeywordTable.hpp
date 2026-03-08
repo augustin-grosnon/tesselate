@@ -1,7 +1,7 @@
 #ifndef COMPILER_LEXER_KEYWORDTABLE_HPP_
 #define COMPILER_LEXER_KEYWORDTABLE_HPP_
 
-#include "Token.hpp"
+#include "Lexer/Token.hpp"
 #include <cstddef>
 #include <string_view>
 

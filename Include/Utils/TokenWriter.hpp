@@ -1,7 +1,7 @@
 #ifndef COMPILER_UTILS_TOKENWRITER_HPP_
 #define COMPILER_UTILS_TOKENWRITER_HPP_
 
-#include "Token.hpp"
+#include "Lexer/Token.hpp"
 #include "FileWriter.hpp"
 #include <cstddef>
 #include <span>

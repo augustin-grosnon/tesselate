@@ -1,11 +1,11 @@
 #ifndef COMPILER_PARSER_PARSER_HPP_
 #define COMPILER_PARSER_PARSER_HPP_
 
-#include "ASTNode.hpp"
-#include "Arena.hpp"
-#include "FileWriter.hpp"
-#include "Lexer.hpp"
-#include "Token.hpp"
+#include "AST/ASTNode.hpp"
+#include "Lexer/Lexer.hpp"
+#include "Lexer/Token.hpp"
+#include "Memory/Arena.hpp"
+#include "Utils/FileWriter.hpp"
 #include <concepts>
 #include <cstddef>
 #include <filesystem>

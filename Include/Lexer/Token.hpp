@@ -1,7 +1,7 @@
 #ifndef COMPILER_LEXER_TOKEN_HPP_
 #define COMPILER_LEXER_TOKEN_HPP_
 
-#include "Arena.hpp"
+#include "Memory/Arena.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>

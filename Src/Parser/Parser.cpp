@@ -1,9 +1,9 @@
-#include "ASTNode.hpp"
-#include "Arena.hpp"
-#include "Lexer.hpp"
-#include "Parser.hpp"
-#include "Token.hpp"
-#include <TokenHelpers.hpp>
+#include "AST/ASTNode.hpp"
+#include "Lexer/Lexer.hpp"
+#include "Lexer/Token.hpp"
+#include "Memory/Arena.hpp"
+#include "Parser/Parser.hpp"
+#include <Lexer/TokenHelpers.hpp>
 #include <algorithm>
 #include <concepts>
 #include <cstddef>

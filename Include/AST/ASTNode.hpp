@@ -1,7 +1,7 @@
 #ifndef COMPILER_AST_ASTNODE_HPP_
 #define COMPILER_AST_ASTNODE_HPP_
 
-#include "Arena.hpp"
+#include "Memory/Arena.hpp"
 #include "ASTVisitor.hpp"
 #include <array>
 #include <cstddef>

@@ -1,7 +1,7 @@
 #ifndef COMPILER_UTILS_STATSACCUMULATOR_HPP_
 #define COMPILER_UTILS_STATSACCUMULATOR_HPP_
 
-#include "Arena.hpp"
+#include "Memory/Arena.hpp"
 
 #ifdef ARENA_STATS
 

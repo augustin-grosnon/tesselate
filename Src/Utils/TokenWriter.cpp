@@ -1,8 +1,8 @@
-#include "FileWriter.hpp"
-#include "LexerErrorDescriptions.hpp"
-#include "Token.hpp"
-#include "TokenHelpers.hpp"
-#include "TokenWriter.hpp"
+#include "Lexer/LexerErrorDescriptions.hpp"
+#include "Lexer/Token.hpp"
+#include "Lexer/TokenHelpers.hpp"
+#include "Utils/FileWriter.hpp"
+#include "Utils/TokenWriter.hpp"
 #include <cstring>
 #include <span>
 #include <string_view>

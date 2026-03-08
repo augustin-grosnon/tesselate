@@ -2,8 +2,8 @@
 #define COMPILER_LEXER_LEXER_HPP_
 
 #include "Token.hpp"
-#include "Arena.hpp"
 #include "KeywordTable.hpp"
+#include "Memory/Arena.hpp"
 #include <concepts>
 #include <cstddef>
 #include <iterator>

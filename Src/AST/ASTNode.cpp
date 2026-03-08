@@ -1,5 +1,5 @@
-#include "ASTNode.hpp"
-#include "Arena.hpp"
+#include "AST/ASTNode.hpp"
+#include "Memory/Arena.hpp"
 #include <cstddef>
 #include <string_view>
 
