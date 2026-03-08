@@ -8,6 +8,7 @@
 #include <functional>
 #include <mutex>
 #include <queue>
+#include <stop_token>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -20,17 +21,14 @@ class ThreadPool
             workers_.reserve(threadCount);
             for (std::size_t i = 0; i < threadCount; ++i)
             {
-                workers_.emplace_back([this] -> void { workerLoop(); });
+                workers_.emplace_back([this](const std::stop_token& stop) -> void { workerLoop(stop); });
             }
         }
 
         ~ThreadPool()
         {
             waitAll();
-            {
-                std::scoped_lock lock(mutex_);
-                done_ = true;
-            }
+            for (auto &w : workers_) { w.request_stop(); }
             taskReady_.notify_all();
             for (auto &w : workers_) { w.join(); }
         }
@@ -58,14 +56,14 @@ class ThreadPool
         }
 
     private:
-        void workerLoop() // TODO: move to a .cpp
+        void workerLoop(const std::stop_token stop) // TODO: move to a .cpp
         {
             while (true)
             {
                 std::function<void()> task;
                 {
                     std::unique_lock lock(mutex_);
-                    taskReady_.wait(lock, [this] -> bool { return !tasks_.empty() || done_; });
+                    taskReady_.wait(lock, [this, &stop] -> bool { return !tasks_.empty() || stop.stop_requested(); });
                     if (tasks_.empty()) { return; }
                     task = std::move(tasks_.front());
                     tasks_.pop();
@@ -78,13 +76,12 @@ class ThreadPool
             }
         }
 
-        std::vector<std::thread> workers_;
+        std::vector<std::jthread> workers_;
         std::queue<std::function<void()>> tasks_;
         mutable std::mutex mutex_;
         std::condition_variable taskReady_;
         std::condition_variable idle_;
         std::size_t pending_{};
-        bool done_{false};
 };
 
 #endif /* COMPILER_UTILS_THREADPOOL_HPP_ */

@@ -54,7 +54,7 @@ static auto escapeJsonString(const std::string &text) -> std::string
 static auto formatLexerErrorMessage(const Token *token) -> std::string
 {
     std::string lexeme(token->lexeme, token->length);
-    std::string description = getErrorDescription(token->type);
+    const auto description = getErrorDescription(token->type);
 
     if (token->type == TokenType::InvalidChar && token->lexeme[0] == '\\')
     {
@@ -63,10 +63,10 @@ static auto formatLexerErrorMessage(const Token *token) -> std::string
 
     if (token->type == TokenType::UnterminatedBlockComment)
     {
-        return description;
+        return std::string{description};
     }
 
-    return description + ": \\\"" + escapeJsonString(lexeme) + "\\\"";
+    return std::string{description} + ": \\\"" + escapeJsonString(lexeme) + "\\\"";
 }
 
 static auto parseSyntaxError(const std::string &errorLine, size_t &line, size_t &column, size_t &size, std::string &message) -> bool

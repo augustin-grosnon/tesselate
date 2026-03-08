@@ -4,11 +4,12 @@
 #include "Token.hpp"
 #include <algorithm>
 #include <array>
+#include <string_view>
 
 struct alignas(16) LexerErrorDescriptionEntry
 {
     TokenType type;
-    const char *description;
+    std::string_view description;
 
     [[nodiscard]] friend constexpr auto operator==(const LexerErrorDescriptionEntry &e, TokenType t) noexcept -> bool { return e.type == t; }
 };
@@ -33,7 +34,7 @@ inline constexpr std::array ERROR_DESCRIPTIONS
     return std::ranges::contains(ERROR_DESCRIPTIONS, type, &LexerErrorDescriptionEntry::type);
 }
 
-[[nodiscard]] inline auto getErrorDescription(TokenType type) -> const char *
+[[nodiscard]] constexpr auto getErrorDescription(TokenType type) noexcept -> std::string_view
 {
     const auto *it = std::ranges::find(ERROR_DESCRIPTIONS, type, &LexerErrorDescriptionEntry::type);
     return (it != ERROR_DESCRIPTIONS.end()) ? it->description : "Unknown error";

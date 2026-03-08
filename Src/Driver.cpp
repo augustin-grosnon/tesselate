@@ -22,7 +22,7 @@
 
 namespace fs = std::filesystem;
 
-static auto getOutputDirectory(const fs::path &filePath, const std::string &subdir) -> fs::path
+[[nodiscard]] static auto getOutputDirectory(const fs::path &filePath, const std::string &subdir) -> fs::path
 {
     fs::path outputDir = "Test/Output";
     fs::path relativePath = fs::relative(filePath.parent_path(), "Test/Src");
@@ -109,7 +109,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
     stats.merge(arena);
 }
 
-static auto collectFiles(const fs::path &dirPath) -> std::vector<fs::path>
+[[nodiscard]] static auto collectFiles(const fs::path &dirPath) -> std::vector<fs::path>
 {
     std::vector<fs::path> files;
     for (const auto &entry : fs::recursive_directory_iterator(dirPath))

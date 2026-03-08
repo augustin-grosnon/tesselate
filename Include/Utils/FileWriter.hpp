@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <string_view>
 
 class FileWriter
 {
@@ -22,6 +23,7 @@ class FileWriter
         // TODO: add operators to make usage easier
 
         void append(const char *ptr, size_t n);
+        void append(std::string_view sv);
         void append(char chr);
         void append(char chr1, char chr2);
         void appendInt(size_t value);

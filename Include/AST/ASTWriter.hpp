@@ -67,7 +67,7 @@ class TextASTWriter : public ASTVisitor
         void writeNode(std::string_view name, std::string_view data = {});
         void visitChildren(ASTNode &node);
 
-        static const int indentSize_ = 14;
+        static constexpr int indentSize_ = 14;
 };
 
 class DotASTWriter : public ASTVisitor

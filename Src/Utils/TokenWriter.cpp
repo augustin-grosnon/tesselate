@@ -4,7 +4,7 @@
 #include "Token.hpp"
 #include "TokenHelpers.hpp"
 #include <cstring>
-#include <string>
+#include <string_view>
 
 auto needsEscaping(TokenType type) -> bool
 {
@@ -78,23 +78,22 @@ void appendEscapedText(FileWriter &out, const char *text, size_t length, bool es
     }
 }
 
-void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsOut, const Token *token, const std::string &filePath, size_t &currentLine, bool &firstInLineToken, bool &firstInLineFlaci)
+void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsOut, const Token *token, std::string_view filePath, size_t &currentLine, bool &firstInLineToken, bool &firstInLineFlaci)
 {
     auto tokenStr = tokenTypeToStringView(token->type);
     bool escapeNeeded = needsEscaping(token->type);
 
     if (isErrorToken(token->type))
     {
-        errorsOut.append(filePath.c_str(), filePath.size());
+        errorsOut.append(filePath);
         errorsOut.append(':');
         errorsOut.appendInt(token->line);
         errorsOut.append(':');
         errorsOut.appendInt(token->column);
-        errorsOut.append(": Lexical error: ", 17);
+        errorsOut.append(": Lexical error: ");
 
-        const char *desc = getErrorDescription(token->type);
-        errorsOut.append(desc, std::strlen(desc));
-        errorsOut.append(": \"", 3);
+        errorsOut.append(getErrorDescription(token->type));
+        errorsOut.append(": \"");
 
         appendEscapedText(errorsOut, token->lexeme, token->length, escapeNeeded);
 

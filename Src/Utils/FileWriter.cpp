@@ -1,6 +1,7 @@
 #include "FileWriter.hpp"
 #include <cstring>
 #include <fcntl.h>
+#include <string_view>
 #include <filesystem>
 #include <memory>
 #include <unistd.h>
@@ -61,6 +62,11 @@ void FileWriter::append(const char *ptr, size_t n)
     }
     std::memcpy(buf_.get() + pos_, ptr, n);
     pos_ += n;
+}
+
+void FileWriter::append(std::string_view sv)
+{
+    append(sv.data(), sv.size());
 }
 
 void FileWriter::append(char chr)

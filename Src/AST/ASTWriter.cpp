@@ -21,22 +21,22 @@ void TextASTWriter::writeIndent()
 {
     for (int i = 0; i < depth_; ++i)
     {
-        output_.append("| ", 2);
+        output_.append("| ");
     }
 }
 
 void TextASTWriter::writeNode(std::string_view name, std::string_view data)
 {
     writeIndent();
-    output_.append(name.data(), name.size());
+    output_.append(name);
     for (auto pad = static_cast<int>(name.size()); pad < indentSize_; ++pad)
     {
         output_.append(' ');
     }
     if (!data.empty())
     {
-        output_.append("| ", 2);
-        output_.append(data.data(), data.size());
+        output_.append("| ");
+        output_.append(data);
     }
     output_.append('\n');
 }
@@ -299,15 +299,15 @@ void DotASTWriter::write(ASTNode *root)
 
 void DotASTWriter::writeHeader()
 {
-    output_.append("digraph AST {\n", 14);
-    output_.append("node [shape=record];\n", 21);
-    output_.append(" node [fontname=Sans];", 22);
-    output_.append("charset=\"UTF-8\" splines=true splines=spline rankdir =LR\n", 56);
+    output_.append("digraph AST {\n");
+    output_.append("node [shape=record];\n");
+    output_.append(" node [fontname=Sans];");
+    output_.append("charset=\"UTF-8\" splines=true splines=spline rankdir =LR\n");
 }
 
 void DotASTWriter::writeFooter()
 {
-    output_.append("}\n", 2);
+    output_.append("}\n");
 }
 
 void DotASTWriter::appendEscaped(std::string_view text)
@@ -326,14 +326,14 @@ auto DotASTWriter::writeNode(std::string_view name, std::string_view data) -> in
 {
     int currentId = nodeId_++;
     output_.appendInt(static_cast<size_t>(currentId));
-    output_.append("[label=\"", 8);
+    output_.append("[label=\"");
     appendEscaped(name);
     if (!data.empty())
     {
-        output_.append(" | ", 3);
+        output_.append(" | ");
         appendEscaped(data);
     }
-    output_.append("\"];\n", 4);
+    output_.append("\"];\n");
     return currentId;
 }
 
@@ -348,11 +348,11 @@ void DotASTWriter::writeEdge(int parent, int child)
 void DotASTWriter::writeEmptyList(int parent)
 {
     nodeId_++;
-    output_.append("none", 4);
+    output_.append("none");
     output_.appendInt(static_cast<size_t>(parent));
-    output_.append("[shape=point];\n", 15);
+    output_.append("[shape=point];\n");
     output_.appendInt(static_cast<size_t>(parent));
-    output_.append("->none", 6);
+    output_.append("->none");
     output_.appendInt(static_cast<size_t>(parent));
     output_.append(';', '\n');
 }
