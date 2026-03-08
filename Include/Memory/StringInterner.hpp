@@ -20,7 +20,7 @@ class StringInterner final
         StringInterner(StringInterner &&) = delete;
         auto operator=(StringInterner &&) -> StringInterner & = delete;
 
-        auto intern(std::string_view sv) -> std::string_view // TODO: move `intern` and `size` to .cpp
+        [[nodiscard]] auto intern(std::string_view sv) -> std::string_view // TODO: move `intern` and `size` to .cpp
         {
             const auto it = table_.find(sv);
             if (it != table_.end())

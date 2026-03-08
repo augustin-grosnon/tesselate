@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <iostream>
+#include <print>
 #include <string>
 #include <vector>
 
@@ -87,16 +88,12 @@ static void processFile(const fs::path &filePath, Arena &arena, size_t &totalTok
         auto lexDuration = std::chrono::duration_cast<std::chrono::microseconds>(lexEnd - lexStart);
         auto parseDuration = std::chrono::duration_cast<std::chrono::microseconds>(parseEnd - parseStart);
 
-        std::cout.width(8);
-        std::cout << std::right << tokenCount << " tokens | ";
-        std::cout.width(8);
-        std::cout.precision(3);
-        std::cout << std::fixed << (static_cast<double>(lexDuration.count()) / 1000.0) << " ms lex | ";
-        std::cout.width(8);
-        std::cout << std::fixed << (static_cast<double>(parseDuration.count()) / 1000.0) << " ms parse | ";
-        std::cout.width(8);
-        std::cout << std::fixed << (static_cast<double>(fileDuration.count()) / 1000.0) << " ms total: ";
-        std::cout << filePath.string() << '\n';
+        std::print("{:>8} tokens | {:>11.3f} ms lex | {:>11.3f} ms parse | {:>11.3f} ms total: {}\n",
+                   tokenCount,
+                   static_cast<double>(lexDuration.count()) / 1000.0,
+                   static_cast<double>(parseDuration.count()) / 1000.0,
+                   static_cast<double>(fileDuration.count()) / 1000.0,
+                   filePath.string());
     }
 }
 
@@ -168,9 +165,8 @@ auto main(int argc, char *argv[]) -> int
     {
         auto end = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-        std::cout << "\nTotal: " << totalTokens << " tokens in ";
-        std::cout.precision(2);
-        std::cout << std::fixed << (static_cast<double>(duration.count()) / 1000.0) << " seconds\n";
+        std::print("\nTotal: {} tokens in {:.2f} seconds\n",
+                   totalTokens, static_cast<double>(duration.count()) / 1000.0);
     }
 
 #ifdef ARENA_STATS

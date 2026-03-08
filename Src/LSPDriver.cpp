@@ -13,7 +13,6 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
-#include <memory>
 #include <span>
 #include <sstream>
 #include <string>
@@ -140,7 +139,7 @@ static void outputJSON(const std::string &source)
         first = false;
 
         std::cout << "{"
-            << R"("type":")" << tokenTypeToStringView(token->type).str << "\","
+            << R"("type":")" << tokenTypeToStringView(token->type) << "\","
             << R"("lexeme":")";
 
         escapeJsonString(std::cout, std::span{token->lexeme, token->length});
@@ -176,14 +175,14 @@ static void outputJSON(const std::string &source)
 
     std::string tempBase = "/tmp/lsp_parser_temp";
     Lexer parserLexer(source.c_str(), arena);
-    std::shared_ptr<std::vector<std::string>> errorList = std::make_shared<std::vector<std::string>>();
-    Parser parser(parserLexer, arena, tempBase, false, false, errorList);
+    std::vector<std::string> errorList;
+    Parser parser(parserLexer, arena, tempBase, false, false, &errorList);
     parser.parse();
     ASTNode *ast = parser.getASTRoot();
 
     std::cout << "\"syntaxErrors\":[";
     first = true;
-    for (const std::string &line : *errorList)
+    for (const std::string &line : errorList)
     {
         if (!first)
         {

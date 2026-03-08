@@ -6,8 +6,9 @@
 #include <TokenHelpers.hpp>
 #include <algorithm>
 #include <cstddef>
+#include <format>
 #include <initializer_list>
-#include <memory>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -191,8 +192,8 @@ const std::initializer_list<TokenType> Parser::FOLLOW_INHERITCLAUSE = {TokenType
 const std::initializer_list<TokenType> Parser::FOLLOW_INHERITLIST = {TokenType::OpenCubr};
 const std::initializer_list<TokenType> Parser::FOLLOW_LOCALVARS = {TokenType::Do};
 
-Parser::Parser(Lexer &lexer, Arena &arena, const std::string &outBase, bool shouldLogDerivation, bool shouldLogErrors, std::shared_ptr<std::vector<std::string>> errorList)
-    : lexer_(lexer), arena_(arena), astRoot_(nullptr), previous_(nullptr), next_(nullptr), hasError_(false), shouldLogDerivation_(shouldLogDerivation), shouldLogErrors_(shouldLogErrors), errorList_(std::move(errorList))
+Parser::Parser(Lexer &lexer, Arena &arena, const std::string &outBase, bool shouldLogDerivation, bool shouldLogErrors, std::vector<std::string> *errorList)
+    : lexer_(lexer), arena_(arena), astRoot_(nullptr), previous_(nullptr), next_(nullptr), hasError_(false), shouldLogDerivation_(shouldLogDerivation), shouldLogErrors_(shouldLogErrors), errorList_(errorList)
 {
     if (shouldLogDerivation_)
     {
@@ -242,12 +243,9 @@ void Parser::skipErrors(const std::initializer_list<TokenType> &syncSet)
     {
         current = lookahead();
 
-        for (TokenType type : syncSet)
+        if (std::ranges::contains(syncSet, current->type))
         {
-            if (current->type == type)
-            {
-                return;
-            }
+            return;
         }
 
         previous_ = current;
@@ -264,20 +262,9 @@ void Parser::skipErrorsToFirstOrFollow(const std::initializer_list<TokenType> &f
     {
         current = lookahead();
 
-        for (TokenType type : firstSet)
+        if (std::ranges::contains(firstSet, current->type) || std::ranges::contains(followSet, current->type))
         {
-            if (current->type == type)
-            {
-                return;
-            }
-        }
-
-        for (TokenType type : followSet)
-        {
-            if (current->type == type)
-            {
-                return;
-            }
+            return;
         }
 
         previous_ = current;
@@ -321,30 +308,27 @@ void Parser::syntaxError(const std::string &message, bool usePrevious)
     if (errorToken != nullptr)
     {
         std::string_view lexeme(errorToken->lexeme, errorToken->length);
-        std::string errorMessage = "Syntax error at line " + std::to_string(errorToken->line) +
-                                   ", column " + std::to_string(errorToken->column) +
-                                   ", size " + std::to_string(errorToken->length) +
-                                   ": " + message +
-                                   " (found: \"" + std::string(lexeme) + "\")";
+        auto errorMessage = std::format("Syntax error at line {}, column {}, size {}: {} (found: \"{}\")",
+                                                errorToken->line, errorToken->column, errorToken->length, message, lexeme);
         if (shouldLogErrors_)
         {
             errors_.append(errorMessage.data(), errorMessage.size());
             errors_.append('\n');
         }
-        if (errorList_)
+        if (errorList_ != nullptr)
         {
             errorList_->push_back(errorMessage);
         }
     }
     else
     {
-        std::string errorMessage = "Syntax error at end of file: " + message;
+        auto errorMessage = std::format("Syntax error at end of file: {}", message);
         if (shouldLogErrors_)
         {
-            errors_.append(errorMessage.data(), errorMessage.size()); // TODO: improve filewriter to accept string and do exactly this using the string + operators for easier usage
+            errors_.append(errorMessage.data(), errorMessage.size()); // TODO: improve filewriter to accept string and do exactly this using the string + operators for easier usage 
             errors_.append('\n');
         }
-        if (errorList_)
+        if (errorList_ != nullptr)
         {
             errorList_->push_back(errorMessage);
         }

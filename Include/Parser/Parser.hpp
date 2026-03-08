@@ -6,7 +6,6 @@
 #include "Token.hpp"
 #include <cstddef>
 #include <initializer_list>
-#include <memory>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -18,10 +17,10 @@ class Arena;
 class Parser
 {
     public:
-        Parser(Lexer &lexer, Arena &arena, const std::string &outBase, bool shouldLogDerivation = true, bool shouldLogErrors = true, std::shared_ptr<std::vector<std::string>> errorList = nullptr);
+        Parser(Lexer &lexer, Arena &arena, const std::string &outBase, bool shouldLogDerivation = true, bool shouldLogErrors = true, std::vector<std::string> *errorList = nullptr);
 
         void parse();
-        auto getASTRoot() const -> ASTNode * { return astRoot_; }
+        [[nodiscard]] auto getASTRoot() const -> ASTNode * { return astRoot_; }
 
     private:
         Lexer lexer_;
@@ -34,7 +33,7 @@ class Parser
         bool hasError_;
         bool shouldLogDerivation_;
         bool shouldLogErrors_;
-        std::shared_ptr<std::vector<std::string>> errorList_;
+        std::vector<std::string> *errorList_;
 
         template<typename NodeType>
         auto makeNode() -> NodeType *;

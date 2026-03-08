@@ -3,124 +3,62 @@
 
 #include "Token.hpp"
 #include <cstddef>
+#include <string_view>
 
 class KeywordTable final
 {
     public:
         constexpr KeywordTable() = default;
 
-        static constexpr auto lookup(const char *text, size_t length) -> TokenType;
+        [[nodiscard]] static constexpr auto lookup(std::string_view sv) noexcept -> TokenType;
 
     private:
-        static constexpr size_t maxKeywordLength_ = 8;
+        static constexpr std::size_t maxKeywordLength_ = 8;
 };
 
-constexpr auto KeywordTable::lookup(const char *text, size_t length) -> TokenType
+constexpr auto KeywordTable::lookup(std::string_view sv) noexcept -> TokenType
 {
-    if ((text == nullptr) || length == 0 || length > maxKeywordLength_)
+    if (sv.empty() || sv.size() > maxKeywordLength_)
     {
         return TokenType::Identifier;
     }
 
-    switch (length)
+    switch (sv.size())
     {
         case 2:
-            if (text[0] == 'i' && text[1] == 'f')
-            {
-                return TokenType::If;
-            }
-            if (text[0] == 'd' && text[1] == 'o')
-            {
-                return TokenType::Do;
-            }
-            if (text[0] == 'o' && text[1] == 'r')
-            {
-                return TokenType::Or;
-            }
+            if (sv == "if") { return TokenType::If; }
+            if (sv == "do") { return TokenType::Do; }
+            if (sv == "or") { return TokenType::Or; }
             break;
         case 3:
-            if (text[0] == 'e' && text[1] == 'n' && text[2] == 'd')
-            {
-                return TokenType::End;
-            }
-            if (text[0] == 'a' && text[1] == 'n' && text[2] == 'd')
-            {
-                return TokenType::And;
-            }
-            if (text[0] == 'n' && text[1] == 'o' && text[2] == 't')
-            {
-                return TokenType::Not;
-            }
+            if (sv == "end") { return TokenType::End; }
+            if (sv == "and") { return TokenType::And; }
+            if (sv == "not") { return TokenType::Not; }
             break;
         case 4:
-            if (__builtin_memcmp(text, "then", 4) == 0)
-            {
-                return TokenType::Then;
-            }
-            if (__builtin_memcmp(text, "else", 4) == 0)
-            {
-                return TokenType::Else;
-            }
-            if (__builtin_memcmp(text, "read", 4) == 0)
-            {
-                return TokenType::Read;
-            }
-            if (__builtin_memcmp(text, "void", 4) == 0)
-            {
-                return TokenType::Void;
-            }
-            if (__builtin_memcmp(text, "main", 4) == 0)
-            {
-                return TokenType::Main;
-            }
+            if (sv == "then") { return TokenType::Then; }
+            if (sv == "else") { return TokenType::Else; }
+            if (sv == "read") { return TokenType::Read; }
+            if (sv == "void") { return TokenType::Void; }
+            if (sv == "main") { return TokenType::Main; }
             break;
         case 5:
-            if (__builtin_memcmp(text, "while", 5) == 0)
-            {
-                return TokenType::While;
-            }
-            if (__builtin_memcmp(text, "class", 5) == 0)
-            {
-                return TokenType::Class;
-            }
-            if (__builtin_memcmp(text, "float", 5) == 0)
-            {
-                return TokenType::Float;
-            }
-            if (__builtin_memcmp(text, "write", 5) == 0)
-            {
-                return TokenType::Write;
-            }
-            if (__builtin_memcmp(text, "local", 5) == 0)
-            {
-                return TokenType::Local;
-            }
+            if (sv == "while") { return TokenType::While; }
+            if (sv == "class") { return TokenType::Class; }
+            if (sv == "float") { return TokenType::Float; }
+            if (sv == "write") { return TokenType::Write; }
+            if (sv == "local") { return TokenType::Local; }
             break;
         case 6:
-            if (__builtin_memcmp(text, "public", 6) == 0)
-            {
-                return TokenType::Public;
-            }
-            if (__builtin_memcmp(text, "return", 6) == 0)
-            {
-                return TokenType::Return;
-            }
+            if (sv == "public")  { return TokenType::Public; }
+            if (sv == "return")  { return TokenType::Return; }
             break;
         case 7:
-            if (__builtin_memcmp(text, "integer", 7) == 0)
-            {
-                return TokenType::Integer;
-            }
-            if (__builtin_memcmp(text, "private", 7) == 0)
-            {
-                return TokenType::Private;
-            }
+            if (sv == "integer") { return TokenType::Integer; }
+            if (sv == "private") { return TokenType::Private; }
             break;
         case 8:
-            if (__builtin_memcmp(text, "inherits", 8) == 0)
-            {
-                return TokenType::Inherits;
-            }
+            if (sv == "inherits") { return TokenType::Inherits; }
             break;
         default:
             break;

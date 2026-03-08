@@ -2,12 +2,11 @@
 #define COMPILER_AST_ASTNODE_HPP_
 
 #include "Arena.hpp"
+#include "ASTVisitor.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <vector>
-
-class ASTVisitor;
 
 enum class ASTNodeType : uint8_t
 {
@@ -100,270 +99,247 @@ auto ASTNode::addChildren(Args *...children) -> ASTNode *
     return this;
 }
 
-class ProgNode : public ASTNode
+template<typename Derived, ASTNodeType NodeTypeValue>
+class ASTNodeBase : public ASTNode
 {
+    friend class Arena;
+
     public:
-        explicit ProgNode(Arena &arena) : ASTNode(ASTNodeType::Prog, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        void accept(ASTVisitor &visitor) override
+        {
+            visitor.visit(static_cast<Derived &>(*this));
+        }
+
+    protected:
+        explicit ASTNodeBase(Arena &arena) : ASTNode(NodeTypeValue, arena) {}
 };
 
-class ClassListNode : public ASTNode
+class ProgNode : public ASTNodeBase<ProgNode, ASTNodeType::Prog>
 {
     public:
-        explicit ClassListNode(Arena &arena) : ASTNode(ASTNodeType::ClassList, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase; // TODO: check how that works exactly
 };
 
-class ClassNode : public ASTNode
+class ClassListNode : public ASTNodeBase<ClassListNode, ASTNodeType::ClassList>
 {
     public:
-        explicit ClassNode(Arena &arena) : ASTNode(ASTNodeType::Class, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class FuncDefListNode : public ASTNode
+class ClassNode : public ASTNodeBase<ClassNode, ASTNodeType::Class>
 {
     public:
-        explicit FuncDefListNode(Arena &arena) : ASTNode(ASTNodeType::FuncDefList, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class FuncDefNode : public ASTNode
+class FuncDefListNode : public ASTNodeBase<FuncDefListNode, ASTNodeType::FuncDefList>
 {
     public:
-        explicit FuncDefNode(Arena &arena) : ASTNode(ASTNodeType::FuncDef, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class ParamListNode : public ASTNode
+class FuncDefNode : public ASTNodeBase<FuncDefNode, ASTNodeType::FuncDef>
 {
     public:
-        explicit ParamListNode(Arena &arena) : ASTNode(ASTNodeType::ParamList, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class StatBlockNode : public ASTNode
+class ParamListNode : public ASTNodeBase<ParamListNode, ASTNodeType::ParamList>
 {
     public:
-        explicit StatBlockNode(Arena &arena) : ASTNode(ASTNodeType::StatBlock, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class VarDeclNode : public ASTNode
+class StatBlockNode : public ASTNodeBase<StatBlockNode, ASTNodeType::StatBlock>
 {
     public:
-        explicit VarDeclNode(Arena &arena) : ASTNode(ASTNodeType::VarDecl, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class TypeNode : public ASTNode
+class VarDeclNode : public ASTNodeBase<VarDeclNode, ASTNodeType::VarDecl>
 {
     public:
-        explicit TypeNode(Arena &arena) : ASTNode(ASTNodeType::Type, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class IdNode : public ASTNode
+class TypeNode : public ASTNodeBase<TypeNode, ASTNodeType::Type>
 {
     public:
-        explicit IdNode(Arena &arena) : ASTNode(ASTNodeType::Id, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class DimListNode : public ASTNode
+class IdNode : public ASTNodeBase<IdNode, ASTNodeType::Id>
 {
     public:
-        explicit DimListNode(Arena &arena) : ASTNode(ASTNodeType::DimList, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class DimNode : public ASTNode
+class DimListNode : public ASTNodeBase<DimListNode, ASTNodeType::DimList>
 {
     public:
-        explicit DimNode(Arena &arena) : ASTNode(ASTNodeType::Dim, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class AssignStatNode : public ASTNode
+class DimNode : public ASTNodeBase<DimNode, ASTNodeType::Dim>
 {
     public:
-        explicit AssignStatNode(Arena &arena) : ASTNode(ASTNodeType::AssignStat, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class IfStatNode : public ASTNode
+class AssignStatNode : public ASTNodeBase<AssignStatNode, ASTNodeType::AssignStat>
 {
     public:
-        explicit IfStatNode(Arena &arena) : ASTNode(ASTNodeType::IfStat, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class WhileStatNode : public ASTNode
+class IfStatNode : public ASTNodeBase<IfStatNode, ASTNodeType::IfStat>
 {
     public:
-        explicit WhileStatNode(Arena &arena) : ASTNode(ASTNodeType::WhileStat, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class ReadStatNode : public ASTNode
+class WhileStatNode : public ASTNodeBase<WhileStatNode, ASTNodeType::WhileStat>
 {
     public:
-        explicit ReadStatNode(Arena &arena) : ASTNode(ASTNodeType::ReadStat, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class WriteStatNode : public ASTNode
+class ReadStatNode : public ASTNodeBase<ReadStatNode, ASTNodeType::ReadStat>
 {
     public:
-        explicit WriteStatNode(Arena &arena) : ASTNode(ASTNodeType::WriteStat, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class ReturnStatNode : public ASTNode
+class WriteStatNode : public ASTNodeBase<WriteStatNode, ASTNodeType::WriteStat>
 {
     public:
-        explicit ReturnStatNode(Arena &arena) : ASTNode(ASTNodeType::ReturnStat, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class FuncCallNode : public ASTNode
+class ReturnStatNode : public ASTNodeBase<ReturnStatNode, ASTNodeType::ReturnStat>
 {
     public:
-        explicit FuncCallNode(Arena &arena) : ASTNode(ASTNodeType::FuncCall, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class AddOpNode : public ASTNode
+class FuncCallNode : public ASTNodeBase<FuncCallNode, ASTNodeType::FuncCall>
 {
     public:
-        explicit AddOpNode(Arena &arena) : ASTNode(ASTNodeType::AddOp, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class MultOpNode : public ASTNode
+class AddOpNode : public ASTNodeBase<AddOpNode, ASTNodeType::AddOp>
 {
     public:
-        explicit MultOpNode(Arena &arena) : ASTNode(ASTNodeType::MultOp, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class RelOpNode : public ASTNode
+class MultOpNode : public ASTNodeBase<MultOpNode, ASTNodeType::MultOp>
 {
     public:
-        explicit RelOpNode(Arena &arena) : ASTNode(ASTNodeType::RelOp, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class NotOpNode : public ASTNode
+class RelOpNode : public ASTNodeBase<RelOpNode, ASTNodeType::RelOp>
 {
     public:
-        explicit NotOpNode(Arena &arena) : ASTNode(ASTNodeType::NotOp, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class IntLitNode : public ASTNode
+class NotOpNode : public ASTNodeBase<NotOpNode, ASTNodeType::NotOp>
 {
     public:
-        explicit IntLitNode(Arena &arena) : ASTNode(ASTNodeType::IntLit, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class FloatLitNode : public ASTNode
+class IntLitNode : public ASTNodeBase<IntLitNode, ASTNodeType::IntLit>
 {
     public:
-        explicit FloatLitNode(Arena &arena) : ASTNode(ASTNodeType::FloatLit, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class IndexListNode : public ASTNode
+class FloatLitNode : public ASTNodeBase<FloatLitNode, ASTNodeType::FloatLit>
 {
     public:
-        explicit IndexListNode(Arena &arena) : ASTNode(ASTNodeType::IndexList, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class DotOpNode : public ASTNode
+class IndexListNode : public ASTNodeBase<IndexListNode, ASTNodeType::IndexList>
 {
     public:
-        explicit DotOpNode(Arena &arena) : ASTNode(ASTNodeType::DotOp, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class MemberDeclListNode : public ASTNode
+class DotOpNode : public ASTNodeBase<DotOpNode, ASTNodeType::DotOp>
 {
     public:
-        explicit MemberDeclListNode(Arena &arena) : ASTNode(ASTNodeType::MemberDeclList, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class LocalVarsNode : public ASTNode
+class MemberDeclListNode : public ASTNodeBase<MemberDeclListNode, ASTNodeType::MemberDeclList>
 {
     public:
-        explicit LocalVarsNode(Arena &arena) : ASTNode(ASTNodeType::LocalVars, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class InheritListNode : public ASTNode
+class LocalVarsNode : public ASTNodeBase<LocalVarsNode, ASTNodeType::LocalVars>
 {
     public:
-        explicit InheritListNode(Arena &arena) : ASTNode(ASTNodeType::InheritList, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class VisibilityNode : public ASTNode
+class InheritListNode : public ASTNodeBase<InheritListNode, ASTNodeType::InheritList>
 {
     public:
-        explicit VisibilityNode(Arena &arena) : ASTNode(ASTNodeType::Visibility, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class ArrayAccessNode : public ASTNode
+class VisibilityNode : public ASTNodeBase<VisibilityNode, ASTNodeType::Visibility>
 {
     public:
-        explicit ArrayAccessNode(Arena &arena) : ASTNode(ASTNodeType::ArrayAccess, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class MemberFuncNode : public ASTNode
+class ArrayAccessNode : public ASTNodeBase<ArrayAccessNode, ASTNodeType::ArrayAccess>
 {
     public:
-        explicit MemberFuncNode(Arena &arena) : ASTNode(ASTNodeType::MemberFunc, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class IntTypeNode : public ASTNode
+class MemberFuncNode : public ASTNodeBase<MemberFuncNode, ASTNodeType::MemberFunc>
 {
     public:
-        explicit IntTypeNode(Arena &arena) : ASTNode(ASTNodeType::IntType, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class FloatTypeNode : public ASTNode
+class IntTypeNode : public ASTNodeBase<IntTypeNode, ASTNodeType::IntType>
 {
     public:
-        explicit FloatTypeNode(Arena &arena) : ASTNode(ASTNodeType::FloatType, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class VoidTypeNode : public ASTNode
+class FloatTypeNode : public ASTNodeBase<FloatTypeNode, ASTNodeType::FloatType>
 {
     public:
-        explicit VoidTypeNode(Arena &arena) : ASTNode(ASTNodeType::VoidType, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class ClassTypeNode : public ASTNode
+class VoidTypeNode : public ASTNodeBase<VoidTypeNode, ASTNodeType::VoidType>
 {
     public:
-        explicit ClassTypeNode(Arena &arena) : ASTNode(ASTNodeType::ClassType, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
 };
 
-class ArrayTypeNode : public ASTNode
+class ClassTypeNode : public ASTNodeBase<ClassTypeNode, ASTNodeType::ClassType>
 {
     public:
-        explicit ArrayTypeNode(Arena &arena) : ASTNode(ASTNodeType::ArrayType, arena) {}
-        void accept(ASTVisitor &visitor) override;
+        using ASTNodeBase::ASTNodeBase;
+};
+
+class ArrayTypeNode : public ASTNodeBase<ArrayTypeNode, ASTNodeType::ArrayType>
+{
+    public:
+        using ASTNodeBase::ASTNodeBase;
 };
 
 #endif /* ASTNODE_HPP */

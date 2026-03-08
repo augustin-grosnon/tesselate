@@ -4,7 +4,9 @@
 #include "Token.hpp"
 #include "Arena.hpp"
 #include "KeywordTable.hpp"
+#include <concepts>
 #include <cstddef>
+#include <iterator>
 
 class Lexer
 {
@@ -12,6 +14,12 @@ class Lexer
         class Iterator
         {
             public:
+                using iterator_category = std::input_iterator_tag;
+                using value_type        = Token *;
+                using difference_type   = std::ptrdiff_t;
+                using pointer           = Token **;
+                using reference         = Token *;
+
                 Iterator(Lexer *lexer, Token *token);
 
                 auto operator*() const -> Token *;
@@ -34,8 +42,8 @@ class Lexer
         auto end() -> Iterator;
 
         // * includes EOF
-        template <typename Fn>
-        void forEachToken(const Fn &callback)
+        template <std::invocable<Token *> Fn>
+        void forEachToken(Fn &&callback)
         {
             for (Token *token = nextToken(); token->type != TokenType::EndOfFile; token = nextToken())
             {

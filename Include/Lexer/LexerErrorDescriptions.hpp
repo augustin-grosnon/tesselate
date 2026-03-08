@@ -5,13 +5,13 @@
 #include <algorithm>
 #include <array>
 
-struct LexerErrorDescriptionEntry
+struct alignas(16) LexerErrorDescriptionEntry
 {
     TokenType type;
     const char *description;
 
-    constexpr auto operator==(TokenType otherType) const noexcept -> bool { return type == otherType; }
-} __attribute__((aligned(16)));
+    [[nodiscard]] constexpr auto operator==(TokenType otherType) const noexcept -> bool { return type == otherType; }
+};
 
 inline constexpr std::array ERROR_DESCRIPTIONS
 {
@@ -33,10 +33,10 @@ constexpr auto isErrorToken(TokenType type) -> bool
     return std::ranges::contains(ERROR_DESCRIPTIONS, type, &LexerErrorDescriptionEntry::type);
 }
 
-inline auto getErrorDescription(TokenType type) -> const char *
+[[nodiscard]] inline auto getErrorDescription(TokenType type) -> const char *
 {
-    const auto *iterator = std::ranges::find_if(ERROR_DESCRIPTIONS, [type](const auto &error) -> auto { return error.type == type; });
-    return (iterator != ERROR_DESCRIPTIONS.end()) ? iterator->description : "Unknown error";
+    const auto *it = std::ranges::find_if(ERROR_DESCRIPTIONS, [type](const auto &e) -> auto { return e.type == type; });
+    return (it != ERROR_DESCRIPTIONS.end()) ? it->description : "Unknown error";
 }
 
 #endif /* COMPILER_LEXER_LEXERERRORDESCRIPTIONS_HPP_ */

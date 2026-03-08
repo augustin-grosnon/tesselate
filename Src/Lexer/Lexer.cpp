@@ -3,6 +3,7 @@
 #include "KeywordTable.hpp"
 #include "Token.hpp"
 #include <cstddef>
+#include <string_view>
 #include <tuple>
 
 static  constexpr auto isAlpha(char chr) noexcept -> bool
@@ -331,7 +332,7 @@ inline auto Lexer::makeIdentifier() -> Token *
 
     TokenType type = (*idStart == '_')
         ? TokenType::InvalidIdStartingWithUnderscore
-        : KeywordTable::lookup(idStart, length);
+        : KeywordTable::lookup(std::string_view{idStart, length});
 
     return makeToken(type, idStart, length);
 }

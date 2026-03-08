@@ -117,7 +117,7 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
     }
 
     tokensOut.append('[');
-    tokensOut.append(tokenStr.str, tokenStr.len);
+    tokensOut.append(tokenStr.data(), tokenStr.size());
     tokensOut.append(", ", 2);
 
     appendEscapedText(tokensOut, token->lexeme, token->length, escapeNeeded);
@@ -140,6 +140,6 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
 
     if (token->type != TokenType::BlockComment && token->type != TokenType::InlineComment)
     {
-        flaciOut.append(tokenStr.str, tokenStr.len);
+        flaciOut.append(tokenStr.data(), tokenStr.size());
     }
 }

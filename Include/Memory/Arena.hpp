@@ -12,29 +12,29 @@
 
 class Arena final
 {
-    struct Dtor
+    struct alignas(32) Dtor
     {
         void (*call)(void *);
         void *object;
         Dtor *next;
-    } __attribute__((aligned(32)));
+    };
 
-    struct Block
+    struct alignas(32) Block
     {
         std::byte *data;
         size_t used;
         size_t size;
         Block *next;
-    } __attribute__((aligned(32)));
+    };
 
     public:
-        struct Mark
+        struct alignas(32) Mark
         {
             Block *block;
             size_t used;
             size_t bytesAllocated;
             Dtor *dtors;
-        } __attribute__((aligned(32)));
+        };
 
         explicit Arena(size_t blockSize = defaultBlockSize_);
         ~Arena();
@@ -49,10 +49,10 @@ class Arena final
         auto create(Args &&... args) -> T *
         {
             void *memory = allocate(sizeof(T), alignof(T));
-            T *result = new (memory) T(static_cast<Args &&>(args)...);
+            T *result = new (memory) T(std::forward<Args>(args)...);
             if constexpr (!std::is_trivially_destructible_v<T>)
             {
-                registerDestructor(result, [](void *p) -> auto { static_cast<T *>(p)->~T(); });
+                registerDestructor(result, [](void *p) noexcept -> auto { static_cast<T *>(p)->~T(); });
             }
             return result;
         }
@@ -97,7 +97,7 @@ class Arena final
             {
                 return this == &other;
             }
-        } __attribute__((packed));
+        };
 
         Block *head_;
         Block *tail_;
