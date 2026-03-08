@@ -57,6 +57,6 @@ class FileWriter
         size_t pos_;
 };
 
-auto mmapSourceFile(const std::filesystem::path &filePath) -> MappedFile;
+[[nodiscard]] auto mmapSourceFile(const std::filesystem::path &filePath) -> MappedFile;
 
 #endif /* COMPILER_UTILS_FILEIO_HPP_ */

@@ -43,10 +43,10 @@ class Arena final
         Arena(Arena &&) = delete;
         auto operator=(Arena &&) -> Arena & = delete;
 
-        auto allocate(size_t size, size_t alignment = alignof(std::max_align_t)) -> void *;
+        [[nodiscard]] auto allocate(size_t size, size_t alignment = alignof(std::max_align_t)) -> void *;
 
         template <typename T, typename... Args>
-        auto create(Args &&... args) -> T *
+        [[nodiscard]] auto create(Args &&... args) -> T *
         {
             void *memory = allocate(sizeof(T), alignof(T));
             T *result = new (memory) T(std::forward<Args>(args)...);
@@ -63,7 +63,7 @@ class Arena final
         [[nodiscard]] auto mark() const noexcept -> Mark;
         void rollback(const Mark &m);
         [[nodiscard]] auto resource() noexcept -> std::pmr::memory_resource *;
-        auto copyStr(std::string_view sv)    -> std::string_view;
+        [[nodiscard]] auto copyStr(std::string_view sv) -> std::string_view;
 
 #ifdef ARENA_STATS
         struct Stats

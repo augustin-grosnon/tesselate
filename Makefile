@@ -37,6 +37,7 @@ CXXFLAGS	+= -Wall -Wextra -Wpedantic \
 
 CXXFLAGS    += -g3 -fno-omit-frame-pointer
 CXXFLAGS    += $(ARENA_FLAGS)
+LDFLAGS     += -pthread
 
 INCLUDE_DIRS := Include Include/Lexer Include/Parser Include/Memory Include/Utils Include/AST
 SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory Src/Utils Src/AST

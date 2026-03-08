@@ -127,7 +127,7 @@ class DotASTWriter : public ASTVisitor
 
         void writeHeader();
         void writeFooter();
-        auto writeNode(std::string_view name, std::string_view data = {}) -> int;
+        [[nodiscard]] auto writeNode(std::string_view name, std::string_view data = {}) -> int;
         void writeEdge(int parent, int child);
         void writeEmptyList(int parent);
         void visitChildren(ASTNode &node, int parentId);

@@ -7,8 +7,7 @@
 #include <string_view>
 #include <utility>
 
-using namespace std::string_view_literals;
-// TODO: avoid this using namespace if possible but find a way to be able to use sv
+using std::literals::string_view_literals::operator""sv;
 
 inline constexpr auto TOKEN_STRINGS = std::array{
     "id"sv, "intlit"sv, "floatlit"sv,

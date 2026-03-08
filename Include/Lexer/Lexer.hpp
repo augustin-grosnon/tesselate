@@ -38,8 +38,8 @@ class Lexer
         [[nodiscard]] auto nextToken() -> Token *;
 
         // ! does not include EOF
-        auto begin() -> Iterator;
-        auto end() -> Iterator;
+        [[nodiscard]] auto begin() -> Iterator;
+        [[nodiscard]] auto end() -> Iterator;
 
         // * includes EOF
         template <std::invocable<Token *> Fn>
@@ -59,7 +59,7 @@ class Lexer
         size_t column_;
         size_t startColumn_;
         Arena &arena_;
-        KeywordTable keywords_;
+        [[no_unique_address]] KeywordTable keywords_;
         Token endToken_;
 
         inline auto advance(size_t n = 1) noexcept -> char;

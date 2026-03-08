@@ -1,18 +1,17 @@
 #ifndef COMPILER_PARSER_PARSER_HPP_
 #define COMPILER_PARSER_PARSER_HPP_
 
+#include "ASTNode.hpp"
 #include "FileIO.hpp"
 #include "Lexer.hpp"
 #include "Token.hpp"
+#include <concepts>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
-
-class ASTNode;
-class Arena;
 
 class Parser
 {
@@ -35,20 +34,20 @@ class Parser
         bool shouldLogErrors_;
         std::vector<std::string> *errorList_;
 
-        template<typename NodeType>
-        auto makeNode() -> NodeType *;
+        template<std::derived_from<ASTNode> NodeType>
+        [[nodiscard]] auto makeNode() -> NodeType *;
 
-        template<typename NodeType, typename... Args>
-        auto make(Args*... children) -> NodeType *;
+        template<std::derived_from<ASTNode> NodeType, typename... Args>
+        [[nodiscard]] auto make(Args*... children) -> NodeType *;
 
-        template<typename NodeType>
-        auto makeWithData(std::string_view data) -> NodeType *;
+        template<std::derived_from<ASTNode> NodeType>
+        [[nodiscard]] auto makeWithData(std::string_view data) -> NodeType *;
 
-        template<typename NodeType>
-        auto makeWithData(std::string_view lexeme, size_t length) -> NodeType *;
+        template<std::derived_from<ASTNode> NodeType>
+        [[nodiscard]] auto makeWithData(std::string_view lexeme, size_t length) -> NodeType *;
 
-        template<typename T>
-        auto setLocationFromToken(T *node, Token *token) -> T *
+        template<std::derived_from<ASTNode> T>
+        [[nodiscard]] auto setLocationFromToken(T *node, Token *token) -> T *
         {
             if (node && token)
             {
@@ -57,27 +56,27 @@ class Parser
             return node;
         }
 
-        auto lookahead() -> Token *;
+        [[nodiscard]] auto lookahead() -> Token *;
         void skipErrors(const std::initializer_list<TokenType> &syncSet);
         void skipErrorsToFirstOrFollow(const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet);
         auto match(TokenType type) -> bool;
-        auto matchOneOf(const std::initializer_list<TokenType> &types) -> bool;
+        [[nodiscard]] auto matchOneOf(const std::initializer_list<TokenType> &types) -> bool;
         void writeDerivation(const std::string &production);
         void syntaxError(const std::string &message, bool usePrevious = false);
 
-        auto expect(TokenType type, const std::string &message, bool usePrevious = false) -> bool;
-        auto expectWithSkip(TokenType type, const std::string &message, const std::initializer_list<TokenType> &syncSet, bool usePrevious = false) -> bool;
+        [[nodiscard]] auto expect(TokenType type, const std::string &message, bool usePrevious = false) -> bool;
+        [[nodiscard]] auto expectWithSkip(TokenType type, const std::string &message, const std::initializer_list<TokenType> &syncSet, bool usePrevious = false) -> bool;
         auto expectWithSkipToFirstOrFollow(TokenType type, const std::string &message, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false) -> bool;
 
-        template<typename Func>
+        template<std::invocable Func>
         void parseList(TokenType triggerToken, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser);
-        template<typename Func>
+        template<std::invocable Func>
         void parseListMultiToken(const std::initializer_list<TokenType> &triggerTokens, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser);
         void matchTerminal(const std::initializer_list<TokenType> &types, const std::string &production, const std::string &errorMessage);
         void matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, const std::string &errorMessage);
         void matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, const std::string &errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false);
-        auto checkToken(TokenType type) -> bool;
-        auto checkOneOf(const std::initializer_list<TokenType> &types) -> bool;
+        [[nodiscard]] auto checkToken(TokenType type) -> bool;
+        [[nodiscard]] auto checkOneOf(const std::initializer_list<TokenType> &types) -> bool;
 
         auto START() -> ASTNode *;
         auto PROGRAM() -> ASTNode *;
@@ -262,17 +261,17 @@ class Parser
         static void addChildrenFrom(ASTNode *target, ASTNode *source);
         static auto attachToContext(ASTNode *context, ASTNode *node) -> ASTNode *;
 
-        template<typename NodeType>
-        static auto setLocationFromToken(NodeType *node, const Token *token) -> NodeType *;
+        template<std::derived_from<ASTNode> NodeType>
+        [[nodiscard]] static auto setLocationFromToken(NodeType *node, const Token *token) -> NodeType *;
 };
 
-template<typename NodeType>
+template<std::derived_from<ASTNode> NodeType>
 auto Parser::makeNode() -> NodeType *
 {
     return arena_.create<NodeType>(arena_);
 }
 
-template<typename NodeType, typename... Args>
+template<std::derived_from<ASTNode> NodeType, typename... Args>
 auto Parser::make(Args*... children) -> NodeType *
 {
     auto *node = makeNode<NodeType>();
@@ -280,7 +279,7 @@ auto Parser::make(Args*... children) -> NodeType *
     return node;
 }
 
-template<typename NodeType>
+template<std::derived_from<ASTNode> NodeType>
 auto Parser::makeWithData(std::string_view data) -> NodeType *
 {
     auto *node = makeNode<NodeType>();
@@ -288,7 +287,7 @@ auto Parser::makeWithData(std::string_view data) -> NodeType *
     return node;
 }
 
-template<typename NodeType>
+template<std::derived_from<ASTNode> NodeType>
 auto Parser::makeWithData(std::string_view lexeme, size_t length) -> NodeType *
 {
     auto *node = makeNode<NodeType>();
@@ -296,7 +295,7 @@ auto Parser::makeWithData(std::string_view lexeme, size_t length) -> NodeType *
     return node;
 }
 
-template<typename NodeType>
+template<std::derived_from<ASTNode> NodeType>
 auto Parser::setLocationFromToken(NodeType *node, const Token *token) -> NodeType *
 {
     if (node && token)

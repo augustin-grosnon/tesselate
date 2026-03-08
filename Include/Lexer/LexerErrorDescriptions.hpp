@@ -10,7 +10,7 @@ struct alignas(16) LexerErrorDescriptionEntry
     TokenType type;
     const char *description;
 
-    [[nodiscard]] constexpr auto operator==(TokenType otherType) const noexcept -> bool { return type == otherType; }
+    [[nodiscard]] friend constexpr auto operator==(const LexerErrorDescriptionEntry &e, TokenType t) noexcept -> bool { return e.type == t; }
 };
 
 inline constexpr std::array ERROR_DESCRIPTIONS
@@ -28,14 +28,14 @@ inline constexpr std::array ERROR_DESCRIPTIONS
     LexerErrorDescriptionEntry{.type=TokenType::UnterminatedBlockComment, .description="Unterminated block comment"}
 };
 
-constexpr auto isErrorToken(TokenType type) -> bool
+[[nodiscard]] constexpr auto isErrorToken(TokenType type) -> bool
 {
     return std::ranges::contains(ERROR_DESCRIPTIONS, type, &LexerErrorDescriptionEntry::type);
 }
 
 [[nodiscard]] inline auto getErrorDescription(TokenType type) -> const char *
 {
-    const auto *it = std::ranges::find_if(ERROR_DESCRIPTIONS, [type](const auto &e) -> auto { return e.type == type; });
+    const auto *it = std::ranges::find(ERROR_DESCRIPTIONS, type, &LexerErrorDescriptionEntry::type);
     return (it != ERROR_DESCRIPTIONS.end()) ? it->description : "Unknown error";
 }
 

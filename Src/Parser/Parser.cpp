@@ -5,14 +5,13 @@
 #include "Token.hpp"
 #include <TokenHelpers.hpp>
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <format>
 #include <initializer_list>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
-#include <utility>
 #include <vector>
 
 static auto getOperatorPrecedence(const ASTNode *node) -> int
@@ -367,7 +366,7 @@ auto Parser::expectWithSkipToFirstOrFollow(TokenType type, const std::string &me
     return false;
 }
 
-template<typename Func>
+template<std::invocable Func>
 void Parser::parseList(TokenType triggerToken, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser)
 {
     while (true)
@@ -385,7 +384,7 @@ void Parser::parseList(TokenType triggerToken, const std::string &epsilonProduct
     }
 }
 
-template<typename Func>
+template<std::invocable Func>
 void Parser::parseListMultiToken(const std::initializer_list<TokenType> &triggerTokens, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser)
 {
     while (true)
