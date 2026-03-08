@@ -1,6 +1,6 @@
-#include "Lexer.hpp"
 #include "Arena.hpp"
 #include "KeywordTable.hpp"
+#include "Lexer.hpp"
 #include "Token.hpp"
 #include <cstddef>
 #include <string_view>
@@ -411,12 +411,12 @@ Lexer::Iterator::Iterator(Lexer *lexer, Token *token)
 {
 }
 
-auto Lexer::Iterator::operator*() const -> Token *
+auto Lexer::Iterator::operator*() const noexcept -> Token *
 {
     return current_;
 }
 
-auto Lexer::Iterator::operator->() const -> Token *
+auto Lexer::Iterator::operator->() const noexcept -> Token *
 {
     return current_;
 }
@@ -430,7 +430,7 @@ auto Lexer::Iterator::operator++() -> Lexer::Iterator &
     return *this;
 }
 
-auto Lexer::Iterator::operator!=(const Iterator &other) const -> bool
+auto Lexer::Iterator::operator!=(const Iterator &other) const noexcept -> bool
 {
     return current_->type != other.current_->type;
 }

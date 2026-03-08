@@ -1,10 +1,9 @@
 #include "Arena.hpp"
-
 #include <algorithm>
 #include <cstddef>
-#include <cstring>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <memory_resource>
 #include <new>

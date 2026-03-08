@@ -1,6 +1,7 @@
-#include "Lexer.hpp"
+#include "ASTNode.hpp"
 #include "ASTWriter.hpp"
 #include "Arena.hpp"
+#include "Lexer.hpp"
 #include "LexerErrorDescriptions.hpp"
 #include "Parser.hpp"
 #include "Token.hpp"
@@ -16,9 +17,11 @@
 #include <iostream>
 #include <iterator>
 #include <print>
+#include <ranges>
 #include <span>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -50,16 +53,16 @@ static void escapeJsonString(std::ostream &out, std::span<const char> text)
     }
 }
 
-static auto escapeJsonString(const std::string &text) -> std::string
+static auto escapeJsonString(std::string_view text) -> std::string
 {
     std::ostringstream out;
-    escapeJsonString(out, std::span{text.data(), text.size()});
+    escapeJsonString(out, std::span{text});
     return out.str();
 }
 
 static auto formatLexerErrorMessage(const Token *token) -> std::string
 {
-    std::string lexeme(token->lexeme, token->length);
+    const std::string_view lexeme{token->lexeme, token->length};
     const auto description = getErrorDescription(token->type);
 
     if (token->type == TokenType::InvalidChar && token->lexeme[0] == '\\')
@@ -135,14 +138,9 @@ static void outputJSON(const std::string &source)
     std::cout << "{";
 
     std::cout << "\"tokens\":[";
-    bool first = true;
-    for (Token *token : tokens)
+    for (const auto [idx, token] : std::views::enumerate(tokens))
     {
-        if (!first)
-        {
-            std::cout << ",";
-        }
-        first = false;
+        if (idx != 0) { std::cout << ","; }
 
         std::cout << std::format(R"({{"type":"{}","lexeme":")", tokenTypeToStringView(token->type));
 
@@ -153,13 +151,9 @@ static void outputJSON(const std::string &source)
     std::cout << "],";
 
     std::cout << "\"lexingErrors\":[";
-    first = true;
-    for (Token *token : tokens)
+    for (const auto [idx, token] : tokens | std::views::filter([](Token *t) { return isErrorToken(t->type); }) | std::views::enumerate)
     {
-        if (!isErrorToken(token->type)) { continue; }
-
-        if (!first) { std::cout << ","; }
-        first = false;
+        if (idx != 0) { std::cout << ","; }
 
         std::cout << std::format(R"({{"message":"{}","line":{},"column":{},"length":{}}})",
             formatLexerErrorMessage(token), token->line, token->column, token->length);
@@ -174,15 +168,9 @@ static void outputJSON(const std::string &source)
     ASTNode *ast = parser.getASTRoot();
 
     std::cout << "\"syntaxErrors\":[";
-    first = true;
-    for (const std::string &line : errorList)
+    for (const auto [idx, line] : std::views::enumerate(errorList))
     {
-        if (!first)
-        {
-            std::cout << ",";
-        }
-        first = false;
-
+        if (idx != 0) { std::cout << ","; }
         size_t errorLine = 0;
         size_t errorColumn = 0;
         size_t errorSize = 0;

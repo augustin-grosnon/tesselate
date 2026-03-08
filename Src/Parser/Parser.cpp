@@ -1,7 +1,7 @@
-#include "Parser.hpp"
 #include "ASTNode.hpp"
 #include "Arena.hpp"
 #include "Lexer.hpp"
+#include "Parser.hpp"
 #include "Token.hpp"
 #include <TokenHelpers.hpp>
 #include <algorithm>

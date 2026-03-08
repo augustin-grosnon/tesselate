@@ -21,16 +21,16 @@ class ThreadPool
             workers_.reserve(threadCount);
             for (std::size_t i = 0; i < threadCount; ++i)
             {
-                workers_.emplace_back([this](const std::stop_token& stop) -> void { workerLoop(stop); });
+                workers_.emplace_back([this](const std::stop_token &stop) -> void { workerLoop(stop); });
             }
         }
 
         ~ThreadPool()
         {
             waitAll();
-            for (auto &w : workers_) { w.request_stop(); }
+            std::ranges::for_each(workers_, &std::jthread::request_stop);
             taskReady_.notify_all();
-            for (auto &w : workers_) { w.join(); }
+            std::ranges::for_each(workers_, &std::jthread::join);
         }
 
         ThreadPool(const ThreadPool &) = delete;
@@ -60,7 +60,7 @@ class ThreadPool
         {
             while (true)
             {
-                std::function<void()> task;
+                std::move_only_function<void()> task;
                 {
                     std::unique_lock lock(mutex_);
                     taskReady_.wait(lock, [this, &stop] -> bool { return !tasks_.empty() || stop.stop_requested(); });
@@ -77,7 +77,7 @@ class ThreadPool
         }
 
         std::vector<std::jthread> workers_;
-        std::queue<std::function<void()>> tasks_;
+        std::queue<std::move_only_function<void()>> tasks_;
         mutable std::mutex mutex_;
         std::condition_variable taskReady_;
         std::condition_variable idle_;

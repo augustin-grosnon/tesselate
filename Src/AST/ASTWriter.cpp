@@ -1,7 +1,8 @@
-#include "ASTWriter.hpp"
 #include "ASTNode.hpp"
+#include "ASTWriter.hpp"
 #include <cstdio>
 #include <filesystem>
+#include <iterator>
 #include <ranges>
 #include <string_view>
 
@@ -30,7 +31,7 @@ void TextASTWriter::writeNode(std::string_view name, std::string_view data)
 {
     writeIndent();
     output_.append(name);
-    for (auto pad = static_cast<int>(name.size()); pad < indentSize_; ++pad)
+    for (auto pad = std::ssize(name); pad < indentSize_; ++pad)
     {
         output_.append(' ');
     }

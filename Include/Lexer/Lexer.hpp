@@ -22,11 +22,11 @@ class Lexer
 
                 Iterator(Lexer *lexer, Token *token);
 
-                auto operator*() const -> Token *;
-                auto operator->() const -> Token *;
+                auto operator*() const noexcept -> Token *;
+                auto operator->() const noexcept -> Token *;
 
                 auto operator++() -> Iterator &;
-                auto operator!=(const Iterator &other) const -> bool;
+                auto operator!=(const Iterator &other) const noexcept -> bool;
 
             private:
                 Lexer *lexer_;

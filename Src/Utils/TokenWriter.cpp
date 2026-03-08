@@ -1,11 +1,12 @@
-#include "TokenWriter.hpp"
 #include "FileWriter.hpp"
 #include "LexerErrorDescriptions.hpp"
 #include "Token.hpp"
 #include "TokenHelpers.hpp"
+#include "TokenWriter.hpp"
 #include <cstring>
 #include <span>
 #include <string_view>
+#include <utility>
 
 auto needsEscaping(TokenType type) noexcept -> bool
 {
@@ -73,7 +74,7 @@ void appendEscapedText(FileWriter &out, std::span<const char> text, bool escapeN
                 case '\t': out.append("\\t", 2); break;
                 case '\\': out.append("\\\\", 2); break;
                 case '"':  out.append("\\\"", 2); break;
-                default: break;
+                default: std::unreachable();
             }
             iter = special + 1;
         }

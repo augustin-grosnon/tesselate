@@ -18,14 +18,16 @@
 #include <iterator>
 #include <mutex>
 #include <print>
+#include <ranges>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <tuple>
 #include <vector>
 
 namespace fs = std::filesystem;
 
-[[nodiscard]] static auto getOutputDirectory(const fs::path &filePath, const std::string &subdir) -> fs::path
+[[nodiscard]] static auto getOutputDirectory(const fs::path &filePath, std::string_view subdir) -> fs::path
 {
     fs::path outputDir = "Test/Output";
     fs::path relativePath = fs::relative(filePath.parent_path(), "Test/Src");
@@ -40,8 +42,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
     auto source = mmapSourceFile(filePath);
     if (!source) { return; }
 
-    const std::string filePathStr = filePath.string();
-    const auto sourceName = filePath.stem().string();
+    const auto sourceName = filePath.stem().native();
 
     const auto lexStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
@@ -63,7 +64,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
     size_t tokenCount{};
 
     lexer.forEachToken([&](Token *token) -> void {
-        writeToken(tokensOut, flaciOut, errorsOut, token, filePathStr, currentLine, firstInLineToken, firstInLineFlaci);
+        writeToken(tokensOut, flaciOut, errorsOut, token, filePath.native(), currentLine, firstInLineToken, firstInLineFlaci);
         ++tokenCount;
     });
 
@@ -108,7 +109,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
                    static_cast<double>(lexDuration.count()) / 1000.0,
                    static_cast<double>(parseDuration.count()) / 1000.0,
                    static_cast<double>(fileDuration.count()) / 1000.0,
-                   filePath.string());
+                   filePath.native());
     }
 
     stats.merge(arena);
@@ -116,18 +117,12 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
 
 [[nodiscard]] static auto collectFiles(const fs::path &dirPath) -> std::vector<fs::path>
 {
-    std::vector<fs::path> files;
-    std::ranges::for_each(
-        fs::recursive_directory_iterator(dirPath),
-        [&files](const fs::directory_entry &entry)
-        -> void {
-            if (entry.is_regular_file() && entry.path().extension() == ".src")
-            {
-                files.push_back(entry.path());
-            }
-        }
-    );
-    return files;
+    return fs::recursive_directory_iterator(dirPath)
+        | std::views::filter([](const fs::directory_entry &e) -> bool {
+            return e.is_regular_file() && e.path().extension() == ".src";
+          })
+        | std::views::transform([](const fs::directory_entry &e) -> fs::path { return e.path(); })
+        | std::ranges::to<std::vector>();
 }
 
 static void sortByFileSizeDesc(std::vector<fs::path> &files)
