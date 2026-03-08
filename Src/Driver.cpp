@@ -13,11 +13,14 @@
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <iostream>
+#include <iterator>
 #include <mutex>
 #include <print>
 #include <string>
 #include <system_error>
+#include <tuple>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -42,7 +45,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
 
     const auto lexStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
-    Lexer lexer(source.getData(), arena);
+    Lexer lexer(source->getData(), arena);
 
     const fs::path lexerDir = getOutputDirectory(filePath, "Lexer");
     std::error_code ec;
@@ -69,23 +72,23 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
 
     const auto lexEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
-    Lexer parserLexer(source.getData(), arena);
+    Lexer parserLexer(source->getData(), arena);
 
     const fs::path parserDir = getOutputDirectory(filePath, "Parser");
     fs::create_directories(parserDir.parent_path(), ec);
 
     const auto parseStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
-    Parser parser(parserLexer, arena, parserDir.string());
+    Parser parser(parserLexer, arena, parserDir);
     parser.parse();
 
     auto *astRoot = parser.getASTRoot();
     if (astRoot != nullptr)
     {
-        TextASTWriter textWriter(parserDir.string() + ".outast");
+        TextASTWriter textWriter(fs::path(parserDir) += ".outast");
         textWriter.write(astRoot);
 
-        DotASTWriter dotWriter(parserDir.string() + ".dot.outast");
+        DotASTWriter dotWriter(fs::path(parserDir) += ".dot.outast");
         dotWriter.write(astRoot);
     }
 
@@ -93,9 +96,11 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
 
     if (enableTiming)
     {
-        auto fileDuration = std::chrono::duration_cast<std::chrono::microseconds>(parseEnd - fileStart);
-        auto lexDuration = std::chrono::duration_cast<std::chrono::microseconds>(lexEnd - lexStart);
-        auto parseDuration = std::chrono::duration_cast<std::chrono::microseconds>(parseEnd - parseStart);
+        const auto [fileDuration, lexDuration, parseDuration] = std::tuple{
+            std::chrono::duration_cast<std::chrono::microseconds>(parseEnd - fileStart),
+            std::chrono::duration_cast<std::chrono::microseconds>(lexEnd - lexStart),
+            std::chrono::duration_cast<std::chrono::microseconds>(parseEnd - parseStart)
+        };
 
         std::scoped_lock lock(printMutex);
         std::print("{:>8} tokens | {:>11.3f} ms lex | {:>11.3f} ms parse | {:>11.3f} ms total: {}\n",
@@ -112,13 +117,16 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
 [[nodiscard]] static auto collectFiles(const fs::path &dirPath) -> std::vector<fs::path>
 {
     std::vector<fs::path> files;
-    for (const auto &entry : fs::recursive_directory_iterator(dirPath))
-    {
-        if (entry.is_regular_file() && entry.path().extension() == ".src")
-        {
-            files.push_back(entry.path());
+    std::ranges::for_each(
+        fs::recursive_directory_iterator(dirPath),
+        [&files](const fs::directory_entry &entry)
+        -> void {
+            if (entry.is_regular_file() && entry.path().extension() == ".src")
+            {
+                files.push_back(entry.path());
+            }
         }
-    }
+    );
     return files;
 }
 
@@ -172,7 +180,7 @@ auto main(int argc, char *argv[]) -> int
         if (fs::is_directory(path))
         {
             auto files = collectFiles(path);
-            allFiles.insert(allFiles.end(), files.begin(), files.end());
+            std::ranges::copy(files, std::back_inserter(allFiles));
         }
         else if (fs::is_regular_file(path))
         {
@@ -196,10 +204,10 @@ auto main(int argc, char *argv[]) -> int
     else
     {
         ThreadPool pool;
-        for (const auto &filePath : allFiles)
-        {
-            pool.submit([&, filePath] -> void { processFile(filePath, totalTokens, printMutex, enableTiming, stats); });
-        }
+        std::ranges::for_each(allFiles, [&](const fs::path &filePath)
+        -> void {
+            pool.submit(std::bind_front(processFile, filePath, std::ref(totalTokens), std::ref(printMutex), enableTiming, std::ref(stats)));
+        });
     }
 
     if (enableTiming && processingBatch)

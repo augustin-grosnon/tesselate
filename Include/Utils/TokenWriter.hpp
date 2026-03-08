@@ -4,11 +4,12 @@
 #include "Token.hpp"
 #include "FileWriter.hpp"
 #include <cstddef>
+#include <span>
 #include <string_view>
 
-[[nodiscard]] auto needsEscaping(TokenType type) -> bool;
+[[nodiscard]] auto needsEscaping(TokenType type) noexcept -> bool;
 
-void appendEscapedText(FileWriter &out, const char *text, size_t length, bool escapeNeeded);
+void appendEscapedText(FileWriter &out, std::span<const char> text, bool escapeNeeded);
 
 void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsOut, const Token *token, std::string_view filePath, size_t &currentLine, bool &firstInLineToken, bool &firstInLineFlaci);
 

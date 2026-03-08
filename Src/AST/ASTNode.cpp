@@ -12,7 +12,7 @@ ASTNode::ASTNode(ASTNodeType type, Arena &arena)
 
 auto ASTNode::addChild(ASTNode *child) -> ASTNode *
 {
-    if (child != nullptr)
+    if (child != nullptr) [[likely]]
     {
         children_.push_back(child);
     }

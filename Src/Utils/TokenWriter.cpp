@@ -4,28 +4,31 @@
 #include "Token.hpp"
 #include "TokenHelpers.hpp"
 #include <cstring>
+#include <span>
 #include <string_view>
 
-auto needsEscaping(TokenType type) -> bool
+auto needsEscaping(TokenType type) noexcept -> bool
 {
     return type == TokenType::BlockComment or type == TokenType::UnterminatedBlockComment;
 }
 
-void appendEscapedText(FileWriter &out, const char *text, size_t length, bool escapeNeeded)
+void appendEscapedText(FileWriter &out, std::span<const char> text, bool escapeNeeded)
 {
-    if ((text == nullptr) || length == 0) { return; }
+    if (text.empty()) { return; }
+
+    const char *begin = text.data();
+    const char *end   = begin + text.size();
 
     if (!escapeNeeded)
     {
-        const char *cret = static_cast<const char*>(std::memchr(text, '\r', length));
+        const char *cret = static_cast<const char*>(std::memchr(begin, '\r', text.size()));
         if (cret == nullptr)
         {
-            out.append(text, length);
+            out.append(begin, text.size());
         }
         else
         {
-            const char *it = text;
-            const char *end = text + length;
+            const char *it = begin;
             while (it < end)
             {
                 cret = static_cast<const char*>(std::memchr(it, '\r', static_cast<size_t>(end - it)));
@@ -41,8 +44,7 @@ void appendEscapedText(FileWriter &out, const char *text, size_t length, bool es
     }
     else
     {
-        const char *iter = text;
-        const char *end = text + length;
+        const char *iter = begin;
         while (iter < end)
         {
             const char *special = iter;
@@ -95,7 +97,7 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
         errorsOut.append(getErrorDescription(token->type));
         errorsOut.append(": \"");
 
-        appendEscapedText(errorsOut, token->lexeme, token->length, escapeNeeded);
+        appendEscapedText(errorsOut, {token->lexeme, token->length}, escapeNeeded);
 
         errorsOut.append("\"\n", 2);
     }
@@ -119,7 +121,7 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
     tokensOut.append(tokenStr.data(), tokenStr.size());
     tokensOut.append(", ", 2);
 
-    appendEscapedText(tokensOut, token->lexeme, token->length, escapeNeeded);
+    appendEscapedText(tokensOut, {token->lexeme, token->length}, escapeNeeded);
 
     tokensOut.append(", ", 2);
     tokensOut.appendInt(token->line);

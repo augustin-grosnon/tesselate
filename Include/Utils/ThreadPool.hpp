@@ -68,7 +68,7 @@ class ThreadPool
                     task = std::move(tasks_.front());
                     tasks_.pop();
                 }
-                task();
+                std::invoke(std::move(task));
                 {
                     std::scoped_lock lock(mutex_);
                     if (--pending_ == 0) { idle_.notify_all(); }

@@ -5,6 +5,7 @@
 #include "ASTVisitor.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -53,6 +54,8 @@ enum class ASTNodeType : uint8_t
     // TODO: check AddOp for '-', might not be correct (but that's what we currently do), would need to have a separate one for sub
 };
 
+static_assert(sizeof(ASTNodeType) == 1, "ASTNodeType must fit in 1 byte (uint8_t)");
+
 class ASTNode
 {
     public:
@@ -64,8 +67,8 @@ class ASTNode
         auto operator=(ASTNode&&) -> ASTNode & = delete;
 
         [[nodiscard]] auto getType() const -> ASTNodeType { return type_; }
-        [[nodiscard]] auto getChildren() const -> const std::pmr::vector<ASTNode*>& { return children_; }
-        [[nodiscard]] auto getChildren() -> std::pmr::vector<ASTNode*>& { return children_; }
+        [[nodiscard]] auto getChildren() const noexcept -> std::span<ASTNode* const> { return children_; }
+        [[nodiscard]] auto getChildren() noexcept -> std::pmr::vector<ASTNode*>& { return children_; }
         [[nodiscard]] auto getData() const -> std::string_view { return data_; }
         [[nodiscard]] auto getLine() const -> size_t { return line_; }
         [[nodiscard]] auto getColumn() const -> size_t { return column_; }
@@ -110,7 +113,7 @@ class ASTNodeBase : public ASTNode
             visitor.visit(static_cast<Derived &>(*this));
         }
 
-    protected:
+    private:
         explicit ASTNodeBase(Arena &arena) : ASTNode(NodeTypeValue, arena) {}
 };
 

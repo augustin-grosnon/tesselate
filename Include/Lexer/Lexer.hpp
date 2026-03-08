@@ -39,7 +39,7 @@ class Lexer
 
         // ! does not include EOF
         [[nodiscard]] auto begin() -> Iterator;
-        [[nodiscard]] auto end() -> Iterator;
+        [[nodiscard]] auto end() noexcept -> Iterator;
 
         // * includes EOF
         template <std::invocable<Token *> Fn>

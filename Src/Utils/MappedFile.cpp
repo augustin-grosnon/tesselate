@@ -1,9 +1,12 @@
 #include "MappedFile.hpp"
+#include <cerrno>
 #include <cstring>
+#include <expected>
 #include <fcntl.h>
 #include <filesystem>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <system_error>
 #include <unistd.h>
 
 MappedFile::MappedFile() : data_(nullptr), size_(0) {}
@@ -42,26 +45,26 @@ auto MappedFile::operator=(MappedFile &&other) noexcept -> MappedFile &
 
 MappedFile::operator bool() const { return (data_ != nullptr) && data_ != MAP_FAILED; }
 
-auto mmapSourceFile(const std::filesystem::path &filePath) -> MappedFile
+auto mmapSourceFile(const std::filesystem::path &filePath) -> std::expected<MappedFile, std::error_code>
 {
     int fd = open(filePath.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0)
     {
-        return {};
+        return std::unexpected(std::error_code(errno, std::generic_category()));
     }
 
     struct stat st{};
     if (fstat(fd, &st) < 0)
     {
         close(fd);
-        return {};
+        return std::unexpected(std::error_code(errno, std::generic_category()));
     }
 
     auto size = static_cast<size_t>(st.st_size);
     if (size == 0)
     {
         close(fd);
-        return {};
+        return std::unexpected(std::make_error_code(std::errc::invalid_argument));
     }
 
     char *addr = static_cast<char*>(mmap(nullptr, size + 1, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0));
@@ -69,10 +72,10 @@ auto mmapSourceFile(const std::filesystem::path &filePath) -> MappedFile
 
     if (addr == MAP_FAILED)
     {
-        return {};
+        return std::unexpected(std::error_code(errno, std::generic_category()));
     }
 
     addr[size] = '\0';
 
-    return {addr, size};
+    return MappedFile{addr, size};
 }

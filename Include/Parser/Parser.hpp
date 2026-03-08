@@ -2,11 +2,13 @@
 #define COMPILER_PARSER_PARSER_HPP_
 
 #include "ASTNode.hpp"
+#include "Arena.hpp"
 #include "FileWriter.hpp"
 #include "Lexer.hpp"
 #include "Token.hpp"
 #include <concepts>
 #include <cstddef>
+#include <filesystem>
 #include <initializer_list>
 #include <string>
 #include <string_view>
@@ -16,7 +18,7 @@
 class Parser
 {
     public:
-        Parser(Lexer &lexer, Arena &arena, const std::string &outBase, bool shouldLogDerivation = true, bool shouldLogErrors = true, std::vector<std::string> *errorList = nullptr);
+        Parser(Lexer &lexer, Arena &arena, const std::filesystem::path &outBase, bool shouldLogDerivation = true, bool shouldLogErrors = true, std::vector<std::string> *errorList = nullptr);
 
         void parse();
         [[nodiscard]] auto getASTRoot() const -> ASTNode * { return astRoot_; }
@@ -61,20 +63,20 @@ class Parser
         void skipErrorsToFirstOrFollow(const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet);
         auto match(TokenType type) -> bool;
         [[nodiscard]] auto matchOneOf(const std::initializer_list<TokenType> &types) -> bool;
-        void writeDerivation(const std::string &production);
-        void syntaxError(const std::string &message, bool usePrevious = false);
+        void writeDerivation(std::string_view production);
+        void syntaxError(std::string_view message, bool usePrevious = false);
 
-        [[nodiscard]] auto expect(TokenType type, const std::string &message, bool usePrevious = false) -> bool;
-        [[nodiscard]] auto expectWithSkip(TokenType type, const std::string &message, const std::initializer_list<TokenType> &syncSet, bool usePrevious = false) -> bool;
-        auto expectWithSkipToFirstOrFollow(TokenType type, const std::string &message, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false) -> bool;
+        [[nodiscard]] auto expect(TokenType type, std::string_view message, bool usePrevious = false) -> bool;
+        [[nodiscard]] auto expectWithSkip(TokenType type, std::string_view message, const std::initializer_list<TokenType> &syncSet, bool usePrevious = false) -> bool;
+        auto expectWithSkipToFirstOrFollow(TokenType type, std::string_view message, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false) -> bool;
 
         template<std::invocable Func>
-        void parseList(TokenType triggerToken, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser);
+        void parseList(TokenType triggerToken, std::string_view epsilonProduction, std::string_view recursiveProduction, Func elementParser);
         template<std::invocable Func>
-        void parseListMultiToken(const std::initializer_list<TokenType> &triggerTokens, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser);
-        void matchTerminal(const std::initializer_list<TokenType> &types, const std::string &production, const std::string &errorMessage);
-        void matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, const std::string &errorMessage);
-        void matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, const std::string &errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false);
+        void parseListMultiToken(const std::initializer_list<TokenType> &triggerTokens, std::string_view epsilonProduction, std::string_view recursiveProduction, Func elementParser);
+        void matchTerminal(const std::initializer_list<TokenType> &types, std::string_view production, std::string_view errorMessage);
+        void matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, std::string_view errorMessage);
+        void matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, std::string_view errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false);
         [[nodiscard]] auto checkToken(TokenType type) -> bool;
         [[nodiscard]] auto checkOneOf(const std::initializer_list<TokenType> &types) -> bool;
 

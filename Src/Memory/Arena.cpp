@@ -109,7 +109,7 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
     void *alignedPtr = static_cast<void *>(ptr);
     void *aligned = std::align(alignment, size, alignedPtr, space);
 
-    if (aligned == nullptr)
+    if (aligned == nullptr) [[unlikely]]
     {
         if (current_->next != nullptr)
         {
@@ -125,7 +125,7 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
         alignedPtr = static_cast<void *>(ptr);
         aligned = std::align(alignment, size, alignedPtr, space);
 
-        if (aligned == nullptr)
+        if (aligned == nullptr) [[unlikely]]
         {
             std::abort();
         }
@@ -156,7 +156,7 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
 
 auto Arena::allocate(size_t size, size_t alignment) -> void *
 {
-    if (alignment == 0)
+    if (alignment == 0) [[unlikely]]
     {
         alignment = alignof(std::max_align_t);
     }

@@ -5,13 +5,13 @@
 #include "ASTNode.hpp"
 #include "FileWriter.hpp"
 #include <cstddef>
-#include <string>
+#include <filesystem>
 #include <string_view>
 
 class TextASTWriter : public ASTVisitor
 {
     public:
-        explicit TextASTWriter(const std::string &filename);
+        explicit TextASTWriter(const std::filesystem::path &path);
         ~TextASTWriter() override = default;
         TextASTWriter(const TextASTWriter&) = delete;
         auto operator=(const TextASTWriter&) -> TextASTWriter & = delete;
@@ -73,7 +73,7 @@ class TextASTWriter : public ASTVisitor
 class DotASTWriter : public ASTVisitor
 {
     public:
-        explicit DotASTWriter(const std::string &filename);
+        explicit DotASTWriter(const std::filesystem::path &path);
         ~DotASTWriter() override = default;
         DotASTWriter(const DotASTWriter&) = delete;
         auto operator=(const DotASTWriter&) -> DotASTWriter & = delete;
@@ -137,7 +137,7 @@ class DotASTWriter : public ASTVisitor
 class JsonASTWriter : public ASTVisitor
 {
     public:
-        explicit JsonASTWriter(const std::string &filename);
+        explicit JsonASTWriter(const std::filesystem::path &path);
         ~JsonASTWriter() override = default;
         JsonASTWriter(const JsonASTWriter&) = delete;
         auto operator=(const JsonASTWriter&) -> JsonASTWriter & = delete;

@@ -10,14 +10,20 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <format>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <print>
 #include <span>
 #include <sstream>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
+
+namespace fs = std::filesystem;
 
 static void escapeJsonString(std::ostream &out, std::span<const char> text)
 {
@@ -58,7 +64,7 @@ static auto formatLexerErrorMessage(const Token *token) -> std::string
 
     if (token->type == TokenType::InvalidChar && token->lexeme[0] == '\\')
     {
-        return "Invalid identifier: \\\"" + escapeJsonString(lexeme) + "\\\"";
+        return std::format(R"(Invalid identifier: \"{}\")", escapeJsonString(lexeme));
     }
 
     if (token->type == TokenType::UnterminatedBlockComment)
@@ -66,7 +72,7 @@ static auto formatLexerErrorMessage(const Token *token) -> std::string
         return std::string{description};
     }
 
-    return std::string{description} + ": \\\"" + escapeJsonString(lexeme) + "\\\"";
+    return std::format(R"({}: \"{}\")", description, escapeJsonString(lexeme));
 }
 
 static auto parseSyntaxError(const std::string &errorLine, size_t &line, size_t &column, size_t &size, std::string &message) -> bool
@@ -138,17 +144,11 @@ static void outputJSON(const std::string &source)
         }
         first = false;
 
-        std::cout << "{"
-            << R"("type":")" << tokenTypeToStringView(token->type) << "\","
-            << R"("lexeme":")";
+        std::cout << std::format(R"({{"type":"{}","lexeme":")", tokenTypeToStringView(token->type));
 
         escapeJsonString(std::cout, std::span{token->lexeme, token->length});
 
-        std::cout << "\","
-            << "\"line\":" << token->line << ","
-            << "\"column\":" << token->column << ","
-            << "\"length\":" << token->length
-            << "}";
+        std::cout << std::format(R"(","line":{},"column":{},"length":{}}})", token->line, token->column, token->length);
     }
     std::cout << "],";
 
@@ -161,17 +161,10 @@ static void outputJSON(const std::string &source)
         if (!first) { std::cout << ","; }
         first = false;
 
-        std::cout << "{"
-            << R"("message":")" << formatLexerErrorMessage(token) << "\","
-            << "\"line\":" << token->line << ","
-            << "\"column\":" << token->column << ","
-            << "\"length\":" << token->length
-            << "}";
+        std::cout << std::format(R"({{"message":"{}","line":{},"column":{},"length":{}}})",
+            formatLexerErrorMessage(token), token->line, token->column, token->length);
     }
     std::cout << "],";
-
-    std::ostringstream syntaxErrorStream;
-    std::ostringstream derivationStream;
 
     std::string tempBase = "/tmp/lsp_parser_temp";
     Lexer parserLexer(source.c_str(), arena);
@@ -197,16 +190,12 @@ static void outputJSON(const std::string &source)
 
         if (parseSyntaxError(line, errorLine, errorColumn, errorSize, errorMessage))
         {
-            std::cout << "{"
-                << R"("message":")" << escapeJsonString(errorMessage) << "\","
-                << "\"line\":" << errorLine << ","
-                << "\"column\":" << errorColumn << ","
-                << "\"length\":" << errorSize
-                << "}";
+            std::cout << std::format(R"({{"message":"{}","line":{},"column":{},"length":{}}})",
+                escapeJsonString(errorMessage), errorLine, errorColumn, errorSize);
         }
         else
         {
-            std::cout << R"({"message":")" << escapeJsonString(line) << "\"}";
+            std::cout << std::format(R"({{"message":"{}"}})", escapeJsonString(line));
         }
     }
     std::cout << "],";
@@ -224,7 +213,8 @@ static void outputJSON(const std::string &source)
         {
             std::cout << astFile.rdbuf();
             astFile.close();
-            int _ = std::remove((tempBase + ".json.temp").c_str());
+            std::error_code ec;
+            fs::remove(tempBase + ".json.temp", ec);
         }
         else
         {
@@ -243,14 +233,14 @@ auto main(int argc, char **argv) -> int
 {
     if (argc != 2)
     {
-        std::cerr << R"({"error":"Usage: )" << argv[0] << " <file.src>\"}" << '\n';
+        std::println(stderr, R"({{"error":"Usage: {} <file.src>"}})", argv[0]);
         return 1;
     }
 
     std::ifstream input(argv[1]);
     if (!input)
     {
-        std::cerr << R"({"error":"Cannot open file: )" << argv[1] << "\"}" << '\n';
+        std::println(stderr, R"({{"error":"Cannot open file: {}"}})", argv[1]);
         return 1;
     }
 

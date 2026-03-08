@@ -348,14 +348,14 @@ auto Lexer::nextToken() -> Token *
     {
         skipWhitespace();
         Token *comment = skipComments();
-        if (comment != nullptr) { return comment; }
+        if (comment != nullptr) [[unlikely]] { return comment; }
         start_ = current_;
-        if (isAtEnd()) { return makeToken(TokenType::EndOfFile); }
+        if (isAtEnd()) [[unlikely]] { return makeToken(TokenType::EndOfFile); }
 
         startColumn_ = column_;
         char chr = advance();
-        if (isAlpha(chr) or chr == '_') { return makeIdentifier(); }
-        if (isDigit(chr)) { return makeNumber(); }
+        if (isAlpha(chr) or chr == '_') [[likely]] { return makeIdentifier(); }
+        if (isDigit(chr)) [[likely]] { return makeNumber(); }
 
         switch (chr)
         {
@@ -440,7 +440,7 @@ auto Lexer::begin() -> Lexer::Iterator
     return {this, nextToken()};
 }
 
-auto Lexer::end() -> Lexer::Iterator
+auto Lexer::end() noexcept -> Lexer::Iterator
 {
     return {this, &endToken_};
 }

@@ -1,11 +1,12 @@
 #include "ASTWriter.hpp"
 #include "ASTNode.hpp"
 #include <cstdio>
-#include <string>
+#include <filesystem>
+#include <ranges>
 #include <string_view>
 
-TextASTWriter::TextASTWriter(const std::string &filename)
-    : output_(filename), depth_(0)
+TextASTWriter::TextASTWriter(const std::filesystem::path &path)
+    : output_(path), depth_(0)
 {
 }
 
@@ -44,12 +45,9 @@ void TextASTWriter::writeNode(std::string_view name, std::string_view data)
 void TextASTWriter::visitChildren(ASTNode &node)
 {
     ++depth_;
-    for (auto *child : node.getChildren())
+    for (auto *child : node.getChildren() | std::views::filter([](ASTNode *n) -> bool { return n != nullptr; })) // TODO: extract filtering to cleanup this part and related parts
     {
-        if (child != nullptr)
-        {
-            child->accept(*this);
-        }
+        child->accept(*this);
     }
     --depth_;
 }
@@ -282,8 +280,8 @@ void TextASTWriter::visit(ArrayTypeNode &node)
     visitChildren(node);
 }
 
-DotASTWriter::DotASTWriter(const std::string &filename)
-    : output_(filename), nodeId_(0)
+DotASTWriter::DotASTWriter(const std::filesystem::path &path)
+    : output_(path), nodeId_(0)
 {
 }
 
@@ -359,7 +357,7 @@ void DotASTWriter::writeEmptyList(int parent)
 
 void DotASTWriter::visitChildren(ASTNode &node, int parentId)
 {
-    const auto &children = node.getChildren();
+    const auto children = node.getChildren();
 
     if (children.empty() && (node.getType() == ASTNodeType::DimList || node.getType() == ASTNodeType::ParamList || node.getType() == ASTNodeType::ClassList || node.getType() == ASTNodeType::FuncDefList))
     {
@@ -367,14 +365,11 @@ void DotASTWriter::visitChildren(ASTNode &node, int parentId)
         return;
     }
 
-    for (auto *child : children)
+    for (auto *child : children | std::views::filter([](ASTNode *n) -> bool { return n != nullptr; }))
     {
-        if (child != nullptr)
-        {
-            int oldNodeId = nodeId_;
-            child->accept(*this);
-            writeEdge(parentId, oldNodeId);
-        }
+        int oldNodeId = nodeId_;
+        child->accept(*this);
+        writeEdge(parentId, oldNodeId);
     }
 }
 
@@ -606,8 +601,8 @@ void DotASTWriter::visit(ArrayTypeNode &node)
     visitChildren(node, identifier);
 }
 
-JsonASTWriter::JsonASTWriter(const std::string &filename)
-    : output_(filename), depth_(0), isFirstChild_(true)
+JsonASTWriter::JsonASTWriter(const std::filesystem::path &path)
+    : output_(path), depth_(0), isFirstChild_(true)
 {
 }
 
@@ -746,34 +741,33 @@ void JsonASTWriter::writeNodeEnd()
 
 void JsonASTWriter::visitChildren(ASTNode &node)
 {
-    const auto &children = node.getChildren();
+    auto nonNull = node.getChildren() | std::views::filter([](ASTNode *n) -> bool { return n != nullptr; }); // TODO: add helper to be smarter on the filtering and use it everywhere appropriate
 
-    if (!children.empty())
+    if (std::ranges::empty(nonNull))
     {
-        output_.append(",\n", 2);
-        writeIndent();
-        output_.append("\"children\": [\n", 14);
-        ++depth_;
-
-        bool first = true;
-        for (auto *child : children)
-        {
-            if (child != nullptr)
-            {
-                if (!first)
-                {
-                    output_.append(",\n", 2);
-                }
-                first = false;
-                child->accept(*this);
-            }
-        }
-
-        output_.append('\n');
-        --depth_;
-        writeIndent();
-        output_.append(']');
+        return;
     }
+
+    output_.append(",\n", 2);
+    writeIndent();
+    output_.append("\"children\": [\n", 14);
+    ++depth_;
+
+    bool first = true;
+    for (auto *child : nonNull)
+    {
+        if (!first)
+        {
+            output_.append(",\n", 2);
+        }
+        first = false;
+        child->accept(*this);
+    }
+
+    output_.append('\n');
+    --depth_;
+    writeIndent();
+    output_.append(']');
 }
 
 void JsonASTWriter::visit(ProgNode &node)

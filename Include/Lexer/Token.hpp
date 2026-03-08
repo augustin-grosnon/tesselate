@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
+#include <type_traits>
 
 enum class TokenType : uint8_t
 {
@@ -119,5 +120,8 @@ struct Token
 
 static_assert(alignof(Token) <= 64);
 static_assert(sizeof(TokenType) == 1);
+static_assert(sizeof(Token) <= 64);
+static_assert(std::is_trivially_copyable_v<Token>);
+static_assert(std::is_trivially_destructible_v<Token>);
 
 #endif /* COMPILER_LEXER_TOKEN_HPP_ */

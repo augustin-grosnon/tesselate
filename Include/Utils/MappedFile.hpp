@@ -2,7 +2,9 @@
 #define COMPILER_UTILS_MAPPEDFILE_HPP_
 
 #include <cstddef>
+#include <expected>
 #include <filesystem>
+#include <system_error>
 
 class MappedFile
 {
@@ -25,6 +27,6 @@ class MappedFile
         size_t size_;
 };
 
-[[nodiscard]] auto mmapSourceFile(const std::filesystem::path &filePath) -> MappedFile;
+[[nodiscard]] auto mmapSourceFile(const std::filesystem::path &filePath) -> std::expected<MappedFile, std::error_code>;
 
 #endif /* COMPILER_UTILS_MAPPEDFILE_HPP_ */

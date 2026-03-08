@@ -4,6 +4,7 @@
 #include "Token.hpp"
 #include <algorithm>
 #include <array>
+#include <compare>
 #include <string_view>
 
 struct alignas(16) LexerErrorDescriptionEntry
@@ -12,6 +13,7 @@ struct alignas(16) LexerErrorDescriptionEntry
     std::string_view description;
 
     [[nodiscard]] friend constexpr auto operator==(const LexerErrorDescriptionEntry &e, TokenType t) noexcept -> bool { return e.type == t; }
+    [[nodiscard]] friend constexpr auto operator<=>(const LexerErrorDescriptionEntry &a, const LexerErrorDescriptionEntry &b) noexcept -> std::strong_ordering { return a.type <=> b.type; }
 };
 
 inline constexpr std::array ERROR_DESCRIPTIONS

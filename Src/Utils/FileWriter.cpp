@@ -1,9 +1,10 @@
 #include "FileWriter.hpp"
+#include <array>
 #include <cstring>
 #include <fcntl.h>
-#include <string_view>
 #include <filesystem>
 #include <memory>
+#include <string_view>
 #include <unistd.h>
 
 FileWriter::FileWriter()
@@ -49,14 +50,14 @@ FileWriter::operator bool() const { return fd_ >= 0; }
 
 void FileWriter::append(const char *ptr, size_t n)
 {
-    if (n >= BUF_SIZE / 2)
+    if (n >= BUF_SIZE / 2) [[unlikely]]
     {
         flush();
         ::write(fd_, ptr, n);
         return;
     }
 
-    if (pos_ + n > BUF_SIZE)
+    if (pos_ + n > BUF_SIZE) [[unlikely]]
     {
         flush();
     }
@@ -71,7 +72,7 @@ void FileWriter::append(std::string_view sv)
 
 void FileWriter::append(char chr)
 {
-    if (pos_ >= BUF_SIZE)
+    if (pos_ >= BUF_SIZE) [[unlikely]]
     {
         flush();
     }
@@ -90,7 +91,7 @@ void FileWriter::append(char chr1, char chr2)
 
 void FileWriter::appendInt(size_t value)
 {
-    static constexpr char digits[200] =
+    static constexpr std::array<char, 200> digits
     {
         '0','0','0','1','0','2','0','3','0','4','0','5','0','6','0','7','0','8','0','9',
         '1','0','1','1','1','2','1','3','1','4','1','5','1','6','1','7','1','8','1','9',

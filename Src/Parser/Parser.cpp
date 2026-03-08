@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <filesystem>
 #include <format>
 #include <initializer_list>
 #include <string>
@@ -191,16 +192,16 @@ const std::initializer_list<TokenType> Parser::FOLLOW_INHERITCLAUSE = {TokenType
 const std::initializer_list<TokenType> Parser::FOLLOW_INHERITLIST = {TokenType::OpenCubr};
 const std::initializer_list<TokenType> Parser::FOLLOW_LOCALVARS = {TokenType::Do};
 
-Parser::Parser(Lexer &lexer, Arena &arena, const std::string &outBase, bool shouldLogDerivation, bool shouldLogErrors, std::vector<std::string> *errorList)
+Parser::Parser(Lexer &lexer, Arena &arena, const std::filesystem::path &outBase, bool shouldLogDerivation, bool shouldLogErrors, std::vector<std::string> *errorList)
     : lexer_(lexer), arena_(arena), astRoot_(nullptr), previous_(nullptr), next_(nullptr), hasError_(false), shouldLogDerivation_(shouldLogDerivation), shouldLogErrors_(shouldLogErrors), errorList_(errorList)
 {
     if (shouldLogDerivation_)
     {
-        derivation_.open(outBase + ".outderivation");
+        derivation_.open(std::filesystem::path(outBase).replace_extension(".outderivation"));
     }
     if (shouldLogErrors_)
     {
-        errors_.open(outBase + ".outsyntaxerrors");
+        errors_.open(std::filesystem::path(outBase).replace_extension(".outsyntaxerrors"));
     }
 }
 
@@ -290,7 +291,7 @@ auto Parser::matchOneOf(const std::initializer_list<TokenType> &types) -> bool
     return std::ranges::any_of(types, [this](TokenType type) -> bool { return match(type); });
 }
 
-void Parser::writeDerivation(const std::string &production)
+void Parser::writeDerivation(std::string_view production)
 {
     if (not shouldLogDerivation_) { return; }
 
@@ -298,7 +299,7 @@ void Parser::writeDerivation(const std::string &production)
     derivation_.append('\n');
 }
 
-void Parser::syntaxError(const std::string &message, bool usePrevious)
+void Parser::syntaxError(std::string_view message, bool usePrevious)
 {
     hasError_ = true;
 
@@ -334,7 +335,7 @@ void Parser::syntaxError(const std::string &message, bool usePrevious)
     }
 }
 
-auto Parser::expect(TokenType type, const std::string &message, bool usePrevious) -> bool
+auto Parser::expect(TokenType type, std::string_view message, bool usePrevious) -> bool
 {
     if (match(type))
     {
@@ -344,7 +345,7 @@ auto Parser::expect(TokenType type, const std::string &message, bool usePrevious
     return false;
 }
 
-auto Parser::expectWithSkip(TokenType type, const std::string &message, const std::initializer_list<TokenType> &syncSet, bool usePrevious) -> bool
+auto Parser::expectWithSkip(TokenType type, std::string_view message, const std::initializer_list<TokenType> &syncSet, bool usePrevious) -> bool
 {
     if (match(type))
     {
@@ -355,7 +356,7 @@ auto Parser::expectWithSkip(TokenType type, const std::string &message, const st
     return false;
 }
 
-auto Parser::expectWithSkipToFirstOrFollow(TokenType type, const std::string &message, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious) -> bool
+auto Parser::expectWithSkipToFirstOrFollow(TokenType type, std::string_view message, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious) -> bool
 {
     if (match(type))
     {
@@ -367,7 +368,7 @@ auto Parser::expectWithSkipToFirstOrFollow(TokenType type, const std::string &me
 }
 
 template<std::invocable Func>
-void Parser::parseList(TokenType triggerToken, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser)
+void Parser::parseList(TokenType triggerToken, std::string_view epsilonProduction, std::string_view recursiveProduction, Func elementParser)
 {
     while (true)
     {
@@ -385,7 +386,7 @@ void Parser::parseList(TokenType triggerToken, const std::string &epsilonProduct
 }
 
 template<std::invocable Func>
-void Parser::parseListMultiToken(const std::initializer_list<TokenType> &triggerTokens, const std::string &epsilonProduction, const std::string &recursiveProduction, Func elementParser)
+void Parser::parseListMultiToken(const std::initializer_list<TokenType> &triggerTokens, std::string_view epsilonProduction, std::string_view recursiveProduction, Func elementParser)
 {
     while (true)
     {
@@ -400,7 +401,7 @@ void Parser::parseListMultiToken(const std::initializer_list<TokenType> &trigger
     }
 }
 
-void Parser::matchTerminal(const std::initializer_list<TokenType> &types, const std::string &production, const std::string &errorMessage)
+void Parser::matchTerminal(const std::initializer_list<TokenType> &types, std::string_view production, std::string_view errorMessage)
 {
     writeDerivation(production);
 
@@ -410,7 +411,7 @@ void Parser::matchTerminal(const std::initializer_list<TokenType> &types, const 
     }
 }
 
-void Parser::matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, const std::string &errorMessage)
+void Parser::matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, std::string_view errorMessage)
 {
     for (const auto &[type, production] : typesAndProductions)
     {
@@ -424,7 +425,7 @@ void Parser::matchTerminalWithDerivation(const std::initializer_list<std::tuple<
     syntaxError(errorMessage);
 }
 
-void Parser::matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, const std::string &errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious)
+void Parser::matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string>> &typesAndProductions, std::string_view errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious)
 {
     for (const auto &[type, production] : typesAndProductions)
     {
