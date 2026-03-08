@@ -1,6 +1,5 @@
-# CXX         = clang
-CXX         = g++
-CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -DNDEBUG -g3
+CXX         = clang++
+CXXFLAGS    = -std=c++23 -O3 -flto -march=native -funroll-loops -finline-functions -DNDEBUG
 # CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -ffast-math -DNDEBUG -fno-omit-frame-pointer -g
 DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address,undefined
 # DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address,undefined -fanalyzer
@@ -20,20 +19,13 @@ CXXFLAGS	+= -Wall -Wextra -Wpedantic \
 				-Wnon-virtual-dtor \
 				-Woverloaded-virtual \
 				-Wold-style-cast \
-				-Wuseless-cast \
-				-Wduplicated-cond \
-				-Wduplicated-branches \
-				-Wlogical-op \
 				-Wmisleading-indentation \
 				-Wstrict-aliasing=2 \
 				-Wredundant-decls \
 				-Wdisabled-optimization \
-				-Wduplicated-cond \
-				-Wduplicated-branches \
-				-Wlogical-op \
-# 				-W-Weverything \
-# 				-Wno-c++98-compat \
-# 				-Wno-c++98-compat-pedantic
+				-Wno-c++98-compat \
+				-Wno-c++98-compat-pedantic \
+# 				-Weverything
 
 CXXFLAGS    += -g3 -fno-omit-frame-pointer
 CXXFLAGS    += $(ARENA_FLAGS)

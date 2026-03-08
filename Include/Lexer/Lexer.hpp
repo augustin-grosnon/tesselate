@@ -59,7 +59,7 @@ class Lexer
         size_t column_;
         size_t startColumn_;
         Arena &arena_;
-        [[no_unique_address]] KeywordTable keywords_;
+        [[no_unique_address]] [[maybe_unused]] KeywordTable keywords_;
         Token endToken_;
 
         inline auto advance(size_t n = 1) noexcept -> char;

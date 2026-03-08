@@ -18,6 +18,7 @@ class Arena final
         void *object;
         Dtor *next;
     };
+    static_assert(sizeof(Dtor) % alignof(Dtor) == 0, "Dtor size must be a multiple of its alignment");
 
     struct alignas(32) Block
     {
@@ -26,6 +27,7 @@ class Arena final
         size_t size;
         Block *next;
     };
+    static_assert(sizeof(Block) % alignof(Block) == 0, "Block size must be a multiple of its alignment");
 
     public:
         struct alignas(32) Mark
@@ -35,6 +37,7 @@ class Arena final
             size_t bytesAllocated;
             Dtor *dtors;
         };
+        static_assert(sizeof(Mark) % alignof(Mark) == 0, "Mark size must be a multiple of its alignment");
 
         explicit Arena(size_t blockSize = defaultBlockSize_);
         ~Arena();
@@ -48,6 +51,8 @@ class Arena final
         template <typename T, typename... Args>
         [[nodiscard]] auto create(Args &&... args) -> T *
         {
+            static_assert(!std::is_abstract_v<T>, "Arena::create cannot construct abstract types");
+            static_assert(std::is_nothrow_destructible_v<T>, "Arena-managed types must have noexcept destructors");
             void *memory = allocate(sizeof(T), alignof(T));
             T *result = new (memory) T(std::forward<Args>(args)...);
             if constexpr (!std::is_trivially_destructible_v<T>)

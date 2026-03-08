@@ -1,6 +1,8 @@
 #ifndef COMPILER_AST_ASTVISITOR_HPP_
 #define COMPILER_AST_ASTVISITOR_HPP_
 
+#include <type_traits>
+
 class ASTNode;
 class ProgNode;
 class ClassListNode;
@@ -59,5 +61,6 @@ class ASTVisitor
         //     visitGeneric(node);
         // }
 };
+static_assert(std::is_abstract_v<ASTVisitor>, "ASTVisitor must be abstract");
 
 #endif /* COMPILER_AST_ASTVISITOR_HPP_ */

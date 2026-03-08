@@ -30,6 +30,7 @@ inline constexpr std::array ERROR_DESCRIPTIONS
     LexerErrorDescriptionEntry{.type=TokenType::InvalidIdStartingWithUnderscore, .description="Invalid identifier (starting with '_')"},
     LexerErrorDescriptionEntry{.type=TokenType::UnterminatedBlockComment, .description="Unterminated block comment"}
 };
+static_assert(std::ranges::is_sorted(ERROR_DESCRIPTIONS, {}, &LexerErrorDescriptionEntry::type), "ERROR_DESCRIPTIONS must be sorted by TokenType for correct lookup");
 
 [[nodiscard]] constexpr auto isErrorToken(TokenType type) -> bool
 {

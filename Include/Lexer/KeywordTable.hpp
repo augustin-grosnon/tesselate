@@ -14,6 +14,7 @@ class KeywordTable final
 
     private:
         static constexpr std::size_t maxKeywordLength_ = 8;
+        static_assert(maxKeywordLength_ == std::string_view{"inherits"}.size(), "maxKeywordLength_ must equal the length of the longest keyword");
 };
 
 constexpr auto KeywordTable::lookup(std::string_view sv) noexcept -> TokenType

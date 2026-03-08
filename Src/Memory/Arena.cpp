@@ -13,6 +13,8 @@
 #ifdef ARENA_STATS
 #include <iomanip>
 #include <ostream>
+#include <format>
+#include <iostream>
 #endif
 
 Arena::Arena(size_t blockSize)
@@ -34,17 +36,17 @@ Arena::Arena(size_t blockSize)
 #endif
 
 #ifdef ARENA_LOG
-    std::fprintf(stderr, "[ARENA INIT] blockSize=%zu  sysAlloc=%s  stats=%s\n", // TODO: replace every single std::fprintf with a proper logging system + add my own logger?
-        blockSize_,
+    std::cerr << std::format("[ARENA INIT] blockSize={}  sysAlloc={}  stats={}\n",
+                             blockSize_,
 #ifdef ARENA_USE_SYSTEM_ALLOC
-        "yes",
+                             "yes",
 #else
-        "no",
+                             "no",
 #endif
 #ifdef ARENA_STATS
-        "yes"
+                             "yes"
 #else
-        "no"
+                             "no"
 #endif
     );
 #endif
@@ -53,7 +55,7 @@ Arena::Arena(size_t blockSize)
 Arena::~Arena()
 {
 #ifdef ARENA_LOG
-    std::fprintf(stderr, "[ARENA DTOR] bytesAllocated=%zu\n", bytesAllocated_);
+    std::cerr << std::format("[ARENA DTOR] bytesAllocated={}\n", bytesAllocated_);
 #endif
 
     callAndClearDtors();
@@ -88,14 +90,11 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
 
 #ifdef ARENA_STATS
     stats_.totalBytesConsumed += size;
-    if (bytesAllocated_ > stats_.peakBytesAllocated)
-    {
-        stats_.peakBytesAllocated = bytesAllocated_;
-    }
+    stats_.peakBytesAllocated = std::max(bytesAllocated_, stats_.peakBytesAllocated);
 #endif
 
 #ifdef ARENA_LOG
-    std::fprintf(stderr, "[ARENA ALLOC] size=%-6zu align=%-4zu ptr=%p  (sys)\n", size, alignment, p);
+        std::cerr << std::format("[ARENA ALLOC] size={:<6} align={:<4} ptr={}  (sys)\n", size, alignment, p);
 #endif
 
     return p;
@@ -139,14 +138,12 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
     bytesAllocated_ += size;
 
 #ifdef ARENA_STATS
-    if (bytesAllocated_ > stats_.peakBytesAllocated)
-    {
-        stats_.peakBytesAllocated = bytesAllocated_;
-    }
+    stats_.peakBytesAllocated = std::max(bytesAllocated_, stats_.peakBytesAllocated);
 #endif
 
 #ifdef ARENA_LOG
-    std::fprintf(stderr, "[ARENA ALLOC] size=%-6zu align=%-4zu ptr=%p  block_used=%zu/%zu\n", size, alignment, aligned, current_->used, current_->size);
+    std::cerr << std::format("[ARENA ALLOC] size={:<6} align={:<4} ptr={}  block_used={}/{}\n",
+                             size, alignment, aligned, current_->used, current_->size);
 #endif
 
     return aligned;
@@ -171,7 +168,7 @@ auto Arena::allocate(size_t size, size_t alignment) -> void *
 void Arena::reset()
 {
 #ifdef ARENA_LOG
-    std::fprintf(stderr, "[ARENA RESET] bytesAllocated=%zu\n", bytesAllocated_);
+    std::cerr << std::format("[ARENA RESET] bytesAllocated={}\n", bytesAllocated_);
 #endif
 
     callAndClearDtors();
@@ -220,7 +217,7 @@ void Arena::registerDestructor(void *obj, void (*call)(void *))
     ++stats_.dtorCount;
 #endif
 #ifdef ARENA_LOG
-    std::fprintf(stderr, "[ARENA DTOR+] registered dtor for %p\n", obj);
+    std::cerr << std::format("[ARENA DTOR+] registered dtor for {}\n", obj);
 #endif
 }
 
@@ -325,13 +322,14 @@ auto Arena::allocateBlock(size_t minSize) -> Arena::Block *
     ++stats_.blockAllocCount;
 #endif
 #ifdef ARENA_LOG
-    std::fprintf(stderr, "[ARENA BLOCK] allocated block #%zu  size=%zu\n",
+    std::cerr << std::format("[ARENA BLOCK] allocated block #%zu  size=%zu\n",
 #ifdef ARENA_STATS
-        stats_.blockAllocCount,
+                             stats_.blockAllocCount,
 #else
-        static_cast<size_t>(0),
+                             static_cast<size_t>(0),
 #endif
-        dataSize);
+                             dataSize
+    );
 #endif
 
     return block;
@@ -416,7 +414,7 @@ void Arena::printStats(std::ostream &out) const
 
 void Arena::freeSysAllocs()
 {
-    for (SysAlloc *a = sysAllocs_, *next; a != nullptr; a = next)
+    for (SysAlloc *a = sysAllocs_, *next = nullptr; a != nullptr; a = next)
     {
         next = a->next;
         ::operator delete(a->ptr, std::align_val_t(a->alignment));

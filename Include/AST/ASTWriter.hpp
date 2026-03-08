@@ -77,7 +77,7 @@ class JsonASTWriter : public ASTVisitor
     private:
         FileWriter output_;
         int depth_;
-        bool isFirstChild_;
+        [[maybe_unused]] bool isFirstChild_;
 
         void writeIndent();
         void writeNodeStart(std::string_view name, std::string_view data = {});

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -59,6 +60,8 @@ enum class ASTNodeType : uint8_t
 };
 
 static_assert(sizeof(ASTNodeType) == 1, "ASTNodeType must fit in 1 byte (uint8_t)");
+static_assert(std::is_same_v<std::underlying_type_t<ASTNodeType>, uint8_t>, "ASTNodeType underlying type must be uint8_t");
+static_assert(std::to_underlying(ASTNodeType::Prog) == 0, "ASTNodeType must start at 0 for NODE_TYPE_NAMES array indexing");
 
 namespace ast_node_literals
 {
@@ -80,6 +83,8 @@ namespace ast_node_literals
 
 static_assert(ast_node_literals::NODE_TYPE_NAMES.size() == static_cast<std::size_t>(std::to_underlying(ASTNodeType::Unknown)) + 1,
               "NODE_TYPE_NAMES size mismatch with ASTNodeType enum");
+static_assert(ast_node_literals::NODE_TYPE_NAMES[std::to_underlying(ASTNodeType::Prog)] == std::string_view{"Prog"}, "NODE_TYPE_NAMES[Prog] entry mismatch");
+static_assert(ast_node_literals::NODE_TYPE_NAMES[std::to_underlying(ASTNodeType::Unknown)] == std::string_view{"Unknown"}, "NODE_TYPE_NAMES[Unknown] entry mismatch");
 
 [[nodiscard]] constexpr auto astNodeTypeName(ASTNodeType type) noexcept -> std::string_view
 {
@@ -139,6 +144,8 @@ auto ASTNode::addChildren(Args *...children) -> ASTNode *
 template<typename Derived, ASTNodeType NodeTypeValue>
 class ASTNodeBase : public ASTNode
 {
+    static_assert(NodeTypeValue != ASTNodeType::Unknown, "ASTNodeBase must not be instantiated with ASTNodeType::Unknown");
+
     friend class Arena;
     friend Derived;
 

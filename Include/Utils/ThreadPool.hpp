@@ -10,6 +10,7 @@
 #include <queue>
 #include <stop_token>
 #include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -41,6 +42,7 @@ class ThreadPool
         template <std::invocable Task>
         void submit(Task &&task)
         {
+            static_assert(std::is_move_constructible_v<std::decay_t<Task>>, "Task must be move-constructible to be stored in the queue");
             {
                 std::scoped_lock lock(mutex_);
                 tasks_.emplace(std::forward<Task>(task));
@@ -56,25 +58,7 @@ class ThreadPool
         }
 
     private:
-        void workerLoop(const std::stop_token stop) // TODO: move to a .cpp
-        {
-            while (true)
-            {
-                std::move_only_function<void()> task;
-                {
-                    std::unique_lock lock(mutex_);
-                    taskReady_.wait(lock, [this, &stop] -> bool { return !tasks_.empty() || stop.stop_requested(); });
-                    if (tasks_.empty()) { return; }
-                    task = std::move(tasks_.front());
-                    tasks_.pop();
-                }
-                std::invoke(std::move(task));
-                {
-                    std::scoped_lock lock(mutex_);
-                    if (--pending_ == 0) { idle_.notify_all(); }
-                }
-            }
-        }
+        void workerLoop(std::stop_token stop);
 
         std::vector<std::jthread> workers_;
         std::queue<std::move_only_function<void()>> tasks_;
