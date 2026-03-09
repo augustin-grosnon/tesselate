@@ -9,8 +9,7 @@
 #include "Semantic/SemanticAnalyzer.hpp"
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
-#include <algorithm>
-#include <array>
+#include "Utils/Str/Str.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,46 +21,12 @@
 #include <print>
 #include <ranges>
 #include <span>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
-
-static void escapeJsonString(std::ostream &out, std::span<const char> text)
-{
-    constexpr std::array<std::pair<char, const char*>, 7> escapes{{
-        {'"', "\\\""}, {'\\', "\\\\"}, {'\b', "\\b"}, {'\f', "\\f"},
-        {'\n', "\\n"}, {'\r', "\\r"}, {'\t', "\\t"}
-    }};
-
-    for (const char chr : text)
-    {
-        if (const auto *iter = std::ranges::find_if(escapes, [chr](const auto &p) -> auto { return p.first == chr; }); iter != escapes.end())
-        {
-            out << iter->second;
-        }
-        else if (static_cast<unsigned char>(chr) < 0x20)
-        {
-            constexpr auto hex = "0123456789abcdef";
-            out << "\\u00" << hex[chr >> 4] << hex[chr & 0x0F];
-        }
-        else
-        {
-            out << chr;
-        }
-    }
-}
-
-static auto escapeJsonString(std::string_view text) -> std::string
-{
-    std::ostringstream out;
-    escapeJsonString(out, std::span{text});
-    return out.str();
-}
 
 static auto formatLexerErrorMessage(const Token *token) -> std::string
 {
@@ -70,7 +35,7 @@ static auto formatLexerErrorMessage(const Token *token) -> std::string
 
     if (token->type == TokenType::InvalidChar && token->lexeme[0] == '\\')
     {
-        return std::format(R"(Invalid identifier: \"{}\")", escapeJsonString(lexeme));
+        return std::format(R"(Invalid identifier: \"{}\")", utils::str::toEscapedJson(lexeme));
     }
 
     if (token->type == TokenType::UnterminatedBlockComment)
@@ -78,7 +43,7 @@ static auto formatLexerErrorMessage(const Token *token) -> std::string
         return std::string{description};
     }
 
-    return std::format(R"({}: \"{}\")", description, escapeJsonString(lexeme));
+    return std::format(R"({}: \"{}\")", description, utils::str::toEscapedJson(lexeme));
 }
 
 static auto parseSyntaxError(const std::string &errorLine, size_t &line, size_t &column, size_t &size, std::string &message) -> bool
@@ -122,18 +87,6 @@ static auto parseSyntaxError(const std::string &errorLine, size_t &line, size_t 
     return true;
 }
 
-static auto buildTypeDimStr(std::string_view type, std::span<const int> dims) -> std::string
-{
-    std::string result{type};
-    for (const int dim : dims)
-    {
-        result += '[';
-        if (dim > 0) { result += std::to_string(dim); }
-        result += ']';
-    }
-    return result;
-}
-
 static void outputCommaIfNeeded(bool &first)
 {
     if (!first) { std::cout << ","; }
@@ -148,8 +101,8 @@ static void outputParamsArray(std::span<const ParameterEntry> params)
     {
         outputCommaIfNeeded(first);
         std::cout << std::format(R"({{"name":"{}","type":"{}"}})",
-            escapeJsonString(param.name),
-            escapeJsonString(buildTypeDimStr(param.type, param.dimensions)));
+            utils::str::toEscapedJson(param.name),
+            utils::str::toEscapedJson(utils::str::withDimensions(param.type, param.dimensions)));
     }
     std::cout << "]";
 }
@@ -161,7 +114,7 @@ static void outputTokensArray(const std::vector<Token *> &tokens)
     {
         if (idx != 0) { std::cout << ","; }
         std::cout << std::format(R"({{"type":"{}","lexeme":")", tokenTypeToStringView(token->type));
-        escapeJsonString(std::cout, std::span{token->lexeme, token->length});
+        std::cout << utils::str::toEscapedJson(std::string_view{token->lexeme, token->length});
         std::cout << std::format(R"(","line":{},"column":{},"length":{}}})",
             token->line, token->column, token->length);
     }
@@ -194,11 +147,11 @@ static void outputSyntaxErrorsArray(const std::vector<std::string> &errorList)
         if (parseSyntaxError(line, errorLine, errorColumn, errorSize, errorMessage))
         {
             std::cout << std::format(R"({{"message":"{}","line":{},"column":{},"length":{}}})",
-                escapeJsonString(errorMessage), errorLine, errorColumn, errorSize);
+                utils::str::toEscapedJson(errorMessage), errorLine, errorColumn, errorSize);
         }
         else
         {
-            std::cout << std::format(R"({{"message":"{}"}})", escapeJsonString(line));
+            std::cout << std::format(R"({{"message":"{}"}})", utils::str::toEscapedJson(line));
         }
     }
     std::cout << "]";
@@ -243,8 +196,8 @@ static void outputSemanticErrorsArray(const SemanticAnalyzer &analyzer)
         const auto kindStr = semantic_error_literals::KIND_NAMES[static_cast<uint8_t>(err.kind)];
         const auto sevStr = semanticErrorSeverityName(err.severity);
         std::cout << std::format(R"({{"kind":"{}","severity":"{}","message":"{}","line":{},"column":{},"length":{}}})",
-            escapeJsonString(kindStr), escapeJsonString(sevStr),
-            escapeJsonString(err.message),
+            utils::str::toEscapedJson(kindStr), utils::str::toEscapedJson(sevStr),
+            utils::str::toEscapedJson(err.message),
             err.line, err.column, err.length);
     }
     std::cout << "]";
@@ -263,12 +216,12 @@ static void outputSymbolsArray(const SemanticAnalyzer &analyzer)
             outputCommaIfNeeded(first);
             std::cout << std::format(
                 R"({{"name":"{}","type":"{}","kind":"{}","visibility":"{}","line":{},"column":{},"scope":"{}"}})",
-                escapeJsonString(symName),
-                escapeJsonString(buildTypeDimStr(sym->type, sym->dimensions)),
-                escapeJsonString(symbolKindName(sym->kind)),
-                escapeJsonString(visibilityName(sym->visibility)),
+                utils::str::toEscapedJson(symName),
+                utils::str::toEscapedJson(utils::str::withDimensions(sym->type, sym->dimensions)),
+                utils::str::toEscapedJson(symbolKindName(sym->kind)),
+                utils::str::toEscapedJson(visibilityName(sym->visibility)),
                 sym->line, sym->column,
-                escapeJsonString(scope->name));
+                utils::str::toEscapedJson(scope->name));
         }
     }
     std::cout << "]";
@@ -277,17 +230,17 @@ static void outputSymbolsArray(const SemanticAnalyzer &analyzer)
 static void outputClassMemberObject(const SymbolEntry &memberSym, std::string_view memberName)
 {
     std::cout << std::format(R"({{"name":"{}","type":"{}","visibility":"{}"}})",
-        escapeJsonString(memberName),
-        escapeJsonString(buildTypeDimStr(memberSym.type, memberSym.dimensions)),
-        escapeJsonString(visibilityName(memberSym.visibility)));
+        utils::str::toEscapedJson(memberName),
+        utils::str::toEscapedJson(utils::str::withDimensions(memberSym.type, memberSym.dimensions)),
+        utils::str::toEscapedJson(visibilityName(memberSym.visibility)));
 }
 
 static void outputClassMethodObject(const FunctionEntry &method, std::string_view methodName)
 {
     std::cout << std::format(R"({{"name":"{}","returnType":"{}","visibility":"{}",)",
-        escapeJsonString(methodName),
-        escapeJsonString(method.returnType),
-        escapeJsonString(visibilityName(method.visibility)));
+        utils::str::toEscapedJson(methodName),
+        utils::str::toEscapedJson(method.returnType),
+        utils::str::toEscapedJson(visibilityName(method.visibility)));
     outputParamsArray(method.parameters);
     std::cout << "}";
 }
@@ -295,13 +248,13 @@ static void outputClassMethodObject(const FunctionEntry &method, std::string_vie
 static void outputClassObject(const ClassEntry &cls)
 {
     std::cout << std::format(R"({{"name":"{}","line":{},"column":{},"inherits":[)",
-        escapeJsonString(cls.name), cls.line, cls.column);
+        utils::str::toEscapedJson(cls.name), cls.line, cls.column);
 
     bool first = true;
     for (const std::string_view parent : cls.inherits)
     {
         outputCommaIfNeeded(first);
-        std::cout << std::format(R"("{}")", escapeJsonString(parent));
+        std::cout << std::format(R"("{}")", utils::str::toEscapedJson(parent));
     }
 
     std::cout << R"(],"members":[)";
@@ -341,10 +294,10 @@ static void outputClassesArray(const SemanticAnalyzer &analyzer)
 static void outputFunctionObject(const FunctionEntry &func)
 {
     std::cout << std::format(R"({{"name":"{}","returnType":"{}","line":{},"column":{},"visibility":"{}",)",
-        escapeJsonString(func.name),
-        escapeJsonString(func.returnType),
+        utils::str::toEscapedJson(func.name),
+        utils::str::toEscapedJson(func.returnType),
         func.line, func.column,
-        escapeJsonString(visibilityName(func.visibility)));
+        utils::str::toEscapedJson(visibilityName(func.visibility)));
     outputParamsArray(func.parameters);
     std::cout << "}";
 }

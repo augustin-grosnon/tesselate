@@ -2,12 +2,12 @@
 #include "AST/ASTNode.hpp"
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
+#include "Utils/Str/Str.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <format>
 #include <optional>
 #include <span>
-#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -81,12 +81,7 @@ auto TypeChecker::inferIdentifierType(ASTNode &node) -> std::optional<TypeInfo>
         return std::nullopt;
     }
 
-    TypeInfo info;
-    info.baseType   = sym->type;
-    info.isArray    = sym->isArray;
-    info.dimensions = std::vector<int>(sym->dimensions.begin(), sym->dimensions.end());
-    info.isFunction = (sym->kind == SymbolKind::Function || sym->kind == SymbolKind::Method);
-    info.returnType = sym->returnType;
+    TypeInfo info = makeTypeInfo(*sym);
     return info;
 }
 
@@ -367,7 +362,7 @@ auto TypeChecker::lookupClassMethod(ClassEntry &classInfo, std::string_view meth
     auto it = classInfo.methods.find(methodName);
     if (it != classInfo.methods.end()) { return (*it).second; }
 
-    const std::string qualName = std::format("{}::{}", classInfo.name, methodName);
+    const auto qualName = utils::str::qualifiedName(classInfo.name, methodName);
     it = classInfo.methods.find(std::string_view{qualName});
     return (it != classInfo.methods.end()) ? (*it).second : nullptr;
 }

@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace utils::str
 {
@@ -147,6 +148,39 @@ namespace utils::str
     [[nodiscard]] constexpr auto trim(std::string_view sv) noexcept -> std::string_view
     {
         return trimRight(trimLeft(sv));
+    }
+
+    [[nodiscard]] inline auto qualifiedName(std::string_view scope, std::string_view member) -> std::string
+    {
+        std::string result;
+        result.reserve(scope.size() + 2 + member.size());
+        result += scope;
+        result += "::";
+        result += member;
+        return result;
+    }
+
+    [[nodiscard]] constexpr auto parseUInt(std::string_view sv) noexcept -> int
+    {
+        int val = 0;
+        for (const char c : sv)
+        {
+            if (c >= '0' && c <= '9') { val = (val * 10) + (c - '0'); }
+        }
+        return val;
+    }
+
+    [[nodiscard]] inline auto toEscapedJson(std::string_view text) -> std::string
+    {
+        struct StrSink
+        {
+            std::string buf;
+            void append(std::string_view sv) { buf += sv; }
+            void append(char c) { buf += c; }
+        };
+        StrSink sink;
+        appendJsonEscaped(sink, text);
+        return std::move(sink.buf);
     }
 
 } /* namespace utils::str */

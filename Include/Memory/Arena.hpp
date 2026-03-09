@@ -1,10 +1,13 @@
 #ifndef COMPILER_MEMORY_ARENA_HPP_
 #define COMPILER_MEMORY_ARENA_HPP_
 
+#include <algorithm>
 #include <cstddef>
 #include <memory_resource>
+#include <span>
 #include <string_view>
 #include <type_traits>
+#include <vector>
 
 #ifdef ARENA_STATS
 #include <iosfwd>
@@ -69,6 +72,23 @@ class Arena final
         void rollback(const Mark &m);
         [[nodiscard]] auto resource() noexcept -> std::pmr::memory_resource *;
         [[nodiscard]] auto copyStr(std::string_view sv) -> std::string_view;
+
+        template<typename T>
+            requires std::is_trivially_copyable_v<T>
+        [[nodiscard]] auto copySpan(std::span<const T> src) -> std::span<const T>
+        {
+            if (src.empty()) { return {}; }
+            T *buf = static_cast<T *>(allocate(sizeof(T) * src.size(), alignof(T)));
+            std::copy(src.begin(), src.end(), buf);
+            return {buf, src.size()};
+        }
+
+        template<typename T>
+            requires std::is_trivially_copyable_v<T>
+        [[nodiscard]] auto copyVec(const std::vector<T> &vec) -> std::span<const T>
+        {
+            return copySpan<T>(std::span<const T>{vec});
+        }
 
 #ifdef ARENA_STATS
         struct Stats

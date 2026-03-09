@@ -2,7 +2,6 @@
 #define COMPILER_UTILS_RANGES_FILTERS_HPP_
 
 #include "Concepts.hpp"
-#include <optional>
 #include <ranges>
 #include <string_view>
 

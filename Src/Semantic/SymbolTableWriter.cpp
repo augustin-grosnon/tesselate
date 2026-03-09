@@ -250,7 +250,7 @@ void SymbolTableWriter::writeFunctionScope(const Scope &scope, const RowContext 
                                            int innerWidth)
 {
     const std::string displayName = (scope.name.find("::") == std::string_view::npos)
-        ? std::string("::") + std::string(scope.name)
+        ? utils::str::qualifiedName("", scope.name)
         : std::string(scope.name);
 
     writeSeparator(ctx, innerWidth);
@@ -303,8 +303,8 @@ void SymbolTableWriter::writeClassMethods(const ClassEntry &classEntry,
     {
         writeDataRow(kLevel1, layout, "function", name, buildFunctionSignature(*method), visibilityName(method->visibility)); // TODO: ensure that the execution order does not matter because these functions could be called in random order
 
-        const std::string fullName = std::string(classEntry.name) + "::" + std::string(name);
-        const Scope *methodScope   = findScopeByName(table.allScopes(), fullName, ScopeKind::Function);
+        const auto fullName = utils::str::qualifiedName(classEntry.name, name);
+        const Scope *methodScope = findScopeByName(table.allScopes(), fullName, ScopeKind::Function);
         if (methodScope != nullptr)
         {
             writeFunctionScope(*methodScope, kLevel2, level2Inner);

@@ -2,7 +2,6 @@
 #define COMPILER_UTILS_RANGES_COLLECTORS_HPP_
 
 #include "Concepts.hpp"
-#include "Filters.hpp"
 #include <algorithm>
 #include <concepts>
 #include <functional>
@@ -16,7 +15,7 @@ namespace utils::ranges
 {
 
     template<PairRange R>
-    [[nodiscard]] auto collectSortedPairs(R &&range)
+    [[nodiscard]] auto collectSortedPairs(const R &range)
     {
         using ref_t    = std::ranges::range_reference_t<std::remove_cvref_t<R>>;
         using first_t  = std::remove_cvref_t<std::tuple_element_t<0, ref_t>>;
@@ -37,7 +36,7 @@ namespace utils::ranges
 
     template<std::ranges::input_range R, typename Pred>
         requires std::predicate<Pred, std::ranges::range_reference_t<R>>
-    [[nodiscard]] auto collectIf(R &&range, Pred &&pred)
+    [[nodiscard]] auto collectIf(const R &range, Pred &&pred)
     {
         using value_t = std::ranges::range_value_t<std::remove_cvref_t<R>>;
         std::vector<value_t> result;
@@ -70,7 +69,7 @@ namespace utils::ranges
     }
 
     template<std::ranges::input_range R>
-    [[nodiscard]] auto collectNonNull(R &&range)
+    [[nodiscard]] auto collectNonNull(const R &range)
     {
         using ptr_t = std::ranges::range_value_t<std::remove_cvref_t<R>>;
         std::vector<ptr_t> result;

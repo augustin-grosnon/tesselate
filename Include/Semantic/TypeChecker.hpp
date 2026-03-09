@@ -23,6 +23,17 @@ struct TypeInfo
 
 static_assert(std::is_move_constructible_v<TypeInfo>, "TypeInfo must be move-constructible");
 
+[[nodiscard]] inline auto makeTypeInfo(const SymbolEntry &sym) -> TypeInfo
+{
+    return TypeInfo{
+        .baseType   = sym.type,
+        .isArray    = sym.isArray,
+        .dimensions = std::vector<int>(sym.dimensions.begin(), sym.dimensions.end()),
+        .isFunction = (sym.kind == SymbolKind::Function || sym.kind == SymbolKind::Method),
+        .returnType = sym.returnType
+    };
+}
+
 class TypeChecker
 {
     public:

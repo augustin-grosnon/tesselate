@@ -29,6 +29,4 @@ class StringInterner final
         std::pmr::unordered_set<std::string_view> table_;
 };
 
-// TODO: use anywhere useful
-
 #endif  /* COMPILER_MEMORY_STRING_INTERNER_HPP_ */

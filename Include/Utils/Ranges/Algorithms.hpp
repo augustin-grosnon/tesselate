@@ -1,12 +1,10 @@
 #ifndef COMPILER_UTILS_RANGES_ALGORITHMS_HPP_
 #define COMPILER_UTILS_RANGES_ALGORITHMS_HPP_
 
-#include "Concepts.hpp"
 #include <algorithm>
+#include <functional>
 #include <iterator>
 #include <ranges>
-#include <span>
-#include <type_traits>
 
 namespace utils::ranges
 {
@@ -14,25 +12,25 @@ namespace utils::ranges
     template<std::ranges::range R>
     [[nodiscard]] constexpr auto empty(R &&r) -> bool
     {
-        return std::ranges::begin(r) == std::ranges::end(r);
+        return std::ranges::begin(std::forward<R>(r)) == std::ranges::end(std::forward<R>(r));
     }
 
     template<std::ranges::range R>
     [[nodiscard]] constexpr auto size(R &&r)
     {
-        return std::ranges::distance(r);
+        return std::ranges::distance(std::forward<R>(r));
     }
 
     template<std::ranges::range R, typename T>
     [[nodiscard]] constexpr auto contains(R &&r, const T &value) -> bool
     {
-        return std::ranges::find(r, value) != std::ranges::end(r);
+        return std::ranges::find(std::forward<R>(r), value) != std::ranges::end(std::forward<R>(r));
     }
 
     template<std::ranges::range R, typename Proj, typename T>
     [[nodiscard]] constexpr auto containsBy(R &&r, Proj &&proj, const T &value) -> bool
     {
-        return std::ranges::find(r, value, std::forward<Proj>(proj)) != std::ranges::end(r);
+        return std::ranges::find(std::forward<R>(r), value, std::forward<Proj>(proj)) != std::ranges::end(std::forward<R>(r));
     }
 
     template<std::ranges::input_range R, typename Out>

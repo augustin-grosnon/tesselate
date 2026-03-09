@@ -312,23 +312,17 @@ class SemanticErrorCollector
 
         [[nodiscard]] auto hasErrors() const noexcept -> bool
         {
-            return std::ranges::any_of(errors_, [](const SemanticError &e) -> bool {
-                return e.severity == SemanticErrorSeverity::Error;
-            });
+            return std::ranges::contains(errors_, SemanticErrorSeverity::Error, &SemanticError::severity);
         }
 
         [[nodiscard]] auto errorCount() const noexcept -> size_t
         {
-            return static_cast<size_t>(std::ranges::count_if(errors_, [](const SemanticError &e) {
-                return e.severity == SemanticErrorSeverity::Error;
-            }));
+            return static_cast<size_t>(std::ranges::count(errors_, SemanticErrorSeverity::Error, &SemanticError::severity));
         }
 
         [[nodiscard]] auto warningCount() const noexcept -> size_t
         {
-            return static_cast<size_t>(std::ranges::count_if(errors_, [](const SemanticError &e) {
-                return e.severity == SemanticErrorSeverity::Warning;
-            }));
+            return static_cast<size_t>(std::ranges::count(errors_, SemanticErrorSeverity::Warning, &SemanticError::severity));
         }
 
         void clear() { errors_.clear(); }
@@ -339,12 +333,7 @@ class SemanticErrorCollector
 
         [[nodiscard]] auto copyRelated(std::span<const SemanticRelatedInfo> related) -> std::span<const SemanticRelatedInfo>
         {
-            if (related.empty()) { return {}; }
-            auto *copy = static_cast<SemanticRelatedInfo *>(arena_.allocate(
-                sizeof(SemanticRelatedInfo) * related.size(),
-                alignof(SemanticRelatedInfo)));
-            for (size_t i = 0; i < related.size(); ++i) { copy[i] = related[i]; }
-            return {copy, related.size()};
+            return arena_.copySpan(related);
         }
 };
 
