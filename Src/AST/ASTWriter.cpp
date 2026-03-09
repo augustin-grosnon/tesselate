@@ -1,5 +1,6 @@
 #include "AST/ASTNode.hpp"
 #include "AST/ASTWriter.hpp"
+#include "Utils/Ranges/Filters.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -43,7 +44,7 @@ void TextASTWriter::writeNode(std::string_view name, std::string_view data)
 void TextASTWriter::visitChildren(ASTNode &node)
 {
     ++depth_;
-    for (auto *child : node.getChildren() | std::views::filter([](ASTNode *n) -> bool { return n != nullptr; })) // TODO: extract filtering to cleanup this part and related parts
+    for (auto *child : node.getChildren() | utils::ranges::nonNull)
     {
         child->accept(*this);
     }
@@ -141,7 +142,7 @@ void DotASTWriter::visitChildren(ASTNode &node, int parentId)
         return;
     }
 
-    for (auto *child : children | std::views::filter([](ASTNode *n) -> bool { return n != nullptr; }))
+    for (auto *child : children | utils::ranges::nonNull)
     {
         int oldNodeId = nodeId_;
         child->accept(*this);
@@ -293,9 +294,9 @@ void JsonASTWriter::writeNodeEnd()
 
 void JsonASTWriter::visitChildren(ASTNode &node)
 {
-    auto nonNull = node.getChildren() | std::views::filter([](ASTNode *n) -> bool { return n != nullptr; }); // TODO: add helper to be smarter on the filtering and use it everywhere appropriate
+    auto nonNullChildrens = node.getChildren() | utils::ranges::nonNull;
 
-    if (std::ranges::empty(nonNull))
+    if (std::ranges::empty(nonNullChildrens))
     {
         return;
     }
@@ -306,7 +307,7 @@ void JsonASTWriter::visitChildren(ASTNode &node)
     ++depth_;
 
     bool first = true;
-    for (auto *child : nonNull)
+    for (auto *child : nonNullChildrens)
     {
         if (!first)
         {
