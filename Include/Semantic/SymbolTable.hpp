@@ -154,12 +154,12 @@ class SymbolTable
         void addFunction(FunctionEntry *entry);
 
         [[nodiscard]] auto lookupSymbol(std::string_view name, size_t line = 0) const -> SymbolEntry *;
-        [[nodiscard]] auto lookupSymbolInScope(std::string_view name, const Scope *scope) const -> SymbolEntry *;
+        [[nodiscard]] static auto lookupSymbolInScope(std::string_view name, const Scope *scope) -> SymbolEntry *;
         [[nodiscard]] auto lookupClass(std::string_view name) const -> ClassEntry *;
         [[nodiscard]] auto lookupFunction(std::string_view name) const -> FunctionEntry *;
 
         void addReference(std::string_view name, size_t line, size_t column, size_t length,
-                          ReferenceEntry::Kind kind);
+                          ReferenceEntry::Kind kind) const;
 
         [[nodiscard]] auto getCurrentScope() const noexcept -> Scope * { return currentScope_; }
         [[nodiscard]] auto getGlobalScope()  const noexcept -> Scope * { return globalScope_;  }

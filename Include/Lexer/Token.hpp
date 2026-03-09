@@ -106,8 +106,6 @@ struct Token
 {
     TokenType type = TokenType::Unknown;
     std::string_view lexeme;
-    // const char *lexeme{}; // TODO: use string_view?
-    // size_t length{};
     size_t line{};
     size_t column{};
 

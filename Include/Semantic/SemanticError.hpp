@@ -159,7 +159,7 @@ class SemanticErrorCollector
                  size_t line, size_t column, size_t length,
                  SemanticErrorSeverity severity = SemanticErrorSeverity::Error)
         {
-            errors_.push_back({kind, severity, arena_.copyStr(message), line, column, length, {}});
+            errors_.push_back({kind, severity, arena_.copyStr(message), line, column, length, {}}); // TODO: check if we should copy here
         }
 
         void addWithRelated(SemanticErrorKind kind, std::string_view message,
@@ -168,7 +168,7 @@ class SemanticErrorCollector
                             SemanticErrorSeverity severity = SemanticErrorSeverity::Error)
         {
             const auto relatedCopy = copyRelated(related);
-            errors_.push_back({kind, severity, arena_.copyStr(message), line, column, length, relatedCopy});
+            errors_.push_back({kind, severity, arena_.copyStr(message), line, column, length, relatedCopy}); // TODO: check if we should copy here
         }
 
         void undeclaredVariable(std::string_view name, size_t line, size_t column)
@@ -195,7 +195,7 @@ class SemanticErrorCollector
         void duplicateDeclaration(std::string_view name, size_t line, size_t column, size_t originalLine)
         {
             const SemanticRelatedInfo related[1] = {{
-                .message=arena_.copyStr(std::format("'{}' was first declared here", name)),
+                .message=arena_.copyStr(std::format("'{}' was first declared here", name)), // TODO: check if we should copy here
                 .line=originalLine, .column=0, .length=name.size()
             }};
             addWithRelated(

@@ -472,7 +472,7 @@ auto SemanticAnalyzer::processVarDecl(ASTNode &node, SymbolKind kind) -> SymbolE
     const auto dimensions = extractDimensions(dimListNode, arena_);
     const auto idPos = resolvePosition(idNode, &node);
 
-    SymbolEntry *existing = symbolTable_.lookupSymbolInScope(varName, symbolTable_.getCurrentScope());
+    SymbolEntry *existing = SymbolTable::lookupSymbolInScope(varName, symbolTable_.getCurrentScope());
     if (existing != nullptr)
     {
         errorCollector_.duplicateDeclaration(varName, idPos.first, idPos.second, existing->line);
@@ -655,7 +655,7 @@ void SemanticAnalyzer::addClassMembersToCurrentScope(std::string_view className)
 
     for (auto [memberName, memberSym] : classInfo->members)
     {
-        if (symbolTable_.lookupSymbolInScope(memberName, currentScope) != nullptr) { continue; }
+        if (SymbolTable::lookupSymbolInScope(memberName, currentScope) != nullptr) { continue; }
 
         auto *sym = arena_.create<SymbolEntry>();
         sym->name       = memberSym->name;

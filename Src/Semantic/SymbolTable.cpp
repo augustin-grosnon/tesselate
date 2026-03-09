@@ -1,6 +1,7 @@
 #include "Semantic/SymbolTable.hpp"
 #include "Memory/Arena.hpp"
-#include <algorithm>
+#include <cstddef>
+#include <string_view>
 
 SymbolTable::SymbolTable(Arena &arena) : arena_(arena)
 {
@@ -10,8 +11,8 @@ SymbolTable::SymbolTable(Arena &arena) : arena_(arena)
 
 auto SymbolTable::makeScope(std::string_view name, ScopeKind kind, size_t startLine) -> Scope *
 {
-    auto *scope = arena_.create<Scope>();
-    scope->name      = arena_.copyStr(name);
+    auto *scope= arena_.create<Scope>();
+    scope->name      = arena_.copyStr(name); // TODO: check if we should copy here
     scope->kind      = kind;
     scope->startLine = startLine;
     allScopes_.push_back(scope);
@@ -74,7 +75,7 @@ auto SymbolTable::lookupSymbol(std::string_view name, size_t line) const -> Symb
     return nullptr;
 }
 
-auto SymbolTable::lookupSymbolInScope(std::string_view name, const Scope *scope) const -> SymbolEntry *
+auto SymbolTable::lookupSymbolInScope(std::string_view name, const Scope *scope)  -> SymbolEntry *
 {
     if (scope == nullptr) { return nullptr; }
     auto it = scope->symbols.find(name);
@@ -94,7 +95,7 @@ auto SymbolTable::lookupFunction(std::string_view name) const -> FunctionEntry *
 }
 
 void SymbolTable::addReference(std::string_view name, size_t line, size_t column, size_t length,
-                               ReferenceEntry::Kind kind)
+                               ReferenceEntry::Kind kind) const
 {
     SymbolEntry *sym = lookupSymbol(name, line);
     if (sym == nullptr) { return; }
