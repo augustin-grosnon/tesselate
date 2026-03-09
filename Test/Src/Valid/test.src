@@ -1,23 +1,44 @@
-// t() : integer
+// /* sort the array */
+// test(integer size) : void
+//   local
+//     integer n;
+//     float y;
 //   do
-//     // return (55 or 2 * 1 + 4 and 3);
-//     return (55 or 4 * 2 + 1 and 3);
+//     n = 42 * y;
+//     size = 1;
 //   end
 
-// main local do end
+// main
+//   local
+//     integer x;
+//     integer test;
+//   do
+//     x = 5 + 3;
+//     write(x);
+//     write(test);
+//     return (0);
+//   end
 
-class TEST {
-  public
-    id() : void;
+
+class CL {
+	public eval(float t) : float;
+  public float value;
 };
 
-test_func() : void
+CL::eval(float t) : float
   local
-    integer val;
-    TEST id;
+    float result;
   do
-    val = id.id().test[42].value.truck().val;
-    // TODO: update LSP to recognize everything here
+    value = 42;
+    return (result + value);
   end
 
-main local do end
+main
+  local
+    float result;
+    CL test;
+  do
+    result = test.eval(result);
+    result = result + test.value;
+    return (result);
+  end
