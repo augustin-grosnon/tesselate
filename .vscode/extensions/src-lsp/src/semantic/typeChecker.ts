@@ -54,13 +54,13 @@ export class TypeChecker
             case ASTNodeType.RelOp:
                 return { baseType: 'integer', isArray: false, dimensions: [], isFunction: false };
 
-            case ASTNodeType.NotOp:
+            case ASTNodeType.Not:
                 return { baseType: 'integer', isArray: false, dimensions: [], isFunction: false };
 
-            case ASTNodeType.FuncCall:
+            case ASTNodeType.FCall:
                 return this.inferFunctionCallType(node);
 
-            case ASTNodeType.DotOp:
+            case ASTNodeType.Dot:
                 return this.inferMemberAccessType(node);
 
             case ASTNodeType.IndexList:
@@ -135,7 +135,7 @@ export class TypeChecker
     {
         if (!node.children || node.children.length === 0) return null;
 
-        const dotOpChild = node.children.find(c => c.type === ASTNodeType.DotOp);
+        const dotOpChild = node.children.find(c => c.type === ASTNodeType.Dot);
         if (dotOpChild)
         {
             const methodIdNode = node.children.find(c => c.type === ASTNodeType.Id);
@@ -143,11 +143,11 @@ export class TypeChecker
             if (methodIdNode && receiverNode)
             {
                 const syntheticDotOp: ASTNode = {
-                    type: ASTNodeType.DotOp,
+                    type: ASTNodeType.Dot,
                     children: [
                         receiverNode,
                         methodIdNode,
-                        { type: ASTNodeType.FuncCall, children: [], line: methodIdNode.line, column: methodIdNode.column }
+                        { type: ASTNodeType.FCall, children: [], line: methodIdNode.line, column: methodIdNode.column }
                     ],
                     line: node.line,
                     column: node.column
@@ -181,7 +181,7 @@ export class TypeChecker
             returnType = funcSig.returnType;
         }
 
-        const argListNode = node.children.find(c => c.type === ASTNodeType.ParamList);
+        const argListNode = node.children.find(c => c.type === ASTNodeType.AParams);
         const actualArgCount = argListNode?.children?.length || 0;
         const expectedArgCount = parameters?.length || 0;
 
@@ -232,7 +232,7 @@ export class TypeChecker
 
         const objectNode = node.children[0];
         const memberNode = node.children[1];
-        const methodCallNode = node.children.length > 2 && node.children[2].type === ASTNodeType.FuncCall
+        const methodCallNode = node.children.length > 2 && node.children[2].type === ASTNodeType.FCall
             ? node.children[2]
             : null;
 
@@ -260,7 +260,7 @@ export class TypeChecker
         {
             memberName = memberNode.data;
         }
-        else if (memberNode.type === ASTNodeType.FuncCall)
+        else if (memberNode.type === ASTNodeType.FCall)
         {
             memberName = memberNode.children?.find(c => c.type === ASTNodeType.Id)?.data;
             expressionCallNode = memberNode;
@@ -302,7 +302,7 @@ export class TypeChecker
             const effectiveCallNode = methodCallNode ?? expressionCallNode;
             if (effectiveCallNode)
             {
-                const actualArgs = effectiveCallNode.children?.find(c => c.type === ASTNodeType.ParamList)?.children || [];
+                const actualArgs = effectiveCallNode.children?.find(c => c.type === ASTNodeType.AParams)?.children || [];
                 const expectedArgs = member.parameters || [];
 
                 if (actualArgs.length !== expectedArgs.length)

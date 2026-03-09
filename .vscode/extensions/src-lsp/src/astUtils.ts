@@ -1,8 +1,7 @@
 import { ASTNode, ASTNodeType } from './types';
 
 const TYPE_NODE_TYPES = new Set<ASTNodeType>([
-    ASTNodeType.IntType, ASTNodeType.FloatType, ASTNodeType.VoidType,
-    ASTNodeType.ClassType, ASTNodeType.Type,
+    ASTNodeType.Type,
 ]);
 
 export function isTypeNode(node: ASTNode): boolean
@@ -12,7 +11,7 @@ export function isTypeNode(node: ASTNode): boolean
 
 export function isValueTypeNode(node: ASTNode): boolean
 {
-    return isTypeNode(node) && node.type !== ASTNodeType.VoidType;
+    return isTypeNode(node) && node.data !== 'void';
 }
 
 export function findChildData(node: ASTNode, type: ASTNodeType): string | null
@@ -28,19 +27,7 @@ export function childrenOfType(node: ASTNode, ...types: ASTNodeType[]): ASTNode[
 
 export function extractTypeName(typeNode: ASTNode): string
 {
-    switch (typeNode.type)
-    {
-        case ASTNodeType.IntType:   return 'integer';
-        case ASTNodeType.FloatType: return 'float';
-        case ASTNodeType.VoidType:  return 'void';
-        case ASTNodeType.ClassType:
-        {
-            const id = typeNode.children?.find(c => c.type === ASTNodeType.Id);
-            return id?.data ?? typeNode.data ?? 'unknown';
-        }
-        default:
-            return typeNode.data ?? 'unknown';
-    }
+    return typeNode.data ?? 'unknown';
 }
 
 export function extractDimensions(dimListNode: ASTNode | undefined): number[]
@@ -52,7 +39,7 @@ export function extractDimensions(dimListNode: ASTNode | undefined): number[]
 
 export function extractInheritance(node: ASTNode): string[]
 {
-    const list = node.children?.find(c => c.type === ASTNodeType.InheritList);
+    const list = node.children?.find(c => c.type === ASTNodeType.InherList);
     return list?.children
         ?.filter(c => c.type === ASTNodeType.Id && c.data != null)
         .map(c => c.data as string) ?? [];

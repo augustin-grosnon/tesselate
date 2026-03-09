@@ -52,7 +52,7 @@ export class SemanticAnalyzer
             case ASTNodeType.Prog:
                 this.visitProgram(node);
                 break;
-            case ASTNodeType.Class:
+            case ASTNodeType.ClassDecl:
                 this.visitClass(node);
                 break;
             case ASTNodeType.FuncDefList:
@@ -61,15 +61,8 @@ export class SemanticAnalyzer
             case ASTNodeType.FuncDef:
                 this.visitFunctionDef(node);
                 break;
-            case ASTNodeType.MemberFunc:
-                if (node.children?.some(c => c.type === ASTNodeType.StatBlock))
-                {
-                    this.visitFunctionDef(node);
-                }
-                else
-                {
-                    this.visitMemberFuncDecl(node);
-                }
+            case ASTNodeType.FuncDecl:
+                this.visitMemberFuncDecl(node);
                 break;
             case ASTNodeType.VarDecl:
                 this.visitVarDecl(node);
@@ -86,14 +79,14 @@ export class SemanticAnalyzer
             case ASTNodeType.ReturnStat:
                 this.visitReturnStatement(node);
                 break;
-            case ASTNodeType.ReadStat:
-            case ASTNodeType.WriteStat:
+            case ASTNodeType.GetStat:
+            case ASTNodeType.PutStat:
                 this.visitIOStatement(node);
                 break;
-            case ASTNodeType.FuncCall:
+            case ASTNodeType.FCall:
                 this.visitFunctionCall(node);
                 break;
-            case ASTNodeType.DotOp:
+            case ASTNodeType.Dot:
                 this.visitMemberAccess(node);
                 break;
             case ASTNodeType.Id:
@@ -112,9 +105,6 @@ export class SemanticAnalyzer
                 break;
             case ASTNodeType.StatBlock:
                 this.visitStatBlock(node);
-                break;
-            case ASTNodeType.LocalVars:
-                this.visitLocalVars(node);
                 break;
             default:
                 this.typeChecker.inferType(node);
@@ -149,7 +139,7 @@ export class SemanticAnalyzer
         let foundReturn = false;
         for (const child of node.children)
         {
-            if (foundReturn && child.type !== ASTNodeType.LocalVars)
+            if (foundReturn)
             {
                 const childPos = this.resolvePosition(child);
                 this.errorBuilder.addError(
@@ -169,23 +159,6 @@ export class SemanticAnalyzer
         }
     }
 
-    private visitLocalVars(node: ASTNode) : void
-    {
-        if (!node.children) return;
-
-        for (const child of node.children)
-        {
-            if (child.type === ASTNodeType.VarDecl)
-            {
-                this.visitVarDecl(child);
-            }
-            else
-            {
-                this.visitNode(child);
-            }
-        }
-    }
-
     private visitProgram(node: ASTNode): void
     {
         if (!node.children) return;
@@ -198,7 +171,7 @@ export class SemanticAnalyzer
             {
                 for (const classNode of child.children)
                 {
-                    if (classNode.type === ASTNodeType.Class)
+                    if (classNode.type === ASTNodeType.ClassDecl)
                     {
                         this.preRegisterClass(classNode);
                     }
@@ -264,16 +237,16 @@ export class SemanticAnalyzer
 
         this.symbolTable.enterScope(className, 'class', node.line);
 
-        const memberDeclList = node.children?.find(c => c.type === ASTNodeType.MemberDeclList);
-        if (memberDeclList?.children)
+        const membList = node.children?.find(c => c.type === ASTNodeType.MembList);
+        if (membList?.children)
         {
-            for (const visibilityNode of memberDeclList.children)
+            for (const membDeclNode of membList.children)
             {
-                if (!visibilityNode.children) continue;
+                if (membDeclNode.type !== ASTNodeType.MembDecl || !membDeclNode.children) continue;
 
-                const visibility: 'public' | 'private' = visibilityNode.data === 'private' ? 'private' : 'public';
+                const visibility: 'public' | 'private' = membDeclNode.data === 'private' ? 'private' : 'public';
 
-                for (const memberNode of visibilityNode.children)
+                for (const memberNode of membDeclNode.children)
                 {
                     if (memberNode.type === ASTNodeType.VarDecl)
                     {
@@ -292,7 +265,7 @@ export class SemanticAnalyzer
                             });
                         }
                     }
-                    else if (memberNode.type === ASTNodeType.FuncDef || memberNode.type === ASTNodeType.MemberFunc)
+                    else if (memberNode.type === ASTNodeType.FuncDecl)
                     {
                         const methodSignature = this.extractFunctionSignature(memberNode);
                         if (methodSignature)
@@ -300,11 +273,6 @@ export class SemanticAnalyzer
                             methodSignature.referenceCount = methodSignature.referenceCount || 0;
                             methodSignature.visibility = visibility;
                             classInfo.methods.set(methodSignature.name, methodSignature);
-                            const hasBody = memberNode.children?.some(c => c.type === ASTNodeType.StatBlock);
-                            if (hasBody)
-                            {
-                                this.visitFunctionDef(memberNode);
-                            }
                         }
                     }
                 }
@@ -525,7 +493,7 @@ export class SemanticAnalyzer
         const varType = extractTypeName(typeNode);
         const varName = idNode.data;
 
-        if (typeNode.type === ASTNodeType.ClassType || typeNode.type === ASTNodeType.Type)
+        if (typeNode.type === ASTNodeType.Type)
             {
             const typePos = this.resolvePosition(typeNode, node);
             if (!this.typeChecker.typeExists(varType))
@@ -715,7 +683,7 @@ export class SemanticAnalyzer
             return node;
         }
 
-        const dotNode = node.children.find(c => c.type === ASTNodeType.DotOp);
+        const dotNode = node.children.find(c => c.type === ASTNodeType.Dot);
         const receiverNode = node.children.find(c => c.type === ASTNodeType.Id);
 
         if (!dotNode || !dotNode.children || dotNode.children.length < 2 || !receiverNode)
@@ -726,13 +694,13 @@ export class SemanticAnalyzer
         const maybeMethod = dotNode.children[0];
         const maybeCall = dotNode.children[1];
 
-        if (maybeMethod.type !== ASTNodeType.Id || maybeCall.type !== ASTNodeType.FuncCall)
+        if (maybeMethod.type !== ASTNodeType.Id || maybeCall.type !== ASTNodeType.FCall)
         {
             return node;
         }
 
         return {
-            type: ASTNodeType.DotOp,
+            type: ASTNodeType.Dot,
             line: dotNode.line,
             column: dotNode.column,
             length: dotNode.length,
@@ -780,7 +748,7 @@ export class SemanticAnalyzer
         const classInfo = this.symbolTable.getClass(receiverType);
         if (!classInfo) return;
 
-        const isMethodCall = node.children.length > 2 && node.children[2].type === ASTNodeType.FuncCall;
+        const isMethodCall = node.children.length > 2 && node.children[2].type === ASTNodeType.FCall;
         if (isMethodCall)
         {
             this.incrementFunctionReference(`${receiverType}::${member.data}`);
@@ -825,14 +793,17 @@ export class SemanticAnalyzer
     private extractFunctionSignature(node: ASTNode): FunctionSignature | null
     {
         let funcName = '';
-        const allIds = node.children?.filter(c => c.type === ASTNodeType.Id) || [];
-        if (allIds.length > 1)
+        const scopeSpecNode = node.children?.find(c => c.type === ASTNodeType.ScopeSpec);
+        const scopeName = scopeSpecNode?.children?.find(c => c.type === ASTNodeType.Id)?.data;
+        const idNode = node.children?.find(c => c.type === ASTNodeType.Id);
+
+        if (scopeName && idNode?.data)
         {
-            funcName = allIds.map(id => id.data).filter(Boolean).join('::');
+            funcName = `${scopeName}::${idNode.data}`;
         }
-        else if (allIds.length === 1 && allIds[0].data)
+        else if (idNode?.data)
         {
-            funcName = allIds[0].data;
+            funcName = idNode.data;
         }
 
         if (!funcName) return null;
@@ -840,7 +811,7 @@ export class SemanticAnalyzer
         const returnTypeNode = node.children?.find(c => isTypeNode(c));
         const returnType = returnTypeNode ? extractTypeName(returnTypeNode) : 'void';
 
-        const paramListNode = node.children?.find(c => c.type === ASTNodeType.ParamList);
+        const paramListNode = node.children?.find(c => c.type === ASTNodeType.FParamList);
         const parameters: ParameterInfo[] = [];
         if (paramListNode?.children)
         {
@@ -858,8 +829,8 @@ export class SemanticAnalyzer
             name: funcName,
             returnType,
             parameters,
-            line: allIds[0]?.line || this.resolvePosition(node).line,
-            column: allIds[0]?.column || this.resolvePosition(node).column,
+            line: idNode?.line || this.resolvePosition(node).line,
+            column: idNode?.column || this.resolvePosition(node).column,
             referenceCount: 0
         };
     }
@@ -899,9 +870,9 @@ export class SemanticAnalyzer
 
     private extractParameter(node: ASTNode): ParameterInfo | null
     {
-        if (node.type !== ASTNodeType.VarDecl) return null;
+        if (node.type !== ASTNodeType.FParam) return null;
 
-        const typeNode = node.children?.find(c => isValueTypeNode(c));
+        const typeNode = node.children?.find(c => c.type === ASTNodeType.Type);
         const idNode = node.children?.find(c => c.type === ASTNodeType.Id);
         const dimListNode = node.children?.find(c => c.type === ASTNodeType.DimList);
 

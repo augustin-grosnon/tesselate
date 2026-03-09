@@ -488,7 +488,7 @@ auto Parser::CLASSDECL() -> ASTNode *
         return nullptr;
     }
 
-    auto *classNode = makeNode<ClassNode>();
+    auto *classNode = makeNode<ClassDeclNode>();
 
     Token *idToken = lookahead();
     if (expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected class identifier", FIRST_INHERITCLAUSE, FOLLOW_CLASSDECL))
@@ -518,23 +518,7 @@ auto Parser::FUNCDEF() -> ASTNode *
     writeDerivation("FUNCDEF -> FUNCHEAD FUNCBODY");
 
     auto *head = FUNCHEAD();
-    ASTNode *funcNode = nullptr;
-
-    if (head != nullptr && head->getChildren().size() >= 2)
-    {
-        auto *firstChild = head->getChildren()[0];
-        auto *secondChild = head->getChildren()[1];
-
-        if (firstChild->getType() == ASTNodeType::Id && secondChild->getType() == ASTNodeType::Id)
-        {
-            funcNode = makeNode<MemberFuncNode>();
-        }
-    }
-
-    if (funcNode == nullptr)
-    {
-        funcNode = makeNode<FuncDefNode>();
-    }
+    auto *funcNode = makeNode<FuncDefNode>();
 
     if (head != nullptr)
     {
@@ -579,26 +563,26 @@ auto Parser::FUNCHEADTAIL(Token *scopeOrFuncToken) -> ASTNode *
 {
     auto *container = makeNode<StatBlockNode>();
 
+    auto *scopeSpec = makeNode<ScopeSpecNode>();
+    ASTNode *funcName = nullptr;
+
     if (checkToken(TokenType::ColonColon))
     {
         writeDerivation("FUNCHEADTAIL -> sr id lpar FPARAMS rpar colon RETURNTYPE");
         match(TokenType::ColonColon);
 
-        auto *scopeName = setLocationFromToken(makeWithData<IdNode>(scopeOrFuncToken->lexeme, scopeOrFuncToken->length), scopeOrFuncToken);
-        container->addChild(scopeName);
+        scopeSpec->addChild(setLocationFromToken(makeWithData<IdNode>(scopeOrFuncToken->lexeme, scopeOrFuncToken->length), scopeOrFuncToken));
 
         Token *funcToken = lookahead();
         if (expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected method identifier after '::'", FIRST_FPARAMS, FOLLOW_FUNCHEADTAIL))
         {
-            auto *funcName = setLocationFromToken(makeWithData<IdNode>(funcToken->lexeme, funcToken->length), funcToken);
-            container->addChild(funcName);
+            funcName = setLocationFromToken(makeWithData<IdNode>(funcToken->lexeme, funcToken->length), funcToken);
         }
     }
     else
     {
         writeDerivation("FUNCHEADTAIL -> lpar FPARAMS rpar colon RETURNTYPE");
-        auto *funcName = setLocationFromToken(makeWithData<IdNode>(scopeOrFuncToken->lexeme, scopeOrFuncToken->length), scopeOrFuncToken);
-        container->addChild(funcName);
+        funcName = setLocationFromToken(makeWithData<IdNode>(scopeOrFuncToken->lexeme, scopeOrFuncToken->length), scopeOrFuncToken);
     }
 
     expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' in function header", FIRST_FPARAMS, FOLLOW_FUNCHEADTAIL);
@@ -607,20 +591,10 @@ auto Parser::FUNCHEADTAIL(Token *scopeOrFuncToken) -> ASTNode *
     expectWithSkipToFirstOrFollow(TokenType::Colon, "Expected ':' before return type", FIRST_RETURNTYPE, FOLLOW_FUNCHEADTAIL, true);
     auto *returnType = RETURNTYPE();
 
-    auto *paramList = makeNode<ParamListNode>();
-    if (params != nullptr)
-    {
-        for (auto *param : params->getChildren())
-        {
-            paramList->addChild(param);
-        }
-    }
-    container->addChild(paramList);
-
-    if (returnType != nullptr)
-    {
-        container->addChild(returnType);
-    }
+    container->addChild(returnType);
+    container->addChild(scopeSpec);
+    container->addChild(funcName);
+    container->addChild(params);
 
     return container;
 }
@@ -634,7 +608,10 @@ auto Parser::FUNCBODY() -> ASTNode *
     auto *localVars = LOCALVARS();
     if (localVars != nullptr)
     {
-        statBlock->addChild(localVars);
+        for (auto *varDecl : localVars->getChildren())
+        {
+            statBlock->addChild(varDecl);
+        }
     }
 
     expectWithSkipToFirstOrFollow(TokenType::Do, "Expected 'do' at start of function body", FIRST_STATEMENTLIST, FOLLOW_FUNCBODY);
@@ -753,11 +730,11 @@ auto Parser::MEMBERDECLTAIL(Token *typeToken) -> ASTNode *
         auto *returnType = RETURNTYPE();
         expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after member function declaration", {}, FOLLOW_MEMBERDECLTAIL, true);
 
-        auto *funcDecl = makeNode<FuncDefNode>();
-        auto *funcName = setLocationFromToken(makeWithData<IdNode>(typeToken->lexeme, typeToken->length), typeToken);
-        funcDecl->addChild(funcName);
+        auto *funcDecl = makeNode<FuncDeclNode>();
+        funcDecl->addChild(returnType);
+        funcDecl->addChild(setLocationFromToken(makeWithData<IdNode>(typeToken->lexeme, typeToken->length), typeToken));
 
-        auto *paramList = makeNode<ParamListNode>();
+        auto *paramList = makeNode<FParamListNode>();
         if (params != nullptr)
         {
             for (auto *param : params->getChildren())
@@ -766,11 +743,6 @@ auto Parser::MEMBERDECLTAIL(Token *typeToken) -> ASTNode *
             }
         }
         funcDecl->addChild(paramList);
-
-        if (returnType != nullptr)
-        {
-            funcDecl->addChild(returnType);
-        }
         return funcDecl;
     }
 
@@ -806,24 +778,6 @@ auto Parser::TYPE() -> ASTNode *
 
     if (typeToken != nullptr)
     {
-        if (typeToken->type == TokenType::Identifier)
-        {
-            auto *classType = setLocationFromToken(makeWithData<ClassTypeNode>(typeToken->lexeme, typeToken->length), typeToken);
-            auto *idNode = setLocationFromToken(makeWithData<IdNode>(typeToken->lexeme, typeToken->length), typeToken);
-            classType->addChild(idNode);
-            return classType;
-        }
-
-        if (typeToken->type == TokenType::Integer)
-        {
-            return setLocationFromToken(makeWithData<IntTypeNode>(typeToken->lexeme, typeToken->length), typeToken);
-        }
-
-        if (typeToken->type == TokenType::Float)
-        {
-            return setLocationFromToken(makeWithData<FloatTypeNode>(typeToken->lexeme, typeToken->length), typeToken);
-        }
-
         return setLocationFromToken(makeWithData<TypeNode>(typeToken->lexeme, typeToken->length), typeToken);
     }
     return makeNode<TypeNode>();
@@ -868,7 +822,7 @@ auto Parser::ARRAYSIZEBODY() -> ASTNode *
 
 auto Parser::FPARAMS() -> ASTNode *
 {
-    auto *paramList = makeNode<ParamListNode>();
+    auto *paramList = makeNode<FParamListNode>();
 
     if (!checkOneOf({TokenType::Integer, TokenType::Float, TokenType::Identifier}))
     {
@@ -878,24 +832,24 @@ auto Parser::FPARAMS() -> ASTNode *
 
     writeDerivation("FPARAMS -> TYPE id ARRAYSIZELIST FPARAMSLIST");
 
-    auto *varDecl = makeNode<VarDeclNode>();
+    auto *fparam = makeNode<FParamNode>();
 
     auto *typeNode = TYPE();
-    varDecl->addChild(typeNode);
+    fparam->addChild(typeNode);
 
     Token *idToken = lookahead();
     if (expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected parameter identifier", FIRST_ARRAYSIZELIST, FOLLOW_FPARAMS))
     {
-        varDecl->addChild(setLocationFromToken(makeWithData<IdNode>(idToken->lexeme, idToken->length), idToken));
+        fparam->addChild(setLocationFromToken(makeWithData<IdNode>(idToken->lexeme, idToken->length), idToken));
     }
 
     auto *dimList = ARRAYSIZELIST();
     if (dimList != nullptr && !dimList->getChildren().empty())
     {
-        varDecl->addChild(dimList);
+        fparam->addChild(dimList);
     }
 
-    paramList->addChild(varDecl);
+    paramList->addChild(fparam);
 
     auto *rest = FPARAMSLIST();
     if (rest != nullptr)
@@ -918,11 +872,14 @@ auto Parser::FPARAMSTAIL() -> ASTNode *
     expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected parameter identifier", FIRST_ARRAYSIZELIST, FOLLOW_FPARAMSTAIL);
     auto *dimList = ARRAYSIZELIST();
     auto *idNode = setLocationFromToken(makeWithData<IdNode>(idToken->lexeme, idToken->length), idToken);
-    if (dimList != nullptr && dimList->getChildren().empty())
+    auto *fparam = makeNode<FParamNode>();
+    fparam->addChild(type);
+    fparam->addChild(idNode);
+    if (dimList != nullptr && !dimList->getChildren().empty())
     {
-        return make<VarDeclNode>(type, idNode);
+        fparam->addChild(dimList);
     }
-    return make<VarDeclNode>(type, idNode, dimList);
+    return fparam;
 }
 
 auto Parser::APARAMS() -> ASTNode *
@@ -930,14 +887,14 @@ auto Parser::APARAMS() -> ASTNode *
     if (!checkOneOf({TokenType::IntNum, TokenType::FloatNum, TokenType::OpenPar, TokenType::Identifier, TokenType::Plus, TokenType::Minus, TokenType::Not}))
     {
         writeDerivation("APARAMS -> EPSILON");
-        return nullptr;
+        return makeNode<AParamsNode>();
     }
 
     writeDerivation("APARAMS -> EXPR APARAMSLIST");
     auto *expr = EXPR();
     auto *restArgs = APARAMSLIST();
 
-    auto *argList = makeNode<ParamListNode>();
+    auto *argList = makeNode<AParamsNode>();
     argList->addChild(expr);
     if (restArgs != nullptr)
     {
@@ -1013,7 +970,7 @@ auto Parser::STATEMENT() -> ASTNode *
             auto *var = VARIABLE();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after variable", {}, FOLLOW_STATEMENT, true);
             expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after read statement", {}, FOLLOW_STATEMENT, true);
-            return make<ReadStatNode>(var);
+            return make<GetStatNode>(var);
         }
 
         case TokenType::Write:
@@ -1024,7 +981,7 @@ auto Parser::STATEMENT() -> ASTNode *
             auto *expr = EXPR();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after expression", {}, FOLLOW_STATEMENT, true);
             expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after write statement", {}, FOLLOW_STATEMENT, true);
-            return make<WriteStatNode>(expr);
+            return make<PutStatNode>(expr);
         }
 
         case TokenType::Return:
@@ -1089,7 +1046,7 @@ auto Parser::IDSTATEMENTTAIL() -> ASTNode *
             auto *args = APARAMS();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", FIRST_CALLORSCHAIN, FOLLOW_IDSTATEMENTTAIL, true);
             auto *chain = CALLORSCHAIN();
-            auto *funcCall = make<FuncCallNode>(args);
+            auto *funcCall = make<FCallNode>(args);
             if (chain != nullptr)
             {
                 chain->addChild(funcCall);
@@ -1130,7 +1087,7 @@ auto Parser::IDSTATEMENTTAIL(ASTNode *idNode, ASTNode *indices) -> ASTNode *
         ASTNode *lvalue = idNode;
         if (indices != nullptr && indices->getChildren().size() > 0)
         {
-            lvalue = make<ArrayAccessNode>(idNode, indices);
+            lvalue = make<DataMemberNode>(idNode, indices);
         }
         return make<AssignStatNode>(lvalue, expr);
     }
@@ -1142,12 +1099,12 @@ auto Parser::IDSTATEMENTTAIL(ASTNode *idNode, ASTNode *indices) -> ASTNode *
         auto *args = APARAMS();
         expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", FIRST_CALLORSCHAIN, FOLLOW_IDSTATEMENTTAIL, true);
         auto *chain = CALLORSCHAIN();
-        auto *funcCall = make<FuncCallNode>(args);
+        auto *funcCall = make<FCallNode>(args);
 
         ASTNode *accessor = idNode;
         if (indices != nullptr && indices->getChildren().size() > 0)
         {
-            accessor = make<ArrayAccessNode>(idNode, indices);
+            accessor = make<DataMemberNode>(idNode, indices);
         }
         funcCall->addChild(accessor);
 
@@ -1173,7 +1130,7 @@ auto Parser::IDSTATEMENTTAIL(ASTNode *idNode, ASTNode *indices) -> ASTNode *
         ASTNode *accessor = idNode;
         if (indices != nullptr && indices->getChildren().size() > 0)
         {
-            accessor = make<ArrayAccessNode>(idNode, indices);
+            accessor = make<DataMemberNode>(idNode, indices);
         }
 
         if (nextTail != nullptr && nextTail->getType() == ASTNodeType::AssignStat)
@@ -1186,10 +1143,10 @@ auto Parser::IDSTATEMENTTAIL(ASTNode *idNode, ASTNode *indices) -> ASTNode *
                 ASTNode *memberAccess = nextIdNode;
                 if (nextIndices != nullptr && nextIndices->getChildren().size() > 0)
                 {
-                    memberAccess = make<ArrayAccessNode>(nextIdNode, nextIndices);
+                    memberAccess = make<DataMemberNode>(nextIdNode, nextIndices);
                 }
 
-                auto *dotOp = make<DotOpNode>(accessor, memberAccess);
+                auto *dotOp = make<DotNode>(accessor, memberAccess);
                 children.clear();
                 children.push_back(dotOp);
                 children.push_back(rvalue);
@@ -1197,15 +1154,15 @@ auto Parser::IDSTATEMENTTAIL(ASTNode *idNode, ASTNode *indices) -> ASTNode *
             return nextTail;
         }
 
-        if (nextTail != nullptr && nextTail->getType() == ASTNodeType::FuncCall)
+        if (nextTail != nullptr && nextTail->getType() == ASTNodeType::FCall)
         {
             ASTNode *memberAccess = nextIdNode;
             if (nextIndices != nullptr && nextIndices->getChildren().size() > 0)
             {
-                memberAccess = make<ArrayAccessNode>(nextIdNode, nextIndices);
+                memberAccess = make<DataMemberNode>(nextIdNode, nextIndices);
             }
 
-            auto *dotOp = make<DotOpNode>(accessor, memberAccess);
+            auto *dotOp = make<DotNode>(accessor, memberAccess);
             nextTail->addChild(dotOp);
             return nextTail;
         }
@@ -1213,10 +1170,10 @@ auto Parser::IDSTATEMENTTAIL(ASTNode *idNode, ASTNode *indices) -> ASTNode *
         ASTNode *memberAccess = nextIdNode;
         if (nextIndices != nullptr && nextIndices->getChildren().size() > 0)
         {
-            memberAccess = make<ArrayAccessNode>(nextIdNode, nextIndices);
+            memberAccess = make<DataMemberNode>(nextIdNode, nextIndices);
         }
 
-        auto *dotOp = make<DotOpNode>(accessor, memberAccess);
+        auto *dotOp = make<DotNode>(accessor, memberAccess);
         if (nextTail != nullptr)
         {
             dotOp->addChild(nextTail);
@@ -1248,7 +1205,7 @@ auto Parser::CALLORSCHAIN() -> ASTNode *
         if (idToken != nullptr)
         {
             auto *idNode = setLocationFromToken(makeWithData<IdNode>(idToken->lexeme, idToken->length), idToken);
-            return make<DotOpNode>(idNode, nextStmt);
+            return make<DotNode>(idNode, nextStmt);
         }
         return nextStmt;
     }
@@ -1349,12 +1306,12 @@ auto Parser::RELEXPR() -> ASTNode *
     auto *left = ARITHEXPR();
     auto *oper = RELOP();
     auto *right = ARITHEXPR();
-    auto *relOp = make<RelOpNode>(left, oper, right);
+    auto *relExpr = make<RelExprNode>(left, oper, right);
     if (oper != nullptr)
     {
-        relOp->setLocation(oper->getLine(), oper->getColumn());
+        relExpr->setLocation(oper->getLine(), oper->getColumn());
     }
-    return relOp;
+    return relExpr;
 }
 
 auto Parser::ARITHEXPR() -> ASTNode *
@@ -1475,14 +1432,14 @@ auto Parser::FACTOR() -> ASTNode *
             auto *idNode = setLocationFromToken(makeWithData<IdNode>(idToken->lexeme, idToken->length), idToken);
 
             ASTNode *base = nullptr;
-            if (tail != nullptr && tail->getType() == ASTNodeType::FuncCall)
+            if (tail != nullptr && tail->getType() == ASTNodeType::FCall)
             {
                 tail->addChild(idNode);
                 base = tail;
             }
             else if (tail != nullptr)
             {
-                base = make<ArrayAccessNode>(idNode, tail);
+                base = make<DataMemberNode>(idNode, tail);
             }
             else
             {
@@ -1522,7 +1479,7 @@ auto Parser::FACTOR() -> ASTNode *
             writeDerivation("FACTOR -> not FACTOR");
             match(TokenType::Not);
             auto *factor = FACTOR();
-            return make<NotOpNode>(factor);
+            return make<NotNode>(factor);
         }
 
         case TokenType::Plus:
@@ -1554,7 +1511,7 @@ auto Parser::FACTORTAIL() -> ASTNode *
         match(TokenType::OpenPar);
         auto *args = APARAMS();
         expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", {}, FOLLOW_FACTORTAIL, true);
-        return make<FuncCallNode>(args);
+        return make<FCallNode>(args);
     }
 
     writeDerivation("FACTORTAIL -> INDICELIST");
@@ -1580,7 +1537,7 @@ auto Parser::VARIABLE() -> ASTNode *
         match(TokenType::OpenPar);
         auto *args = APARAMS();
         expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", FIRST_VARDOTID, FOLLOW_VARIABLETAIL, true);
-        auto *funcCall = make<FuncCallNode>(args);
+        auto *funcCall = make<FCallNode>(args);
         funcCall->addChild(idNode);
         return DOTCHAIN(funcCall);
     }
@@ -1589,7 +1546,7 @@ auto Parser::VARIABLE() -> ASTNode *
     ASTNode *base = nullptr;
     if (indices != nullptr && !indices->getChildren().empty())
     {
-        base = make<ArrayAccessNode>(idNode, indices);
+        base = make<DataMemberNode>(idNode, indices);
     }
     else
     {
@@ -1607,7 +1564,7 @@ auto Parser::VARIABLETAIL() -> ASTNode *
         auto *args = APARAMS();
         expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", FIRST_VARDOTID, FOLLOW_VARIABLETAIL, true);
         auto *dotChain = VARDOTID();
-        auto *funcCall = make<FuncCallNode>(args);
+        auto *funcCall = make<FCallNode>(args);
         if (dotChain != nullptr)
         {
             dotChain->addChild(funcCall);
@@ -1630,12 +1587,12 @@ auto Parser::VARDOTID() -> ASTNode *
     if (idToken == nullptr) { return tail; }
     auto *idNode = setLocationFromToken(makeWithData<IdNode>(idToken->lexeme, idToken->length), idToken);
     if (tail == nullptr) { return idNode; }
-    if (tail->getType() == ASTNodeType::FuncCall)
+    if (tail->getType() == ASTNodeType::FCall)
     {
         tail->addChild(idNode);
         return tail;
     }
-    return make<ArrayAccessNode>(idNode, tail);
+    return make<DataMemberNode>(idNode, tail);
 }
 
 auto Parser::VARDOTIDTAIL() -> ASTNode *
@@ -1646,7 +1603,7 @@ auto Parser::VARDOTIDTAIL() -> ASTNode *
         match(TokenType::OpenPar);
         auto *args = APARAMS();
         expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after arguments", {}, FOLLOW_VARDOTIDTAIL);
-        return make<FuncCallNode>(args);
+        return make<FCallNode>(args);
     }
 
     writeDerivation("VARDOTIDTAIL -> INDICELIST");
@@ -1665,12 +1622,12 @@ auto Parser::IDNEST() -> ASTNode *
     if (idToken == nullptr) { return tail; }
     auto *idNode = setLocationFromToken(makeWithData<IdNode>(idToken->lexeme, idToken->length), idToken);
     if (tail == nullptr) { return idNode; }
-    if (tail->getType() == ASTNodeType::FuncCall)
+    if (tail->getType() == ASTNodeType::FCall)
     {
         tail->addChild(idNode);
         return tail;
     }
-    return make<ArrayAccessNode>(idNode, tail);
+    return make<DataMemberNode>(idNode, tail);
 }
 
 auto Parser::INDICE() -> ASTNode *
@@ -1691,9 +1648,9 @@ auto Parser::VISIBILITY() -> ASTNode *
     }, "Expected 'public' or 'private'", {}, FOLLOW_VISIBILITY);
     if (token != nullptr)
     {
-        return setLocationFromToken(makeWithData<VisibilityNode>(token->lexeme, token->length), token);
+        return setLocationFromToken(makeWithData<MembDeclNode>(token->lexeme, token->length), token);
     }
-    return makeNode<VisibilityNode>();
+    return makeNode<MembDeclNode>();
 }
 
 auto Parser::SIGN() -> ASTNode *
@@ -1705,9 +1662,9 @@ auto Parser::SIGN() -> ASTNode *
     }, "Expected '+' or '-'", {}, FOLLOW_SIGN);
     if (token != nullptr)
     {
-        return setLocationFromToken(makeWithData<AddOpNode>(token->lexeme, token->length), token);
+        return setLocationFromToken(makeWithData<SignNode>(token->lexeme, token->length), token);
     }
-    return makeNode<AddOpNode>();
+    return makeNode<SignNode>();
 }
 
 auto Parser::ADDOP() -> ASTNode *
@@ -1768,7 +1725,7 @@ auto Parser::INHERITCLAUSE() -> ASTNode *
         Token *baseToken = lookahead();
         if (expectWithSkipToFirstOrFollow(TokenType::Identifier, "Expected identifier after 'inherits'", FIRST_INHERITLIST, FOLLOW_INHERITCLAUSE))
         {
-            auto *inherit = makeNode<InheritListNode>();
+            auto *inherit = makeNode<InherListNode>();
             if (baseToken != nullptr)
             {
                 inherit->addChild(setLocationFromToken(makeWithData<IdNode>(baseToken->lexeme, baseToken->length), baseToken));
@@ -1844,21 +1801,21 @@ auto Parser::FUNCDEFLIST() -> ASTNode *
 
 auto Parser::MEMBERDECLLIST() -> ASTNode *
 {
-    auto *list = makeNode<MemberDeclListNode>();
+    auto *list = makeNode<MembListNode>();
 
     while (checkOneOf({TokenType::Public, TokenType::Private}))
     {
         writeDerivation("MEMBERDECLLIST -> VISIBILITY MEMBERDECL MEMBERDECLLIST");
-        auto *vis = VISIBILITY();
+        auto *membDecl = VISIBILITY();
         auto *memberDecl = MEMBERDECL();
 
-        if (vis != nullptr)
+        if (membDecl != nullptr)
         {
             if (memberDecl != nullptr)
             {
-                vis->addChild(memberDecl);
+                membDecl->addChild(memberDecl);
             }
-            list->addChild(vis);
+            list->addChild(membDecl);
         }
         else if (memberDecl != nullptr)
         {
@@ -1876,7 +1833,7 @@ auto Parser::MEMBERDECLLIST() -> ASTNode *
 
 auto Parser::INHERITLIST() -> ASTNode *
 {
-    auto *list = makeNode<InheritListNode>();
+    auto *list = makeNode<InherListNode>();
     while (checkToken(TokenType::Comma))
     {
         writeDerivation("INHERITLIST -> comma id INHERITLIST");
@@ -1898,7 +1855,7 @@ auto Parser::INHERITLIST() -> ASTNode *
 
 auto Parser::VARDECLLIST() -> ASTNode *
 {
-    auto *list = makeNode<LocalVarsNode>();
+    auto *list = makeNode<StatBlockNode>();
     while (checkOneOf({TokenType::Integer, TokenType::Float, TokenType::Identifier}))
     {
         writeDerivation("VARDECLLIST -> VARDECL VARDECLLIST");
@@ -1936,7 +1893,7 @@ auto Parser::ARRAYSIZELIST() -> ASTNode *
 
 auto Parser::FPARAMSLIST() -> ASTNode *
 {
-    auto *list = makeNode<ParamListNode>();
+    auto *list = makeNode<FParamListNode>();
     while (checkToken(TokenType::Comma))
     {
         writeDerivation("FPARAMSLIST -> FPARAMSTAIL FPARAMSLIST");
@@ -1955,7 +1912,7 @@ auto Parser::FPARAMSLIST() -> ASTNode *
 
 auto Parser::APARAMSLIST() -> ASTNode *
 {
-    auto *list = makeNode<ParamListNode>();
+    auto *list = makeNode<AParamsNode>();
     while (checkToken(TokenType::Comma))
     {
         writeDerivation("APARAMSLIST -> APARAMSTAIL APARAMSLIST");
@@ -2041,7 +1998,7 @@ auto Parser::CHAINEDCALLS(ASTNode *left) -> ASTNode *
     }
     writeDerivation("CHAINEDCALLS -> IDNEST CHAINEDCALLS");
     auto *member = IDNEST();
-    return CHAINEDCALLS(member != nullptr ? make<DotOpNode>(left, member) : left);
+    return CHAINEDCALLS(member != nullptr ? make<DotNode>(left, member) : left);
 }
 
 auto Parser::DOTCHAIN(ASTNode *left) -> ASTNode *
@@ -2053,7 +2010,7 @@ auto Parser::DOTCHAIN(ASTNode *left) -> ASTNode *
     }
     writeDerivation("DOTCHAIN -> VARDOTID DOTCHAIN");
     auto *member = VARDOTID();
-    return DOTCHAIN(member != nullptr ? make<DotOpNode>(left, member) : left);
+    return DOTCHAIN(member != nullptr ? make<DotNode>(left, member) : left);
 }
 
 auto Parser::ARITHEXPRTAIL() -> ASTNode *

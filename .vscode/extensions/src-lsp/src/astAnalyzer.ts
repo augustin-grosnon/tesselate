@@ -41,11 +41,10 @@ export class ASTAnalyzer
     {
         switch (node.type)
         {
-            case ASTNodeType.Class:
+            case ASTNodeType.ClassDecl:
                 this.analyzeClass(node);
                 return;
             case ASTNodeType.FuncDef:
-            case ASTNodeType.MemberFunc:
                 this.analyzeFunction(node);
                 return;
             // case ASTNodeType.MemberFuncDecl:
@@ -96,7 +95,7 @@ export class ASTAnalyzer
         {
             for (const child of node.children)
             {
-                if (child.type === ASTNodeType.MemberDeclList)
+                if (child.type === ASTNodeType.MembList)
                 {
                     this.analyzeMemberDeclList(child, classInfo);
                 }
@@ -109,8 +108,7 @@ export class ASTAnalyzer
                         this.addSymbol(memberInfo);
                     }
                 }
-                // else if (child.type === ASTNodeType.FuncDef || child.type === ASTNodeType.MemberFuncDecl)
-                else if (child.type === ASTNodeType.FuncDef || child.type === ASTNodeType.MemberFunc)
+                else if (child.type === ASTNodeType.FuncDecl)
                 {
                     const methodInfo = this.extractFuncDef(child);
                     if (methodInfo)
@@ -184,7 +182,7 @@ export class ASTAnalyzer
 
         for (const child of node.children)
         {
-            if (child.type === ASTNodeType.Visibility && child.children)
+            if (child.type === ASTNodeType.MembDecl && child.children)
             {
                 for (const member of child.children)
                 {
@@ -193,15 +191,17 @@ export class ASTAnalyzer
                         const memberInfo = this.extractVarDecl(member);
                         if (memberInfo)
                         {
+                            memberInfo.visibility = (child.data as 'public' | 'private') ?? undefined;
                             classInfo.members.set(memberInfo.name, memberInfo);
                             this.addSymbol(memberInfo);
                         }
                     }
-                    else if (member.type === ASTNodeType.FuncDef || member.type === ASTNodeType.MemberFunc)
+                    else if (member.type === ASTNodeType.FuncDecl)
                     {
                         const methodInfo = this.extractFuncDef(member);
                         if (methodInfo)
                         {
+                            methodInfo.visibility = (child.data as 'public' | 'private') ?? undefined;
                             classInfo.methods.set(methodInfo.name, methodInfo);
                         }
                     }
@@ -230,28 +230,31 @@ export class ASTAnalyzer
 
         for (const child of node.children)
         {
-            if (child.type === ASTNodeType.Id)
-            {
-                if (!scopeName) { scopeName = child.data; }
-                else if (!name) { name = child.data; }
-            }
-            else if (child.type === ASTNodeType.ParamList)
-            {
-                this.extractParameters(child, parameters);
-            }
-            else if (isValueTypeNode(child) || child.type === ASTNodeType.VoidType)
+            if (child.type === ASTNodeType.Type)
             {
                 returnType = extractTypeName(child);
             }
+            else if (child.type === ASTNodeType.ScopeSpec)
+            {
+                scopeName = child.children?.find(c => c.type === ASTNodeType.Id)?.data;
+            }
+            else if (child.type === ASTNodeType.Id)
+            {
+                name = child.data;
+            }
+            else if (child.type === ASTNodeType.FParamList)
+            {
+                this.extractParameters(child, parameters);
+            }
         }
 
-        if (name)
+        if (scopeName && name)
         {
             return { name: `${scopeName}::${name}`, returnType, parameters, line: node.line || 0, column: node.column || 0 };
         }
-        else if (scopeName)
+        else if (name)
         {
-            return { name: scopeName, returnType, parameters, line: node.line || 0, column: node.column || 0 };
+            return { name, returnType, parameters, line: node.line || 0, column: node.column || 0 };
         }
 
         return null;
@@ -263,9 +266,9 @@ export class ASTAnalyzer
 
         for (const paramNode of paramListNode.children)
         {
-            if (paramNode.type === ASTNodeType.VarDecl)
+            if (paramNode.type === ASTNodeType.FParam)
             {
-                const typeNode = paramNode.children?.find(c => isValueTypeNode(c));
+                const typeNode = paramNode.children?.find(c => c.type === ASTNodeType.Type);
                 const paramIdNode = paramNode.children?.find(c => c.type === ASTNodeType.Id);
                 const dimListNode = paramNode.children?.find(c => c.type === ASTNodeType.DimList);
 
@@ -299,18 +302,6 @@ export class ASTAnalyzer
             length: (idNode.data || '').length,
             scope: this.currentScope?.name
         };
-    }
-
-    private extractInheritance(node: ASTNode): string[] | undefined
-    {
-        const result = extractInheritance(node);
-        return result.length > 0 ? result : undefined;
-    }
-
-    private extractDimensions(dimListNode: ASTNode | undefined): number[] | undefined
-    {
-        const dims = extractDimensions(dimListNode);
-        return dims.length > 0 ? dims : undefined;
     }
 
     private findChildData(node: ASTNode, type: ASTNodeType): string | null

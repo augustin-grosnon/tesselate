@@ -135,7 +135,7 @@ void DotASTWriter::visitChildren(ASTNode &node, int parentId)
 {
     const auto children = node.getChildren();
 
-    if (children.empty() && (node.getType() == ASTNodeType::DimList || node.getType() == ASTNodeType::ParamList || node.getType() == ASTNodeType::ClassList || node.getType() == ASTNodeType::FuncDefList))
+    if (children.empty() && (node.getType() == ASTNodeType::DimList || node.getType() == ASTNodeType::FParamList || node.getType() == ASTNodeType::AParams || node.getType() == ASTNodeType::ClassList || node.getType() == ASTNodeType::FuncDefList || node.getType() == ASTNodeType::InherList || node.getType() == ASTNodeType::IndexList))
     {
         writeEmptyList(parentId);
         return;

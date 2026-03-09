@@ -62,7 +62,7 @@ export class DocumentSymbolProvider
 
     private createClassSymbol(node: ASTNode): DocumentSymbol | null
     {
-        if (node.type !== ASTNodeType.Class || !node.children) return null;
+        if (node.type !== ASTNodeType.ClassDecl || !node.children) return null;
 
         const className = this.findChildData(node, ASTNodeType.Id);
         if (!className) return null;

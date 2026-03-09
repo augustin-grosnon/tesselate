@@ -16,10 +16,14 @@ enum class ASTNodeType : uint8_t
 {
     Prog,
     ClassList,
-    Class,
+    ClassDecl,
     FuncDefList,
     FuncDef,
-    ParamList,
+    FuncDecl,
+    ScopeSpec,
+    FParamList,
+    FParam,
+    AParams,
     StatBlock,
     VarDecl,
     Type,
@@ -29,32 +33,24 @@ enum class ASTNodeType : uint8_t
     AssignStat,
     IfStat,
     WhileStat,
-    ReadStat,
-    WriteStat,
+    GetStat,
+    PutStat,
     ReturnStat,
-    FuncCall,
+    FCall,
     AddOp,
     MultOp,
+    RelExpr,
     RelOp,
-    NotOp,
+    Not,
+    Sign,
     IntLit,
     FloatLit,
     IndexList,
-    DotOp,
-    MemberDeclList,
-    LocalVars,
-    InheritList,
-    Visibility,
-    ArrayAccess,
-    MemberFunc,
-    IntType,
-    FloatType,
-    VoidType, // TODO: use? or remove
-    ClassType,
-    ArrayType, // TODO: use? or remove
-
-    // TODO: add and integrate relative operators (currently using RelOp with operator as data)
-    // TODO: check AddOp for '-', might not be correct (but that's what we currently do), would need to have a separate one for sub
+    Dot,
+    MembList,
+    MembDecl,
+    InherList,
+    DataMember,
 
     Unknown
 };
@@ -68,15 +64,16 @@ namespace ast_node_literals
     using std::literals::string_view_literals::operator""sv;
 
     inline constexpr auto NODE_TYPE_NAMES = std::array{
-        "Prog"sv, "ClassList"sv, "Class"sv, "FuncDefList"sv, "FuncDef"sv,
-        "ParamList"sv, "StatBlock"sv, "VarDecl"sv, "Type"sv, "Id"sv,
+        "Prog"sv, "ClassList"sv, "ClassDecl"sv, "FuncDefList"sv, "FuncDef"sv,
+        "FuncDecl"sv, "ScopeSpec"sv, "FParamList"sv, "FParam"sv, "AParams"sv,
+        "StatBlock"sv, "VarDecl"sv, "Type"sv, "Id"sv,
         "DimList"sv, "Dim"sv, "AssignStat"sv, "IfStat"sv, "WhileStat"sv,
-        "ReadStat"sv, "WriteStat"sv, "ReturnStat"sv, "FuncCall"sv,
-        "AddOp"sv, "MultOp"sv, "RelOp"sv, "NotOp"sv,
+        "GetStat"sv, "PutStat"sv, "ReturnStat"sv, "FCall"sv,
+        "AddOp"sv, "MultOp"sv, "RelExpr"sv, "RelOp"sv,
+        "Not"sv, "Sign"sv,
         "IntLit"sv, "FloatLit"sv,
-        "IndexList"sv, "DotOp"sv, "MemberDeclList"sv, "LocalVars"sv,
-        "InheritList"sv, "Visibility"sv, "ArrayAccess"sv, "MemberFunc"sv,
-        "IntType"sv, "FloatType"sv, "VoidType"sv, "ClassType"sv, "ArrayType"sv,
+        "IndexList"sv, "Dot"sv, "MembList"sv, "MembDecl"sv,
+        "InherList"sv, "DataMember"sv,
         "Unknown"sv
     };
 } /* namespace ast_node_literals */
@@ -174,7 +171,7 @@ class ClassListNode : public ASTNodeBase<ClassListNode, ASTNodeType::ClassList>
         using ASTNodeBase::ASTNodeBase;
 };
 
-class ClassNode : public ASTNodeBase<ClassNode, ASTNodeType::Class>
+class ClassDeclNode : public ASTNodeBase<ClassDeclNode, ASTNodeType::ClassDecl>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
@@ -192,7 +189,31 @@ class FuncDefNode : public ASTNodeBase<FuncDefNode, ASTNodeType::FuncDef>
         using ASTNodeBase::ASTNodeBase;
 };
 
-class ParamListNode : public ASTNodeBase<ParamListNode, ASTNodeType::ParamList>
+class FuncDeclNode : public ASTNodeBase<FuncDeclNode, ASTNodeType::FuncDecl>
+{
+    public:
+        using ASTNodeBase::ASTNodeBase;
+};
+
+class ScopeSpecNode : public ASTNodeBase<ScopeSpecNode, ASTNodeType::ScopeSpec>
+{
+    public:
+        using ASTNodeBase::ASTNodeBase;
+};
+
+class FParamListNode : public ASTNodeBase<FParamListNode, ASTNodeType::FParamList>
+{
+    public:
+        using ASTNodeBase::ASTNodeBase;
+};
+
+class FParamNode : public ASTNodeBase<FParamNode, ASTNodeType::FParam>
+{
+    public:
+        using ASTNodeBase::ASTNodeBase;
+};
+
+class AParamsNode : public ASTNodeBase<AParamsNode, ASTNodeType::AParams>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
@@ -252,13 +273,13 @@ class WhileStatNode : public ASTNodeBase<WhileStatNode, ASTNodeType::WhileStat>
         using ASTNodeBase::ASTNodeBase;
 };
 
-class ReadStatNode : public ASTNodeBase<ReadStatNode, ASTNodeType::ReadStat>
+class GetStatNode : public ASTNodeBase<GetStatNode, ASTNodeType::GetStat>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
 };
 
-class WriteStatNode : public ASTNodeBase<WriteStatNode, ASTNodeType::WriteStat>
+class PutStatNode : public ASTNodeBase<PutStatNode, ASTNodeType::PutStat>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
@@ -270,7 +291,7 @@ class ReturnStatNode : public ASTNodeBase<ReturnStatNode, ASTNodeType::ReturnSta
         using ASTNodeBase::ASTNodeBase;
 };
 
-class FuncCallNode : public ASTNodeBase<FuncCallNode, ASTNodeType::FuncCall>
+class FCallNode : public ASTNodeBase<FCallNode, ASTNodeType::FCall>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
@@ -288,13 +309,25 @@ class MultOpNode : public ASTNodeBase<MultOpNode, ASTNodeType::MultOp>
         using ASTNodeBase::ASTNodeBase;
 };
 
+class RelExprNode : public ASTNodeBase<RelExprNode, ASTNodeType::RelExpr>
+{
+    public:
+        using ASTNodeBase::ASTNodeBase;
+};
+
 class RelOpNode : public ASTNodeBase<RelOpNode, ASTNodeType::RelOp>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
 };
 
-class NotOpNode : public ASTNodeBase<NotOpNode, ASTNodeType::NotOp>
+class NotNode : public ASTNodeBase<NotNode, ASTNodeType::Not>
+{
+    public:
+        using ASTNodeBase::ASTNodeBase;
+};
+
+class SignNode : public ASTNodeBase<SignNode, ASTNodeType::Sign>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
@@ -318,73 +351,31 @@ class IndexListNode : public ASTNodeBase<IndexListNode, ASTNodeType::IndexList>
         using ASTNodeBase::ASTNodeBase;
 };
 
-class DotOpNode : public ASTNodeBase<DotOpNode, ASTNodeType::DotOp>
+class DotNode : public ASTNodeBase<DotNode, ASTNodeType::Dot>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
 };
 
-class MemberDeclListNode : public ASTNodeBase<MemberDeclListNode, ASTNodeType::MemberDeclList>
+class MembListNode : public ASTNodeBase<MembListNode, ASTNodeType::MembList>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
 };
 
-class LocalVarsNode : public ASTNodeBase<LocalVarsNode, ASTNodeType::LocalVars>
+class MembDeclNode : public ASTNodeBase<MembDeclNode, ASTNodeType::MembDecl>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
 };
 
-class InheritListNode : public ASTNodeBase<InheritListNode, ASTNodeType::InheritList>
+class InherListNode : public ASTNodeBase<InherListNode, ASTNodeType::InherList>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
 };
 
-class VisibilityNode : public ASTNodeBase<VisibilityNode, ASTNodeType::Visibility>
-{
-    public:
-        using ASTNodeBase::ASTNodeBase;
-};
-
-class ArrayAccessNode : public ASTNodeBase<ArrayAccessNode, ASTNodeType::ArrayAccess>
-{
-    public:
-        using ASTNodeBase::ASTNodeBase;
-};
-
-class MemberFuncNode : public ASTNodeBase<MemberFuncNode, ASTNodeType::MemberFunc>
-{
-    public:
-        using ASTNodeBase::ASTNodeBase;
-};
-
-class IntTypeNode : public ASTNodeBase<IntTypeNode, ASTNodeType::IntType>
-{
-    public:
-        using ASTNodeBase::ASTNodeBase;
-};
-
-class FloatTypeNode : public ASTNodeBase<FloatTypeNode, ASTNodeType::FloatType>
-{
-    public:
-        using ASTNodeBase::ASTNodeBase;
-};
-
-class VoidTypeNode : public ASTNodeBase<VoidTypeNode, ASTNodeType::VoidType>
-{
-    public:
-        using ASTNodeBase::ASTNodeBase;
-};
-
-class ClassTypeNode : public ASTNodeBase<ClassTypeNode, ASTNodeType::ClassType>
-{
-    public:
-        using ASTNodeBase::ASTNodeBase;
-};
-
-class ArrayTypeNode : public ASTNodeBase<ArrayTypeNode, ASTNodeType::ArrayType>
+class DataMemberNode : public ASTNodeBase<DataMemberNode, ASTNodeType::DataMember>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
