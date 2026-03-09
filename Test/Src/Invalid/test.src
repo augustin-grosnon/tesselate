@@ -17,7 +17,6 @@ test_func() : void
     TEST id;
   do
     val = id.id().test[42].value.truck().val;
-    // TODO: update LSP to recognize everything here
   end
 
 main local do end
