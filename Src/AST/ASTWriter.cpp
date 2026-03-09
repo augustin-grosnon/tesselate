@@ -1,12 +1,9 @@
 #include "AST/ASTNode.hpp"
 #include "AST/ASTWriter.hpp"
 #include "Utils/Ranges/Filters.hpp"
+#include "Utils/Str/Str.hpp"
 #include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdio>
 #include <filesystem>
-#include <iterator>
 #include <ranges>
 #include <string_view>
 
@@ -87,14 +84,7 @@ void DotASTWriter::writeFooter()
 
 void DotASTWriter::appendEscaped(std::string_view text)
 {
-    for (char chr : text)
-    {
-        if (escapedChars_.contains(chr))
-        {
-            output_.append('\\');
-        }
-        output_.append(chr);
-    }
+    utils::str::appendEscaped(output_, text, utils::str::EscapeMode::DotLabel);
 }
 
 auto DotASTWriter::writeNode(std::string_view name, std::string_view data) -> int
@@ -177,53 +167,7 @@ void JsonASTWriter::writeIndent()
 
 void JsonASTWriter::appendJsonEscaped(std::string_view str)
 {
-    for (char chr : str)
-    {
-        switch (chr)
-        {
-            case '"':
-                output_.append('\\');
-                output_.append('"');
-                break;
-            case '\\':
-                output_.append('\\');
-                output_.append('\\');
-                break;
-            case '\b':
-                output_.append('\\');
-                output_.append('b');
-                break;
-            case '\f':
-                output_.append('\\');
-                output_.append('f');
-                break;
-            case '\n':
-                output_.append('\\');
-                output_.append('n');
-                break;
-            case '\r':
-                output_.append('\\');
-                output_.append('r');
-                break;
-            case '\t':
-                output_.append('\\');
-                output_.append('t');
-                break;
-            default:
-                const auto uchr = static_cast<unsigned char>(chr);
-                if (uchr < 0x20)
-                {
-                    std::array<char, 7> buf{};
-                    const int n = std::snprintf(buf.data(), sizeof(buf), "\\u%04x", uchr);
-                    output_.append(std::string_view{buf.data(), static_cast<size_t>(n)});
-                }
-                else
-                {
-                    output_.append(chr);
-                }
-                break;
-        }
-    }
+    utils::str::appendJsonEscaped(output_, str);
 }
 
 void JsonASTWriter::writeNodeStart(std::string_view name, std::string_view data)

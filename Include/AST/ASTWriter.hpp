@@ -3,7 +3,7 @@
 
 #include "ASTVisitor.hpp"
 #include "ASTNode.hpp"
-#include "Utils/FileWriter.hpp"
+#include "Utils/IO/FileWriter.hpp"
 #include <cstddef>
 #include <filesystem>
 #include <string_view>

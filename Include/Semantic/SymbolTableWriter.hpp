@@ -2,7 +2,7 @@
 #define COMPILER_SEMANTIC_SYMBOLTABLEWRITER_HPP_
 
 #include "Semantic/SymbolTable.hpp"
-#include "Utils/FileWriter.hpp"
+#include "Utils/IO/FileWriter.hpp"
 #include <filesystem>
 #include <span>
 #include <string>
@@ -98,13 +98,13 @@ class SymbolTableWriter
                                                   ScopeKind kind) -> const Scope *;
 
         [[nodiscard]] static auto collectSortedMembers(const ClassEntry &classEntry)
-            -> std::vector<std::pair<std::string_view, const SymbolEntry *>>;
+            -> std::vector<std::pair<std::string_view, SymbolEntry *>>;
         [[nodiscard]] static auto collectSortedMethods(const ClassEntry &classEntry)
-            -> std::vector<std::pair<std::string_view, const FunctionEntry *>>;
+            -> std::vector<std::pair<std::string_view, FunctionEntry *>>;
         [[nodiscard]] static auto collectSortedParams(const Scope &scope)
-            -> std::vector<const SymbolEntry *>;
+            -> std::vector<SymbolEntry *>;
         [[nodiscard]] static auto collectSortedLocals(const Scope &scope)
-            -> std::vector<const SymbolEntry *>;
+            -> std::vector<SymbolEntry *>;
 
         void appendPad(std::string_view text, int width);
 };

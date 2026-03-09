@@ -32,7 +32,7 @@ CXXFLAGS    += $(ARENA_FLAGS)
 LDFLAGS     += -pthread
 
 INCLUDE_DIRS := Include
-SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory Src/Utils Src/AST Src/Semantic
+SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory Src/Utils Src/Utils/IO Src/Utils/Concurrency Src/Utils/Diagnostics Src/AST Src/Semantic
 BUILDDIR     = build
 
 INCLUDES := $(addprefix -I,$(INCLUDE_DIRS))

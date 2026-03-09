@@ -90,6 +90,8 @@ static_assert(ast_node_literals::NODE_TYPE_NAMES[std::to_underlying(ASTNodeType:
     return (idx < ast_node_literals::NODE_TYPE_NAMES.size()) ? ast_node_literals::NODE_TYPE_NAMES[idx] : "unknown"sv;
 }
 
+[[nodiscard]] constexpr auto enumName(ASTNodeType type) noexcept -> std::string_view { return astNodeTypeName(type); }
+
 class ASTNode
 {
     public:

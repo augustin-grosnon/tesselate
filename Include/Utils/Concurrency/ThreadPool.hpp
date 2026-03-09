@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_THREADPOOL_HPP_
-#define COMPILER_UTILS_THREADPOOL_HPP_
+#ifndef COMPILER_UTILS_CONCURRENCY_THREADPOOL_HPP_
+#define COMPILER_UTILS_CONCURRENCY_THREADPOOL_HPP_
 
 #include <algorithm>
 #include <concepts>
@@ -68,4 +68,4 @@ class ThreadPool
         std::size_t pending_{};
 };
 
-#endif /* COMPILER_UTILS_THREADPOOL_HPP_ */
+#endif /* COMPILER_UTILS_CONCURRENCY_THREADPOOL_HPP_ */

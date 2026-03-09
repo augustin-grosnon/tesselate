@@ -5,7 +5,7 @@
 #include "Lexer/Lexer.hpp"
 #include "Lexer/Token.hpp"
 #include "Memory/Arena.hpp"
-#include "Utils/FileWriter.hpp"
+#include "Utils/IO/FileWriter.hpp"
 #include <concepts>
 #include <cstddef>
 #include <filesystem>

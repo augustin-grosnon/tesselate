@@ -2,7 +2,9 @@
 #define COMPILER_UTILS_RANGES_FILTERS_HPP_
 
 #include "Concepts.hpp"
+#include <optional>
 #include <ranges>
+#include <string_view>
 
 namespace utils::ranges
 {
@@ -32,6 +34,28 @@ namespace utils::ranges
         {
             return !v.empty();
         });
+
+    inline constexpr auto nonEmptyStr =
+        std::views::filter([](std::string_view sv) -> bool
+        {
+            return !sv.empty();
+        });
+
+    inline constexpr auto hasValue =
+        std::views::filter([](const auto &opt) -> bool
+            requires OptionalLike<decltype(opt)>
+        {
+            return opt.has_value();
+        });
+
+    template<typename T>
+    [[nodiscard]] constexpr auto ofType()
+    {
+        return std::views::filter([](const auto &v) -> bool
+        {
+            return dynamic_cast<const T *>(&v) != nullptr;
+        });
+    }
 
 } /* namespace utils::ranges */
 

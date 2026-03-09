@@ -104,7 +104,7 @@ class Arena final
             {
                 return this == &other;
             }
-        } __attribute__((packed)); // TODO: check if that's useful
+        };
 
         Block *head_;
         Block *tail_;

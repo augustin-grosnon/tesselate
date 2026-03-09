@@ -20,22 +20,9 @@ class StringInterner final
         StringInterner(StringInterner &&) = delete;
         auto operator=(StringInterner &&) -> StringInterner & = delete;
 
-        [[nodiscard]] auto intern(std::string_view sv) -> std::string_view // TODO: move `intern` and `size` to .cpp
-        {
-            const auto it = table_.find(sv);
-            if (it != table_.end())
-            {
-                return *it;
-            }
-            const std::string_view stored = arena_.copyStr(sv);
-            table_.insert(stored);
-            return stored;
-        }
+        [[nodiscard]] auto intern(std::string_view sv) -> std::string_view;
 
-        [[nodiscard]] auto size() const noexcept -> size_t
-        {
-            return table_.size();
-        }
+        [[nodiscard]] auto size() const noexcept -> size_t;
 
     private:
         Arena &arena_;

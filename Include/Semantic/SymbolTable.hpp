@@ -2,7 +2,7 @@
 #define COMPILER_SEMANTIC_SYMBOLTABLE_HPP_
 
 #include "Memory/Arena.hpp"
-#include "Utils/HashTable.hpp"
+#include "Utils/Containers/HashTable.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -37,6 +37,8 @@ static_assert(sizeof(SymbolKind) == 1, "SymbolKind must fit in 1 byte");
     return "unknown"sv;
 }
 
+[[nodiscard]] constexpr auto enumName(SymbolKind kind) noexcept -> std::string_view { return symbolKindName(kind); }
+
 enum class ScopeKind : uint8_t
 {
     Global   = 0,
@@ -60,6 +62,8 @@ static_assert(sizeof(Visibility) == 1, "Visibility must fit in 1 byte");
     using std::literals::string_view_literals::operator""sv;
     return (vis == Visibility::Private) ? "private"sv : "public"sv;
 }
+
+[[nodiscard]] constexpr auto enumName(Visibility vis) noexcept -> std::string_view { return visibilityName(vis); }
 
 struct ParameterEntry
 {

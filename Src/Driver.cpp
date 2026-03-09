@@ -5,11 +5,11 @@
 #include "Parser/Parser.hpp"
 #include "Semantic/SemanticAnalyzer.hpp"
 #include "Semantic/SymbolTableWriter.hpp"
-#include "Utils/FileWriter.hpp"
-#include "Utils/MappedFile.hpp"
-#include "Utils/StatsAccumulator.hpp"
-#include "Utils/ThreadPool.hpp"
-#include "Utils/TokenWriter.hpp"
+#include "Utils/Concurrency/ThreadPool.hpp"
+#include "Utils/Diagnostics/StatsAccumulator.hpp"
+#include "Utils/IO/FileWriter.hpp"
+#include "Utils/IO/MappedFile.hpp"
+#include "Utils/IO/TokenWriter.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>

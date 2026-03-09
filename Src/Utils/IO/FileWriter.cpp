@@ -1,4 +1,4 @@
-#include "Utils/FileWriter.hpp"
+#include "Utils/IO/FileWriter.hpp"
 #include <array>
 #include <cstring>
 #include <fcntl.h>
@@ -34,6 +34,36 @@ void FileWriter::open(const std::filesystem::path &path)
     {
         buf_ = std::make_unique<char[]>(BUF_SIZE);
     }
+}
+
+auto FileWriter::operator<<(std::string_view sv) -> FileWriter &
+{
+    append(sv);
+    return *this;
+}
+
+auto FileWriter::operator<<(char c)              -> FileWriter &
+{
+    append(c);
+    return *this;
+}
+
+auto FileWriter::operator<<(size_t n)            -> FileWriter &
+{
+    appendInt(n);
+    return *this;
+}
+
+auto FileWriter::operator<<(int n)               -> FileWriter &
+{
+    appendInt(static_cast<size_t>(n));
+    return *this;
+}
+
+auto FileWriter::operator<<(const char *s)       -> FileWriter &
+{
+    append(std::string_view{s});
+    return *this;
 }
 
 FileWriter::~FileWriter()

@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_HASHTABLE_HPP_
-#define COMPILER_UTILS_HASHTABLE_HPP_
+#ifndef COMPILER_UTILS_CONTAINERS_HASHTABLE_HPP_
+#define COMPILER_UTILS_CONTAINERS_HASHTABLE_HPP_
 
 #ifdef HASHTABLE_USE_STD
 
@@ -428,4 +428,4 @@ static_assert(std::is_copy_constructible_v<HashTable<int, int>>,       "HashTabl
 
 #endif /* HASHTABLE_USE_STD */
 
-#endif /* COMPILER_UTILS_HASHTABLE_HPP_ */
+#endif /* COMPILER_UTILS_CONTAINERS_HASHTABLE_HPP_ */

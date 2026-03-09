@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_MAPPEDFILE_HPP_
-#define COMPILER_UTILS_MAPPEDFILE_HPP_
+#ifndef COMPILER_UTILS_IO_MAPPEDFILE_HPP_
+#define COMPILER_UTILS_IO_MAPPEDFILE_HPP_
 
 #include <cstddef>
 #include <expected>
@@ -29,4 +29,4 @@ class MappedFile
 
 [[nodiscard]] auto mmapSourceFile(const std::filesystem::path &filePath) -> std::expected<MappedFile, std::error_code>;
 
-#endif /* COMPILER_UTILS_MAPPEDFILE_HPP_ */
+#endif /* COMPILER_UTILS_IO_MAPPEDFILE_HPP_ */

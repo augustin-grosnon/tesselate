@@ -3,10 +3,13 @@
 
 #include "AST/ASTNode.hpp"
 #include "Memory/Arena.hpp"
+#include "Memory/StringInterner.hpp"
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include "Semantic/TypeChecker.hpp"
+#include "Utils/Ranges/Filters.hpp"
 #include <cstddef>
+#include <memory_resource>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -35,6 +38,7 @@ class SemanticAnalyzer
 
     private:
         Arena                  &arena_;
+        StringInterner          interner_;
         SymbolTable             symbolTable_;
         SemanticErrorCollector  errorCollector_;
         TypeChecker             typeChecker_;
@@ -43,7 +47,7 @@ class SemanticAnalyzer
         std::string_view        currentFunction_;
         bool                    hasReturnStatement_ = false;
 
-        std::unordered_set<std::string_view> validatedClassDecls_;
+        std::pmr::unordered_set<std::string_view> validatedClassDecls_;
 
         void analyze(ASTNode *root);
 

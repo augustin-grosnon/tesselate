@@ -122,6 +122,9 @@ static_assert(sizeof(SemanticErrorSeverity) == 1, "SemanticErrorSeverity must fi
     return "error"sv;
 }
 
+[[nodiscard]] constexpr auto enumName(SemanticErrorKind kind) noexcept -> std::string_view { return semanticErrorKindName(kind); }
+[[nodiscard]] constexpr auto enumName(SemanticErrorSeverity sev) noexcept -> std::string_view { return semanticErrorSeverityName(sev); }
+
 struct SemanticRelatedInfo
 {
     std::string_view message;

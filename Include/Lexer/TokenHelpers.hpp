@@ -43,4 +43,6 @@ static_assert(token_literals::TOKEN_STRINGS[std::to_underlying(TokenType::Unknow
     return (idx < token_literals::TOKEN_STRINGS.size()) ? token_literals::TOKEN_STRINGS[idx] : "unknown"sv;
 }
 
+[[nodiscard]] constexpr auto enumName(TokenType type) noexcept -> std::string_view { return tokenTypeToStringView(type); }
+
 #endif /* COMPILER_UTILS_TOKENTYPETOSTRING_HPP_ */

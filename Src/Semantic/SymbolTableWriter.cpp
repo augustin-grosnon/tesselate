@@ -1,9 +1,13 @@
 #include "Semantic/SymbolTableWriter.hpp"
 #include "Semantic/SymbolTable.hpp"
-#include "Utils/FileWriter.hpp"
+#include "Utils/IO/FileWriter.hpp"
+#include "Utils/Ranges/Collectors.hpp"
+#include "Utils/Ranges/Filters.hpp"
+#include "Utils/Str/Str.hpp"
 #include <algorithm>
 #include <filesystem>
 #include <format>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -48,9 +52,7 @@ SymbolTableWriter::operator bool() const { return static_cast<bool>(output_); }
 
 void SymbolTableWriter::appendPad(std::string_view text, int width)
 {
-    output_.append(text);
-    const int pad = width - static_cast<int>(text.size());
-    for (int i = 0; i < pad; ++i) { output_.append(' '); }
+    utils::str::padWrite(output_, text, width);
 }
 
 void SymbolTableWriter::writeSeparator(const RowContext &ctx, int innerWidth)
@@ -123,12 +125,7 @@ auto SymbolTableWriter::buildFunctionSignature(const FunctionEntry &entry) -> st
         if (!first) { sig += ", "; }
         first = false;
         sig += param.type;
-        for (const int dim : param.dimensions)
-        {
-            sig += '[';
-            if (dim > 0) { sig += std::to_string(dim); }
-            sig += ']';
-        }
+        utils::str::appendDimensions(sig, param.dimensions);
     }
     sig += "):";
     sig += entry.returnType;
@@ -137,22 +134,15 @@ auto SymbolTableWriter::buildFunctionSignature(const FunctionEntry &entry) -> st
 
 auto SymbolTableWriter::buildTypeStr(const SymbolEntry &sym) -> std::string
 {
-    std::string typeStr{sym.type};
-    for (const int dim : sym.dimensions)
-    {
-        typeStr += '[';
-        if (dim > 0) { typeStr += std::to_string(dim); }
-        typeStr += ']';
-    }
-    return typeStr;
+    return utils::str::withDimensions(sym.type, sym.dimensions);
 }
 
 auto SymbolTableWriter::findChildScope(const Scope &parent, std::string_view name,
                                        ScopeKind kind) -> const Scope *
 {
-    for (const Scope *child : parent.children)
+    for (const Scope *child : parent.children | utils::ranges::nonNull)
     {
-        if (child != nullptr && child->name == name && child->kind == kind) { return child; }
+        if (child->name == name && child->kind == kind) { return child; }
     }
     return nullptr;
 }
@@ -160,61 +150,42 @@ auto SymbolTableWriter::findChildScope(const Scope &parent, std::string_view nam
 auto SymbolTableWriter::findScopeByName(std::span<Scope *const> scopes, std::string_view name,
                                         ScopeKind kind) -> const Scope *
 {
-    for (const Scope *s : scopes)
+    for (const Scope *s : scopes | utils::ranges::nonNull)
     {
-        if (s != nullptr && s->name == name && s->kind == kind) { return s; }
+        if (s->name == name && s->kind == kind) { return s; }
     }
     return nullptr;
 }
 
 auto SymbolTableWriter::collectSortedMembers(const ClassEntry &classEntry)
-    -> std::vector<std::pair<std::string_view, const SymbolEntry *>>
+    -> std::vector<std::pair<std::string_view, SymbolEntry *>>
 {
-    std::vector<std::pair<std::string_view, const SymbolEntry *>> result;
-    for (const auto [name, sym] : classEntry.members)
-    {
-        if (sym != nullptr) { result.emplace_back(name, sym); }
-    }
-    std::ranges::sort(result, [](const auto &a, const auto &b) -> auto { return a.first < b.first; });
-    return result;
+    return utils::ranges::collectSortedPairs(classEntry.members);
 }
 
 auto SymbolTableWriter::collectSortedMethods(const ClassEntry &classEntry)
-    -> std::vector<std::pair<std::string_view, const FunctionEntry *>>
+    -> std::vector<std::pair<std::string_view, FunctionEntry *>>
 {
-    std::vector<std::pair<std::string_view, const FunctionEntry *>> result;
-    for (const auto [name, entry] : classEntry.methods)
-    {
-        if (entry != nullptr) { result.emplace_back(name, entry); }
-    }
-    std::ranges::sort(result, [](const auto &a, const auto &b) -> auto { return a.first < b.first; });
-    return result;
+    return utils::ranges::collectSortedPairs(classEntry.methods);
 }
 
 auto SymbolTableWriter::collectSortedParams(const Scope &scope)
-    -> std::vector<const SymbolEntry *>
+    -> std::vector<SymbolEntry *>
 {
-    std::vector<const SymbolEntry *> result;
-    for (const auto [name, sym] : scope.symbols)
-    {
-        if (sym != nullptr && sym->kind == SymbolKind::Parameter) { result.push_back(sym); }
-    }
-    std::ranges::sort(result, [](const SymbolEntry *a, const SymbolEntry *b) -> bool { return a->name < b->name; });
-    return result;
+    return utils::ranges::collectSortedIf(
+        scope.symbols | std::views::values,
+        [](SymbolEntry *sym) -> bool { return sym != nullptr && sym->kind == SymbolKind::Parameter; },
+        [](SymbolEntry *sym) -> std::string_view { return sym->name; });
 }
 
 auto SymbolTableWriter::collectSortedLocals(const Scope &scope)
-    -> std::vector<const SymbolEntry *>
+    -> std::vector<SymbolEntry *>
 {
-    std::vector<const SymbolEntry *> result;
-    for (const auto [name, sym] : scope.symbols)
-    {
-        if (sym != nullptr && sym->kind == SymbolKind::Variable) { result.push_back(sym); }
-    }
-    std::ranges::sort(result, [](const SymbolEntry *a, const SymbolEntry *b) -> bool { return a->name < b->name; });
-    return result;
+    return utils::ranges::collectSortedIf(
+        scope.symbols | std::views::values,
+        [](SymbolEntry *sym) -> bool { return sym != nullptr && sym->kind == SymbolKind::Variable; },
+        [](SymbolEntry *sym) -> std::string_view { return sym->name; });
 }
-
 
 auto SymbolTableWriter::computeFunctionScopeLayout(const Scope &scope) -> ColumnLayout
 {

@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_FILEWRITER_HPP_
-#define COMPILER_UTILS_FILEWRITER_HPP_
+#ifndef COMPILER_UTILS_IO_FILEWRITER_HPP_
+#define COMPILER_UTILS_IO_FILEWRITER_HPP_
 
 #include <cstddef>
 #include <filesystem>
@@ -20,7 +20,11 @@ class FileWriter
         explicit operator bool() const;
         void open(const std::filesystem::path &path);
 
-        // TODO: add operators to make usage easier
+        auto operator<<(std::string_view sv) -> FileWriter &;
+        auto operator<<(char c)              -> FileWriter &;
+        auto operator<<(size_t n)            -> FileWriter &;
+        auto operator<<(int n)               -> FileWriter &;
+        auto operator<<(const char *s)       -> FileWriter &;
 
         void append(const char *ptr, size_t n);
         void append(std::string_view sv);
@@ -36,4 +40,4 @@ class FileWriter
         size_t pos_;
 };
 
-#endif /* COMPILER_UTILS_FILEWRITER_HPP_ */
+#endif /* COMPILER_UTILS_IO_FILEWRITER_HPP_ */

@@ -2,6 +2,13 @@
 #define COMPILER_UTILS_RANGES_CONCEPTS_HPP_
 
 #include <concepts>
+#include <cstddef>
+#include <format>
+#include <functional>
+#include <iterator>
+#include <ranges>
+#include <string>
+#include <string_view>
 #include <type_traits>
 
 namespace utils::ranges
@@ -21,6 +28,80 @@ namespace utils::ranges
     template<typename T>
     concept PointerLike =
         Pointer<T> || SmartPointer<T>;
+
+    template<typename T>
+    concept OptionalLike =
+    requires(const T &v)
+    {
+        { v.has_value() } -> std::same_as<bool>;
+        { *v };
+    };
+
+    template<typename T>
+    concept PairLike =
+    requires(const T &v)
+    {
+        { std::get<0>(v) };
+        { std::get<1>(v) };
+    } && std::tuple_size_v<std::remove_cvref_t<T>> == 2;
+
+    template<typename R>
+    concept PairRange =
+        std::ranges::input_range<R> &&
+        PairLike<std::ranges::range_value_t<R>>;
+
+    template<typename R, typename T>
+    concept RangeOf =
+        std::ranges::input_range<R> &&
+        std::same_as<std::ranges::range_value_t<R>, T>;
+
+    template<typename R, typename T>
+    concept RangeOfCompatible =
+        std::ranges::input_range<R> &&
+        std::convertible_to<std::ranges::range_value_t<R>, T>;
+
+    template<typename I>
+    concept ForwardIteratorOf = std::forward_iterator<I>;
+
+    template<typename T>
+    concept StrictEnum = std::is_enum_v<std::remove_cvref_t<T>>;
+
+    template<typename T>
+    concept StringLike =
+        std::convertible_to<T, std::string_view> ||
+        std::same_as<std::remove_cvref_t<T>, std::string>;
+
+    template<typename T>
+    concept Formattable = requires(const T &v, std::format_context ctx)
+    {
+        std::formatter<std::remove_cvref_t<T>>{};
+    };
+
+    template<typename W>
+    concept WriterLike = requires(W &w, std::string_view sv, char c)
+    {
+        w.append(sv);
+        w.append(c);
+    };
+
+    template<typename W>
+    concept IntWriterLike = WriterLike<W> && requires(W &w, std::size_t n)
+    {
+        w.appendInt(n);
+    };
+
+    template<typename T>
+    concept Hashable = requires(const T &v)
+    {
+        { std::hash<std::remove_cvref_t<T>>{}(v) } -> std::convertible_to<std::size_t>;
+    };
+
+    template<typename T, typename U>
+    concept SameBaseType = std::same_as<std::remove_cvref_t<T>, std::remove_cvref_t<U>>;
+
+    template<typename F, typename R, typename... Args>
+    concept InvocableReturning = std::invocable<F, Args...> &&
+            std::same_as<std::invoke_result_t<F, Args...>, R>;
 } /* namespace utils::ranges */
 
 #endif /* COMPILER_UTILS_RANGES_CONCEPTS_HPP_ */
