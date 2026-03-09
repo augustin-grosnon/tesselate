@@ -1,0 +1,127 @@
+#include "Semantic/SymbolTable.hpp"
+#include "Memory/Arena.hpp"
+#include <algorithm>
+
+SymbolTable::SymbolTable(Arena &arena) : arena_(arena)
+{
+    globalScope_  = makeScope("global", ScopeKind::Global, 0);
+    currentScope_ = globalScope_;
+}
+
+auto SymbolTable::makeScope(std::string_view name, ScopeKind kind, size_t startLine) -> Scope *
+{
+    auto *scope = arena_.create<Scope>();
+    scope->name      = arena_.copyStr(name);
+    scope->kind      = kind;
+    scope->startLine = startLine;
+    allScopes_.push_back(scope);
+    return scope;
+}
+
+auto SymbolTable::enterScope(std::string_view name, ScopeKind kind, size_t startLine) -> Scope *
+{
+    Scope *scope = makeScope(name, kind, startLine);
+    scope->parent = currentScope_;
+    currentScope_->children.push_back(scope);
+    currentScope_ = scope;
+    return scope;
+}
+
+void SymbolTable::exitScope(size_t endLine)
+{
+    if (currentScope_->endLine == 0) { currentScope_->endLine = endLine; }
+    if (currentScope_->parent != nullptr) { currentScope_ = currentScope_->parent; }
+}
+
+auto SymbolTable::addSymbol(SymbolEntry *entry) -> bool
+{
+    if (currentScope_->symbols.contains(entry->name)) { return false; }
+    currentScope_->symbols.insertOrAssign(entry->name, entry);
+    return true;
+}
+
+void SymbolTable::addClass(ClassEntry *entry)
+{
+    classes_.push_back(entry);
+    classIndex_.insertOrAssign(entry->name, entry);
+}
+
+void SymbolTable::addFunction(FunctionEntry *entry)
+{
+    functions_.push_back(entry);
+    functionIndex_.insertOrAssign(entry->name, entry);
+}
+
+auto SymbolTable::lookupSymbol(std::string_view name, size_t line) const -> SymbolEntry *
+{
+    const Scope *startScope = (line > 0) ? getScopeAtLine(line) : currentScope_;
+
+    for (const Scope *scope = startScope; scope != nullptr; scope = scope->parent)
+    {
+        auto it = scope->symbols.find(name);
+        if (it != scope->symbols.end()) { return (*it).second; }
+    }
+
+    if (line > 0 && startScope != currentScope_)
+    {
+        for (const Scope *scope = currentScope_; scope != nullptr; scope = scope->parent)
+        {
+            auto it = scope->symbols.find(name);
+            if (it != scope->symbols.end()) { return (*it).second; }
+        }
+    }
+
+    return nullptr;
+}
+
+auto SymbolTable::lookupSymbolInScope(std::string_view name, const Scope *scope) const -> SymbolEntry *
+{
+    if (scope == nullptr) { return nullptr; }
+    auto it = scope->symbols.find(name);
+    return (it != scope->symbols.end()) ? (*it).second : nullptr;
+}
+
+auto SymbolTable::lookupClass(std::string_view name) const -> ClassEntry *
+{
+    auto it = classIndex_.find(name);
+    return (it != classIndex_.end()) ? (*it).second : nullptr;
+}
+
+auto SymbolTable::lookupFunction(std::string_view name) const -> FunctionEntry *
+{
+    auto it = functionIndex_.find(name);
+    return (it != functionIndex_.end()) ? (*it).second : nullptr;
+}
+
+void SymbolTable::addReference(std::string_view name, size_t line, size_t column, size_t length,
+                               ReferenceEntry::Kind kind)
+{
+    SymbolEntry *sym = lookupSymbol(name, line);
+    if (sym == nullptr) { return; }
+    sym->references.push_back({line, column, length, kind});
+}
+
+auto SymbolTable::getScopeAtLine(size_t line) const -> Scope *
+{
+    Scope *best = globalScope_;
+
+    for (Scope *scope : allScopes_)
+    {
+        if (scope->startLine == 0 || scope->startLine > line) { continue; }
+        if (scope->endLine != 0 && scope->endLine < line)     { continue; }
+        if (scope->startLine > best->startLine)                { best = scope; }
+    }
+
+    return best;
+}
+
+void SymbolTable::reset()
+{
+    classes_.clear();
+    functions_.clear();
+    classIndex_.clear();
+    functionIndex_.clear();
+    allScopes_.clear();
+    globalScope_  = makeScope("global", ScopeKind::Global, 0);
+    currentScope_ = globalScope_;
+}

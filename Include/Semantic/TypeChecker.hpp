@@ -1,0 +1,67 @@
+#ifndef COMPILER_SEMANTIC_TYPECHECKER_HPP_
+#define COMPILER_SEMANTIC_TYPECHECKER_HPP_
+
+#include "Semantic/SemanticError.hpp"
+#include "Semantic/SymbolTable.hpp"
+#include <cstddef>
+#include <optional>
+#include <string_view>
+#include <type_traits>
+#include <vector>
+
+class ASTNode;
+
+struct TypeInfo
+{
+    std::string_view   baseType {};
+    bool               isArray     = false;
+    std::vector<int>   dimensions {};
+    bool               isFunction  = false;
+    std::string_view   returnType {};
+};
+
+static_assert(std::is_move_constructible_v<TypeInfo>, "TypeInfo must be move-constructible");
+
+class TypeChecker
+{
+    public:
+        TypeChecker(SymbolTable &symbolTable, SemanticErrorCollector &errors);
+        ~TypeChecker() = default;
+
+        TypeChecker(const TypeChecker &) = delete;
+        auto operator=(const TypeChecker &) -> TypeChecker & = delete;
+        TypeChecker(TypeChecker &&) = delete;
+        auto operator=(TypeChecker &&) -> TypeChecker & = delete;
+
+        void setCurrentClassContext(std::string_view className);
+        void clearCurrentClassContext();
+
+        auto inferType(ASTNode &node) -> std::optional<TypeInfo>;
+
+        auto checkAssignment(const TypeInfo &left, const TypeInfo &right, size_t line, size_t column, size_t length) -> bool;
+
+        auto checkReturnType(std::string_view expectedType, const std::optional<TypeInfo> &actualType, size_t line, size_t column) -> bool;
+
+        [[nodiscard]] auto checkArrayAccess(const TypeInfo &arrayType, size_t indexCount,
+                                            size_t line, size_t column, size_t length)
+                                            -> std::optional<TypeInfo>;
+
+        [[nodiscard]] auto isTypeCompatible(std::string_view expected, std::string_view actual) const noexcept -> bool;
+        [[nodiscard]] auto isNumericType(std::string_view type) const noexcept -> bool;
+        [[nodiscard]] auto isBuiltInType(std::string_view type) const noexcept -> bool;
+        [[nodiscard]] auto typeExists(std::string_view type) const noexcept -> bool;
+
+    private:
+        SymbolTable            &symbolTable_;
+        SemanticErrorCollector &errors_;
+        std::string_view        currentClassContext_ {};
+
+        [[nodiscard]] auto inferIdentifierType(ASTNode &node) -> std::optional<TypeInfo>;
+        [[nodiscard]] auto inferArithmeticType(ASTNode &node) -> std::optional<TypeInfo>;
+        [[nodiscard]] auto inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo>;
+        [[nodiscard]] auto inferMemberAccessType(ASTNode &node) -> std::optional<TypeInfo>;
+};
+
+static_assert(!std::is_copy_constructible_v<TypeChecker>, "TypeChecker must not be copy-constructible");
+
+#endif /* COMPILER_SEMANTIC_TYPECHECKER_HPP_ */

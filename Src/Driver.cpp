@@ -3,6 +3,8 @@
 #include "Lexer/Token.hpp"
 #include "Memory/Arena.hpp"
 #include "Parser/Parser.hpp"
+#include "Semantic/SemanticAnalyzer.hpp"
+#include "Semantic/SymbolTableWriter.hpp"
 #include "Utils/FileWriter.hpp"
 #include "Utils/MappedFile.hpp"
 #include "Utils/StatsAccumulator.hpp"
@@ -95,19 +97,41 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
 
     const auto parseEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
+    const fs::path semanticDir = getOutputDirectory(filePath, "Semantic");
+    fs::create_directories(semanticDir.parent_path(), ec);
+
+    const auto semanticStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+
+    if (astRoot != nullptr)
+    {
+        SemanticAnalyzer analyzer(astRoot, arena);
+
+        SymbolTableWriter symWriter(fs::path(semanticDir) += ".outsymboltables");
+        symWriter.write(analyzer.symbolTable());
+
+        FileWriter semErrors(fs::path(semanticDir) += ".outsemanticerrors");
+        for (const SemanticError &err : analyzer.errors())
+        {
+            semErrors.append(err.message);
+            semErrors.append('\n');
+        }
+    }
+
+    const auto semanticEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+
     if (enableTiming)
     {
-        const auto [fileDuration, lexDuration, parseDuration] = std::tuple{
-            std::chrono::duration_cast<std::chrono::microseconds>(parseEnd - fileStart),
-            std::chrono::duration_cast<std::chrono::microseconds>(lexEnd - lexStart),
-            std::chrono::duration_cast<std::chrono::microseconds>(parseEnd - parseStart)
-        };
+        const auto fileDuration     = std::chrono::duration_cast<std::chrono::microseconds>(semanticEnd - fileStart);
+        const auto lexDuration      = std::chrono::duration_cast<std::chrono::microseconds>(lexEnd - lexStart);
+        const auto parseDuration    = std::chrono::duration_cast<std::chrono::microseconds>(parseEnd - parseStart);
+        const auto semanticDuration = std::chrono::duration_cast<std::chrono::microseconds>(semanticEnd - semanticStart);
 
         std::scoped_lock lock(printMutex);
-        std::print("{:>8} tokens | {:>11.3f} ms lex | {:>11.3f} ms parse | {:>11.3f} ms total: {}\n",
+        std::print("{:>8} tokens | {:>11.3f} ms lex | {:>11.3f} ms parse | {:>11.3f} ms semantic | {:>11.3f} ms total: {}\n",
                    tokenCount,
                    static_cast<double>(lexDuration.count()) / 1000.0,
                    static_cast<double>(parseDuration.count()) / 1000.0,
+                   static_cast<double>(semanticDuration.count()) / 1000.0,
                    static_cast<double>(fileDuration.count()) / 1000.0,
                    filePath.native());
     }

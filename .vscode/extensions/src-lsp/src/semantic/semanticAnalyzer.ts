@@ -1,956 +1,181 @@
-import { ASTNode, ASTNodeType, ClassInfo, FunctionSignature, ParameterInfo } from '../types';
+import { ClassInfo, FunctionSignature, ParameterInfo, LSPDriverOutput, ClassRaw, FunctionRaw, SymbolRaw } from '../types';
 import { SymbolTable, Symbol, Scope } from './symbolTable';
-import { TypeChecker, TypeInfo } from './typeChecker';
-import { SemanticErrorBuilder, SemanticError, SemanticErrorKind } from './semanticErrors';
+import { SemanticErrorBuilder, SemanticError, SemanticErrorKind, SemanticErrorSeverity } from './semanticErrors';
 import { Logger } from '../utils';
-import {
-    findChildData, extractDimensions, extractInheritance,
-    extractTypeName, isTypeNode, isValueTypeNode, resolvePosition,
-} from '../astUtils';
 
 export class SemanticAnalyzer
 {
     private symbolTable: SymbolTable;
-    private typeChecker: TypeChecker;
     private errorBuilder: SemanticErrorBuilder;
-    private currentClass: string | null = null;
-    private currentFunction: string | null = null;
-    private hasReturnStatement = false;
-    private validatedClassDeclarations = new Set<string>();
     private logger?: Logger;
 
-    constructor(private ast: ASTNode | null, logger?: Logger)
+    constructor(private lspOutput: LSPDriverOutput, logger?: Logger)
     {
         this.symbolTable = new SymbolTable(logger);
         this.errorBuilder = new SemanticErrorBuilder();
-        this.typeChecker = new TypeChecker(this.symbolTable, this.errorBuilder, logger);
         this.logger = logger;
 
-        if (ast)
+        this.buildFromCppOutput(lspOutput);
+        this.logger?.log(`[SemanticAnalyzer] Built from C++ output: ${this.errorBuilder.getErrors().length} errors`);
+    }
+
+    private buildFromCppOutput(output: LSPDriverOutput): void
+    {
+        for (const cls of output.classes ?? [])
         {
-            this.logger?.log('[SemanticAnalyzer] AST provided, starting analysis...');
-            this.analyze();
-            this.logger?.log(`[SemanticAnalyzer] Analysis complete: ${this.errorBuilder.getErrors().length} errors`);
+            this.registerClass(cls);
         }
-        else
+
+        for (const func of output.functions ?? [])
         {
-            this.logger?.log('[SemanticAnalyzer] No AST provided, skipping analysis');
+            this.registerFunction(func);
+        }
+
+        this.buildScopeTree(output.symbols ?? []);
+
+        for (const err of output.semanticErrors ?? [])
+        {
+            const kind = (err.kind in SemanticErrorKind)
+                ? SemanticErrorKind[err.kind as keyof typeof SemanticErrorKind]
+                : SemanticErrorKind.InvalidOperation;
+
+            const severity: SemanticErrorSeverity =
+                err.severity === 'warning' ? SemanticErrorSeverity.Warning :
+                err.severity === 'info'    ? SemanticErrorSeverity.Info :
+                err.severity === 'hint'    ? SemanticErrorSeverity.Hint :
+                SemanticErrorSeverity.Error;
+
+            this.errorBuilder.addError(kind, err.message, err.line, err.column, err.length, severity);
         }
     }
 
-    private analyze(): void
+    private registerClass(cls: ClassRaw): void
     {
-        if (!this.ast) return;
-        this.visitNode(this.ast);
-        this.checkPostConditions();
-    }
-
-    private visitNode(node: ASTNode): void
-    {
-        switch (node.type)
-        {
-            case ASTNodeType.Prog:
-                this.visitProgram(node);
-                break;
-            case ASTNodeType.ClassDecl:
-                this.visitClass(node);
-                break;
-            case ASTNodeType.FuncDefList:
-                node.children?.forEach(c => this.visitNode(c));
-                break;
-            case ASTNodeType.FuncDef:
-                this.visitFunctionDef(node);
-                break;
-            case ASTNodeType.FuncDecl:
-                this.visitMemberFuncDecl(node);
-                break;
-            case ASTNodeType.VarDecl:
-                this.visitVarDecl(node);
-                break;
-            case ASTNodeType.AssignStat:
-                this.visitAssignment(node);
-                break;
-            case ASTNodeType.IfStat:
-                this.visitIfStatement(node);
-                break;
-            case ASTNodeType.WhileStat:
-                this.visitWhileStatement(node);
-                break;
-            case ASTNodeType.ReturnStat:
-                this.visitReturnStatement(node);
-                break;
-            case ASTNodeType.GetStat:
-            case ASTNodeType.PutStat:
-                this.visitIOStatement(node);
-                break;
-            case ASTNodeType.FCall:
-                this.visitFunctionCall(node);
-                break;
-            case ASTNodeType.Dot:
-                this.visitMemberAccess(node);
-                break;
-            case ASTNodeType.Id:
-                this.typeChecker.inferType(node);
-                if (node.data)
-                {
-                    const idPos = this.resolvePosition(node);
-                    this.symbolTable.addReference(
-                        node.data,
-                        idPos.line,
-                        idPos.column,
-                        node.data.length,
-                        'read'
-                    );
-                }
-                break;
-            case ASTNodeType.StatBlock:
-                this.visitStatBlock(node);
-                break;
-            default:
-                this.typeChecker.inferType(node);
-                if (node.children)
-                {
-                    for (const child of node.children)
-                    {
-                        this.visitNode(child);
-                    }
-                }
-        }
-    }
-
-    private visitMemberFuncDecl(node: ASTNode): void
-    {
-        const signature = this.extractFunctionSignature(node);
-        if (signature && this.currentClass)
-        {
-            this.validateFunctionSignatureTypes(signature, node);
-            const classInfo = this.symbolTable.getClass(this.currentClass);
-            if (classInfo)
-            {
-                classInfo.methods.set(signature.name, signature);
-            }
-        }
-    }
-
-    private visitStatBlock(node: ASTNode): void
-    {
-        if (!node.children) return;
-
-        let foundReturn = false;
-        for (const child of node.children)
-        {
-            if (foundReturn)
-            {
-                const childPos = this.resolvePosition(child);
-                this.errorBuilder.addError(
-                    'dead-code' as any,
-                    'Unreachable code after return statement',
-                    childPos.line,
-                    childPos.column,
-                    1,
-                    'warning' as any
-                );
-            }
-            this.visitNode(child);
-            if (child.type === ASTNodeType.ReturnStat)
-            {
-                foundReturn = true;
-            }
-        }
-    }
-
-    private visitProgram(node: ASTNode): void
-    {
-        if (!node.children) return;
-
-        this.validatedClassDeclarations.clear();
-
-        for (const child of node.children)
-        {
-            if (child.type === ASTNodeType.ClassList && child.children)
-            {
-                for (const classNode of child.children)
-                {
-                    if (classNode.type === ASTNodeType.ClassDecl)
-                    {
-                        this.preRegisterClass(classNode);
-                    }
-                }
-            }
-        }
-
-        for (const child of node.children)
-        {
-            this.visitNode(child);
-        }
-    }
-
-    private preRegisterClass(node: ASTNode): void
-    {
-        const className = this.findChildData(node, ASTNodeType.Id);
-        if (!className) return;
-
         const classInfo: ClassInfo =
         {
-            name: className,
-            inherits: this.extractInheritance(node),
-            members: new Map(),
-            methods: new Map(),
-            line: this.resolvePosition(node).line,
-            column: this.resolvePosition(node).column,
+            name: cls.name,
+            inherits: cls.inherits,
+            members: new Map(cls.members.map(m =>
+            [
+                m.name,
+                {
+                    name: m.name,
+                    type: m.type,
+                    kind: 'property' as const,
+                    line: 0,
+                    column: 0,
+                    length: m.name.length,
+                    visibility: m.visibility as 'public' | 'private'
+                }
+            ])),
+            methods: new Map(cls.methods.map(m =>
+            [
+                m.name,
+                {
+                    name: m.name,
+                    returnType: m.returnType,
+                    parameters: m.params.map((p): ParameterInfo => ({ name: p.name, type: p.type })),
+                    line: 0,
+                    column: 0,
+                    referenceCount: 0,
+                    visibility: m.visibility as 'public' | 'private'
+                }
+            ])),
+            line: cls.line,
+            column: cls.column,
             referenceCount: 0
         };
 
-        this.symbolTable.addClass(className, classInfo);
+        this.symbolTable.addClass(cls.name, classInfo);
     }
 
-    private visitClass(node: ASTNode): void
+    private registerFunction(func: FunctionRaw): void
     {
-        const className = this.findChildData(node, ASTNodeType.Id);
-        if (!className) return;
-
-        this.currentClass = className;
-        const classInfo = this.symbolTable.getClass(className);
-        if (!classInfo) return;
-
-        const inherits = this.extractInheritance(node);
-        classInfo.inherits = inherits;
-        const classPos = this.resolvePosition(node);
-        for (const parent of inherits)
+        const sig: FunctionSignature =
         {
-            this.incrementClassReference(parent);
-            const parentClass = this.symbolTable.getClass(parent);
-            const parentDeclaredBefore = this.validatedClassDeclarations.has(parent) ||
-                ((parentClass?.line || Number.MAX_SAFE_INTEGER) < classPos.line);
-
-            if (!parentClass || !parentDeclaredBefore)
-            {
-                this.errorBuilder.addError(
-                    SemanticErrorKind.UndeclaredClass,
-                    `Class '${parent}' must be declared before '${className}' in inheritance`,
-                    classPos.line,
-                    classPos.column,
-                    parent.length
-                );
-            }
-        }
-
-        this.symbolTable.enterScope(className, 'class', node.line);
-
-        const membList = node.children?.find(c => c.type === ASTNodeType.MembList);
-        if (membList?.children)
-        {
-            for (const membDeclNode of membList.children)
-            {
-                if (membDeclNode.type !== ASTNodeType.MembDecl || !membDeclNode.children) continue;
-
-                const visibility: 'public' | 'private' = membDeclNode.data === 'private' ? 'private' : 'public';
-
-                for (const memberNode of membDeclNode.children)
-                {
-                    if (memberNode.type === ASTNodeType.VarDecl)
-                    {
-                        const memberSymbol = this.processVarDecl(memberNode, 'property');
-                        if (memberSymbol)
-                        {
-                            classInfo.members.set(memberSymbol.name,
-                            {
-                                name: memberSymbol.name,
-                                type: memberSymbol.type,
-                                kind: 'property',
-                                line: memberSymbol.line,
-                                column: memberSymbol.column,
-                                length: memberSymbol.length,
-                                visibility,
-                            });
-                        }
-                    }
-                    else if (memberNode.type === ASTNodeType.FuncDecl)
-                    {
-                        const methodSignature = this.extractFunctionSignature(memberNode);
-                        if (methodSignature)
-                        {
-                            methodSignature.referenceCount = methodSignature.referenceCount || 0;
-                            methodSignature.visibility = visibility;
-                            classInfo.methods.set(methodSignature.name, methodSignature);
-                        }
-                    }
-                }
-            }
-        }
-
-        this.symbolTable.exitScope();
-        this.validatedClassDeclarations.add(className);
-        this.currentClass = null;
-    }
-
-    private visitFunctionDef(node: ASTNode): void
-    {
-        const signature = this.extractFunctionSignature(node);
-        if (!signature) return;
-
-        this.validateFunctionSignatureTypes(signature, node);
-
-        const funcName = signature.name;
-
-        if (!this.currentClass && funcName.includes('::'))
-        {
-            const definingClass = funcName.split('::')[0];
-            const shortName = funcName.split('::')[1];
-            const ownerClassInfo = this.symbolTable.getClass(definingClass);
-            if (ownerClassInfo)
-            {
-                const declared = ownerClassInfo.methods.get(shortName) ?? ownerClassInfo.methods.get(funcName);
-                if (!declared)
-                {
-                    this.errorBuilder.orphanMethodDefinition(shortName, definingClass, signature.line, signature.column);
-                }
-                else
-                {
-                    if (declared.returnType !== signature.returnType)
-                    {
-                        this.errorBuilder.signatureMismatch(
-                            shortName, definingClass,
-                            `return type declared as '${declared.returnType}', definition has '${signature.returnType}'`,
-                            signature.line, signature.column
-                        );
-                    }
-
-                    if (declared.parameters.length !== signature.parameters.length)
-                    {
-                        this.errorBuilder.signatureMismatch(
-                            shortName, definingClass,
-                            `declared with ${declared.parameters.length} parameter(s), definition has ${signature.parameters.length}`,
-                            signature.line, signature.column
-                        );
-                    }
-                    else
-                    {
-                        for (let i = 0; i < declared.parameters.length; i++)
-                        {
-                            if (declared.parameters[i].type !== signature.parameters[i].type)
-                            {
-                                this.errorBuilder.signatureMismatch(
-                                    shortName, definingClass,
-                                    `parameter ${i + 1}: declared as '${declared.parameters[i].type}', definition has '${signature.parameters[i].type}'`,
-                                    signature.line, signature.column
-                                );
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        this.currentFunction = funcName;
-        this.hasReturnStatement = false;
-
-        this.symbolTable.addFunction(funcName, signature);
-
-        this.symbolTable.enterScope(funcName, 'function', node.line);
-
-        for (const param of signature.parameters)
-        {
-            const paramSymbol: Symbol =
-            {
-                name: param.name,
-                type: param.type,
-                kind: 'parameter',
-                line: param.line || signature.line,
-                column: param.column || signature.column,
-                length: param.name.length,
-                scope: this.symbolTable.getCurrentScope(),
-                isArray: (param.dimensions?.length || 0) > 0,
-                dimensions: param.dimensions,
-                references: []
-            };
-            this.symbolTable.addSymbol(paramSymbol);
-            this.logger?.log(`[SemanticAnalyzer] Added parameter '${param.name}' of type '${param.type}' to function '${funcName}'`);
-        }
-
-        const ownerClassName = this.resolveMethodOwnerClass(funcName);
-        if (ownerClassName)
-        {
-            if (!this.symbolTable.getClass(ownerClassName))
-            {
-                this.errorBuilder.undeclaredClass(ownerClassName, signature.line, signature.column);
-            }
-            this.addClassMembersToCurrentScope(ownerClassName);
-        }
-
-        this.typeChecker.setCurrentClassContext(ownerClassName);
-
-        const funcBody = node.children?.find(c => c.type === ASTNodeType.StatBlock);
-        if (funcBody)
-        {
-            this.visitFunctionBody(funcBody);
-        }
-
-        if (signature.returnType !== 'void' && !this.hasReturnStatement)
-        {
-            this.errorBuilder.missingReturnStatement(funcName, signature.line, signature.column);
-        }
-
-        this.typeChecker.setCurrentClassContext(null);
-        this.symbolTable.exitScope();
-        this.currentFunction = null;
-    }
-
-    private resolveMethodOwnerClass(funcName: string): string | null
-    {
-        if (this.currentClass)
-        {
-            return this.currentClass;
-        }
-
-        const separatorIndex = funcName.indexOf('::');
-        if (separatorIndex > 0)
-        {
-            return funcName.substring(0, separatorIndex);
-        }
-
-        return null;
-    }
-
-    private addClassMembersToCurrentScope(className: string): void
-    {
-        const classInfo = this.symbolTable.getClass(className);
-        if (!classInfo)
-        {
-            this.logger?.warn(`[SemanticAnalyzer] Method owner class '${className}' not found while entering method scope`);
-            return;
-        }
-
-        const currentScope = this.symbolTable.getCurrentScope();
-
-        for (const member of classInfo.members.values())
-        {
-            if (this.symbolTable.lookupSymbolInScope(member.name, currentScope))
-            {
-                continue;
-            }
-
-            const memberSymbol: Symbol =
-            {
-                name: member.name,
-                type: member.type,
-                kind: 'property',
-                line: member.line,
-                column: member.column,
-                length: member.length,
-                scope: currentScope,
-                isArray: false,
-                dimensions: [],
-                classParent: className,
-                references: []
-            };
-
-            this.symbolTable.addSymbol(memberSymbol);
-            this.logger?.log(`[SemanticAnalyzer] Added class member '${member.name}' from '${className}' to method scope '${currentScope.name}'`);
-        }
-    }
-
-    private visitFunctionBody(node: ASTNode): void
-    {
-        if (!node.children) return;
-
-        let hasSeenReturn = false;
-
-        for (const child of node.children)
-        {
-            if (hasSeenReturn && child.type !== ASTNodeType.VarDecl)
-            {
-                const childPos = this.resolvePosition(child);
-                this.errorBuilder.unreachableCode(
-                    childPos.line,
-                    childPos.column,
-                    1
-                );
-            }
-
-            this.visitNode(child);
-
-            if (child.type === ASTNodeType.ReturnStat)
-            {
-                hasSeenReturn = true;
-            }
-        }
-    }
-
-    private visitVarDecl(node: ASTNode): void
-    {
-        this.processVarDecl(node, 'variable');
-    }
-
-    private processVarDecl(node: ASTNode, kind: Symbol['kind']): Symbol | null
-    {
-        const typeNode = node.children?.find(c => isValueTypeNode(c));
-        const idNode = node.children?.find(c => c.type === ASTNodeType.Id);
-        const dimListNode = node.children?.find(c => c.type === ASTNodeType.DimList);
-
-        if (!typeNode || !idNode || !idNode.data) return null;
-
-        const varType = extractTypeName(typeNode);
-        const varName = idNode.data;
-
-        if (typeNode.type === ASTNodeType.Type)
-            {
-            const typePos = this.resolvePosition(typeNode, node);
-            if (!this.typeChecker.typeExists(varType))
-            {
-                this.errorBuilder.undeclaredClass(varType, typePos.line, typePos.column);
-            }
-            else if (!this.typeChecker.isBuiltInType(varType))
-            {
-                this.incrementClassReference(varType);
-            }
-        }
-
-        const dimensions = this.extractDimensions(dimListNode);
-        const idPos = this.resolvePosition(idNode, node);
-        const symbol: Symbol =
-        {
-            name: varName,
-            type: varType,
-            kind,
-            line: idPos.line,
-            column: idPos.column,
-            length: varName.length,
-            scope: this.symbolTable.getCurrentScope(),
-            isArray: dimensions.length > 0,
-            dimensions,
-            references: []
+            name: func.name,
+            returnType: func.returnType,
+            parameters: func.params.map((p): ParameterInfo => ({ name: p.name, type: p.type })),
+            line: func.line,
+            column: func.column,
+            referenceCount: 0
         };
 
-        const existing = this.symbolTable.lookupSymbolInScope(varName, this.symbolTable.getCurrentScope());
-        if (existing)
-        {
-            this.errorBuilder.duplicateDeclaration(varName, symbol.line, symbol.column, existing.line);
-            return null;
-        }
-
-        this.symbolTable.addSymbol(symbol);
-        return symbol;
+        this.symbolTable.addFunction(func.name, sig);
     }
 
-    private visitAssignment(node: ASTNode): void
+    private buildScopeTree(rawSymbols: SymbolRaw[]): void
     {
-        if (!node.children || node.children.length < 2) return;
+        const scopeNames = new Set(rawSymbols.map(s => s.scope));
+        const scopeLineMap = new Map<string, { min: number; max: number }>();
 
-        const leftNode = node.children[0];
-        const rightNode = this.normalizeMemberCallExpression(node.children[1]);
-
-        this.logger?.log(`[SemanticAnalyzer] Assignment: target=${leftNode.type}${leftNode.data ? '('+leftNode.data+')' : ''}, value=${rightNode.type}${rightNode.data ? '('+rightNode.data+')' : ''}`);
-
-        const leftType = this.typeChecker.inferType(leftNode);
-        const rightType = this.typeChecker.inferType(rightNode);
-
-        if (leftType && rightType)
+        for (const sym of rawSymbols)
         {
-            const assignmentPos = this.resolvePosition(leftNode, node);
-            this.typeChecker.checkAssignment(
-                leftType,
-                rightType,
-                assignmentPos.line,
-                assignmentPos.column,
-                node.length || 1
-            );
-        }
-
-        if (leftNode.type === ASTNodeType.Id && leftNode.data)
-        {
-            const leftPos = this.resolvePosition(leftNode, node);
-            this.symbolTable.addReference(
-                leftNode.data,
-                leftPos.line,
-                leftPos.column,
-                leftNode.data.length,
-                'write' // ! are we sure about that?
-            );
-        }
-    }
-
-    private visitIfStatement(node: ASTNode): void
-    {
-        if (!node.children) return;
-
-        const condition = node.children[0];
-        if (condition)
-        {
-            this.visitNode(condition);
-        }
-
-        if (node.children[1])
-        {
-            this.symbolTable.enterScope('if-then', 'block', node.line);
-            this.visitNode(node.children[1]);
-            this.symbolTable.exitScope();
-        }
-
-        if (node.children[2])
-        {
-            this.symbolTable.enterScope('if-else', 'block', node.line);
-            this.visitNode(node.children[2]);
-            this.symbolTable.exitScope();
-        }
-    }
-
-    private visitWhileStatement(node: ASTNode): void
-    {
-        if (!node.children) return;
-
-        if (node.children[0])
-        {
-            this.visitNode(node.children[0]);
-        }
-
-        if (node.children[1])
-        {
-            this.symbolTable.enterScope('while', 'block', node.line);
-            this.visitNode(node.children[1]);
-            this.symbolTable.exitScope();
-        }
-    }
-
-    private visitReturnStatement(node: ASTNode): void
-    {
-        this.hasReturnStatement = true;
-
-        if (!this.currentFunction) return;
-
-        const funcSignature = this.symbolTable.getFunction(this.currentFunction);
-        if (!funcSignature) return;
-
-        const returnExpr = node.children?.[0];
-        if (returnExpr)
-        {
-            this.visitNode(returnExpr);
-        }
-
-        let returnType: TypeInfo | null = null;
-        if (returnExpr)
-        {
-            if (returnExpr.type === ASTNodeType.Id && returnExpr.data)
+            const existing = scopeLineMap.get(sym.scope);
+            if (!existing)
             {
-                const symbol = this.symbolTable.lookupSymbol(returnExpr.data, returnExpr.line);
-                if (symbol)
-                {
-                    returnType = {
-                        baseType: symbol.type,
-                        isArray: symbol.isArray ?? false,
-                        dimensions: symbol.dimensions ?? [],
-                        isFunction: symbol.kind === 'function' || symbol.kind === 'method',
-                        returnType: symbol.returnType,
-                        parameterTypes: symbol.parameters?.map((p: ParameterInfo) => p.type)
-                    };
-                }
+                scopeLineMap.set(sym.scope, { min: sym.line, max: sym.line });
             }
             else
             {
-                returnType = this.typeChecker.inferType(returnExpr);
+                existing.min = Math.min(existing.min, sym.line);
+                existing.max = Math.max(existing.max, sym.line);
             }
         }
 
-        const returnPos = this.resolvePosition(node);
-        this.typeChecker.checkReturnType(
-            funcSignature.returnType,
-            returnType,
-            returnPos.line,
-            returnPos.column
-        );
-    }
+        const scopeObjects = new Map<string, Scope>();
 
-    private visitIOStatement(node: ASTNode): void
-    {
-        if (node.children)
+        this.symbolTable.enterScope('global', 'global', 0);
+        scopeObjects.set('global', this.symbolTable.getCurrentScope());
+
+        for (const scopeName of scopeNames)
         {
-            for (const child of node.children)
+            if (scopeName === 'global') { continue; }
+
+            const lines = scopeLineMap.get(scopeName) ?? { min: 0, max: 0 };
+            const scopeType = this.inferScopeType(scopeName);
+            this.symbolTable.enterScope(scopeName, scopeType, lines.min);
+            const scope = this.symbolTable.getCurrentScope();
+            scope.endLine = lines.max;
+            scopeObjects.set(scopeName, scope);
+        }
+
+        for (const sym of rawSymbols)
+        {
+            const targetScope = scopeObjects.get(sym.scope);
+            if (!targetScope) { continue; }
+
+            const symbol: Symbol =
             {
-                const normalized = this.normalizeMemberCallExpression(child);
-                this.typeChecker.inferType(normalized);
-                if (normalized === child)
-                {
-                    this.visitNode(child);
-                }
-            }
+                name: sym.name,
+                type: sym.type,
+                kind: sym.kind as Symbol['kind'],
+                line: sym.line,
+                column: sym.column,
+                length: sym.name.length,
+                scope: targetScope,
+                isArray: sym.type.includes('['),
+                dimensions: [],
+                visibility: sym.visibility as 'public' | 'private',
+                references: []
+            };
+
+            targetScope.symbols.set(sym.name, symbol);
+            this.logger?.log(`[SemanticAnalyzer] Registered '${sym.name}' in scope '${sym.scope}'`);
         }
     }
 
-    private normalizeMemberCallExpression(node: ASTNode): ASTNode
+    private inferScopeType(scopeName: string): Scope['type']
     {
-        if (node.type !== ASTNodeType.StatBlock || !node.children || node.children.length < 2)
-        {
-            return node;
-        }
-
-        const dotNode = node.children.find(c => c.type === ASTNodeType.Dot);
-        const receiverNode = node.children.find(c => c.type === ASTNodeType.Id);
-
-        if (!dotNode || !dotNode.children || dotNode.children.length < 2 || !receiverNode)
-        {
-            return node;
-        }
-
-        const maybeMethod = dotNode.children[0];
-        const maybeCall = dotNode.children[1];
-
-        if (maybeMethod.type !== ASTNodeType.Id || maybeCall.type !== ASTNodeType.FCall)
-        {
-            return node;
-        }
-
-        return {
-            type: ASTNodeType.Dot,
-            line: dotNode.line,
-            column: dotNode.column,
-            length: dotNode.length,
-            children: [receiverNode, maybeMethod, maybeCall]
-        };
-    }
-
-    private visitFunctionCall(node: ASTNode): void
-    {
-        this.typeChecker.inferType(node);
-
-        const funcNameNode = node.children?.[0];
-        if (funcNameNode?.type === ASTNodeType.Id && funcNameNode.data)
-        {
-            this.incrementFunctionReference(funcNameNode.data);
-            const callPos = this.resolvePosition(funcNameNode, node);
-            this.symbolTable.addReference(
-                funcNameNode.data,
-                callPos.line,
-                callPos.column,
-                funcNameNode.data.length,
-                'call'
-            );
-        }
-    }
-
-    private visitMemberAccess(node: ASTNode): void
-    {
-        this.typeChecker.inferType(node);
-
-        if (!node.children || node.children.length < 2) return;
-
-        const receiver = node.children[0];
-        const member = node.children[1];
-
-        if (receiver.type !== ASTNodeType.Id || !receiver.data || member.type !== ASTNodeType.Id || !member.data)
-        {
-            return;
-        }
-
-        const receiverSymbol = this.symbolTable.lookupSymbol(receiver.data, receiver.line);
-        const receiverType = receiverSymbol?.type;
-        if (!receiverType) return;
-
-        const classInfo = this.symbolTable.getClass(receiverType);
-        if (!classInfo) return;
-
-        const isMethodCall = node.children.length > 2 && node.children[2].type === ASTNodeType.FCall;
-        if (isMethodCall)
-        {
-            this.incrementFunctionReference(`${receiverType}::${member.data}`);
-            this.incrementMethodReference(classInfo, member.data, receiverType);
-        }
-    }
-
-    private validateFunctionSignatureTypes(signature: FunctionSignature, node: ASTNode): void
-    {
-        const signaturePos = this.resolvePosition(node);
-        if (!this.typeChecker.isBuiltInType(signature.returnType) && !this.typeChecker.typeExists(signature.returnType))
-        {
-            this.errorBuilder.undeclaredClass(signature.returnType, signature.line || signaturePos.line, signature.column || signaturePos.column);
-        }
-        else if (!this.typeChecker.isBuiltInType(signature.returnType))
-        {
-            this.incrementClassReference(signature.returnType);
-        }
-
-        for (const param of signature.parameters)
-        {
-            if (!this.typeChecker.isBuiltInType(param.type) && !this.typeChecker.typeExists(param.type))
-            {
-                this.errorBuilder.undeclaredClass(
-                    param.type,
-                    param.line || signature.line || signaturePos.line,
-                    param.column || signature.column || signaturePos.column
-                );
-            }
-            else if (!this.typeChecker.isBuiltInType(param.type))
-            {
-                this.incrementClassReference(param.type);
-            }
-        }
-    }
-
-    private extractInheritance(node: ASTNode): string[]
-    {
-        return extractInheritance(node);
-    }
-
-    private extractFunctionSignature(node: ASTNode): FunctionSignature | null
-    {
-        let funcName = '';
-        const scopeSpecNode = node.children?.find(c => c.type === ASTNodeType.ScopeSpec);
-        const scopeName = scopeSpecNode?.children?.find(c => c.type === ASTNodeType.Id)?.data;
-        const idNode = node.children?.find(c => c.type === ASTNodeType.Id);
-
-        if (scopeName && idNode?.data)
-        {
-            funcName = `${scopeName}::${idNode.data}`;
-        }
-        else if (idNode?.data)
-        {
-            funcName = idNode.data;
-        }
-
-        if (!funcName) return null;
-
-        const returnTypeNode = node.children?.find(c => isTypeNode(c));
-        const returnType = returnTypeNode ? extractTypeName(returnTypeNode) : 'void';
-
-        const paramListNode = node.children?.find(c => c.type === ASTNodeType.FParamList);
-        const parameters: ParameterInfo[] = [];
-        if (paramListNode?.children)
-        {
-            for (const paramNode of paramListNode.children)
-            {
-                const paramInfo = this.extractParameter(paramNode);
-                if (paramInfo)
-                {
-                    parameters.push(paramInfo);
-                }
-            }
-        }
-
-        return {
-            name: funcName,
-            returnType,
-            parameters,
-            line: idNode?.line || this.resolvePosition(node).line,
-            column: idNode?.column || this.resolvePosition(node).column,
-            referenceCount: 0
-        };
-    }
-
-    private incrementClassReference(className: string): void
-    {
-        if (!className || this.typeChecker.isBuiltInType(className)) return;
-        const classInfo = this.symbolTable.getClass(className);
-        if (!classInfo) return;
-        classInfo.referenceCount = (classInfo.referenceCount || 0) + 1;
-    }
-
-    private incrementFunctionReference(functionName: string): void
-    {
-        const signature = this.symbolTable.getFunction(functionName);
-        if (signature)
-        {
-            signature.referenceCount = (signature.referenceCount || 0) + 1;
-            return;
-        }
-
-        const methodMatch = functionName.match(/^([a-zA-Z_][a-zA-Z0-9_]*)::([a-zA-Z_][a-zA-Z0-9_]*)$/);
-        if (!methodMatch) return;
-        const className = methodMatch[1];
-        const methodName = methodMatch[2];
-        const classInfo = this.symbolTable.getClass(className);
-        if (!classInfo) return;
-        this.incrementMethodReference(classInfo, methodName, className);
-    }
-
-    private incrementMethodReference(classInfo: ClassInfo, methodName: string, className: string): void
-    {
-        const methodSignature = classInfo.methods.get(methodName) || classInfo.methods.get(`${className}::${methodName}`);
-        if (!methodSignature) return;
-        methodSignature.referenceCount = (methodSignature.referenceCount || 0) + 1;
-    }
-
-    private extractParameter(node: ASTNode): ParameterInfo | null
-    {
-        if (node.type !== ASTNodeType.FParam) return null;
-
-        const typeNode = node.children?.find(c => c.type === ASTNodeType.Type);
-        const idNode = node.children?.find(c => c.type === ASTNodeType.Id);
-        const dimListNode = node.children?.find(c => c.type === ASTNodeType.DimList);
-
-        if (!typeNode || !idNode || !idNode.data) return null;
-
-        return {
-            name: idNode.data,
-            type: extractTypeName(typeNode),
-            dimensions: this.extractDimensions(dimListNode),
-            line: idNode.line,
-            column: idNode.column
-        };
-    }
-
-    private extractDimensions(dimListNode: ASTNode | undefined): number[]
-    {
-        return extractDimensions(dimListNode);
-    }
-
-    private findChildData(node: ASTNode, type: ASTNodeType): string | null
-    {
-        return findChildData(node, type);
-    }
-
-    private resolvePosition(node: ASTNode | undefined, fallback?: ASTNode): { line: number; column: number }
-    {
-        return resolvePosition(node, fallback);
-    }
-
-    private checkPostConditions(): void
-    {
-        this.checkCircularInheritance();
-    }
-
-    private checkCircularInheritance(): void
-    {
-        const classes = this.symbolTable.getAllClasses();
-        for (const [className, classInfo] of classes)
-        {
-            if (this.hasCircularInheritance(className, new Set()))
-            {
-                this.errorBuilder.circularInheritance(
-                    className,
-                    classInfo.line,
-                    classInfo.column
-                );
-            }
-        }
-    }
-
-    private hasCircularInheritance(className: string, visited: Set<string>): boolean
-    {
-        if (visited.has(className)) return true;
-        visited.add(className);
-
-        const classInfo = this.symbolTable.getClass(className);
-        if (!classInfo?.inherits) return false;
-
-        for (const parent of classInfo.inherits)
-        {
-            if (this.hasCircularInheritance(parent, visited))
-            {
-                return true;
-            }
-        }
-
-        visited.delete(className);
-        return false;
+        if (scopeName.includes('::'))        { return 'function'; }
+        if (this.symbolTable.getClass(scopeName)) { return 'class'; }
+        if (this.symbolTable.getFunction(scopeName)) { return 'function'; }
+        return 'block';
     }
 
     getSymbolTable(): SymbolTable
     {
         return this.symbolTable;
-    }
-
-    getTypeChecker(): TypeChecker
-    {
-        return this.typeChecker;
     }
 
     getErrors(): SemanticError[]

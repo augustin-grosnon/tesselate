@@ -1,8 +1,7 @@
 .github
 
 build
-ASTDriver
-ASTdriver
+SemanticalAnalyzerDriver
 LSPDriver
 Test/Output
 Performance
@@ -13,10 +12,8 @@ compile_commands.json
 *.log
 .cache
 log.json
-ASTdriver-arena
-ASTDriver-arena
-ASTdriver-sysalloc
-ASTDriver-sysalloc
+SemanticalAnalyzerDriver-arena
+SemanticalAnalyzerDriver-sysalloc
 
 # perf
 perf.data

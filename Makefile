@@ -32,7 +32,7 @@ CXXFLAGS    += $(ARENA_FLAGS)
 LDFLAGS     += -pthread
 
 INCLUDE_DIRS := Include
-SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory Src/Utils Src/AST
+SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory Src/Utils Src/AST Src/Semantic
 BUILDDIR     = build
 
 INCLUDES := $(addprefix -I,$(INCLUDE_DIRS))
@@ -42,8 +42,7 @@ OBJECTS  := $(patsubst %.cpp,$(BUILDDIR)/%.o,$(SOURCES))
 PARSER_SOURCES := $(filter-out Src/Driver.cpp Src/LSPDriver.cpp,$(SOURCES))
 PARSER_OBJECTS := $(patsubst %.cpp,$(BUILDDIR)/%.o,$(PARSER_SOURCES))
 
-NAME = ASTDriver
-ADDITIONAL_NAME = ASTdriver
+NAME = SemanticalAnalyzerDriver
 LSP_DRIVER_NAME = LSPDriver
 
 GREEN  = \033[0;32m
@@ -52,7 +51,7 @@ YELLOW = \033[1;33m
 RED    = \033[0;31m
 RESET  = \033[0m
 
-all: dirs $(NAME) $(ADDITIONAL_NAME) $(LSP_DRIVER_NAME)
+all: dirs $(NAME) $(LSP_DRIVER_NAME)
 
 dirs:
 	@echo -e "$(BLUE)[DIRS]$(RESET) Creating build directories..."
@@ -67,10 +66,6 @@ $(NAME): $(BUILDDIR)/Src/Driver.o $(PARSER_OBJECTS)
 	@echo -e "$(GREEN)[LINK]$(RESET) Linking $(NAME)"
 	@$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
 
-$(ADDITIONAL_NAME): $(NAME)
-	@echo -e "$(GREEN)[COPY]$(RESET) Creating $(ADDITIONAL_NAME)"
-	@cp $(NAME) $(ADDITIONAL_NAME)
-
 $(LSP_DRIVER_NAME): $(BUILDDIR)/Src/LSPDriver.o $(PARSER_OBJECTS)
 	@echo -e "$(GREEN)[LINK]$(RESET) Linking $(LSP_DRIVER_NAME)"
 	@$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
@@ -80,8 +75,8 @@ clean:
 	@rm -rf $(BUILDDIR)
 
 fclean: clean
-	@echo -e "$(RED)[FCLEAN]$(RESET) Removing binaries $(NAME), $(ADDITIONAL_NAME), and $(LSP_DRIVER_NAME)"
-	@rm -f $(NAME) $(ADDITIONAL_NAME) $(LSP_DRIVER_NAME)
+	@echo -e "$(RED)[FCLEAN]$(RESET) Removing binaries"
+	@rm -f $(NAME) $(LSP_DRIVER_NAME) SemanticalAnalyzerDriver-arena SRCdriver-arena SemanticalAnalyzerDriver-sysalloc SRCdriver-sysalloc SemanticalAnalyzerDriver-hashtable-custom SRCdriver-hashtable-custom LSPDriver-hashtable-custom SemanticalAnalyzerDriver-hashtable-std SRCdriver-hashtable-std LSPDriver-hashtable-std
 
 re: fclean all
 
@@ -103,13 +98,24 @@ arena-sysalloc: fclean
 
 arena-bench: fclean
 	@echo -e "$(YELLOW)[BENCH]$(RESET) Building arena variant..."
-	@$(MAKE) ARENA_FLAGS="-DARENA_STATS" NAME="ASTDriver-arena" ADDITIONAL_NAME="ASTdriver-arena" -s
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS" NAME="SemanticalAnalyzerDriver-arena" ADDITIONAL_NAME="SRCdriver-arena" -s
 	@$(MAKE) clean -s
 	@echo -e "$(YELLOW)[BENCH]$(RESET) Building system-alloc variant..."
-	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_USE_SYSTEM_ALLOC" NAME="ASTDriver-sysalloc" ADDITIONAL_NAME="ASTdriver-sysalloc" -s
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_USE_SYSTEM_ALLOC" NAME="SemanticalAnalyzerDriver-sysalloc" ADDITIONAL_NAME="SRCdriver-sysalloc" -s
 	@echo -e "$(GREEN)[BENCH]$(RESET) === Arena allocator ==="
-	@./ASTDriver-arena
+	@./SemanticalAnalyzerDriver-arena
 	@echo -e "$(GREEN)[BENCH]$(RESET) === System allocator ==="
-	@./ASTDriver-sysalloc
+	@./SemanticalAnalyzerDriver-sysalloc
 
-.PHONY: all clean fclean re dirs debug arena-stats arena-log arena-sysalloc arena-bench
+hashtable-bench: fclean
+	@echo -e "$(YELLOW)[BENCH]$(RESET) Building custom hash table variant..."
+	@$(MAKE) NAME="SemanticalAnalyzerDriver-hashtable-custom" ADDITIONAL_NAME="SRCdriver-hashtable-custom" LSP_DRIVER_NAME="LSPDriver-hashtable-custom" -s
+	@$(MAKE) clean -s
+	@echo -e "$(YELLOW)[BENCH]$(RESET) Building std::unordered_map variant..."
+	@$(MAKE) CXXFLAGS+="-DHASHTABLE_USE_STD" NAME="SemanticalAnalyzerDriver-hashtable-std" ADDITIONAL_NAME="SRCdriver-hashtable-std" LSP_DRIVER_NAME="LSPDriver-hashtable-std" -s
+	@echo -e "$(GREEN)[BENCH]$(RESET) === Custom hash table ==="
+	@./SemanticalAnalyzerDriver-hashtable-custom Test/Src/Valid/semantic_coverage.src
+	@echo -e "$(GREEN)[BENCH]$(RESET) === std::unordered_map ==="
+	@./SemanticalAnalyzerDriver-hashtable-std Test/Src/Valid/semantic_coverage.src
+
+.PHONY: all clean fclean re dirs debug arena-stats arena-log arena-sysalloc arena-bench hashtable-bench

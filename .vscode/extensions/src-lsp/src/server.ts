@@ -252,7 +252,7 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
     logger.log(`[AST] AST ${lspDriverOutput.ast ? 'PRESENT' : 'NULL'}`);
 
     logger.log('[SEMANTIC] Creating SemanticAnalyzer...');
-    const semanticAnalyzer = new SemanticAnalyzer(lspDriverOutput.ast || null, logger);
+    const semanticAnalyzer = new SemanticAnalyzer(lspDriverOutput, logger);
     const semanticErrors = semanticAnalyzer.getErrors();
     logger.log(`[SEMANTIC] Analysis complete: ${semanticErrors.length} semantic errors`);
     for (const error of semanticErrors)

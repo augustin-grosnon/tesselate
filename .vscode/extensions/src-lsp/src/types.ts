@@ -82,6 +82,10 @@ export interface LSPDriverOutput
     lexingErrors: LexerError[];
     syntaxErrors?: SyntaxError[];
     ast?: ASTNode | null;
+    semanticErrors?: SemanticErrorRaw[];
+    symbols?: SymbolRaw[];
+    classes?: ClassRaw[];
+    functions?: FunctionRaw[];
 }
 
 export interface SymbolInfo
@@ -134,4 +138,65 @@ export interface ScopeInfo
     type: 'global' | 'class' | 'function' | 'block';
     parent?: ScopeInfo;
     symbols: Map<string, SymbolInfo>;
+}
+
+export interface SemanticErrorRaw
+{
+    kind: string;
+    severity: string;
+    message: string;
+    line: number;
+    column: number;
+    length: number;
+}
+
+export interface ParameterRaw
+{
+    name: string;
+    type: string;
+}
+
+export interface ClassMemberRaw
+{
+    name: string;
+    type: string;
+    visibility: string;
+}
+
+export interface ClassMethodRaw
+{
+    name: string;
+    returnType: string;
+    visibility: string;
+    params: ParameterRaw[];
+}
+
+export interface ClassRaw
+{
+    name: string;
+    line: number;
+    column: number;
+    inherits: string[];
+    members: ClassMemberRaw[];
+    methods: ClassMethodRaw[];
+}
+
+export interface FunctionRaw
+{
+    name: string;
+    returnType: string;
+    line: number;
+    column: number;
+    params: ParameterRaw[];
+}
+
+export interface SymbolRaw
+{
+    name: string;
+    type: string;
+    kind: string;
+    visibility: string;
+    line: number;
+    column: number;
+    scope: string;
 }
