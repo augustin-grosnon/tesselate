@@ -2,6 +2,7 @@
 #define COMPILER_SEMANTIC_SEMANTICERROR_HPP_
 
 #include "Memory/Arena.hpp"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -123,7 +124,7 @@ static_assert(sizeof(SemanticErrorSeverity) == 1, "SemanticErrorSeverity must fi
 
 struct SemanticRelatedInfo
 {
-    std::string_view message {};
+    std::string_view message;
     size_t           line   = 0;
     size_t           column = 0;
     size_t           length = 0;
@@ -133,11 +134,11 @@ struct SemanticError
 {
     SemanticErrorKind     kind     = SemanticErrorKind::Unknown;
     SemanticErrorSeverity severity = SemanticErrorSeverity::Error;
-    std::string_view      message {};
+    std::string_view      message;
     size_t                line   = 0;
     size_t                column = 0;
     size_t                length = 0;
-    std::span<const SemanticRelatedInfo> related {};
+    std::span<const SemanticRelatedInfo> related;
 };
 
 class SemanticErrorCollector
@@ -308,31 +309,23 @@ class SemanticErrorCollector
 
         [[nodiscard]] auto hasErrors() const noexcept -> bool
         {
-            for (const auto &e : errors_)
-            {
-                if (e.severity == SemanticErrorSeverity::Error) { return true; }
-            }
-            return false;
+            return std::ranges::any_of(errors_, [](const SemanticError &e) -> bool {
+                return e.severity == SemanticErrorSeverity::Error;
+            });
         }
 
         [[nodiscard]] auto errorCount() const noexcept -> size_t
         {
-            size_t count = 0;
-            for (const auto &e : errors_)
-            {
-                if (e.severity == SemanticErrorSeverity::Error) { ++count; }
-            }
-            return count;
+            return static_cast<size_t>(std::ranges::count_if(errors_, [](const SemanticError &e) {
+                return e.severity == SemanticErrorSeverity::Error;
+            }));
         }
 
         [[nodiscard]] auto warningCount() const noexcept -> size_t
         {
-            size_t count = 0;
-            for (const auto &e : errors_)
-            {
-                if (e.severity == SemanticErrorSeverity::Warning) { ++count; }
-            }
-            return count;
+            return static_cast<size_t>(std::ranges::count_if(errors_, [](const SemanticError &e) {
+                return e.severity == SemanticErrorSeverity::Warning;
+            }));
         }
 
         void clear() { errors_.clear(); }

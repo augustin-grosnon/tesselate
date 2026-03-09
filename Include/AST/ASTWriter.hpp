@@ -58,6 +58,8 @@ class DotASTWriter : public ASTVisitor
         void writeEmptyList(int parent);
         void visitChildren(ASTNode &node, int parentId);
         void appendEscaped(std::string_view text);
+
+        static constexpr std::string_view escapedChars_ = "<>{}|\"\\";
 };
 
 class JsonASTWriter : public ASTVisitor

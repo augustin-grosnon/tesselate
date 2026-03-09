@@ -4,12 +4,14 @@
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include "Semantic/TypeChecker.hpp"
-#include <algorithm>
+#include <cstddef>
 #include <format>
-#include <ranges>
+#include <optional>
+#include <span>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 SemanticAnalyzer::SemanticAnalyzer(ASTNode *root, Arena &arena)
     : arena_(arena)
@@ -162,20 +164,8 @@ void SemanticAnalyzer::visitClass(ASTNode &node)
 
     symbolTable_.enterScope(className, ScopeKind::Class, node.getLine());
 
-    const ASTNode *membList = nullptr;
-    for (const ASTNode *child : node.getChildren())
-    {
-        if (child != nullptr && child->getType() == ASTNodeType::MembList)
-        {
-            membList = child;
-            break;
-        }
-    }
-
-    if (membList != nullptr)
-    {
-        processClassMemberList(*membList, *classInfo);
-    }
+    const ASTNode *membList = node.findFirstChild(ASTNodeType::MembList);
+    if (membList != nullptr) { processClassMemberList(*membList, *classInfo); }
 
     symbolTable_.exitScope(node.getLine());
     validatedClassDecls_.insert(classInfo->name);
@@ -213,34 +203,40 @@ void SemanticAnalyzer::processClassMemberList(const ASTNode &membList, ClassEntr
 
             if (memberNode->getType() == ASTNodeType::VarDecl)
             {
-                SymbolEntry *sym = processVarDecl(*memberNode, SymbolKind::Property);
-                if (sym != nullptr)
-                {
-                    sym->visibility = vis;
-                    sym->classOwner = classInfo.name;
-                    auto *symCopy = arena_.create<SymbolEntry>(*sym);
-                    classInfo.members.insertOrAssign(sym->name, symCopy);
-                }
+                processMemberVarDecl(*memberNode, vis, classInfo);
             }
             else if (memberNode->getType() == ASTNodeType::FuncDecl)
             {
-                FunctionEntry *method = extractFunctionSignature(*memberNode);
-                if (method != nullptr)
-                {
-                    method->visibility = vis;
-                    if (classInfo.methods.contains(method->name))
-                    {
-                        const auto [line, col] = resolvePosition(memberNode);
-                        const FunctionEntry *existing = (*classInfo.methods.find(method->name)).second;
-                        errorCollector_.duplicateDeclaration(method->name, line, col, existing->line);
-                    }
-                    else
-                    {
-                        classInfo.methods.insertOrAssign(method->name, method);
-                    }
-                }
+                processMemberMethodDecl(*memberNode, vis, classInfo);
             }
         }
+    }
+}
+
+void SemanticAnalyzer::processMemberVarDecl(ASTNode &memberNode, Visibility vis, ClassEntry &classInfo)
+{
+    SymbolEntry *sym = processVarDecl(memberNode, SymbolKind::Property);
+    if (sym == nullptr) { return; }
+    sym->visibility = vis;
+    sym->classOwner = classInfo.name;
+    auto *symCopy = arena_.create<SymbolEntry>(*sym);
+    classInfo.members.insertOrAssign(sym->name, symCopy);
+}
+
+void SemanticAnalyzer::processMemberMethodDecl(ASTNode &memberNode, Visibility vis, ClassEntry &classInfo)
+{
+    FunctionEntry *method = extractFunctionSignature(memberNode);
+    if (method == nullptr) { return; }
+    method->visibility = vis;
+    if (classInfo.methods.contains(method->name))
+    {
+        const auto [line, col] = resolvePosition(&memberNode);
+        const FunctionEntry *existing = (*classInfo.methods.find(method->name)).second;
+        errorCollector_.duplicateDeclaration(method->name, line, col, existing->line);
+    }
+    else
+    {
+        classInfo.methods.insertOrAssign(method->name, method);
     }
 }
 
@@ -281,16 +277,7 @@ void SemanticAnalyzer::visitFunctionDef(ASTNode &node)
     registerFunctionParameters(*sig);
 
     const std::string_view ownerClass = resolveMethodOwnerClass(sig->name);
-    if (!ownerClass.empty())
-    {
-        if (symbolTable_.lookupClass(ownerClass) == nullptr)
-        {
-            errorCollector_.undeclaredClass(ownerClass, sig->line, sig->column);
-        }
-        addClassMembersToCurrentScope(ownerClass);
-    }
-
-    typeChecker_.setCurrentClassContext(ownerClass);
+    setupMethodContext(*sig, ownerClass);
 
     for (ASTNode *child : node.getChildren())
     {
@@ -390,6 +377,19 @@ void SemanticAnalyzer::registerFunctionParameters(const FunctionEntry &sig)
     }
 }
 
+void SemanticAnalyzer::setupMethodContext(const FunctionEntry &sig, std::string_view ownerClass)
+{
+    if (!ownerClass.empty())
+    {
+        if (symbolTable_.lookupClass(ownerClass) == nullptr)
+        {
+            errorCollector_.undeclaredClass(ownerClass, sig.line, sig.column);
+        }
+        addClassMembersToCurrentScope(ownerClass);
+    }
+    typeChecker_.setCurrentClassContext(ownerClass);
+}
+
 void SemanticAnalyzer::visitStatBlock(ASTNode &node)
 {
     bool foundReturn = false;
@@ -458,7 +458,7 @@ auto SemanticAnalyzer::processVarDecl(ASTNode &node, SymbolKind kind) -> SymbolE
         {
             errorCollector_.undeclaredClass(varType, typePos.first, typePos.second);
         }
-        else if (!typeChecker_.isBuiltInType(varType))
+        else if (!TypeChecker::isBuiltInType(varType))
         {
             incrementClassReference(varType);
         }
@@ -592,8 +592,8 @@ void SemanticAnalyzer::visitReturnStatement(ASTNode &node)
         }
     }
 
-    const auto returnPos = resolvePosition(&node);
-    typeChecker_.checkReturnType(funcSig->returnType, returnType, returnPos.first, returnPos.second);
+    const auto [retLine, retCol] = resolvePosition(&node);
+    typeChecker_.checkReturnType(funcSig->returnType, returnType, retLine, retCol);
 }
 
 void SemanticAnalyzer::visitIOStatement(ASTNode &node)
@@ -611,16 +611,13 @@ void SemanticAnalyzer::visitFunctionCall(ASTNode &node)
 {
     typeChecker_.inferType(node);
 
-    for (ASTNode *child : node.getChildren())
+    const ASTNode *idChild = node.findFirstChild(ASTNodeType::Id);
+    if (idChild != nullptr && !idChild->getData().empty())
     {
-        if (child != nullptr && child->getType() == ASTNodeType::Id && !child->getData().empty())
-        {
-            incrementFunctionReference(child->getData());
-            const auto callPos = resolvePosition(child, &node);
-            symbolTable_.addReference(child->getData(), callPos.first, callPos.second,
-                                      child->getData().size(), ReferenceEntry::Kind::Call);
-            break;
-        }
+        incrementFunctionReference(idChild->getData());
+        const auto [callLine, callCol] = resolvePosition(idChild, &node);
+        symbolTable_.addReference(idChild->getData(), callLine, callCol,
+                                  idChild->getData().size(), ReferenceEntry::Kind::Call);
     }
 }
 
@@ -682,26 +679,26 @@ void SemanticAnalyzer::validateFunctionSignatureTypes(const FunctionEntry &sig, 
 {
     const auto sigPos = resolvePosition(&node);
 
-    if (!typeChecker_.isBuiltInType(sig.returnType) && !typeChecker_.typeExists(sig.returnType))
+    if (!TypeChecker::isBuiltInType(sig.returnType) && !typeChecker_.typeExists(sig.returnType))
     {
         errorCollector_.undeclaredClass(sig.returnType,
                                         sig.line > 0 ? sig.line : sigPos.first,
                                         sig.column > 0 ? sig.column : sigPos.second);
     }
-    else if (!typeChecker_.isBuiltInType(sig.returnType))
+    else if (!TypeChecker::isBuiltInType(sig.returnType))
     {
         incrementClassReference(sig.returnType);
     }
 
     for (const ParameterEntry &param : sig.parameters)
     {
-        if (!typeChecker_.isBuiltInType(param.type) && !typeChecker_.typeExists(param.type))
+        if (!TypeChecker::isBuiltInType(param.type) && !typeChecker_.typeExists(param.type))
         {
             errorCollector_.undeclaredClass(param.type,
                                             param.line > 0 ? param.line : sig.line,
                                             param.column > 0 ? param.column : sig.column);
         }
-        else if (!typeChecker_.isBuiltInType(param.type))
+        else if (!TypeChecker::isBuiltInType(param.type))
         {
             incrementClassReference(param.type);
         }
@@ -740,7 +737,7 @@ auto SemanticAnalyzer::extractFunctionSignature(ASTNode &node) -> FunctionEntry 
     }
     if (funcName.empty()) { funcName = arena_.copyStr(idNode->getData()); }
 
-    const std::string_view returnType = returnTypeNode ? extractTypeName(*returnTypeNode) : "void";
+    const std::string_view returnType = (returnTypeNode != nullptr) ? extractTypeName(*returnTypeNode) : "void";
 
     std::vector<ParameterEntry *> paramPtrs;
     if (paramListNode != nullptr)
@@ -810,7 +807,7 @@ auto SemanticAnalyzer::resolveMethodOwnerClass(std::string_view funcName) const 
 
 void SemanticAnalyzer::incrementClassReference(std::string_view className)
 {
-    if (className.empty() || typeChecker_.isBuiltInType(className)) { return; }
+    if (className.empty() || TypeChecker::isBuiltInType(className)) { return; }
     ClassEntry *entry = symbolTable_.lookupClass(className);
     if (entry != nullptr) { ++entry->referenceCount; }
 }
@@ -980,7 +977,7 @@ auto SemanticAnalyzer::extractDimensions(const ASTNode *dimListNode, Arena &aren
         int val = 0;
         for (const char c : data)
         {
-            if (c >= '0' && c <= '9') { val = val * 10 + (c - '0'); }
+            if (c >= '0' && c <= '9') { val = (val * 10) + (c - '0'); }
         }
         dims.push_back(val);
     }

@@ -2,14 +2,17 @@
 #include "Semantic/SymbolTable.hpp"
 #include "Utils/FileWriter.hpp"
 #include <algorithm>
+#include <filesystem>
 #include <format>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 void SymbolTableWriter::ColumnLayout::update(std::string_view kind, std::string_view name,
-                                              std::string_view info,
-                                              std::string_view vis) noexcept
+                                             std::string_view info,
+                                             std::string_view vis) noexcept
 {
     kindW = std::max(kindW, static_cast<int>(kind.size()));
     nameW = std::max(nameW, static_cast<int>(name.size()));
@@ -59,7 +62,7 @@ void SymbolTableWriter::writeSeparator(const RowContext &ctx, int innerWidth)
 }
 
 void SymbolTableWriter::writeTableHeader(const RowContext &ctx, int innerWidth,
-                                          std::string_view name)
+                                         std::string_view name)
 {
     output_.append(ctx.prefix);
     const std::string content = std::format("| table: {} ", name);
@@ -72,8 +75,8 @@ void SymbolTableWriter::writeTableHeader(const RowContext &ctx, int innerWidth,
 }
 
 void SymbolTableWriter::writeDataRow(const RowContext &ctx, const ColumnLayout &layout,
-                                      std::string_view kind, std::string_view name,
-                                      std::string_view info, std::string_view vis)
+                                     std::string_view kind, std::string_view name,
+                                     std::string_view info, std::string_view vis)
 {
     const int innerWidth = layout.innerWidth();
     output_.append(ctx.prefix);
@@ -172,7 +175,7 @@ auto SymbolTableWriter::collectSortedMembers(const ClassEntry &classEntry)
     {
         if (sym != nullptr) { result.emplace_back(name, sym); }
     }
-    std::sort(result.begin(), result.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::ranges::sort(result, [](const auto &a, const auto &b) -> auto { return a.first < b.first; });
     return result;
 }
 
@@ -184,7 +187,7 @@ auto SymbolTableWriter::collectSortedMethods(const ClassEntry &classEntry)
     {
         if (entry != nullptr) { result.emplace_back(name, entry); }
     }
-    std::sort(result.begin(), result.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::ranges::sort(result, [](const auto &a, const auto &b) -> auto { return a.first < b.first; });
     return result;
 }
 
@@ -196,8 +199,7 @@ auto SymbolTableWriter::collectSortedParams(const Scope &scope)
     {
         if (sym != nullptr && sym->kind == SymbolKind::Parameter) { result.push_back(sym); }
     }
-    std::sort(result.begin(), result.end(),
-              [](const SymbolEntry *a, const SymbolEntry *b) { return a->name < b->name; });
+    std::ranges::sort(result, [](const SymbolEntry *a, const SymbolEntry *b) -> bool { return a->name < b->name; });
     return result;
 }
 
@@ -209,8 +211,7 @@ auto SymbolTableWriter::collectSortedLocals(const Scope &scope)
     {
         if (sym != nullptr && sym->kind == SymbolKind::Variable) { result.push_back(sym); }
     }
-    std::sort(result.begin(), result.end(),
-              [](const SymbolEntry *a, const SymbolEntry *b) { return a->name < b->name; });
+    std::ranges::sort(result, [](const SymbolEntry *a, const SymbolEntry *b) -> bool { return a->name < b->name; });
     return result;
 }
 
@@ -229,8 +230,7 @@ auto SymbolTableWriter::computeFunctionScopeLayout(const Scope &scope) -> Column
     return layout;
 }
 
-auto SymbolTableWriter::computeClassScopeLayout(const ClassEntry &entry,
-                                                const SymbolTable &table) -> ColumnLayout
+auto SymbolTableWriter::computeClassScopeLayout(const ClassEntry &entry) -> ColumnLayout
 {
     ColumnLayout layout;
 
@@ -250,8 +250,7 @@ auto SymbolTableWriter::computeClassScopeLayout(const ClassEntry &entry,
 
     for (const auto &[name, method] : collectSortedMethods(entry))
     {
-        layout.update("function", name, buildFunctionSignature(*method),
-                      visibilityName(method->visibility));
+        layout.update("function", name, buildFunctionSignature(*method), visibilityName(method->visibility));
     }
 
     return layout;
@@ -347,7 +346,7 @@ void SymbolTableWriter::writeClassScope(const Scope &scope, const ClassEntry &cl
 {
     const int level2Inner = level1Inner - (kLevel2Overhead - kLevel1Overhead);
 
-    ColumnLayout layout = computeClassScopeLayout(classEntry, table);
+    ColumnLayout layout = computeClassScopeLayout(classEntry);
     layout.growToFit(level1Inner);
 
     writeSeparator(kLevel1, level1Inner);
@@ -363,7 +362,7 @@ void SymbolTableWriter::writeClassScope(const Scope &scope, const ClassEntry &cl
 
 void SymbolTableWriter::writeGlobalClasses(const Scope &globalScope, const SymbolTable &table,
                                            const ColumnLayout &layout,
-                                           int level1Inner, int level2Inner)
+                                           int level1Inner)
 {
     for (const ClassEntry *classEntry : table.allClasses())
     {
@@ -399,10 +398,9 @@ void SymbolTableWriter::writeGlobalFunctions(const Scope &globalScope, const Sym
 }
 
 void SymbolTableWriter::writeGlobalScope(const Scope &scope, const SymbolTable &table,
-                                         const ColumnLayout &globalLayout,
-                                         int level1Inner, int level2Inner)
+                                         const ColumnLayout &globalLayout, int level1Inner)
 {
-    writeGlobalClasses(scope, table, globalLayout, level1Inner, level2Inner);
+    writeGlobalClasses(scope, table, globalLayout, level1Inner);
     writeGlobalFunctions(scope, table, globalLayout, level1Inner);
 }
 
@@ -429,7 +427,7 @@ void SymbolTableWriter::write(const SymbolTable &table)
     for (const ClassEntry *ce : table.allClasses())
     {
         if (ce == nullptr) { continue; }
-        ColumnLayout cl = computeClassScopeLayout(*ce, table);
+        ColumnLayout cl = computeClassScopeLayout(*ce);
         cl.growToFit(maxMethodInner + methodNestingOverhead);
         maxClassInner = std::max(maxClassInner, cl.innerWidth());
     }
@@ -437,7 +435,7 @@ void SymbolTableWriter::write(const SymbolTable &table)
     for (const Scope *s : table.allScopes())
     {
         if (s == nullptr || s->kind != ScopeKind::Function) { continue; }
-        if (s->name.find("::") != std::string_view::npos) { continue; }
+        if (s->name.contains("::")) { continue; }
         maxFreeFuncInner = std::max(maxFreeFuncInner, computeFunctionScopeLayout(*s).innerWidth());
     }
 
@@ -448,13 +446,12 @@ void SymbolTableWriter::write(const SymbolTable &table)
 
     const int level0Inner = globalLayout.innerWidth();
     const int level1Inner = level0Inner - kLevel1Overhead;
-    const int level2Inner = level0Inner - kLevel2Overhead;
 
     writeSeparator(kLevel0, level0Inner);
     writeTableHeader(kLevel0, level0Inner, "global");
     writeSeparator(kLevel0, level0Inner);
 
-    writeGlobalScope(*globalScope, table, globalLayout, level1Inner, level2Inner);
+    writeGlobalScope(*globalScope, table, globalLayout, level1Inner);
 
     writeSeparator(kLevel0, level0Inner);
     output_.append('\n');

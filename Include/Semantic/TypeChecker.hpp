@@ -14,11 +14,11 @@ class ASTNode;
 
 struct TypeInfo
 {
-    std::string_view   baseType {};
-    bool               isArray     = false;
-    std::vector<int>   dimensions {};
-    bool               isFunction  = false;
-    std::string_view   returnType {};
+    std::string_view baseType;
+    bool             isArray    = false;
+    std::vector<int> dimensions;
+    bool             isFunction = false;
+    std::string_view returnType;
 };
 
 static_assert(std::is_move_constructible_v<TypeInfo>, "TypeInfo must be move-constructible");
@@ -47,15 +47,15 @@ class TypeChecker
                                             size_t line, size_t column, size_t length)
                                             -> std::optional<TypeInfo>;
 
-        [[nodiscard]] auto isTypeCompatible(std::string_view expected, std::string_view actual) const noexcept -> bool;
-        [[nodiscard]] auto isNumericType(std::string_view type) const noexcept -> bool;
-        [[nodiscard]] auto isBuiltInType(std::string_view type) const noexcept -> bool;
+        [[nodiscard]] static auto isTypeCompatible(std::string_view expected, std::string_view actual) noexcept -> bool;
+        [[nodiscard]] static auto isNumericType(std::string_view type) noexcept -> bool;
+        [[nodiscard]] static auto isBuiltInType(std::string_view type) noexcept -> bool;
         [[nodiscard]] auto typeExists(std::string_view type) const noexcept -> bool;
 
     private:
         SymbolTable            &symbolTable_;
         SemanticErrorCollector &errors_;
-        std::string_view        currentClassContext_ {};
+        std::string_view        currentClassContext_;
 
         [[nodiscard]] auto inferIdentifierType(ASTNode &node) -> std::optional<TypeInfo>;
         [[nodiscard]] auto inferArithmeticType(ASTNode &node) -> std::optional<TypeInfo>;
@@ -66,6 +66,30 @@ class TypeChecker
                                   const ASTNode *argListNode,
                                   size_t errorLine, size_t errorColumn,
                                   size_t errorLength);
+
+        [[nodiscard]] auto resolveStandaloneMethodCall(const ASTNode   &dotNode,
+                                                       std::string_view methodName,
+                                                       const ASTNode   *argListNode,
+                                                       size_t           errorLine,
+                                                       size_t           errorColumn)
+                                                       -> std::optional<TypeInfo>;
+        [[nodiscard]] static auto lookupClassMethod(ClassEntry       &classInfo,
+                                                    std::string_view  methodName)
+                                                    -> const FunctionEntry *;
+        [[nodiscard]] static auto extractMemberName(ASTNode  &memberNode,
+                                                    ASTNode *&callNode) noexcept
+                                                    -> std::string_view;
+        [[nodiscard]] auto resolveClassMemberType(ClassEntry       &classInfo,
+                                                  const ASTNode    &memberNode,
+                                                  std::string_view  memberName,
+                                                  ASTNode          *callNode,
+                                                  std::string_view  ownerTypeName)
+                                                  -> std::optional<TypeInfo>;
+        void checkMemberVisibility(const SymbolEntry   *memberSym,
+                                   const FunctionEntry *methodEntry,
+                                   std::string_view     memberName,
+                                   std::string_view     ownerTypeName,
+                                   const ASTNode       &memberNode);
 };
 
 static_assert(!std::is_copy_constructible_v<TypeChecker>, "TypeChecker must not be copy-constructible");

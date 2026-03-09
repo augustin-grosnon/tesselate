@@ -7,7 +7,6 @@
 #include "Semantic/SymbolTable.hpp"
 #include "Semantic/TypeChecker.hpp"
 #include <cstddef>
-#include <optional>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -40,11 +39,11 @@ class SemanticAnalyzer
         SemanticErrorCollector  errorCollector_;
         TypeChecker             typeChecker_;
 
-        std::string_view        currentClass_    {};
-        std::string_view        currentFunction_ {};
+        std::string_view        currentClass_;
+        std::string_view        currentFunction_;
         bool                    hasReturnStatement_ = false;
 
-        std::unordered_set<std::string_view> validatedClassDecls_ {};
+        std::unordered_set<std::string_view> validatedClassDecls_;
 
         void analyze(ASTNode *root);
 
@@ -69,8 +68,11 @@ class SemanticAnalyzer
         void preRegisterClass(ASTNode &node);
         void validateClassInheritance(ClassEntry &classInfo, size_t classLine, size_t classCol);
         void processClassMemberList(const ASTNode &membList, ClassEntry &classInfo);
+        void processMemberVarDecl(ASTNode &memberNode, Visibility vis, ClassEntry &classInfo);
+        void processMemberMethodDecl(ASTNode &memberNode, Visibility vis, ClassEntry &classInfo);
         void validateMethodDefinition(const FunctionEntry &sig, ASTNode &node);
         void registerFunctionParameters(const FunctionEntry &sig);
+        void setupMethodContext(const FunctionEntry &sig, std::string_view ownerClass);
         void addClassMembersToCurrentScope(std::string_view className);
         void validateFunctionSignatureTypes(const FunctionEntry &sig, ASTNode &node);
 
@@ -98,7 +100,7 @@ class SemanticAnalyzer
         [[nodiscard]] static auto isTypeNode(const ASTNode &node) noexcept -> bool;
         [[nodiscard]] static auto isValueTypeNode(const ASTNode &node) noexcept -> bool;
 
-        [[nodiscard]] auto normalizeMemberCallExpr(ASTNode &node) -> ASTNode &;
+        [[nodiscard]] static auto normalizeMemberCallExpr(ASTNode &node) -> ASTNode &;
 };
 
 static_assert(!std::is_copy_constructible_v<SemanticAnalyzer>,

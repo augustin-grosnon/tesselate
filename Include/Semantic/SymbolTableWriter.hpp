@@ -5,7 +5,9 @@
 #include "Utils/FileWriter.hpp"
 #include <filesystem>
 #include <span>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 class SymbolTableWriter
@@ -30,13 +32,13 @@ class SymbolTableWriter
 
         struct RowContext
         {
-            std::string_view prefix {};
-            std::string_view suffix {};
+            std::string_view prefix;
+            std::string_view suffix;
         };
 
-        static constexpr RowContext kLevel0 { {},              {}       };
-        static constexpr RowContext kLevel1 { "|    ",         "  |"    };
-        static constexpr RowContext kLevel2 { "|    |     ",   "  |  |" };
+        static constexpr RowContext kLevel0 { .prefix={},              .suffix={}       };
+        static constexpr RowContext kLevel1 { .prefix="|    ",         .suffix="  |"    };
+        static constexpr RowContext kLevel2 { .prefix="|    |     ",   .suffix="  |  |" };
 
         struct ColumnLayout
         {
@@ -76,16 +78,14 @@ class SymbolTableWriter
                                const SymbolTable &table, int level2Inner);
 
         void writeGlobalScope(const Scope &scope, const SymbolTable &table,
-                              const ColumnLayout &globalLayout,
-                              int level1Inner, int level2Inner);
+                              const ColumnLayout &globalLayout, int level1Inner);
         void writeGlobalClasses(const Scope &globalScope, const SymbolTable &table,
-                                const ColumnLayout &layout, int level1Inner, int level2Inner);
+                                const ColumnLayout &layout, int level1Inner);
         void writeGlobalFunctions(const Scope &globalScope, const SymbolTable &table,
                                   const ColumnLayout &layout, int level1Inner);
 
         [[nodiscard]] static auto computeFunctionScopeLayout(const Scope &scope) -> ColumnLayout;
-        [[nodiscard]] static auto computeClassScopeLayout(const ClassEntry &entry,
-                                                          const SymbolTable &table) -> ColumnLayout;
+        [[nodiscard]] static auto computeClassScopeLayout(const ClassEntry &entry) -> ColumnLayout;
         [[nodiscard]] static auto computeGlobalLayout(const SymbolTable &table) -> ColumnLayout;
 
         [[nodiscard]] static auto buildFunctionSignature(const FunctionEntry &entry) -> std::string;

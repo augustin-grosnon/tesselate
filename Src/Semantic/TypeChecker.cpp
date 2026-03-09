@@ -2,10 +2,15 @@
 #include "AST/ASTNode.hpp"
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
+#include <algorithm>
+#include <cstddef>
 #include <format>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 TypeChecker::TypeChecker(SymbolTable &symbolTable, SemanticErrorCollector &errors)
     : symbolTable_(symbolTable)
@@ -28,10 +33,10 @@ auto TypeChecker::inferType(ASTNode &node) -> std::optional<TypeInfo>
     switch (node.getType())
     {
         case ASTNodeType::IntLit:
-            return TypeInfo{"integer", false, {}, false, {}};
+            return TypeInfo{.baseType="integer", .isArray=false, .dimensions={}, .isFunction=false, .returnType={}};
 
         case ASTNodeType::FloatLit:
-            return TypeInfo{"float", false, {}, false, {}};
+            return TypeInfo{.baseType="float", .isArray=false, .dimensions={}, .isFunction=false, .returnType={}};
 
         case ASTNodeType::Id:
             return inferIdentifierType(node);
@@ -98,9 +103,8 @@ auto TypeChecker::inferArithmeticType(ASTNode &node) -> std::optional<TypeInfo>
     if (!isNumericType(leftType->baseType) || !isNumericType(rightType->baseType))
     {
         const std::string_view badType = !isNumericType(leftType->baseType) ? leftType->baseType : rightType->baseType;
-        const std::string_view op = node.getData().empty()
-            ? (node.getType() == ASTNodeType::AddOp ? "+" : "*")
-            : node.getData();
+        std::string_view op = node.getData();
+        if (op.empty()) { op = (node.getType() == ASTNodeType::AddOp) ? "+" : "*"; }
         errors_.invalidOperandType(op, badType, node.getLine(), node.getColumn());
         return std::nullopt;
     }
@@ -111,33 +115,30 @@ auto TypeChecker::inferArithmeticType(ASTNode &node) -> std::optional<TypeInfo>
 
 auto TypeChecker::inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo>
 {
-    const auto children = node.getChildren();
-
-    const ASTNode *funcNameNode = nullptr;
-    for (const ASTNode *child : children)
-    {
-        if (child && child->getType() == ASTNodeType::Id)
-        {
-            funcNameNode = child;
-            break;
-        }
-    }
-
+    const ASTNode *funcNameNode = node.findFirstChild(ASTNodeType::Id);
     if (funcNameNode == nullptr || funcNameNode->getData().empty()) { return std::nullopt; }
 
-    const std::string_view funcName = funcNameNode->getData();
-    const size_t nameLine   = funcNameNode->getLine();
-    const size_t nameColumn = funcNameNode->getColumn();
+    const std::string_view funcName   = funcNameNode->getData();
+    const size_t           nameLine   = funcNameNode->getLine();
+    const size_t           nameColumn = funcNameNode->getColumn();
 
-    const SymbolEntry *scopeSym = symbolTable_.lookupSymbol(funcName, node.getLine());
-    std::string_view returnType;
+    const ASTNode *argListNode = node.findFirstChild(ASTNodeType::AParams);
+    const ASTNode *dotChild    = node.findFirstChild(ASTNodeType::Dot);
+
+    if (dotChild != nullptr)
+    {
+        return resolveStandaloneMethodCall(*dotChild, funcName, argListNode, nameLine, nameColumn);
+    }
+
+    const SymbolEntry              *scopeSym   = symbolTable_.lookupSymbol(funcName, node.getLine());
+    std::string_view                returnType;
     std::span<const ParameterEntry> parameters;
 
     if (scopeSym != nullptr &&
         (scopeSym->kind == SymbolKind::Function || scopeSym->kind == SymbolKind::Method))
     {
-        returnType  = scopeSym->returnType;
-        parameters  = scopeSym->parameters;
+        returnType = scopeSym->returnType;
+        parameters = scopeSym->parameters;
     }
     else
     {
@@ -151,19 +152,9 @@ auto TypeChecker::inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo
         parameters = funcEntry->parameters;
     }
 
-    const ASTNode *argListNode = nullptr;
-    for (const ASTNode *child : children)
-    {
-        if (child && child->getType() == ASTNodeType::AParams)
-        {
-            argListNode = child;
-            break;
-        }
-    }
-
     validateArgumentList(parameters, argListNode, nameLine, nameColumn, funcName.size());
 
-    return TypeInfo{returnType, false, {}, false, {}};
+    return TypeInfo{.baseType=returnType, .isArray=false, .dimensions={}, .isFunction=false, .returnType={}};
 }
 
 auto TypeChecker::inferMemberAccessType(ASTNode &node) -> std::optional<TypeInfo>
@@ -183,87 +174,14 @@ auto TypeChecker::inferMemberAccessType(ASTNode &node) -> std::optional<TypeInfo
         return std::nullopt;
     }
 
-    const ASTNode &memberNode  = *children[1];
-    const bool     isCallExpr  = children.size() > 2 && children[2]->getType() == ASTNodeType::FCall;
-    ASTNode *      callNode    = isCallExpr ? children[2] : nullptr;
+    ASTNode          *memberNode = children[1];
+    ASTNode          *callNode   = (children.size() > 2 && children[2]->getType() == ASTNodeType::FCall)
+                                   ? children[2] : nullptr;
 
-    std::string_view memberName;
-    if (memberNode.getType() == ASTNodeType::Id)
-    {
-        memberName = memberNode.getData();
-    }
-    else if (memberNode.getType() == ASTNodeType::FCall)
-    {
-        for (const ASTNode *child : memberNode.getChildren())
-        {
-            if (child && child->getType() == ASTNodeType::Id)
-            {
-                memberName = child->getData();
-                callNode   = children[1];
-                break;
-            }
-        }
-    }
-
+    const std::string_view memberName = extractMemberName(*memberNode, callNode);
     if (memberName.empty()) { return std::nullopt; }
 
-    const SymbolEntry   *memberSym    = nullptr;
-    const FunctionEntry *methodEntry  = nullptr;
-
-    auto memberIt = classInfo->members.find(memberName);
-    if (memberIt != classInfo->members.end()) { memberSym = (*memberIt).second; }
-
-    if (memberSym == nullptr)
-    {
-        auto methodIt = classInfo->methods.find(memberName);
-        if (methodIt == classInfo->methods.end())
-        {
-            const std::string_view qualName = std::string_view{std::format("{}::{}", objectType->baseType, memberName)};
-            methodIt = classInfo->methods.find(qualName);
-        }
-        if (methodIt != classInfo->methods.end()) { methodEntry = (*methodIt).second; }
-    }
-
-    if (memberSym == nullptr && methodEntry == nullptr)
-    {
-        errors_.undefinedMember(memberName, objectType->baseType,
-                                memberNode.getLine(), memberNode.getColumn());
-        return std::nullopt;
-    }
-
-    const Visibility vis = memberSym ? memberSym->visibility
-                                     : (methodEntry ? methodEntry->visibility : Visibility::Public);
-    if (vis == Visibility::Private && currentClassContext_ != objectType->baseType)
-    {
-        errors_.privateMemberAccess(memberName, objectType->baseType,
-                                    memberNode.getLine(), memberNode.getColumn());
-    }
-
-    if (methodEntry != nullptr)
-    {
-        if (callNode != nullptr)
-        {
-            const ASTNode *argList = nullptr;
-            for (const ASTNode *child : callNode->getChildren())
-            {
-                if (child && child->getType() == ASTNodeType::AParams)
-                {
-                    argList = child;
-                    break;
-                }
-            }
-
-            validateArgumentList(methodEntry->parameters, argList,
-                                 memberNode.getLine(), memberNode.getColumn(),
-                                 memberName.size());
-        }
-
-        return TypeInfo{methodEntry->returnType, false, {}, true, methodEntry->returnType};
-    }
-
-    return TypeInfo{memberSym->type, memberSym->isArray,
-                    std::vector<int>(memberSym->dimensions.begin(), memberSym->dimensions.end()),
-                    false, {}};
+    return resolveClassMemberType(*classInfo, *memberNode, memberName, callNode, objectType->baseType);
 }
 
 auto TypeChecker::checkAssignment(const TypeInfo &left, const TypeInfo &right,
@@ -337,7 +255,7 @@ auto TypeChecker::checkArrayAccess(const TypeInfo &arrayType, size_t indexCount,
 
     if (indexCount == arrayType.dimensions.size())
     {
-        return TypeInfo{arrayType.baseType, false, {}, false, {}};
+        return TypeInfo{.baseType=arrayType.baseType, .isArray=false, .dimensions={}, .isFunction=false, .returnType={}};
     }
 
     TypeInfo result;
@@ -349,19 +267,19 @@ auto TypeChecker::checkArrayAccess(const TypeInfo &arrayType, size_t indexCount,
     return result;
 }
 
-auto TypeChecker::isTypeCompatible(std::string_view expected, std::string_view actual) const noexcept -> bool
+auto TypeChecker::isTypeCompatible(std::string_view expected, std::string_view actual) noexcept -> bool
 {
     if (expected == actual) { return true; }
     if (expected == "float" && actual == "integer") { return true; }
     return false;
 }
 
-auto TypeChecker::isNumericType(std::string_view type) const noexcept -> bool
+auto TypeChecker::isNumericType(std::string_view type) noexcept -> bool
 {
     return type == "integer" || type == "float";
 }
 
-auto TypeChecker::isBuiltInType(std::string_view type) const noexcept -> bool
+auto TypeChecker::isBuiltInType(std::string_view type) noexcept -> bool
 {
     return type == "integer" || type == "float" || type == "void";
 }
@@ -376,7 +294,7 @@ void TypeChecker::validateArgumentList(std::span<const ParameterEntry> expectedP
                                        size_t errorLine, size_t errorColumn,
                                        size_t errorLength)
 {
-    const size_t actualCount   = argListNode ? argListNode->getChildren().size() : 0;
+    const size_t actualCount   = (argListNode != nullptr) ? argListNode->getChildren().size() : 0;
     const size_t expectedCount = expectedParams.size();
 
     if (actualCount != expectedCount)
@@ -400,5 +318,137 @@ void TypeChecker::validateArgumentList(std::span<const ParameterEntry> expectedP
                 argChildren[i]->getLine(), argChildren[i]->getColumn(),
                 std::max(argChildren[i]->getData().size(), size_t{1}));
         }
+    }
+}
+
+auto TypeChecker::resolveStandaloneMethodCall(const ASTNode &dotNode,
+                                              std::string_view methodName,
+                                              const ASTNode   *argListNode,
+                                              size_t           errorLine,
+                                              size_t           errorColumn)
+    -> std::optional<TypeInfo>
+{
+    const auto dotChildren = dotNode.getChildren();
+    if (dotChildren.empty() || dotChildren[0] == nullptr) { return std::nullopt; }
+
+    auto receiverType = inferType(*dotChildren[0]);
+    if (!receiverType) { return std::nullopt; }
+
+    ClassEntry *classInfo = symbolTable_.lookupClass(receiverType->baseType);
+    if (classInfo == nullptr)
+    {
+        errors_.add(SemanticErrorKind::InvalidMemberAccess,
+                    std::format("Type '{}' has no members", receiverType->baseType),
+                    errorLine, errorColumn, methodName.size());
+        return std::nullopt;
+    }
+
+    const FunctionEntry *methodEntry = lookupClassMethod(*classInfo, methodName);
+    if (methodEntry == nullptr)
+    {
+        errors_.undefinedMember(methodName, receiverType->baseType, errorLine, errorColumn);
+        return std::nullopt;
+    }
+
+    if (methodEntry->visibility == Visibility::Private && currentClassContext_ != receiverType->baseType)
+    {
+        errors_.privateMemberAccess(methodName, receiverType->baseType, errorLine, errorColumn);
+    }
+
+    validateArgumentList(methodEntry->parameters, argListNode, errorLine, errorColumn, methodName.size());
+
+    return TypeInfo{.baseType=methodEntry->returnType, .isArray=false, .dimensions={},
+                    .isFunction=true, .returnType=methodEntry->returnType};
+}
+
+auto TypeChecker::lookupClassMethod(ClassEntry &classInfo, std::string_view methodName)
+    -> const FunctionEntry *
+{
+    auto it = classInfo.methods.find(methodName);
+    if (it != classInfo.methods.end()) { return (*it).second; }
+
+    const std::string qualName = std::format("{}::{}", classInfo.name, methodName);
+    it = classInfo.methods.find(std::string_view{qualName});
+    return (it != classInfo.methods.end()) ? (*it).second : nullptr;
+}
+
+auto TypeChecker::extractMemberName(ASTNode &memberNode, ASTNode *&callNode) noexcept
+    -> std::string_view
+{
+    if (memberNode.getType() == ASTNodeType::Id)
+    {
+        return memberNode.getData();
+    }
+
+    if (memberNode.getType() == ASTNodeType::FCall)
+    {
+        for (const ASTNode *child : memberNode.getChildren())
+        {
+            if (child != nullptr && child->getType() == ASTNodeType::Id)
+            {
+                callNode = &memberNode;
+                return child->getData();
+            }
+        }
+    }
+
+    return {};
+}
+
+auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
+                                         const ASTNode    &memberNode,
+                                         std::string_view  memberName,
+                                         ASTNode          *callNode,
+                                         std::string_view  ownerTypeName)
+    -> std::optional<TypeInfo>
+{
+    const SymbolEntry   *memberSym   = nullptr;
+    const FunctionEntry *methodEntry = nullptr;
+
+    const auto memberIt = classInfo.members.find(memberName);
+    if (memberIt != classInfo.members.end()) { memberSym = (*memberIt).second; }
+
+    if (memberSym == nullptr) { methodEntry = lookupClassMethod(classInfo, memberName); }
+
+    if (memberSym == nullptr && methodEntry == nullptr)
+    {
+        errors_.undefinedMember(memberName, ownerTypeName,
+                                memberNode.getLine(), memberNode.getColumn());
+        return std::nullopt;
+    }
+
+    checkMemberVisibility(memberSym, methodEntry, memberName, ownerTypeName, memberNode);
+
+    if (methodEntry != nullptr)
+    {
+        if (callNode != nullptr)
+        {
+            const auto *argList = callNode->findFirstChild(ASTNodeType::AParams);
+            validateArgumentList(methodEntry->parameters, argList,
+                                 memberNode.getLine(), memberNode.getColumn(), memberName.size());
+        }
+        return TypeInfo{.baseType=methodEntry->returnType, .isArray=false, .dimensions={},
+                        .isFunction=true, .returnType=methodEntry->returnType};
+    }
+
+    return TypeInfo{.baseType=memberSym->type, .isArray=memberSym->isArray,
+                    .dimensions=std::vector<int>(memberSym->dimensions.begin(), memberSym->dimensions.end()),
+                    .isFunction=false, .returnType={}};
+}
+
+void TypeChecker::checkMemberVisibility(const SymbolEntry   *memberSym,
+                                        const FunctionEntry *methodEntry,
+                                        std::string_view     memberName,
+                                        std::string_view     ownerTypeName,
+                                        const ASTNode       &memberNode)
+{
+    Visibility vis = Visibility::Public;
+    if (memberSym  != nullptr) { vis = memberSym->visibility;  }
+    else if (methodEntry != nullptr) { vis = methodEntry->visibility; }
+
+    if (vis == Visibility::Private && currentClassContext_ != ownerTypeName)
+    {
+        errors_.privateMemberAccess(memberName, ownerTypeName,
+                                    memberNode.getLine(), memberNode.getColumn());
     }
 }

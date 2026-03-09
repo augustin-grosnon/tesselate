@@ -88,7 +88,7 @@ void DotASTWriter::appendEscaped(std::string_view text)
 {
     for (char chr : text)
     {
-        if (chr == '<' || chr == '>' || chr == '{' || chr == '}' || chr == '|' || chr == '"' || chr == '\\')
+        if (escapedChars_.contains(chr))
         {
             output_.append('\\');
         }

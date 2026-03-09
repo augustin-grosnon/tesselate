@@ -110,6 +110,7 @@ class ASTNode
         [[nodiscard]] virtual auto getName() const noexcept -> std::string_view = 0;
 
         auto addChild(ASTNode *child) -> ASTNode *;
+        [[nodiscard]] auto findFirstChild(ASTNodeType type) const noexcept -> ASTNode *;
 
         template<typename... Args>
         auto addChildren(Args*... children) -> ASTNode *;

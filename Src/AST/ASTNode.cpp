@@ -36,3 +36,12 @@ auto ASTNode::setLocation(size_t line, size_t column) -> ASTNode *
     column_ = column;
     return this;
 }
+
+auto ASTNode::findFirstChild(ASTNodeType type) const noexcept -> ASTNode *
+{
+    for (ASTNode *child : children_)
+    {
+        if (child != nullptr && child->getType() == type) { return child; }
+    }
+    return nullptr;
+}
