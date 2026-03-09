@@ -5,6 +5,7 @@
 #include "Semantic/SymbolTable.hpp"
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <type_traits>
 #include <vector>
@@ -60,6 +61,11 @@ class TypeChecker
         [[nodiscard]] auto inferArithmeticType(ASTNode &node) -> std::optional<TypeInfo>;
         [[nodiscard]] auto inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo>;
         [[nodiscard]] auto inferMemberAccessType(ASTNode &node) -> std::optional<TypeInfo>;
+
+        void validateArgumentList(std::span<const ParameterEntry> expectedParams,
+                                  const ASTNode *argListNode,
+                                  size_t errorLine, size_t errorColumn,
+                                  size_t errorLength);
 };
 
 static_assert(!std::is_copy_constructible_v<TypeChecker>, "TypeChecker must not be copy-constructible");

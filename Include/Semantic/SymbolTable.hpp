@@ -63,8 +63,8 @@ static_assert(sizeof(Visibility) == 1, "Visibility must fit in 1 byte");
 
 struct ParameterEntry
 {
-    std::string_view name {};
-    std::string_view type {};
+    std::string_view name   {};
+    std::string_view type   {};
     size_t           line   = 0;
     size_t           column = 0;
     std::span<const int> dimensions {};
@@ -81,19 +81,19 @@ struct ReferenceEntry
 
 struct SymbolEntry
 {
-    std::string_view name {};
-    std::string_view type {};
-    SymbolKind       kind       = SymbolKind::Variable;
-    Visibility       visibility = Visibility::Public;
-    size_t           line   = 0;
-    size_t           column = 0;
-    size_t           length = 0;
-    bool             isArray = false;
-    std::span<const int>          dimensions {};
-    std::string_view              returnType {};
+    std::string_view                name       {};
+    std::string_view                type       {};
+    SymbolKind                      kind       = SymbolKind::Variable;
+    Visibility                      visibility = Visibility::Public;
+    size_t                          line       = 0;
+    size_t                          column     = 0;
+    size_t                          length     = 0;
+    bool                            isArray    = false;
+    std::span<const int>            dimensions {};
+    std::string_view                returnType {};
     std::span<const ParameterEntry> parameters {};
-    std::string_view              classOwner {};
-    std::vector<ReferenceEntry>   references {};
+    std::string_view                classOwner {};
+    std::vector<ReferenceEntry>     references {};
 };
 
 struct FunctionEntry
@@ -109,25 +109,25 @@ struct FunctionEntry
 
 struct ClassEntry
 {
-    std::string_view                    name {};
-    std::span<const std::string_view>   inherits {};
-    size_t                              line           = 0;
-    size_t                              column         = 0;
-    size_t                              referenceCount = 0;
-    HashTable<std::string_view, SymbolEntry *>   members {};
-    HashTable<std::string_view, FunctionEntry *> methods {};
+    std::string_view                             name           {};
+    std::span<const std::string_view>            inherits       {};
+    size_t                                       line           = 0;
+    size_t                                       column         = 0;
+    size_t                                       referenceCount = 0;
+    HashTable<std::string_view, SymbolEntry *>   members        {};
+    HashTable<std::string_view, FunctionEntry *> methods        {};
 };
 
 struct Scope
 {
-    std::string_view name {};
-    ScopeKind        kind   = ScopeKind::Block;
-    Scope           *parent = nullptr;
-    size_t           startLine = 0;
-    size_t           endLine   = 0;
+    std::string_view  name      {};
+    ScopeKind         kind      = ScopeKind::Block;
+    Scope            *parent    = nullptr;
+    size_t            startLine = 0;
+    size_t            endLine   = 0;
 
-    std::vector<Scope *>                          children {};
-    HashTable<std::string_view, SymbolEntry *>    symbols {};
+    std::vector<Scope *>                       children {};
+    HashTable<std::string_view, SymbolEntry *> symbols  {};
 };
 
 class SymbolTable

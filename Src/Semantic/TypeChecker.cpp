@@ -4,6 +4,7 @@
 #include "Semantic/SymbolTable.hpp"
 #include <format>
 #include <optional>
+#include <span>
 #include <string_view>
 
 TypeChecker::TypeChecker(SymbolTable &symbolTable, SemanticErrorCollector &errors)
@@ -160,30 +161,7 @@ auto TypeChecker::inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo
         }
     }
 
-    const size_t actualArgCount = argListNode ? argListNode->getChildren().size() : 0;
-    const size_t expectedArgCount = parameters.size();
-
-    if (actualArgCount != expectedArgCount)
-    {
-        errors_.argumentCountMismatch(expectedArgCount, actualArgCount,
-                                      nameLine, nameColumn, funcName.size());
-    }
-    else if (argListNode != nullptr)
-    {
-        const auto argChildren = argListNode->getChildren();
-        for (size_t i = 0; i < actualArgCount; ++i)
-        {
-            auto argType = inferType(*argChildren[i]);
-            if (!argType) { continue; }
-            if (!isTypeCompatible(parameters[i].type, argType->baseType))
-            {
-                errors_.argumentTypeMismatch(
-                    parameters[i].name, parameters[i].type, argType->baseType,
-                    argChildren[i]->getLine(), argChildren[i]->getColumn(),
-                    std::max(argChildren[i]->getData().size(), size_t{1}));
-            }
-        }
-    }
+    validateArgumentList(parameters, argListNode, nameLine, nameColumn, funcName.size());
 
     return TypeInfo{returnType, false, {}, false, {}};
 }
@@ -275,33 +253,9 @@ auto TypeChecker::inferMemberAccessType(ASTNode &node) -> std::optional<TypeInfo
                 }
             }
 
-            const size_t actualArgs   = argList ? argList->getChildren().size() : 0;
-            const size_t expectedArgs = methodEntry->parameters.size();
-
-            if (actualArgs != expectedArgs)
-            {
-                errors_.argumentCountMismatch(expectedArgs, actualArgs,
-                                              memberNode.getLine(), memberNode.getColumn(),
-                                              memberName.size());
-            }
-            else if (argList != nullptr)
-            {
-                const auto argChildren = argList->getChildren();
-                for (size_t i = 0; i < actualArgs; ++i)
-                {
-                    auto argType = inferType(*argChildren[i]);
-                    if (!argType) { continue; }
-                    if (!isTypeCompatible(methodEntry->parameters[i].type, argType->baseType))
-                    {
-                        errors_.argumentTypeMismatch(
-                            methodEntry->parameters[i].name,
-                            methodEntry->parameters[i].type,
-                            argType->baseType,
-                            argChildren[i]->getLine(), argChildren[i]->getColumn(),
-                            std::max(argChildren[i]->getData().size(), size_t{1}));
-                    }
-                }
-            }
+            validateArgumentList(methodEntry->parameters, argList,
+                                 memberNode.getLine(), memberNode.getColumn(),
+                                 memberName.size());
         }
 
         return TypeInfo{methodEntry->returnType, false, {}, true, methodEntry->returnType};
@@ -415,4 +369,36 @@ auto TypeChecker::isBuiltInType(std::string_view type) const noexcept -> bool
 auto TypeChecker::typeExists(std::string_view type) const noexcept -> bool
 {
     return isBuiltInType(type) || symbolTable_.lookupClass(type) != nullptr;
+}
+
+void TypeChecker::validateArgumentList(std::span<const ParameterEntry> expectedParams,
+                                       const ASTNode *argListNode,
+                                       size_t errorLine, size_t errorColumn,
+                                       size_t errorLength)
+{
+    const size_t actualCount   = argListNode ? argListNode->getChildren().size() : 0;
+    const size_t expectedCount = expectedParams.size();
+
+    if (actualCount != expectedCount)
+    {
+        errors_.argumentCountMismatch(expectedCount, actualCount,
+                                      errorLine, errorColumn, errorLength);
+        return;
+    }
+
+    if (argListNode == nullptr) { return; }
+
+    const auto argChildren = argListNode->getChildren();
+    for (size_t i = 0; i < actualCount; ++i)
+    {
+        auto argType = inferType(*argChildren[i]);
+        if (!argType) { continue; }
+        if (!isTypeCompatible(expectedParams[i].type, argType->baseType))
+        {
+            errors_.argumentTypeMismatch(
+                expectedParams[i].name, expectedParams[i].type, argType->baseType,
+                argChildren[i]->getLine(), argChildren[i]->getColumn(),
+                std::max(argChildren[i]->getData().size(), size_t{1}));
+        }
+    }
 }

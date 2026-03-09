@@ -569,7 +569,6 @@ void SemanticAnalyzer::visitReturnStatement(ASTNode &node)
     if (returnExpr != nullptr) { visitNode(*returnExpr); }
 
     std::optional<TypeInfo> returnType;
-
     if (returnExpr != nullptr)
     {
         if (returnExpr->getType() == ASTNodeType::Id && !returnExpr->getData().empty())
@@ -577,13 +576,14 @@ void SemanticAnalyzer::visitReturnStatement(ASTNode &node)
             const SymbolEntry *sym = symbolTable_.lookupSymbol(returnExpr->getData(), returnExpr->getLine());
             if (sym != nullptr)
             {
-                TypeInfo info;
-                info.baseType   = sym->type;
-                info.isArray    = sym->isArray;
-                info.dimensions = std::vector<int>(sym->dimensions.begin(), sym->dimensions.end());
-                info.isFunction = (sym->kind == SymbolKind::Function || sym->kind == SymbolKind::Method);
-                info.returnType = sym->returnType;
-                returnType = std::move(info);
+                returnType = TypeInfo{
+                    .baseType   = sym->type,
+                    .isArray    = sym->isArray,
+                    .dimensions = {sym->dimensions.begin(), sym->dimensions.end()},
+                    .isFunction = (sym->kind == SymbolKind::Function ||
+                                   sym->kind == SymbolKind::Method),
+                    .returnType = sym->returnType
+                };
             }
         }
         else
@@ -904,30 +904,25 @@ auto SemanticAnalyzer::normalizeMemberCallExpr(ASTNode &node) -> ASTNode &
 auto SemanticAnalyzer::resolvePosition(const ASTNode *node, const ASTNode *fallback)
     -> std::pair<size_t, size_t>
 {
-    const auto findFirst = [](const ASTNode *n) -> std::pair<size_t, size_t>
+    const auto firstPos = [](const ASTNode *n) -> std::pair<size_t, size_t>
     {
         if (n == nullptr) { return {0, 0}; }
-        if (n->getLine() > 0) { return {n->getLine(), n->getColumn() > 0 ? n->getColumn() : 1}; }
+        if (n->getLine() > 0)
+        {
+            return {n->getLine(), n->getColumn() > 0 ? n->getColumn() : 1};
+        }
         for (const ASTNode *child : n->getChildren())
         {
-            if (child == nullptr) { continue; }
-            const auto pos = [child]() -> std::pair<size_t, size_t>
+            if (child != nullptr && child->getLine() > 0)
             {
-                if (child->getLine() > 0)
-                {
-                    return {child->getLine(), child->getColumn() > 0 ? child->getColumn() : 1};
-                }
-                return {0, 0};
-            }();
-            if (pos.first > 0) { return pos; }
+                return {child->getLine(), child->getColumn() > 0 ? child->getColumn() : 1};
+            }
         }
         return {0, 0};
     };
 
-    auto pos = findFirst(node);
-    if (pos.first > 0) { return pos; }
-    pos = findFirst(fallback);
-    if (pos.first > 0) { return pos; }
+    if (const auto pos = firstPos(node);     pos.first > 0) { return pos; }
+    if (const auto pos = firstPos(fallback); pos.first > 0) { return pos; }
     return {1, 1};
 }
 

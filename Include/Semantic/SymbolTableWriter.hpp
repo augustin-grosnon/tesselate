@@ -25,48 +25,86 @@ class SymbolTableWriter
     private:
         FileWriter output_;
 
-        static constexpr int kTotalWidth = 83;
-        static constexpr int kKindWidth  = 10;
-        static constexpr int kNameWidth  = 13;
-        static constexpr int kVisWidth   = 9;
+        static constexpr int kLevel1Overhead = 8;
+        static constexpr int kLevel2Overhead = 17;
 
         struct RowContext
         {
             std::string_view prefix {};
             std::string_view suffix {};
-            int innerWidth = 0;
         };
 
-        static constexpr RowContext kLevel0 { {},           {},        kTotalWidth      };
-        static constexpr RowContext kLevel1 { "|    ",      "  |",     kTotalWidth - 8  };
-        static constexpr RowContext kLevel2 { "|    |     ", "  |  |", kTotalWidth - 17 };
+        static constexpr RowContext kLevel0 { {},              {}       };
+        static constexpr RowContext kLevel1 { "|    ",         "  |"    };
+        static constexpr RowContext kLevel2 { "|    |     ",   "  |  |" };
 
-        void writeSeparator(const RowContext &ctx);
-        void writeTableHeader(const RowContext &ctx, std::string_view name);
-        void writeDataRow(const RowContext &ctx, std::string_view kind, std::string_view name, std::string_view info, std::string_view visibility = {});
-        void writeInheritRow(const RowContext &ctx, std::string_view parent);
+        struct ColumnLayout
+        {
+            static constexpr int kMinKindW = 8;
+            static constexpr int kMinNameW = 8;
+            static constexpr int kMinInfoW = 12;
+            static constexpr int kMinVisW  = 7;
 
-        void writeGlobalScope(const Scope &scope, const SymbolTable &table);
-        void writeGlobalClasses(const Scope &globalScope, const SymbolTable &table);
-        void writeGlobalFunctions(const Scope &globalScope, const SymbolTable &table);
+            int kindW = kMinKindW;
+            int nameW = kMinNameW;
+            int infoW = 0;
+            int visW  = 0;
 
-        void writeClassScope(const Scope &scope, const ClassEntry &classEntry, const RowContext &ctx, const SymbolTable &table);
-        void writeClassInherits(const ClassEntry &classEntry, const RowContext &ctx);
-        void writeClassDataMembers(const ClassEntry &classEntry, const RowContext &ctx);
-        void writeClassMethods(const ClassEntry &classEntry, const RowContext &ctx, const SymbolTable &table);
+            void update(std::string_view kind, std::string_view name,
+                        std::string_view info = {}, std::string_view vis = {}) noexcept;
 
-        void writeFunctionScope(const Scope &scope, const RowContext &innerCtx);
+            [[nodiscard]] auto innerWidth() const noexcept -> int;
+
+            void growToFit(int minInner) noexcept;
+        };
+
+        void writeSeparator(const RowContext &ctx, int innerWidth);
+        void writeTableHeader(const RowContext &ctx, int innerWidth, std::string_view name);
+        void writeDataRow(const RowContext &ctx, const ColumnLayout &layout,
+                          std::string_view kind, std::string_view name,
+                          std::string_view info = {}, std::string_view vis = {});
+        void writeInheritRow(const RowContext &ctx, const ColumnLayout &layout,
+                             std::string_view parent);
+
+        void writeFunctionScope(const Scope &scope, const RowContext &ctx, int innerWidth);
+
+        void writeClassScope(const Scope &scope, const ClassEntry &classEntry,
+                             int level1Inner, const SymbolTable &table);
+        void writeClassInherits(const ClassEntry &classEntry, const ColumnLayout &layout);
+        void writeClassDataMembers(const ClassEntry &classEntry, const ColumnLayout &layout);
+        void writeClassMethods(const ClassEntry &classEntry, const ColumnLayout &layout,
+                               const SymbolTable &table, int level2Inner);
+
+        void writeGlobalScope(const Scope &scope, const SymbolTable &table,
+                              const ColumnLayout &globalLayout,
+                              int level1Inner, int level2Inner);
+        void writeGlobalClasses(const Scope &globalScope, const SymbolTable &table,
+                                const ColumnLayout &layout, int level1Inner, int level2Inner);
+        void writeGlobalFunctions(const Scope &globalScope, const SymbolTable &table,
+                                  const ColumnLayout &layout, int level1Inner);
+
+        [[nodiscard]] static auto computeFunctionScopeLayout(const Scope &scope) -> ColumnLayout;
+        [[nodiscard]] static auto computeClassScopeLayout(const ClassEntry &entry,
+                                                          const SymbolTable &table) -> ColumnLayout;
+        [[nodiscard]] static auto computeGlobalLayout(const SymbolTable &table) -> ColumnLayout;
 
         [[nodiscard]] static auto buildFunctionSignature(const FunctionEntry &entry) -> std::string;
         [[nodiscard]] static auto buildTypeStr(const SymbolEntry &sym) -> std::string;
 
-        [[nodiscard]] static auto findChildScope(const Scope &parent, std::string_view name, ScopeKind kind) -> const Scope *;
-        [[nodiscard]] static auto findScopeByName(std::span<Scope *const> scopes, std::string_view name, ScopeKind kind) -> const Scope *;
+        [[nodiscard]] static auto findChildScope(const Scope &parent, std::string_view name,
+                                                 ScopeKind kind) -> const Scope *;
+        [[nodiscard]] static auto findScopeByName(std::span<Scope *const> scopes,
+                                                  std::string_view name,
+                                                  ScopeKind kind) -> const Scope *;
 
-        [[nodiscard]] static auto collectSortedMembers(const ClassEntry &classEntry) -> std::vector<std::pair<std::string_view, const SymbolEntry *>>;
-        [[nodiscard]] static auto collectSortedMethods(const ClassEntry &classEntry) -> std::vector<std::pair<std::string_view, const FunctionEntry *>>;
-        [[nodiscard]] static auto collectSortedParams(const Scope &scope) -> std::vector<const SymbolEntry *>;
-        [[nodiscard]] static auto collectSortedLocals(const Scope &scope) -> std::vector<const SymbolEntry *>;
+        [[nodiscard]] static auto collectSortedMembers(const ClassEntry &classEntry)
+            -> std::vector<std::pair<std::string_view, const SymbolEntry *>>;
+        [[nodiscard]] static auto collectSortedMethods(const ClassEntry &classEntry)
+            -> std::vector<std::pair<std::string_view, const FunctionEntry *>>;
+        [[nodiscard]] static auto collectSortedParams(const Scope &scope)
+            -> std::vector<const SymbolEntry *>;
+        [[nodiscard]] static auto collectSortedLocals(const Scope &scope)
+            -> std::vector<const SymbolEntry *>;
 
         void appendPad(std::string_view text, int width);
 };
