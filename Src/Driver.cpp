@@ -4,6 +4,7 @@
 #include "Memory/Arena.hpp"
 #include "Parser/Parser.hpp"
 #include "Semantic/SemanticAnalyzer.hpp"
+#include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTableWriter.hpp"
 #include "Utils/Concurrency/ThreadPool.hpp"
 #include "Utils/Diagnostics/StatsAccumulator.hpp"

@@ -21,13 +21,15 @@ auto ASTNode::addChild(ASTNode *child) -> ASTNode *
 
 auto ASTNode::withData(std::string_view data) -> ASTNode *
 {
-    data_ = arena_.copyStr(data);
+    // data_ = arena_.copyStr(data);
+    data_ = data;
     return this;
 }
 
 void ASTNode::setData(std::string_view data)
 {
-    data_ = arena_.copyStr(data);
+    // data_ = arena_.copyStr(data);
+    data_ = data;
 }
 
 auto ASTNode::setLocation(size_t line, size_t column) -> ASTNode *

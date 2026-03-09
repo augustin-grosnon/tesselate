@@ -23,7 +23,7 @@ static constexpr auto isAlnum(char chr) noexcept -> bool
 
 Lexer::Lexer(const char *source, Arena &arena)
     : start_(source), current_(source), line_(1), column_(1), startColumn_(1), arena_(arena), keywords_(),
-      endToken_{.type=TokenType::EndOfFile, .lexeme=nullptr, .length=0, .line=0, .column=0}
+      endToken_{.type=TokenType::EndOfFile, .lexeme=std::string_view{}, .line=0, .column=0}
 {
 }
 

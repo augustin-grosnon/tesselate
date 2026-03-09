@@ -3,6 +3,7 @@
 #include "Utils/Ranges/Filters.hpp"
 #include "Utils/Str/Str.hpp"
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <ranges>
 #include <string_view>

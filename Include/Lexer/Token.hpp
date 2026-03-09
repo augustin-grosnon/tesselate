@@ -4,6 +4,7 @@
 #include "Memory/Arena.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <type_traits>
 
 enum class TokenType : uint8_t
@@ -104,15 +105,16 @@ enum class TokenType : uint8_t
 struct Token
 {
     TokenType type = TokenType::Unknown;
-    const char *lexeme{};
-    size_t length{};
+    std::string_view lexeme;
+    // const char *lexeme{}; // TODO: use string_view?
+    // size_t length{};
     size_t line{};
     size_t column{};
 
     [[nodiscard]] static auto create(Arena &arena, TokenType type, const char *lexeme, size_t length, size_t line, size_t column) -> Token *
     {
         auto *token = arena.create<Token>();
-        *token = {.type=type, .lexeme=lexeme, .length=length, .line=line, .column=column};
+        *token = {.type=type, .lexeme=std::string_view(lexeme, length), .line=line, .column=column};
         return token;
     }
 };

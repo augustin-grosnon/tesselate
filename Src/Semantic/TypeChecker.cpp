@@ -33,10 +33,10 @@ auto TypeChecker::inferType(ASTNode &node) -> std::optional<TypeInfo>
     switch (node.getType())
     {
         case ASTNodeType::IntLit:
-            return TypeInfo{.baseType="integer", .isArray=false, .dimensions={}, .isFunction=false, .returnType={}};
+            return makeScalarTypeInfo("integer");
 
         case ASTNodeType::FloatLit:
-            return TypeInfo{.baseType="float", .isArray=false, .dimensions={}, .isFunction=false, .returnType={}};
+            return makeScalarTypeInfo("float");
 
         case ASTNodeType::Id:
             return inferIdentifierType(node);
@@ -48,7 +48,7 @@ auto TypeChecker::inferType(ASTNode &node) -> std::optional<TypeInfo>
         case ASTNodeType::RelOp:
         case ASTNodeType::RelExpr:
         case ASTNodeType::Not:
-            return TypeInfo{"integer", false, {}, false, {}};
+            return makeScalarTypeInfo("integer");
 
         case ASTNodeType::Sign:
             if (!node.getChildren().empty())
@@ -105,7 +105,7 @@ auto TypeChecker::inferArithmeticType(ASTNode &node) -> std::optional<TypeInfo>
     }
 
     const bool isFloat = (leftType->baseType == "float" || rightType->baseType == "float");
-    return TypeInfo{isFloat ? "float" : "integer", false, {}, false, {}};
+    return makeScalarTypeInfo(isFloat ? "float" : "integer");
 }
 
 auto TypeChecker::inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo>
@@ -149,7 +149,7 @@ auto TypeChecker::inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo
 
     validateArgumentList(parameters, argListNode, nameLine, nameColumn, funcName.size());
 
-    return TypeInfo{.baseType=returnType, .isArray=false, .dimensions={}, .isFunction=false, .returnType={}};
+    return makeScalarTypeInfo(returnType);
 }
 
 auto TypeChecker::inferMemberAccessType(ASTNode &node) -> std::optional<TypeInfo>
@@ -250,7 +250,7 @@ auto TypeChecker::checkArrayAccess(const TypeInfo &arrayType, size_t indexCount,
 
     if (indexCount == arrayType.dimensions.size())
     {
-        return TypeInfo{.baseType=arrayType.baseType, .isArray=false, .dimensions={}, .isFunction=false, .returnType={}};
+        return makeScalarTypeInfo(arrayType.baseType);
     }
 
     TypeInfo result;
@@ -352,8 +352,7 @@ auto TypeChecker::resolveStandaloneMethodCall(const ASTNode &dotNode,
 
     validateArgumentList(methodEntry->parameters, argListNode, errorLine, errorColumn, methodName.size());
 
-    return TypeInfo{.baseType=methodEntry->returnType, .isArray=false, .dimensions={},
-                    .isFunction=true, .returnType=methodEntry->returnType};
+    return makeFuncTypeInfo(methodEntry->returnType);
 }
 
 auto TypeChecker::lookupClassMethod(ClassEntry &classInfo, std::string_view methodName)
@@ -422,13 +421,10 @@ auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
             validateArgumentList(methodEntry->parameters, argList,
                                  memberNode.getLine(), memberNode.getColumn(), memberName.size());
         }
-        return TypeInfo{.baseType=methodEntry->returnType, .isArray=false, .dimensions={},
-                        .isFunction=true, .returnType=methodEntry->returnType};
+        return makeFuncTypeInfo(methodEntry->returnType);
     }
 
-    return TypeInfo{.baseType=memberSym->type, .isArray=memberSym->isArray,
-                    .dimensions=std::vector<int>(memberSym->dimensions.begin(), memberSym->dimensions.end()),
-                    .isFunction=false, .returnType={}};
+    return makeTypeInfo(*memberSym);
 }
 
 void TypeChecker::checkMemberVisibility(const SymbolEntry   *memberSym,

@@ -7,7 +7,6 @@
 #include "Memory/Arena.hpp"
 #include "Utils/IO/FileWriter.hpp"
 #include <concepts>
-#include <cstddef>
 #include <filesystem>
 #include <initializer_list>
 #include <string>
@@ -45,16 +44,13 @@ class Parser
         template<std::derived_from<ASTNode> NodeType>
         [[nodiscard]] auto makeWithData(std::string_view data) -> NodeType *;
 
-        template<std::derived_from<ASTNode> NodeType>
-        [[nodiscard]] auto makeWithData(std::string_view lexeme, size_t length) -> NodeType *;
-
         template<std::derived_from<ASTNode> T>
-        [[nodiscard]] auto setLocationFromToken(T *node, Token *token) -> T *
+        [[nodiscard]] auto setLocationFromToken(Token *token) -> T *
         {
-            if (node && token)
-            {
-                node->setLocation(token->line, token->column);
-            }
+            if (token == nullptr) { return nullptr; }
+            T *node = makeWithData<T>(token->lexeme);
+            if (node == nullptr) { return nullptr; }
+            node->setLocation(token->line, token->column);
             return node;
         }
 
@@ -285,14 +281,6 @@ auto Parser::makeWithData(std::string_view data) -> NodeType *
 {
     auto *node = makeNode<NodeType>();
     node->setData(data);
-    return node;
-}
-
-template<std::derived_from<ASTNode> NodeType>
-auto Parser::makeWithData(std::string_view lexeme, size_t length) -> NodeType *
-{
-    auto *node = makeNode<NodeType>();
-    node->setData(std::string_view(lexeme.data(), length));
     return node;
 }
 

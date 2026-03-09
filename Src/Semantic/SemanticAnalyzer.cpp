@@ -302,11 +302,9 @@ void SemanticAnalyzer::visitFunctionDef(ASTNode &node)
 void SemanticAnalyzer::validateMethodDefinition(const FunctionEntry &sig, ASTNode &node)
 {
     const std::string_view funcName = sig.name;
-    const size_t sepPos = funcName.find("::");
-    if (sepPos == std::string_view::npos) { return; }
-
-    const std::string_view defClass  = funcName.substr(0, sepPos);
-    const std::string_view shortName = funcName.substr(sepPos + 2);
+    const auto parts = utils::str::splitQualified(funcName);
+    if (!parts) { return; }
+    const auto [defClass, shortName] = *parts;
     ClassEntry *owner = symbolTable_.lookupClass(defClass);
 
     if (owner == nullptr)
@@ -583,14 +581,7 @@ void SemanticAnalyzer::visitReturnStatement(ASTNode &node)
             const SymbolEntry *sym = symbolTable_.lookupSymbol(returnExpr->getData(), returnExpr->getLine());
             if (sym != nullptr)
             {
-                returnType = TypeInfo{
-                    .baseType   = sym->type,
-                    .isArray    = sym->isArray,
-                    .dimensions = {sym->dimensions.begin(), sym->dimensions.end()},
-                    .isFunction = (sym->kind == SymbolKind::Function ||
-                                   sym->kind == SymbolKind::Method),
-                    .returnType = sym->returnType
-                };
+                returnType = makeTypeInfo(*sym);
             }
         }
         else
@@ -792,10 +783,9 @@ auto SemanticAnalyzer::resolveMethodOwnerClass(std::string_view funcName) const 
 {
     if (!currentClass_.empty()) { return currentClass_; }
 
-    const size_t sepPos = funcName.find("::");
-    if (sepPos != std::string_view::npos && sepPos > 0)
+    if (const auto parts = utils::str::splitQualified(funcName); parts && !parts->first.empty())
     {
-        return funcName.substr(0, sepPos);
+        return parts->first;
     }
 
     return {};
@@ -813,11 +803,9 @@ void SemanticAnalyzer::incrementFunctionReference(std::string_view funcName)
     FunctionEntry *entry = symbolTable_.lookupFunction(funcName);
     if (entry != nullptr) { ++entry->referenceCount; return; }
 
-    const size_t sepPos = funcName.find("::");
-    if (sepPos == std::string_view::npos) { return; }
-
-    const std::string_view className  = funcName.substr(0, sepPos);
-    const std::string_view methodName = funcName.substr(sepPos + 2);
+    const auto parts = utils::str::splitQualified(funcName);
+    if (!parts) { return; }
+    const auto [className, methodName] = *parts;
     ClassEntry *classInfo = symbolTable_.lookupClass(className);
     if (classInfo == nullptr) { return; }
     incrementMethodReference(*classInfo, methodName);

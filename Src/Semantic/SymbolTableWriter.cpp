@@ -239,7 +239,7 @@ auto SymbolTableWriter::computeGlobalLayout(const SymbolTable &table) -> ColumnL
     for (const FunctionEntry *fe : table.allFunctions())
     {
         if (fe == nullptr) { continue; }
-        if (fe->name.find("::") != std::string_view::npos) { continue; }
+        if (utils::str::isQualified(fe->name)) { continue; }
         layout.update("function", fe->name, buildFunctionSignature(*fe));
     }
 
@@ -249,9 +249,9 @@ auto SymbolTableWriter::computeGlobalLayout(const SymbolTable &table) -> ColumnL
 void SymbolTableWriter::writeFunctionScope(const Scope &scope, const RowContext &ctx,
                                            int innerWidth)
 {
-    const std::string displayName = (scope.name.find("::") == std::string_view::npos)
-        ? utils::str::qualifiedName("", scope.name)
-        : std::string(scope.name);
+    const std::string displayName = utils::str::isQualified(scope.name)
+        ? std::string(scope.name)
+        : utils::str::qualifiedName("", scope.name);
 
     writeSeparator(ctx, innerWidth);
     writeTableHeader(ctx, innerWidth, displayName);
@@ -355,7 +355,7 @@ void SymbolTableWriter::writeGlobalFunctions(const Scope &globalScope, const Sym
     for (const FunctionEntry *funcEntry : table.allFunctions())
     {
         if (funcEntry == nullptr) { continue; }
-        if (funcEntry->name.find("::") != std::string_view::npos) { continue; }
+        if (utils::str::isQualified(funcEntry->name)) { continue; }
 
         writeDataRow(kLevel0, layout, "function", funcEntry->name,
                      buildFunctionSignature(*funcEntry));
@@ -386,7 +386,7 @@ void SymbolTableWriter::write(const SymbolTable &table)
     for (const Scope *s : table.allScopes())
     {
         if (s == nullptr || s->kind != ScopeKind::Function) { continue; }
-        if (s->name.find("::") == std::string_view::npos) { continue; }
+        if (!utils::str::isQualified(s->name)) { continue; }
         maxMethodInner = std::max(maxMethodInner, computeFunctionScopeLayout(*s).innerWidth());
     }
 
@@ -406,7 +406,7 @@ void SymbolTableWriter::write(const SymbolTable &table)
     for (const Scope *s : table.allScopes())
     {
         if (s == nullptr || s->kind != ScopeKind::Function) { continue; }
-        if (s->name.contains("::")) { continue; }
+        if (utils::str::isQualified(s->name)) { continue; }
         maxFreeFuncInner = std::max(maxFreeFuncInner, computeFunctionScopeLayout(*s).innerWidth());
     }
 

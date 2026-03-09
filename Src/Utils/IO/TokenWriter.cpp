@@ -56,7 +56,7 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
         errorsOut.append(getErrorDescription(token->type));
         errorsOut.append(": \"");
 
-        appendEscapedText(errorsOut, {token->lexeme, token->length}, escapeNeeded);
+        appendEscapedText(errorsOut, {token->lexeme }, escapeNeeded);
 
         errorsOut.append("\"\n", 2);
     }
@@ -80,7 +80,7 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
     tokensOut.append(tokenStr.data(), tokenStr.size());
     tokensOut.append(", ", 2);
 
-    appendEscapedText(tokensOut, {token->lexeme, token->length}, escapeNeeded);
+    appendEscapedText(tokensOut, { token->lexeme }, escapeNeeded);
 
     tokensOut.append(", ", 2);
     tokensOut.appendInt(token->line);

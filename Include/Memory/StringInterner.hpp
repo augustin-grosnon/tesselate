@@ -22,7 +22,7 @@ class StringInterner final
 
         [[nodiscard]] auto intern(std::string_view sv) -> std::string_view;
 
-        [[nodiscard]] auto size() const noexcept -> size_t;
+        [[nodiscard]] auto size() const noexcept -> std::size_t;
 
     private:
         Arena &arena_;

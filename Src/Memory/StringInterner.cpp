@@ -1,5 +1,6 @@
 #include "Memory/StringInterner.hpp"
 #include "Memory/Arena.hpp"
+#include <cstddef>
 #include <string_view>
 
 auto StringInterner::intern(std::string_view sv) -> std::string_view
@@ -14,7 +15,7 @@ auto StringInterner::intern(std::string_view sv) -> std::string_view
     return stored;
 }
 
-auto StringInterner::size() const noexcept -> size_t
+auto StringInterner::size() const noexcept -> std::size_t
 {
     return table_.size();
 }

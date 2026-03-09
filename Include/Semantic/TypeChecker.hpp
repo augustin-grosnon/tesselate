@@ -34,6 +34,16 @@ static_assert(std::is_move_constructible_v<TypeInfo>, "TypeInfo must be move-con
     };
 }
 
+[[nodiscard]] inline auto makeScalarTypeInfo(std::string_view type) noexcept -> TypeInfo
+{
+    return TypeInfo{.baseType=type, .isArray=false, .dimensions={}, .isFunction=false, .returnType={}};
+}
+
+[[nodiscard]] inline auto makeFuncTypeInfo(std::string_view returnType) noexcept -> TypeInfo
+{
+    return TypeInfo{.baseType=returnType, .isArray=false, .dimensions={}, .isFunction=true, .returnType=returnType};
+}
+
 class TypeChecker
 {
     public:

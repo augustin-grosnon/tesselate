@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdio>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -181,6 +182,19 @@ namespace utils::str
         StrSink sink;
         appendJsonEscaped(sink, text);
         return std::move(sink.buf);
+    }
+
+    [[nodiscard]] constexpr auto isQualified(std::string_view name) noexcept -> bool
+    {
+        return name.contains("::");
+    }
+
+    [[nodiscard]] constexpr auto splitQualified(std::string_view name) noexcept
+        -> std::optional<std::pair<std::string_view, std::string_view>>
+    {
+        const auto pos = name.find("::");
+        if (pos == std::string_view::npos) { return std::nullopt; }
+        return std::pair{name.substr(0, pos), name.substr(pos + 2)};
     }
 
 } /* namespace utils::str */

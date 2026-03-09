@@ -10,6 +10,7 @@
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include "Utils/Str/Str.hpp"
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -30,12 +31,11 @@ namespace fs = std::filesystem;
 
 static auto formatLexerErrorMessage(const Token *token) -> std::string
 {
-    const std::string_view lexeme{token->lexeme, token->length};
     const auto description = getErrorDescription(token->type);
 
     if (token->type == TokenType::InvalidChar && token->lexeme[0] == '\\')
     {
-        return std::format(R"(Invalid identifier: \"{}\")", utils::str::toEscapedJson(lexeme));
+        return std::format(R"(Invalid identifier: \"{}\")", utils::str::toEscapedJson(token->lexeme));
     }
 
     if (token->type == TokenType::UnterminatedBlockComment)
@@ -43,7 +43,7 @@ static auto formatLexerErrorMessage(const Token *token) -> std::string
         return std::string{description};
     }
 
-    return std::format(R"({}: \"{}\")", description, utils::str::toEscapedJson(lexeme));
+    return std::format(R"({}: \"{}\")", description, utils::str::toEscapedJson(token->lexeme));
 }
 
 static auto parseSyntaxError(const std::string &errorLine, size_t &line, size_t &column, size_t &size, std::string &message) -> bool
@@ -114,9 +114,9 @@ static void outputTokensArray(const std::vector<Token *> &tokens)
     {
         if (idx != 0) { std::cout << ","; }
         std::cout << std::format(R"({{"type":"{}","lexeme":")", tokenTypeToStringView(token->type));
-        std::cout << utils::str::toEscapedJson(std::string_view{token->lexeme, token->length});
+        std::cout << utils::str::toEscapedJson(token->lexeme);
         std::cout << std::format(R"(","line":{},"column":{},"length":{}}})",
-            token->line, token->column, token->length);
+            token->line, token->column, token->lexeme.size());
     }
     std::cout << "]";
 }
@@ -128,7 +128,7 @@ static void outputLexingErrorsArray(const std::vector<Token *> &tokens)
     {
         if (idx != 0) { std::cout << ","; }
         std::cout << std::format(R"({{"message":"{}","line":{},"column":{},"length":{}}})",
-            formatLexerErrorMessage(token), token->line, token->column, token->length);
+            formatLexerErrorMessage(token), token->line, token->column, token->lexeme.size());
     }
     std::cout << "]";
 }
