@@ -1,10 +1,6 @@
 #include "Semantic/SymbolTable.hpp"
 #include "Memory/Arena.hpp"
-#include "Utils/Ranges/Algorithms.hpp"
-#include "Utils/Ranges/Collectors.hpp"
-#include "Utils/Ranges/Filters.hpp"
 #include <cstddef>
-#include <ranges>
 #include <string_view>
 
 SymbolTable::SymbolTable(Arena &arena) : arena_(arena)
@@ -108,15 +104,31 @@ void SymbolTable::addReference(std::string_view name, size_t line, size_t column
 
 auto SymbolTable::getScopeAtLine(size_t line) const -> Scope *
 {
-    const auto candidates = utils::ranges::toVector(
-        allScopes_
-            | utils::ranges::nonNull
-            | std::views::filter([line](const Scope *s) -> bool {
-                  return s->startLine > 0 && s->startLine <= line &&
-                         (s->endLine == 0 || s->endLine >= line);
-              }));
-    return utils::ranges::maxBy(candidates, [](const Scope *s) -> size_t { return s->startLine; })
-               .value_or(globalScope_);
+    const auto contains = [line](const Scope *s) -> bool
+    {
+        return s->startLine > 0 && s->startLine <= line && (s->endLine == 0 || s->endLine >= line);
+    };
+
+    Scope *result  = globalScope_;
+    Scope *current = globalScope_;
+
+    for (;;)
+    {
+        Scope *next = nullptr;
+        for (Scope *child : current->children)
+        {
+            if (contains(child))
+            {
+                next = child;
+                break;
+            }
+        }
+        if (next == nullptr) { break; }
+        result  = next;
+        current = next;
+    }
+
+    return result;
 }
 
 void SymbolTable::reset()
