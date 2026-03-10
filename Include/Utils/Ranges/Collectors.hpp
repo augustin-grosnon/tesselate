@@ -59,10 +59,14 @@ namespace utils::ranges
         using second_t = std::remove_cvref_t<std::tuple_element_t<1, std::remove_cvref_t<ref_t>>>;
         using value_t  = std::pair<first_t, second_t>;
 
-        auto result = std::forward<R>(range)
-            | std::views::filter([](const auto &p) -> auto { return std::get<1>(p) != nullptr; })
-            | std::views::transform([](auto &&p) -> value_t { return {std::get<0>(p), std::get<1>(p)}; })
-            | std::ranges::to<std::vector<value_t>>();
+        std::vector<value_t> result;
+        for (auto &&p : std::forward<R>(range))
+        {
+            if (std::get<1>(p) != nullptr)
+            {
+                result.emplace_back(std::get<0>(p), std::get<1>(p));
+            }
+        }
 
         std::ranges::sort(result, {}, [](const auto &p) -> decltype(auto) { return std::get<0>(p); });
         return result;

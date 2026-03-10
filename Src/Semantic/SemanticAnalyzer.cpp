@@ -1,10 +1,12 @@
 #include "Semantic/SemanticAnalyzer.hpp"
+#include "AST/ASTFilters.hpp"
 #include "AST/ASTNode.hpp"
 #include "Memory/Arena.hpp"
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include "Semantic/TypeChecker.hpp"
 #include "Utils/Ranges/Algorithms.hpp"
+#include "Utils/Ranges/Collectors.hpp"
 #include "Utils/Ranges/Filters.hpp"
 #include "Utils/Ranges/Transforms.hpp"
 #include "Utils/Str/Str.hpp"
@@ -63,21 +65,15 @@ void SemanticAnalyzer::visitProgram(ASTNode &node)
 {
     validatedClassDecls_.clear();
 
-    for (ASTNode *child : node.getChildren() | utils::ranges::nonNull)
+    for (ASTNode *classList : ast::childrenOfType(node, ASTNodeType::ClassList))
     {
-        if (child->getType() == ASTNodeType::ClassList)
+        for (ASTNode *classNode : ast::childrenOfType(*classList, ASTNodeType::ClassDecl))
         {
-            for (ASTNode *classNode : child->getChildren() | utils::ranges::nonNull)
-            {
-                if (classNode->getType() == ASTNodeType::ClassDecl)
-                {
-                    preRegisterClass(*classNode);
-                }
-            }
+            preRegisterClass(*classNode);
         }
     }
 
-    for (ASTNode *child : node.getChildren() | utils::ranges::nonNull)
+    for (ASTNode *child : ast::childrenOf(node))
     {
         if (child->getType() == ASTNodeType::StatBlock)
         {
@@ -173,17 +169,13 @@ void SemanticAnalyzer::validateClassInheritance(ClassEntry &classInfo, size_t cl
 
 void SemanticAnalyzer::processClassMemberList(const ASTNode &membList, ClassEntry &classInfo)
 {
-    for (const ASTNode *membDeclNode : membList.getChildren())
+    for (const ASTNode *membDeclNode : ast::childrenOfType(membList, ASTNodeType::MembDecl) | ast::withNonEmptyChildren)
     {
-        if (membDeclNode == nullptr || membDeclNode->getType() != ASTNodeType::MembDecl) { continue; }
-        if (membDeclNode->getChildren().empty()) { continue; }
-
         const Visibility vis = (membDeclNode->getData() == "private")
             ? Visibility::Private : Visibility::Public;
 
-        for (ASTNode *memberNode : membDeclNode->getChildren() | utils::ranges::nonNull)
+        for (ASTNode *memberNode : ast::childrenOf(*membDeclNode))
         {
-
             if (memberNode->getType() == ASTNodeType::VarDecl)
             {
                 processMemberVarDecl(*memberNode, vis, classInfo);
@@ -262,13 +254,9 @@ void SemanticAnalyzer::visitFunctionDef(ASTNode &node)
     const std::string_view ownerClass = resolveMethodOwnerClass(sig->name);
     setupMethodContext(*sig, ownerClass);
 
-    for (ASTNode *child : node.getChildren() | utils::ranges::nonNull)
+    if (ASTNode *body = utils::ranges::firstOrNull(ast::childrenOfType(node, ASTNodeType::StatBlock)).value_or(nullptr))
     {
-        if (child->getType() == ASTNodeType::StatBlock)
-        {
-            visitFunctionBody(*child);
-            break;
-        }
+        visitFunctionBody(*body);
     }
 
     if (sig->returnType != "void" && !hasReturnStatement_)
@@ -561,11 +549,7 @@ void SemanticAnalyzer::visitReturnStatement(ASTNode &node)
     FunctionEntry *funcSig = symbolTable_.lookupFunction(currentFunction_);
     if (funcSig == nullptr) { return; }
 
-    ASTNode *returnExpr = nullptr;
-    for (ASTNode *child : node.getChildren())
-    {
-        if (child != nullptr) { returnExpr = child; break; }
-    }
+    ASTNode *returnExpr = utils::ranges::firstOrNull(ast::childrenOf(node)).value_or(nullptr);
 
     if (returnExpr != nullptr) { visitNode(*returnExpr); }
 
@@ -709,28 +693,24 @@ auto SemanticAnalyzer::extractFunctionSignature(ASTNode &node) -> FunctionEntry 
     std::string_view funcName;
     if (scopeSpecNode != nullptr)
     {
-        for (const ASTNode *child : scopeSpecNode->getChildren())
+        const auto scopeIdOpt = utils::ranges::firstOrNull(
+            ast::childrenOfType(*scopeSpecNode, ASTNodeType::Id) | ast::withNonEmptyData);
+        if (scopeIdOpt)
         {
-            if (child != nullptr && child->getType() == ASTNodeType::Id && !child->getData().empty())
-            {
-                funcName = interner_.intern(utils::str::qualifiedName(child->getData(), idNode->getData()));
-                break;
-            }
+            funcName = interner_.intern(utils::str::qualifiedName((*scopeIdOpt)->getData(), idNode->getData()));
         }
     }
     if (funcName.empty()) { funcName = interner_.intern(idNode->getData()); }
 
     const std::string_view returnType = (returnTypeNode != nullptr) ? extractTypeName(*returnTypeNode) : "void";
 
-    std::vector<ParameterEntry> params;
-    if (paramListNode != nullptr)
-    {
-        for (ASTNode *paramNode : paramListNode->getChildren() | utils::ranges::nonNull)
-        {
-            ParameterEntry *p = extractParameter(*paramNode);
-            if (p != nullptr) { params.push_back(*p); }
-        }
-    }
+    auto params = (paramListNode != nullptr)
+        ? utils::ranges::toVector(
+              ast::childrenOf(*paramListNode)
+              | std::views::transform([&](ASTNode *n) -> ParameterEntry* { return extractParameter(*n); })
+              | utils::ranges::nonNull
+              | std::views::transform([](ParameterEntry *p) { return *p; }))
+        : std::vector<ParameterEntry>{};
 
     auto *entry = arena_.create<FunctionEntry>();
     entry->name       = funcName;
@@ -835,18 +815,10 @@ auto SemanticAnalyzer::hasCircularInheritance(std::string_view className,
 
 auto SemanticAnalyzer::normalizeMemberCallExpr(ASTNode &node) -> ASTNode &
 {
-    if (node.getType() != ASTNodeType::StatBlock) { return node; }
-    const auto children = node.getChildren();
-    if (children.size() < 2) { return node; }
+    if (node.getType() != ASTNodeType::StatBlock || node.getChildren().size() < 2) { return node; }
 
-    ASTNode *dotNode = nullptr;
-    ASTNode *recvNode = nullptr;
-
-    for (ASTNode *child : children | utils::ranges::nonNull)
-    {
-        if (dotNode  == nullptr && child->getType() == ASTNodeType::Dot)  { dotNode  = child; }
-        if (recvNode == nullptr && child->getType() == ASTNodeType::Id)   { recvNode = child; }
-    }
+    ASTNode *dotNode  = utils::ranges::firstOrNull(ast::childrenOfType(node, ASTNodeType::Dot)).value_or(nullptr);
+    ASTNode *recvNode = utils::ranges::firstOrNull(ast::childrenOfType(node, ASTNodeType::Id)).value_or(nullptr);
 
     if (dotNode == nullptr || recvNode == nullptr) { return node; }
     const auto dotChildren = dotNode->getChildren();
@@ -901,16 +873,10 @@ auto SemanticAnalyzer::extractInheritance(const ASTNode &node, Arena &arena)
     const ASTNode *inherList = node.findFirstChild(ASTNodeType::InherList);
     if (inherList == nullptr) { return {}; }
 
-    std::vector<std::string_view> names;
-    for (const ASTNode *child : inherList->getChildren() | utils::ranges::nonNull)
-    {
-        if (child->getType() == ASTNodeType::Id && !child->getData().empty())
-        {
-            names.push_back(child->getData());
-        }
-    }
-
-    return arena.copyVec(names);
+    return arena.copyVec(utils::ranges::toVector(
+        ast::childrenOfType(*inherList, ASTNodeType::Id)
+        | ast::withNonEmptyData
+        | ast::nodeData));
 }
 
 auto SemanticAnalyzer::extractDimensions(const ASTNode *dimListNode, Arena &arena)
@@ -918,15 +884,9 @@ auto SemanticAnalyzer::extractDimensions(const ASTNode *dimListNode, Arena &aren
 {
     if (dimListNode == nullptr) { return {}; }
 
-    std::vector<int> dims;
-    for (const ASTNode *child : dimListNode->getChildren() | utils::ranges::nonNull)
-    {
-        if (child->getType() != ASTNodeType::Dim) { continue; }
-        const std::string_view data = child->getData();
-        dims.push_back(data.empty() ? 0 : utils::str::parseUInt(data));
-    }
-
-    return arena.copyVec(dims);
+    return arena.copyVec(utils::ranges::toVector(
+        ast::childrenOfType(*dimListNode, ASTNodeType::Dim)
+        | ast::dimValue));
 }
 
 auto SemanticAnalyzer::extractTypeName(const ASTNode &typeNode) noexcept -> std::string_view

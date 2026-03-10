@@ -1,10 +1,11 @@
 #include "Semantic/SymbolTableWriter.hpp"
+#include "Semantic/SymbolFilters.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include "Utils/Enum/Enum.hpp"
 #include "Utils/IO/FileWriter.hpp"
+#include "Utils/Ranges/Algorithms.hpp"
 #include "Utils/Ranges/Collectors.hpp"
 #include "Utils/Ranges/Filters.hpp"
-#include "Utils/Ranges/Transforms.hpp"
 #include "Utils/Str/Str.hpp"
 #include <algorithm>
 #include <filesystem>
@@ -120,18 +121,9 @@ void SymbolTableWriter::writeInheritRow(const RowContext &ctx, const ColumnLayou
 
 auto SymbolTableWriter::buildFunctionSignature(const FunctionEntry &entry) -> std::string
 {
-    std::string sig = "(";
-    bool first = true;
-    for (const ParameterEntry &param : entry.parameters)
-    {
-        if (!first) { sig += ", "; }
-        first = false;
-        sig += param.type;
-        utils::str::appendDimensions(sig, param.dimensions);
-    }
-    sig += "):";
-    sig += entry.returnType;
-    return sig;
+    return "(" + utils::str::joinBy(entry.parameters, ", ",
+               [](const ParameterEntry &p) -> std::string { return utils::str::withDimensions(p.type, p.dimensions); })
+           + "):" + std::string{entry.returnType};
 }
 
 auto SymbolTableWriter::buildTypeStr(const SymbolEntry &sym) -> std::string
@@ -142,21 +134,17 @@ auto SymbolTableWriter::buildTypeStr(const SymbolEntry &sym) -> std::string
 auto SymbolTableWriter::findChildScope(const Scope &parent, std::string_view name,
                                        ScopeKind kind) -> const Scope *
 {
-    for (const Scope *child : parent.children | utils::ranges::nonNull)
-    {
-        if (child->name == name && child->kind == kind) { return child; }
-    }
-    return nullptr;
+    return utils::ranges::firstOrNull(
+        parent.children | utils::ranges::nonNull | sym::ofScopeKind(kind) | sym::withScopeName(name)
+    ).value_or(nullptr);
 }
 
 auto SymbolTableWriter::findScopeByName(std::span<Scope *const> scopes, std::string_view name,
                                         ScopeKind kind) -> const Scope *
 {
-    for (const Scope *s : scopes | utils::ranges::nonNull)
-    {
-        if (s->name == name && s->kind == kind) { return s; }
-    }
-    return nullptr;
+    return utils::ranges::firstOrNull(
+        scopes | utils::ranges::nonNull | sym::ofScopeKind(kind) | sym::withScopeName(name)
+    ).value_or(nullptr);
 }
 
 auto SymbolTableWriter::collectSortedMembers(const ClassEntry &classEntry)
@@ -174,19 +162,17 @@ auto SymbolTableWriter::collectSortedMethods(const ClassEntry &classEntry)
 auto SymbolTableWriter::collectSortedParams(const Scope &scope)
     -> std::vector<SymbolEntry *>
 {
-    return utils::ranges::collectSortedIf(
-        scope.symbols | std::views::values,
-        [](SymbolEntry *sym) -> bool { return sym != nullptr && sym->kind == SymbolKind::Parameter; },
-        [](SymbolEntry *sym) -> std::string_view { return sym->name; });
+    return utils::ranges::toSortedVectorBy(
+        scope.symbols | std::views::values | utils::ranges::nonNull | sym::ofSymbolKind(SymbolKind::Parameter),
+        sym::byName);
 }
 
 auto SymbolTableWriter::collectSortedLocals(const Scope &scope)
     -> std::vector<SymbolEntry *>
 {
-    return utils::ranges::collectSortedIf(
-        scope.symbols | std::views::values,
-        [](SymbolEntry *sym) -> bool { return sym != nullptr && sym->kind == SymbolKind::Variable; },
-        [](SymbolEntry *sym) -> std::string_view { return sym->name; });
+    return utils::ranges::toSortedVectorBy(
+        scope.symbols | std::views::values | utils::ranges::nonNull | sym::ofSymbolKind(SymbolKind::Variable),
+        sym::byName);
 }
 
 auto SymbolTableWriter::computeFunctionScopeLayout(const Scope &scope) -> ColumnLayout
@@ -233,17 +219,14 @@ auto SymbolTableWriter::computeGlobalLayout(const SymbolTable &table) -> ColumnL
 {
     ColumnLayout layout;
 
-    for (const ClassEntry &ce : table.allClasses() | utils::ranges::nonNull | utils::ranges::deref)
+    for (const ClassEntry *ce : table.allClasses() | utils::ranges::nonNull)
     {
-        layout.update("class", ce.name);
+        layout.update("class", ce->name);
     }
 
-    for (const FunctionEntry &fe : table.allFunctions()
-            | utils::ranges::nonNull
-            | utils::ranges::deref
-            | std::views::filter([](const FunctionEntry &f) -> bool { return !utils::str::isQualified(f.name); }))
+    for (const FunctionEntry *fe : table.allFunctions() | utils::ranges::nonNull | sym::unqualifiedFunctions)
     {
-        layout.update("function", fe.name, buildFunctionSignature(fe));
+        layout.update("function", fe->name, buildFunctionSignature(*fe));
     }
 
     return layout;
@@ -338,14 +321,14 @@ void SymbolTableWriter::writeGlobalClasses(const Scope &globalScope, const Symbo
                                            const ColumnLayout &layout,
                                            int level1Inner)
 {
-    for (const ClassEntry &classEntry : table.allClasses() | utils::ranges::nonNull | utils::ranges::deref)
+    for (const ClassEntry *classEntry : table.allClasses() | utils::ranges::nonNull)
     {
-        writeDataRow(kLevel0, layout, "class", classEntry.name);
+        writeDataRow(kLevel0, layout, "class", classEntry->name);
 
-        const Scope *classScope = findChildScope(globalScope, classEntry.name, ScopeKind::Class);
+        const Scope *classScope = findChildScope(globalScope, classEntry->name, ScopeKind::Class);
         if (classScope != nullptr)
         {
-            writeClassScope(*classScope, classEntry, level1Inner, table);
+            writeClassScope(*classScope, *classEntry, level1Inner, table);
         }
     }
 }
@@ -353,15 +336,12 @@ void SymbolTableWriter::writeGlobalClasses(const Scope &globalScope, const Symbo
 void SymbolTableWriter::writeGlobalFunctions(const Scope &globalScope, const SymbolTable &table,
                                              const ColumnLayout &layout, int level1Inner)
 {
-    for (const FunctionEntry &funcEntry : table.allFunctions()
-            | utils::ranges::nonNull
-            | utils::ranges::deref
-            | std::views::filter([](const FunctionEntry &f) -> bool { return !utils::str::isQualified(f.name); }))
+    for (const FunctionEntry *funcEntry : table.allFunctions() | utils::ranges::nonNull | sym::unqualifiedFunctions)
     {
-        writeDataRow(kLevel0, layout, "function", funcEntry.name,
-                     buildFunctionSignature(funcEntry));
+        writeDataRow(kLevel0, layout, "function", funcEntry->name,
+                     buildFunctionSignature(*funcEntry));
 
-        const Scope *funcScope = findChildScope(globalScope, funcEntry.name, ScopeKind::Function);
+        const Scope *funcScope = findChildScope(globalScope, funcEntry->name, ScopeKind::Function);
         if (funcScope != nullptr)
         {
             writeFunctionScope(*funcScope, kLevel1, level1Inner);
@@ -384,14 +364,9 @@ void SymbolTableWriter::write(const SymbolTable &table)
     if (globalScope == nullptr) { return; }
 
     int maxMethodInner = 0;
-    for (const Scope &s : table.allScopes()
-            | utils::ranges::nonNull
-            | utils::ranges::deref
-            | std::views::filter([](const Scope &sc) -> bool {
-                  return sc.kind == ScopeKind::Function && utils::str::isQualified(sc.name);
-              }))
+    for (const Scope *s : table.allScopes() | utils::ranges::nonNull | sym::qualifiedFunctionScopes)
     {
-        maxMethodInner = std::max(maxMethodInner, computeFunctionScopeLayout(s).innerWidth());
+        maxMethodInner = std::max(maxMethodInner, computeFunctionScopeLayout(*s).innerWidth());
     }
 
     const int methodNestingOverhead = kLevel2Overhead - kLevel1Overhead;
@@ -399,21 +374,16 @@ void SymbolTableWriter::write(const SymbolTable &table)
     int maxClassInner    = 0;
     int maxFreeFuncInner = 0;
 
-    for (const ClassEntry &ce : table.allClasses() | utils::ranges::nonNull | utils::ranges::deref)
+    for (const ClassEntry *ce : table.allClasses() | utils::ranges::nonNull)
     {
-        ColumnLayout cl = computeClassScopeLayout(ce);
+        ColumnLayout cl = computeClassScopeLayout(*ce);
         cl.growToFit(maxMethodInner + methodNestingOverhead);
         maxClassInner = std::max(maxClassInner, cl.innerWidth());
     }
 
-    for (const Scope &s : table.allScopes()
-            | utils::ranges::nonNull
-            | utils::ranges::deref
-            | std::views::filter([](const Scope &sc) -> bool {
-                  return sc.kind == ScopeKind::Function && !utils::str::isQualified(sc.name);
-              }))
+    for (const Scope *s : table.allScopes() | utils::ranges::nonNull | sym::unqualifiedFunctionScopes)
     {
-        maxFreeFuncInner = std::max(maxFreeFuncInner, computeFunctionScopeLayout(s).innerWidth());
+        maxFreeFuncInner = std::max(maxFreeFuncInner, computeFunctionScopeLayout(*s).innerWidth());
     }
 
     const int maxLevel1Inner = std::max(maxClassInner, maxFreeFuncInner);
