@@ -60,7 +60,7 @@ namespace utils::ranges
     }
 
     template<std::ranges::input_range R, typename Pred>
-    [[nodiscard]] constexpr auto findFirst(R &&r, Pred &&pred)
+    [[nodiscard]] constexpr auto findFirst(R &&r, Pred pred)
         -> std::optional<std::ranges::range_value_t<std::remove_cvref_t<R>>>
     {
         for (auto &&elem : std::forward<R>(r))
@@ -71,7 +71,7 @@ namespace utils::ranges
     }
 
     template<std::ranges::input_range R, typename Proj, typename T>
-    [[nodiscard]] constexpr auto findFirstBy(R &&r, Proj &&proj, const T &value)
+    [[nodiscard]] constexpr auto findFirstBy(R &&r, Proj proj, const T &value)
         -> std::optional<std::ranges::range_value_t<std::remove_cvref_t<R>>>
     {
         for (auto &&elem : std::forward<R>(r))
@@ -160,7 +160,7 @@ namespace utils::ranges
     }
 
     template<std::ranges::input_range R, typename Proj>
-    [[nodiscard]] constexpr auto sumBy(R &&r, Proj &&proj)
+    [[nodiscard]] constexpr auto sumBy(R &&r, Proj proj)
     {
         using proj_t = std::invoke_result_t<Proj, std::ranges::range_reference_t<R>>;
         proj_t total{};
@@ -169,7 +169,5 @@ namespace utils::ranges
     }
 
 } /* namespace utils::ranges */
-
-// TODO: fix every single forwarding issue
 
 #endif /* COMPILER_UTILS_RANGES_ALGORITHMS_HPP_ */

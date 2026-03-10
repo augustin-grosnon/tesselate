@@ -113,7 +113,7 @@ namespace utils::functional
     template<std::invocable F>
     struct [[nodiscard]] ScopeGuard
     {
-        explicit ScopeGuard(F &&fn) : fn_(std::forward<F>(fn)) {}
+        explicit ScopeGuard(F fn) : fn_(std::move(fn)) {}
 
         ScopeGuard(const ScopeGuard &) = delete;
         auto operator=(const ScopeGuard &) -> ScopeGuard & = delete;

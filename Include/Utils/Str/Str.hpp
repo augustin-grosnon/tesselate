@@ -232,7 +232,7 @@ namespace utils::str
 
     template<std::ranges::input_range R, typename Proj>
         requires std::invocable<Proj, std::ranges::range_reference_t<R>>
-    [[nodiscard]] inline auto joinBy(R &&range, std::string_view sep, Proj &&proj) -> std::string
+    [[nodiscard]] inline auto joinBy(R &&range, std::string_view sep, Proj proj) -> std::string
     {
         std::string result;
         bool first = true;
