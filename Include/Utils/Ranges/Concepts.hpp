@@ -150,6 +150,60 @@ namespace utils::ranges
         std::ranges::input_range<R> &&
         std::invocable<Proj, std::ranges::range_reference_t<R>>;
 
+    template<typename R>
+    concept SizedRange = std::ranges::sized_range<R>;
+
+    template<typename R>
+    concept ContiguousRange = std::ranges::contiguous_range<R>;
+
+    template<typename R>
+    concept BidirectionalRange = std::ranges::bidirectional_range<R>;
+
+    template<typename R>
+    concept RangeOfRanges =
+        std::ranges::input_range<R> &&
+        std::ranges::input_range<std::ranges::range_value_t<R>>;
+
+    template<typename C>
+    concept AssignableContainer =
+        Container<C> &&
+        requires(C &c, typename C::value_type v)
+        {
+            c.push_back(std::move(v));
+        };
+
+    template<typename C>
+    concept InsertableContainer =
+        Container<C> &&
+        requires(C &c, typename C::value_type v)
+        {
+            c.insert(c.end(), std::move(v));
+        };
+
+    template<typename Opt, typename T>
+    concept OptionalOf =
+        OptionalLike<Opt> &&
+        std::same_as<std::remove_cvref_t<decltype(*std::declval<Opt>())>, T>;
+
+    template<typename R>
+    concept RangeOfOptionals =
+        std::ranges::input_range<R> &&
+        OptionalLike<std::ranges::range_value_t<R>>;
+
+    template<typename F, typename T, typename U>
+    concept BinaryInvocable = std::invocable<F, T, U>;
+
+    template<typename F, typename T>
+    concept UnaryInvocable = std::invocable<F, T>;
+
+    template<typename T>
+    concept Numeric = std::is_arithmetic_v<std::remove_cvref_t<T>>;
+
+    template<typename R>
+    concept NumericRange =
+        std::ranges::input_range<R> &&
+        Numeric<std::ranges::range_value_t<R>>;
+
 } /* namespace utils::ranges */
 
 #endif /* COMPILER_UTILS_RANGES_CONCEPTS_HPP_ */

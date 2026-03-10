@@ -1,9 +1,11 @@
 #ifndef COMPILER_UTILS_RANGES_TRANSFORMS_HPP_
 #define COMPILER_UTILS_RANGES_TRANSFORMS_HPP_
 
+#include "Adaptors.hpp"
 #include "Concepts.hpp"
 #include <ranges>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 namespace utils::ranges
@@ -86,6 +88,40 @@ namespace utils::ranges
     {
         return std::views::transform(std::forward<F>(fn));
     }
+
+    inline constexpr auto unwrapOpt =
+        makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r)
+            -> auto requires RangeOfOptionals<std::remove_cvref_t<R>>
+        {
+            return std::forward<R>(r)
+                | std::views::filter([](const auto &opt) noexcept -> bool { return opt.has_value(); })
+                | std::views::transform([](auto &&opt) -> decltype(auto) { return *std::forward<decltype(opt)>(opt); });
+        });
+
+    inline constexpr auto flatten =
+        makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r)
+            -> auto requires RangeOfRanges<std::remove_cvref_t<R>>
+        {
+            return std::forward<R>(r) | std::views::join;
+        });
+
+    inline constexpr auto pairwise =
+        makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r)
+        -> auto {
+            return std::forward<R>(r) | std::views::pairwise;
+        });
+
+    template<typename T>
+    [[nodiscard]] constexpr auto narrow()
+    {
+        return std::views::transform([](auto &&v) -> T
+        {
+            return static_cast<T>(std::forward<decltype(v)>(v));
+        });
+    }
+
+    inline constexpr auto toStringView =
+        std::views::transform([](const auto &v) -> std::string_view { return std::string_view{v}; });
 
 } /* namespace utils::ranges */
 

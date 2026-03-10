@@ -60,23 +60,20 @@ void SymbolTableWriter::appendPad(std::string_view text, int width)
 
 void SymbolTableWriter::writeSeparator(const RowContext &ctx, int innerWidth)
 {
-    output_.append(ctx.prefix);
-    for (int i = 0; i < innerWidth; ++i) { output_.append('='); }
-    output_.append(ctx.suffix);
-    output_.append('\n');
+    output_ << ctx.prefix;
+    for (int i = 0; i < innerWidth; ++i) { output_ << '='; }
+    output_ << ctx.suffix << '\n';
 }
 
 void SymbolTableWriter::writeTableHeader(const RowContext &ctx, int innerWidth,
                                          std::string_view name)
 {
-    output_.append(ctx.prefix);
+    output_ << ctx.prefix;
     const std::string content = std::format("| table: {} ", name);
-    output_.append(content);
+    output_ << content;
     const int fill = innerWidth - static_cast<int>(content.size()) - 1;
-    for (int i = 0; i < fill; ++i) { output_.append(' '); }
-    output_.append('|');
-    output_.append(ctx.suffix);
-    output_.append('\n');
+    for (int i = 0; i < fill; ++i) { output_ << ' '; }
+    output_ << '|' << ctx.suffix << '\n';
 }
 
 void SymbolTableWriter::writeDataRow(const RowContext &ctx, const ColumnLayout &layout,
@@ -84,10 +81,9 @@ void SymbolTableWriter::writeDataRow(const RowContext &ctx, const ColumnLayout &
                                      std::string_view info, std::string_view vis)
 {
     const int innerWidth = layout.innerWidth();
-    output_.append(ctx.prefix);
-    output_.append("| ");
+    output_ << ctx.prefix << "| ";
     appendPad(kind, layout.kindW);
-    output_.append(" | ");
+    output_ << " | ";
 
     if (info.empty() && vis.empty())
     {
@@ -96,21 +92,19 @@ void SymbolTableWriter::writeDataRow(const RowContext &ctx, const ColumnLayout &
     else if (!vis.empty())
     {
         appendPad(name, layout.nameW);
-        output_.append(" | ");
+        output_ << " | ";
         appendPad(info, layout.infoW);
-        output_.append(" | ");
+        output_ << " | ";
         appendPad(vis, layout.visW);
     }
     else
     {
         appendPad(name, layout.nameW);
-        output_.append(" | ");
+        output_ << " | ";
         appendPad(info, layout.infoW);
     }
 
-    output_.append(" |");
-    output_.append(ctx.suffix);
-    output_.append('\n');
+    output_ << " |" << ctx.suffix << '\n';
 }
 
 void SymbolTableWriter::writeInheritRow(const RowContext &ctx, const ColumnLayout &layout,
@@ -401,5 +395,5 @@ void SymbolTableWriter::write(const SymbolTable &table)
     writeGlobalScope(*globalScope, table, globalLayout, level1Inner);
 
     writeSeparator(kLevel0, level0Inner);
-    output_.append('\n');
+    output_ << '\n';
 }

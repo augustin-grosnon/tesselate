@@ -8,6 +8,7 @@
 #include "Utils/Ranges/Algorithms.hpp"
 #include "Utils/Ranges/Collectors.hpp"
 #include "Utils/Ranges/Filters.hpp"
+#include "Utils/Ranges/Generators.hpp"
 #include "Utils/Ranges/Transforms.hpp"
 #include "Utils/Str/Str.hpp"
 #include <cstddef>
@@ -314,16 +315,15 @@ void SemanticAnalyzer::validateMethodDefinition(const FunctionEntry &sig, ASTNod
         return;
     }
 
-    for (size_t i = 0; i < declared->parameters.size(); ++i)
+    for (auto &&[idx, params] : utils::ranges::enumerate(utils::ranges::zip(declared->parameters, sig.parameters)))
     {
-        if (declared->parameters[i].type != sig.parameters[i].type)
+        const auto &[decPar, sigPar] = params;
+        if (decPar.type != sigPar.type)
         {
             errorCollector_.signatureMismatch(
                 shortName, defClass,
                 std::format("parameter {}: declared as '{}', definition has '{}'",
-                            i + 1,
-                            declared->parameters[i].type,
-                            sig.parameters[i].type),
+                            idx + 1, decPar.type, sigPar.type),
                 sig.line, sig.column);
         }
     }
@@ -709,7 +709,7 @@ auto SemanticAnalyzer::extractFunctionSignature(ASTNode &node) -> FunctionEntry 
               ast::childrenOf(*paramListNode)
               | std::views::transform([&](ASTNode *n) -> ParameterEntry* { return extractParameter(*n); })
               | utils::ranges::nonNull
-              | std::views::transform([](ParameterEntry *p) { return *p; }))
+              | utils::ranges::deref)
         : std::vector<ParameterEntry>{};
 
     auto *entry = arena_.create<FunctionEntry>();
@@ -804,13 +804,11 @@ auto SemanticAnalyzer::hasCircularInheritance(std::string_view className,
     const ClassEntry *entry = symbolTable_.lookupClass(className);
     if (entry == nullptr) { visited.erase(className); return false; }
 
-    for (const std::string_view parent : entry->inherits)
-    {
-        if (hasCircularInheritance(parent, visited)) { return true; }
-    }
-
+    const bool circular = utils::ranges::anyOf(entry->inherits, [&](std::string_view parent) -> bool {
+        return hasCircularInheritance(parent, visited);
+    });
     visited.erase(className);
-    return false;
+    return circular;
 }
 
 auto SemanticAnalyzer::normalizeMemberCallExpr(ASTNode &node) -> ASTNode &

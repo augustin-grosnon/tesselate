@@ -1,7 +1,10 @@
 #include "Semantic/TypeChecker.hpp"
+#include "AST/ASTFilters.hpp"
 #include "AST/ASTNode.hpp"
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
+#include "Utils/Ranges/Algorithms.hpp"
+#include "Utils/Ranges/Generators.hpp"
 #include "Utils/Str/Str.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -302,16 +305,16 @@ void TypeChecker::validateArgumentList(std::span<const ParameterEntry> expectedP
     if (argListNode == nullptr) { return; }
 
     const auto argChildren = argListNode->getChildren();
-    for (size_t i = 0; i < actualCount; ++i)
+    for (auto &&[param, argNode] : utils::ranges::zip(expectedParams, argChildren))
     {
-        auto argType = inferType(*argChildren[i]);
+        auto argType = inferType(*argNode);
         if (!argType) { continue; }
-        if (!isTypeCompatible(expectedParams[i].type, argType->baseType))
+        if (!isTypeCompatible(param.type, argType->baseType))
         {
             errors_.argumentTypeMismatch(
-                expectedParams[i].name, expectedParams[i].type, argType->baseType,
-                argChildren[i]->getLine(), argChildren[i]->getColumn(),
-                std::max(argChildren[i]->getData().size(), size_t{1}));
+                param.name, param.type, argType->baseType,
+                argNode->getLine(), argNode->getColumn(),
+                std::max(argNode->getData().size(), size_t{1}));
         }
     }
 }
@@ -376,13 +379,11 @@ auto TypeChecker::extractMemberName(ASTNode &memberNode, ASTNode *&callNode) noe
 
     if (memberNode.getType() == ASTNodeType::FCall)
     {
-        for (const ASTNode *child : memberNode.getChildren())
+        const auto idOpt = utils::ranges::firstOrNull(ast::childrenOfType(memberNode, ASTNodeType::Id));
+        if (idOpt)
         {
-            if (child != nullptr && child->getType() == ASTNodeType::Id)
-            {
-                callNode = &memberNode;
-                return child->getData();
-            }
+            callNode = &memberNode;
+            return (*idOpt)->getData();
         }
     }
 

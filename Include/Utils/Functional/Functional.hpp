@@ -140,6 +140,59 @@ namespace utils::functional
         return ScopeGuard<std::decay_t<F>>{std::forward<F>(fn)};
     }
 
+    template<typename... Fs>
+    struct overload : Fs...
+    {
+        using Fs::operator()...;
+    };
+
+    template<typename... Fs>
+    overload(Fs...) -> overload<Fs...>;
+
+    template<typename T>
+    [[nodiscard]] constexpr auto pipe(T &&val) -> T &&
+    {
+        return std::forward<T>(val);
+    }
+
+    template<typename T, typename F, typename... Rest>
+    [[nodiscard]] constexpr auto pipe(T &&val, F &&fn, Rest &&...rest) -> decltype(auto)
+    {
+        return pipe(std::invoke(std::forward<F>(fn), std::forward<T>(val)),
+                    std::forward<Rest>(rest)...);
+    }
+
+    template<typename F>
+    [[nodiscard]] constexpr auto flip(F &&fn)
+    {
+        return [fn = std::forward<F>(fn)](auto &&a, auto &&b) mutable -> decltype(auto)
+        {
+            return std::invoke(fn,
+                               std::forward<decltype(b)>(b),
+                               std::forward<decltype(a)>(a));
+        };
+    }
+
+    template<typename F, typename... Args>
+    [[nodiscard]] constexpr auto partial(F &&fn, Args &&...args)
+    {
+        return std::bind_front(std::forward<F>(fn), std::forward<Args>(args)...);
+    }
+
+    template<typename F, typename... Args>
+    [[nodiscard]] constexpr auto partialBack(F &&fn, Args &&...args)
+    {
+        return std::bind_back(std::forward<F>(fn), std::forward<Args>(args)...);
+    }
+
+    template<typename T, typename F>
+        requires std::invocable<F, T &>
+    [[nodiscard]] constexpr auto tap(T &&val, F &&fn) -> T &&
+    {
+        std::invoke(std::forward<F>(fn), val);
+        return std::forward<T>(val);
+    }
+
 } /* namespace utils::functional */
 
 #endif /* COMPILER_UTILS_FUNCTIONAL_FUNCTIONAL_HPP_ */

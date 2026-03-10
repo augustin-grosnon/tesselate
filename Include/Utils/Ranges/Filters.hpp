@@ -2,6 +2,7 @@
 #define COMPILER_UTILS_RANGES_FILTERS_HPP_
 
 #include "Concepts.hpp"
+#include "Adaptors.hpp"
 #include <functional>
 #include <ranges>
 #include <string_view>
@@ -104,6 +105,43 @@ namespace utils::ranges
             return std::invoke(f, std::invoke(p, obj));
         });
     }
+
+    template<typename Lo, typename Hi>
+    [[nodiscard]] constexpr auto between(Lo &&lo, Hi &&hi)
+    {
+        return std::views::filter([l = std::forward<Lo>(lo), h = std::forward<Hi>(hi)](const auto &v) -> bool
+        {
+            return v >= l && v <= h;
+        });
+    }
+
+    template<typename Pred>
+    [[nodiscard]] constexpr auto takeWhile(Pred &&pred)
+    {
+        return std::views::take_while(std::forward<Pred>(pred));
+    }
+
+    template<typename Pred>
+    [[nodiscard]] constexpr auto dropWhile(Pred &&pred)
+    {
+        return std::views::drop_while(std::forward<Pred>(pred));
+    }
+
+    inline constexpr auto onlyTrue =
+        std::views::filter([](const auto &v) -> bool { return static_cast<bool>(v); });
+
+    inline constexpr auto onlyFalse =
+        std::views::filter([](const auto &v) -> bool { return !static_cast<bool>(v); });
+
+    inline constexpr auto distinct =
+        makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r)
+        -> auto {
+            return std::forward<R>(r) | std::views::chunk_by([](const auto &a, const auto &b) { return a == b; })
+                   | std::views::transform([](auto &&chunk) -> decltype(auto)
+                     {
+                         return *std::ranges::begin(chunk);
+                     });
+        });
 
 } /* namespace utils::ranges */
 

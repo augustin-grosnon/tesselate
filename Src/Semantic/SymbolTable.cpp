@@ -1,5 +1,8 @@
 #include "Semantic/SymbolTable.hpp"
 #include "Memory/Arena.hpp"
+#include "Utils/Ranges/Algorithms.hpp"
+#include "Utils/Ranges/Collectors.hpp"
+#include "Utils/Ranges/Filters.hpp"
 #include <cstddef>
 #include <string_view>
 
@@ -104,16 +107,15 @@ void SymbolTable::addReference(std::string_view name, size_t line, size_t column
 
 auto SymbolTable::getScopeAtLine(size_t line) const -> Scope *
 {
-    Scope *best = globalScope_;
-
-    for (Scope *scope : allScopes_)
-    {
-        if (scope->startLine == 0 || scope->startLine > line) { continue; }
-        if (scope->endLine != 0 && scope->endLine < line)     { continue; }
-        if (scope->startLine > best->startLine)                { best = scope; }
-    }
-
-    return best;
+    const auto candidates = utils::ranges::toVector(
+        allScopes_
+            | utils::ranges::nonNull
+            | utils::ranges::satisfying([line](const Scope *s) -> bool {
+                  return s->startLine > 0 && s->startLine <= line &&
+                         (s->endLine == 0 || s->endLine >= line);
+              }));
+    return utils::ranges::maxBy(candidates, [](const Scope *s) -> size_t { return s->startLine; })
+               .value_or(globalScope_);
 }
 
 void SymbolTable::reset()

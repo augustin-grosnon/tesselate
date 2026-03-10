@@ -2,6 +2,7 @@
 #define COMPILER_SEMANTIC_SYMBOLFILTERS_HPP_
 
 #include "Semantic/SymbolTable.hpp"
+#include "Utils/Ranges/Adaptors.hpp"
 #include "Utils/Str/Str.hpp"
 #include <ranges>
 #include <string_view>
@@ -41,176 +42,113 @@ namespace sym
         });
     }
 
-    namespace detail
+    inline constexpr auto qualifiedScopes =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::filter([](const Scope *s) noexcept -> bool
+                  { return utils::str::isQualified(s->name); });
+        });
+
+    inline constexpr auto unqualifiedScopes =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::filter([](const Scope *s) noexcept -> bool
+                  { return !utils::str::isQualified(s->name); });
+        });
+
+    inline constexpr auto qualifiedFunctions =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::filter([](const FunctionEntry *f) noexcept -> bool
+                  { return utils::str::isQualified(f->name); });
+        });
+
+    inline constexpr auto unqualifiedFunctions =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::filter([](const FunctionEntry *f) noexcept -> bool
+                  { return !utils::str::isQualified(f->name); });
+        });
+
+    inline constexpr auto isPublic =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::filter([](const auto *s) noexcept -> bool
+                  { return s->visibility == Visibility::Public; });
+        });
+
+    inline constexpr auto isPrivate =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::filter([](const auto *s) noexcept -> bool
+                  { return s->visibility == Visibility::Private; });
+        });
+
+    inline constexpr auto functionScopes =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::filter([](const Scope *s) noexcept -> bool
+                  { return s->kind == ScopeKind::Function; });
+        });
+
+    inline constexpr auto classScopes =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::filter([](const Scope *s) noexcept -> bool
+                  { return s->kind == ScopeKind::Class; });
+        });
+
+    inline constexpr auto toName =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::transform([](const auto *s) noexcept -> std::string_view
+                  { return s->name; });
+        });
+
+    inline constexpr auto toScopeInnerWidth =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::transform(
+                      [](std::pair<const Scope *, int (*)(const Scope &)> p) noexcept -> int
+                      { return p.second(*p.first); });
+        });
+
+    inline constexpr auto qualifiedFunctionScopes =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::filter([](const Scope *s) noexcept -> bool
+                  { return s->kind == ScopeKind::Function && utils::str::isQualified(s->name); });
+        });
+
+    inline constexpr auto unqualifiedFunctionScopes =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
+        -> auto {
+            return std::forward<R>(r)
+                | std::views::filter([](const Scope *s) noexcept -> bool
+                  { return s->kind == ScopeKind::Function && !utils::str::isQualified(s->name); });
+        });
+
+    struct ByNameFn
     {
-        struct QualifiedScopesFn
-            : std::ranges::range_adaptor_closure<QualifiedScopesFn>
+        template<typename T>
+        [[nodiscard]] constexpr auto operator()(const T *s) const noexcept -> std::string_view
         {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const Scope *s) noexcept -> bool
-                      { return utils::str::isQualified(s->name); });
-            }
-        };
+            return s->name;
+        }
+    };
 
-        struct UnqualifiedScopesFn
-            : std::ranges::range_adaptor_closure<UnqualifiedScopesFn>
-        {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const Scope *s) noexcept -> bool
-                      { return !utils::str::isQualified(s->name); });
-            }
-        };
-
-        struct QualifiedFunctionsFn
-            : std::ranges::range_adaptor_closure<QualifiedFunctionsFn>
-        {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const FunctionEntry *f) noexcept -> bool
-                      { return utils::str::isQualified(f->name); });
-            }
-        };
-
-        struct UnqualifiedFunctionsFn
-            : std::ranges::range_adaptor_closure<UnqualifiedFunctionsFn>
-        {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const FunctionEntry *f) noexcept -> bool
-                      { return !utils::str::isQualified(f->name); });
-            }
-        };
-
-        struct IsPublicFn
-            : std::ranges::range_adaptor_closure<IsPublicFn>
-        {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const auto *s) noexcept -> bool
-                      { return s->visibility == Visibility::Public; });
-            }
-        };
-
-        struct IsPrivateFn
-            : std::ranges::range_adaptor_closure<IsPrivateFn>
-        {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const auto *s) noexcept -> bool
-                      { return s->visibility == Visibility::Private; });
-            }
-        };
-
-        struct FunctionScopesFn
-            : std::ranges::range_adaptor_closure<FunctionScopesFn>
-        {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const Scope *s) noexcept -> bool
-                      { return s->kind == ScopeKind::Function; });
-            }
-        };
-
-        struct ClassScopesFn
-            : std::ranges::range_adaptor_closure<ClassScopesFn>
-        {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const Scope *s) noexcept -> bool
-                      { return s->kind == ScopeKind::Class; });
-            }
-        };
-
-        struct ToNameFn
-            : std::ranges::range_adaptor_closure<ToNameFn>
-        {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::transform([](const auto *s) noexcept -> std::string_view
-                      { return s->name; });
-            }
-        };
-
-        struct ToScopeInnerWidthFn
-            : std::ranges::range_adaptor_closure<ToScopeInnerWidthFn>
-        {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::transform(
-                          [](std::pair<const Scope *, int (*)(const Scope &)> p) noexcept -> int
-                          { return p.second(*p.first); });
-            }
-        };
-
-        struct QualifiedFunctionScopesFn
-            : std::ranges::range_adaptor_closure<QualifiedFunctionScopesFn>
-        {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const Scope *s) noexcept -> bool
-                      { return s->kind == ScopeKind::Function && utils::str::isQualified(s->name); });
-            }
-        };
-
-        struct UnqualifiedFunctionScopesFn
-            : std::ranges::range_adaptor_closure<UnqualifiedFunctionScopesFn>
-        {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const Scope *s) noexcept -> bool
-                      { return s->kind == ScopeKind::Function && !utils::str::isQualified(s->name); });
-            }
-        };
-
-        struct ByNameFn
-        {
-            template<typename T>
-            [[nodiscard]] constexpr auto operator()(const T *s) const noexcept -> std::string_view
-            {
-                return s->name;
-            }
-        };
-    } /* namespace detail */
-
-    inline constexpr detail::QualifiedScopesFn           qualifiedScopes{};
-    inline constexpr detail::UnqualifiedScopesFn         unqualifiedScopes{};
-    inline constexpr detail::QualifiedFunctionsFn        qualifiedFunctions{};
-    inline constexpr detail::UnqualifiedFunctionsFn      unqualifiedFunctions{};
-    inline constexpr detail::IsPublicFn                  isPublic{};
-    inline constexpr detail::IsPrivateFn                 isPrivate{};
-    inline constexpr detail::FunctionScopesFn            functionScopes{};
-    inline constexpr detail::ClassScopesFn               classScopes{};
-    inline constexpr detail::ToNameFn                    toName{};
-    inline constexpr detail::ToScopeInnerWidthFn         toScopeInnerWidth{};
-    inline constexpr detail::QualifiedFunctionScopesFn   qualifiedFunctionScopes{};
-    inline constexpr detail::UnqualifiedFunctionScopesFn unqualifiedFunctionScopes{};
-    inline constexpr detail::ByNameFn                    byName{};
+    inline constexpr ByNameFn byName{};
 
 } /* namespace sym */
 

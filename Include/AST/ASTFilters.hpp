@@ -2,6 +2,7 @@
 #define COMPILER_AST_ASTFILTERS_HPP_
 
 #include "AST/ASTNode.hpp"
+#include "Utils/Ranges/Adaptors.hpp"
 #include "Utils/Ranges/Filters.hpp"
 #include "Utils/Str/Str.hpp"
 #include <cstddef>
@@ -27,103 +28,64 @@ namespace ast
         });
     }
 
-    namespace detail
-    {
-        struct WithNonEmptyDataFn
-            : std::ranges::range_adaptor_closure<WithNonEmptyDataFn>
+    inline constexpr auto withNonEmptyData =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
         {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const ASTNode *n) noexcept -> bool
-                      { return !n->getData().empty(); });
-            }
-        };
+            return std::forward<R>(r)
+                | std::views::filter([](const ASTNode *n) noexcept -> bool
+                  { return !n->getData().empty(); });
+        });
 
-        struct WithNonEmptyChildrenFn
-            : std::ranges::range_adaptor_closure<WithNonEmptyChildrenFn>
+    inline constexpr auto withNonEmptyChildren =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
         {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::filter([](const ASTNode *n) noexcept -> bool
-                      { return !n->getChildren().empty(); });
-            }
-        };
+            return std::forward<R>(r)
+                | std::views::filter([](const ASTNode *n) noexcept -> bool
+                  { return !n->getChildren().empty(); });
+        });
 
-        struct NodeDataFn
-            : std::ranges::range_adaptor_closure<NodeDataFn>
+    inline constexpr auto nodeData =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
         {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::transform([](const ASTNode *n) noexcept -> std::string_view
-                      { return n->getData(); });
-            }
-        };
+            return std::forward<R>(r)
+                | std::views::transform([](const ASTNode *n) noexcept -> std::string_view
+                  { return n->getData(); });
+        });
 
-        struct NodeLineFn
-            : std::ranges::range_adaptor_closure<NodeLineFn>
+    inline constexpr auto nodeLine =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
         {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::transform([](const ASTNode *n) noexcept -> std::size_t
-                      { return n->getLine(); });
-            }
-        };
+            return std::forward<R>(r)
+                | std::views::transform([](const ASTNode *n) noexcept -> std::size_t
+                  { return n->getLine(); });
+        });
 
-        struct NodeColumnFn
-            : std::ranges::range_adaptor_closure<NodeColumnFn>
+    inline constexpr auto nodeColumn =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
         {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::transform([](const ASTNode *n) noexcept -> std::size_t
-                      { return n->getColumn(); });
-            }
-        };
+            return std::forward<R>(r)
+                | std::views::transform([](const ASTNode *n) noexcept -> std::size_t
+                  { return n->getColumn(); });
+        });
 
-        struct NodeTypeFn
-            : std::ranges::range_adaptor_closure<NodeTypeFn>
+    inline constexpr auto nodeType =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
         {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::transform([](const ASTNode *n) noexcept -> ASTNodeType
-                      { return n->getType(); });
-            }
-        };
+            return std::forward<R>(r)
+                | std::views::transform([](const ASTNode *n) noexcept -> ASTNodeType
+                  { return n->getType(); });
+        });
 
-        struct DimValueFn
-            : std::ranges::range_adaptor_closure<DimValueFn>
+    inline constexpr auto dimValue =
+        utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
         {
-            template<std::ranges::viewable_range R>
-            [[nodiscard]] constexpr auto operator()(R &&r) const noexcept
-            {
-                return std::forward<R>(r)
-                    | std::views::transform([](const ASTNode *n) noexcept -> int
-                      {
-                          const std::string_view d = n->getData();
-                          return d.empty() ? 0 : utils::str::parseUInt(d);
-                      });
-            }
-        };
-    } /* namespace detail */
-
-    inline constexpr detail::WithNonEmptyDataFn     withNonEmptyData{};
-    inline constexpr detail::WithNonEmptyChildrenFn withNonEmptyChildren{};
-    inline constexpr detail::NodeDataFn             nodeData{};
-    inline constexpr detail::NodeLineFn             nodeLine{};
-    inline constexpr detail::NodeColumnFn           nodeColumn{};
-    inline constexpr detail::NodeTypeFn             nodeType{};
-    inline constexpr detail::DimValueFn             dimValue{};
+            return std::forward<R>(r)
+                | std::views::transform([](const ASTNode *n) noexcept -> int
+                  {
+                      const std::string_view d = n->getData();
+                      return d.empty() ? 0 : utils::str::parseUInt(d);
+                  });
+        });
 
     [[nodiscard]] inline auto childrenOf(const ASTNode &node)
     {
