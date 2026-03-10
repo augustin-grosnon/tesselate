@@ -46,6 +46,47 @@ namespace utils::ranges
             return std::string_view{v};
         });
 
+    inline constexpr auto asConst =
+        std::views::transform([](auto &v) -> const auto &
+        {
+            return v;
+        });
+
+    template<typename T>
+    [[nodiscard]] constexpr auto castTo()
+    {
+        return std::views::transform([](auto &&v) -> T
+        {
+            return static_cast<T>(v);
+        });
+    }
+
+    template<typename MemberPtr>
+    [[nodiscard]] constexpr auto via(MemberPtr &&proj)
+    {
+        return std::views::transform(std::forward<MemberPtr>(proj));
+    }
+
+    template<auto MemberPtrVal>
+    [[nodiscard]] constexpr auto field()
+    {
+        return std::views::transform([](auto &&obj) -> decltype(auto)
+        {
+            return std::forward<decltype(obj)>(obj).*MemberPtrVal;
+        });
+    }
+
+    [[nodiscard]] constexpr auto withIndex()
+    {
+        return std::views::enumerate;
+    }
+
+    template<typename F>
+    [[nodiscard]] constexpr auto transformWith(F &&fn)
+    {
+        return std::views::transform(std::forward<F>(fn));
+    }
+
 } /* namespace utils::ranges */
 
 #endif /* COMPILER_UTILS_RANGES_TRANSFORMS_HPP_ */

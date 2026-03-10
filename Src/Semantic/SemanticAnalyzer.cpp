@@ -4,11 +4,14 @@
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include "Semantic/TypeChecker.hpp"
+#include "Utils/Ranges/Algorithms.hpp"
 #include "Utils/Ranges/Filters.hpp"
+#include "Utils/Ranges/Transforms.hpp"
 #include "Utils/Str/Str.hpp"
 #include <cstddef>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string_view>
 #include <unordered_set>
@@ -437,25 +440,12 @@ void SemanticAnalyzer::visitVarDecl(ASTNode &node)
 
 auto SemanticAnalyzer::processVarDecl(ASTNode &node, SymbolKind kind) -> SymbolEntry *
 {
-    ASTNode *typeNode   = nullptr;
-    ASTNode *idNode     = nullptr;
-    ASTNode *dimListNode = nullptr;
-
-    for (ASTNode *child : node.getChildren() | utils::ranges::nonNull)
-    {
-        if (typeNode == nullptr && isValueTypeNode(*child))
-        {
-            typeNode = child;
-        }
-        if (idNode == nullptr && child->getType() == ASTNodeType::Id)
-        {
-            idNode = child;
-        }
-        if (dimListNode == nullptr && child->getType() == ASTNodeType::DimList)
-        {
-            dimListNode = child;
-        }
-    }
+    const auto typeNodeOpt = utils::ranges::findFirst(
+        node.getChildren() | utils::ranges::nonNull,
+        [](ASTNode *c) -> bool { return isValueTypeNode(*c); });
+    ASTNode *typeNode    = typeNodeOpt.value_or(nullptr);
+    ASTNode *idNode      = node.findFirstChild(ASTNodeType::Id);
+    ASTNode *dimListNode = node.findFirstChild(ASTNodeType::DimList);
 
     if (typeNode == nullptr || idNode == nullptr || idNode->getData().empty()) { return nullptr; }
 
@@ -709,18 +699,10 @@ void SemanticAnalyzer::validateFunctionSignatureTypes(const FunctionEntry &sig, 
 
 auto SemanticAnalyzer::extractFunctionSignature(ASTNode &node) -> FunctionEntry *
 {
-    const ASTNode *scopeSpecNode = nullptr;
-    const ASTNode *idNode        = nullptr;
-    const ASTNode *returnTypeNode = nullptr;
-    const ASTNode *paramListNode  = nullptr;
-
-    for (const ASTNode *child : node.getChildren() | utils::ranges::nonNull)
-    {
-        if (scopeSpecNode == nullptr && child->getType() == ASTNodeType::ScopeSpec) { scopeSpecNode = child; }
-        if (idNode        == nullptr && child->getType() == ASTNodeType::Id)         { idNode        = child; }
-        if (returnTypeNode == nullptr && isTypeNode(*child))                          { returnTypeNode = child; }
-        if (paramListNode  == nullptr && child->getType() == ASTNodeType::FParamList){ paramListNode  = child; }
-    }
+    const ASTNode *scopeSpecNode   = node.findFirstChild(ASTNodeType::ScopeSpec);
+    const ASTNode *idNode          = node.findFirstChild(ASTNodeType::Id);
+    const ASTNode *returnTypeNode  = node.findFirstChild(ASTNodeType::Type);
+    const ASTNode *paramListNode   = node.findFirstChild(ASTNodeType::FParamList);
 
     if (idNode == nullptr || idNode->getData().empty()) { return nullptr; }
 
@@ -763,16 +745,9 @@ auto SemanticAnalyzer::extractParameter(ASTNode &node) -> ParameterEntry *
 {
     if (node.getType() != ASTNodeType::FParam) { return nullptr; }
 
-    const ASTNode *typeNode    = nullptr;
-    const ASTNode *idNode      = nullptr;
-    const ASTNode *dimListNode = nullptr;
-
-    for (const ASTNode *child : node.getChildren() | utils::ranges::nonNull)
-    {
-        if (typeNode    == nullptr && child->getType() == ASTNodeType::Type)    { typeNode    = child; }
-        if (idNode      == nullptr && child->getType() == ASTNodeType::Id)       { idNode      = child; }
-        if (dimListNode == nullptr && child->getType() == ASTNodeType::DimList) { dimListNode = child; }
-    }
+    const ASTNode *typeNode    = node.findFirstChild(ASTNodeType::Type);
+    const ASTNode *idNode      = node.findFirstChild(ASTNodeType::Id);
+    const ASTNode *dimListNode = node.findFirstChild(ASTNodeType::DimList);
 
     if (typeNode == nullptr || idNode == nullptr || idNode->getData().empty()) { return nullptr; }
 
@@ -830,12 +805,12 @@ void SemanticAnalyzer::incrementMethodReference(ClassEntry &classInfo, std::stri
 
 void SemanticAnalyzer::checkCircularInheritance()
 {
-    for (const ClassEntry *entry : symbolTable_.allClasses())
+    for (const ClassEntry &entry : symbolTable_.allClasses() | utils::ranges::nonNull | utils::ranges::deref)
     {
         std::unordered_set<std::string_view> visited;
-        if (hasCircularInheritance(entry->name, visited))
+        if (hasCircularInheritance(entry.name, visited))
         {
-            errorCollector_.circularInheritance(entry->name, entry->line, entry->column);
+            errorCollector_.circularInheritance(entry.name, entry.line, entry.column);
         }
     }
 }

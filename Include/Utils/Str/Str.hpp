@@ -3,13 +3,16 @@
 
 #include "Utils/Ranges/Concepts.hpp"
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <cstdio>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace utils::str
 {
@@ -195,6 +198,74 @@ namespace utils::str
         const auto pos = name.find("::");
         if (pos == std::string_view::npos) { return std::nullopt; }
         return std::pair{name.substr(0, pos), name.substr(pos + 2)};
+    }
+
+    [[nodiscard]] inline auto splitBy(std::string_view sv, char delim) -> std::vector<std::string_view>
+    {
+        std::vector<std::string_view> result;
+        std::size_t start = 0;
+        for (std::size_t i = 0; i <= sv.size(); ++i)
+        {
+            if (i == sv.size() || sv[i] == delim)
+            {
+                result.push_back(sv.substr(start, i - start));
+                start = i + 1;
+            }
+        }
+        return result;
+    }
+
+    template<std::ranges::input_range R>
+        requires std::convertible_to<std::ranges::range_reference_t<R>, std::string_view>
+    [[nodiscard]] inline auto join(R &&range, std::string_view sep) -> std::string
+    {
+        std::string result;
+        bool first = true;
+        for (auto &&elem : std::forward<R>(range))
+        {
+            if (!first) { result += sep; }
+            first = false;
+            result += std::string_view{elem};
+        }
+        return result;
+    }
+
+    template<std::ranges::input_range R, typename Proj>
+        requires std::invocable<Proj, std::ranges::range_reference_t<R>>
+    [[nodiscard]] inline auto joinBy(R &&range, std::string_view sep, Proj &&proj) -> std::string
+    {
+        std::string result;
+        bool first = true;
+        for (auto &&elem : std::forward<R>(range))
+        {
+            if (!first) { result += sep; }
+            first = false;
+            result += std::string_view{std::invoke(proj, std::forward<decltype(elem)>(elem))};
+        }
+        return result;
+    }
+
+    [[nodiscard]] constexpr auto after(std::string_view sv, std::string_view prefix) noexcept -> std::string_view
+    {
+        return sv.starts_with(prefix) ? sv.substr(prefix.size()) : sv;
+    }
+
+    [[nodiscard]] constexpr auto before(std::string_view sv, std::string_view suffix) noexcept -> std::string_view
+    {
+        return sv.ends_with(suffix) ? sv.substr(0, sv.size() - suffix.size()) : sv;
+    }
+
+    [[nodiscard]] constexpr auto contains(std::string_view sv, std::string_view sub) noexcept -> bool
+    {
+        return sv.contains(sub);
+    }
+
+    [[nodiscard]] inline auto repeat(std::string_view sv, std::size_t n) -> std::string
+    {
+        std::string result;
+        result.reserve(sv.size() * n);
+        for (std::size_t i = 0; i < n; ++i) { result += sv; }
+        return result;
     }
 
 } /* namespace utils::str */

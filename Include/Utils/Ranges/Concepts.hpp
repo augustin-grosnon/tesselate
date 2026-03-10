@@ -30,6 +30,12 @@ namespace utils::ranges
         Pointer<T> || SmartPointer<T>;
 
     template<typename T>
+    concept NullablePointer = PointerLike<T> && requires(const T &v)
+    {
+        { v == nullptr } -> std::same_as<bool>;
+    };
+
+    template<typename T>
     concept OptionalLike =
     requires(const T &v)
     {
@@ -59,6 +65,26 @@ namespace utils::ranges
     concept RangeOfCompatible =
         std::ranges::input_range<R> &&
         std::convertible_to<std::ranges::range_value_t<R>, T>;
+
+    template<typename R>
+    concept RangeOfPointers =
+        std::ranges::input_range<R> &&
+        NullablePointer<std::ranges::range_value_t<R>>;
+
+    template<typename C>
+    concept Container =
+        std::ranges::forward_range<C> &&
+        requires(C &c)
+        {
+            c.size();
+            c.empty();
+            typename C::value_type;
+        };
+
+    template<typename C, typename V>
+    concept ContainerOf =
+        Container<C> &&
+        std::same_as<typename std::remove_cvref_t<C>::value_type, V>;
 
     template<typename I>
     concept ForwardIteratorOf = std::forward_iterator<I>;
@@ -102,6 +128,28 @@ namespace utils::ranges
     template<typename F, typename R, typename... Args>
     concept InvocableReturning = std::invocable<F, Args...> &&
             std::same_as<std::invoke_result_t<F, Args...>, R>;
+
+    template<typename F, typename T>
+    concept PredicateFor = std::predicate<F, T>;
+
+    template<typename F, typename T>
+    concept ProjectionFor = std::invocable<F, T> &&
+        !std::same_as<std::invoke_result_t<F, T>, void>;
+
+    template<typename F, typename T, typename R>
+    concept ProjectionReturning = ProjectionFor<F, T> &&
+        std::same_as<std::invoke_result_t<F, T>, R>;
+
+    template<typename R, typename Pred>
+    concept FilterableRange =
+        std::ranges::input_range<R> &&
+        std::predicate<Pred, std::ranges::range_reference_t<R>>;
+
+    template<typename R, typename Proj>
+    concept ProjectableRange =
+        std::ranges::input_range<R> &&
+        std::invocable<Proj, std::ranges::range_reference_t<R>>;
+
 } /* namespace utils::ranges */
 
 #endif /* COMPILER_UTILS_RANGES_CONCEPTS_HPP_ */
