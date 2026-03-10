@@ -1,5 +1,6 @@
 #include "Semantic/SymbolTableWriter.hpp"
 #include "Semantic/SymbolTable.hpp"
+#include "Utils/Enum/Enum.hpp"
 #include "Utils/IO/FileWriter.hpp"
 #include "Utils/Ranges/Collectors.hpp"
 #include "Utils/Ranges/Filters.hpp"
@@ -216,12 +217,12 @@ auto SymbolTableWriter::computeClassScopeLayout(const ClassEntry &entry) -> Colu
 
     for (const auto &[name, sym] : collectSortedMembers(entry))
     {
-        layout.update("data", name, buildTypeStr(*sym), visibilityName(sym->visibility));
+        layout.update("data", name, buildTypeStr(*sym), utils::enums::name(sym->visibility));
     }
 
     for (const auto &[name, method] : collectSortedMethods(entry))
     {
-        layout.update("function", name, buildFunctionSignature(*method), visibilityName(method->visibility));
+        layout.update("function", name, buildFunctionSignature(*method), utils::enums::name(method->visibility));
     }
 
     return layout;
@@ -291,7 +292,7 @@ void SymbolTableWriter::writeClassDataMembers(const ClassEntry &classEntry,
 {
     for (const auto &[name, sym] : collectSortedMembers(classEntry))
     {
-        writeDataRow(kLevel1, layout, "data", name, buildTypeStr(*sym), visibilityName(sym->visibility));
+        writeDataRow(kLevel1, layout, "data", name, buildTypeStr(*sym), utils::enums::name(sym->visibility));
     }
 }
 
@@ -301,7 +302,7 @@ void SymbolTableWriter::writeClassMethods(const ClassEntry &classEntry,
 {
     for (const auto &[name, method] : collectSortedMethods(classEntry))
     {
-        writeDataRow(kLevel1, layout, "function", name, buildFunctionSignature(*method), visibilityName(method->visibility)); // TODO: ensure that the execution order does not matter because these functions could be called in random order
+        writeDataRow(kLevel1, layout, "function", name, buildFunctionSignature(*method), utils::enums::name(method->visibility)); // TODO: ensure that the execution order does not matter because these functions could be called in random order
 
         const auto fullName = utils::str::qualifiedName(classEntry.name, name);
         const Scope *methodScope = findScopeByName(table.allScopes(), fullName, ScopeKind::Function);

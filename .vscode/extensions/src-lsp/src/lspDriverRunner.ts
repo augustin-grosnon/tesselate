@@ -52,7 +52,7 @@ export class LSPDriverRunner
                         `Syntax errors: ${result.syntaxErrors?.length || 0}, ` +
                         `AST: ${result.ast ? 'PRESENT (type: ' + result.ast.type + ')' : 'NULL'}`
                     );
-                    this.logger.log(`AST root type raw: ${result.ast.type} (${typeof result.ast.type})`);
+                    this.logger.log(`AST root type raw: ${result.ast?.type ?? 'null'}`);
                     if (result.ast)
                     {
                         this.logger.log(`[LEXER] AST root children: ${result.ast.children?.length || 0}`);

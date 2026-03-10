@@ -58,6 +58,9 @@ class SemanticAnalyzer
         void visitMemberFuncDecl(ASTNode &node);
         void visitVarDecl(ASTNode &node);
         void visitStatBlock(ASTNode &node);
+        void visitFuncDefList(ASTNode &node);
+        void visitIdentifier(ASTNode &node);
+        void visitChildren(ASTNode &node);
         void visitFunctionBody(ASTNode &node);
         void visitAssignment(ASTNode &node);
         void visitIfStatement(ASTNode &node);

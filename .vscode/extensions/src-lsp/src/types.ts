@@ -23,65 +23,13 @@ export interface SyntaxError
     length?: number;
 }
 
-export enum ASTNodeType
-{
-    Prog = 'Prog',
-    ClassList = 'ClassList',
-    ClassDecl = 'ClassDecl',
-    FuncDefList = 'FuncDefList',
-    FuncDef = 'FuncDef',
-    FuncDecl = 'FuncDecl',
-    ScopeSpec = 'ScopeSpec',
-    FParamList = 'FParamList',
-    FParam = 'FParam',
-    AParams = 'AParams',
-    StatBlock = 'StatBlock',
-    VarDecl = 'VarDecl',
-    Type = 'Type',
-    Id = 'Id',
-    DimList = 'DimList',
-    Dim = 'Dim',
-    AssignStat = 'AssignStat',
-    IfStat = 'IfStat',
-    WhileStat = 'WhileStat',
-    GetStat = 'GetStat',
-    PutStat = 'PutStat',
-    ReturnStat = 'ReturnStat',
-    FCall = 'FCall',
-    AddOp = 'AddOp',
-    MultOp = 'MultOp',
-    RelExpr = 'RelExpr',
-    RelOp = 'RelOp',
-    Not = 'Not',
-    Sign = 'Sign',
-    IntLit = 'IntLit',
-    FloatLit = 'FloatLit',
-    IndexList = 'IndexList',
-    Dot = 'Dot',
-    MembList = 'MembList',
-    MembDecl = 'MembDecl',
-    InherList = 'InherList',
-    DataMember = 'DataMember',
-    Unknown = 'Unknown',
-}
-
-export interface ASTNode
-{
-    type: ASTNodeType;
-    data?: string;
-    children?: ASTNode[];
-    line?: number;
-    column?: number;
-    length?: number;
-    scope?: string;
-}
 
 export interface LSPDriverOutput
 {
     tokens: Token[];
     lexingErrors: LexerError[];
     syntaxErrors?: SyntaxError[];
-    ast?: ASTNode | null;
+    ast?: unknown;
     semanticErrors?: SemanticErrorRaw[];
     symbols?: SymbolRaw[];
     classes?: ClassRaw[];

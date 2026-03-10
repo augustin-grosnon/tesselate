@@ -1,6 +1,5 @@
 import { SemanticTokensBuilder } from 'vscode-languageserver/node';
 import { Token } from './types';
-import { ASTAnalyzer } from './astAnalyzer';
 import { SemanticAnalyzer } from './semantic/semanticAnalyzer';
 
 export const TOKEN_TYPES =
@@ -16,7 +15,6 @@ export class SemanticTokenProvider
 {
     constructor(
         private tokens: Token[],
-        private astAnalyzer: ASTAnalyzer,
         private semanticAnalyzer?: SemanticAnalyzer
     ) {}
 
@@ -191,26 +189,6 @@ export class SemanticTokenProvider
                 return 12;
             }
         }
-
-        const symbolInfo = this.astAnalyzer.getSymbolInfo(token.lexeme, token.line);
-        if (symbolInfo)
-        {
-            switch (symbolInfo.kind)
-            {
-                case 'class': return 2;
-                case 'function': return 3;
-                case 'method': return 12;
-                case 'property': return 11;
-                case 'parameter': return 4;
-                case 'variable': return 5;
-            }
-        }
-
-        const classInfo = this.astAnalyzer.getClassInfo(token.lexeme);
-        if (classInfo) return 2;
-
-        const funcInfo = this.astAnalyzer.getFunctionSignature(token.lexeme);
-        if (funcInfo) return 3;
 
         return 5;
     }

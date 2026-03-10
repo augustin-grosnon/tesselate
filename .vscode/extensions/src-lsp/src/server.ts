@@ -9,7 +9,6 @@ import { Logger, findLSPDriverBinary } from './utils';
 import { LSPDriverRunner } from './lspDriverRunner';
 import { DiagnosticProvider } from './diagnosticProvider';
 import { SemanticTokenProvider, TOKEN_TYPES, TOKEN_MODIFIERS } from './semanticTokenProvider';
-import { ASTAnalyzer } from './astAnalyzer';
 import { SemanticAnalyzer } from './semantic/semanticAnalyzer';
 import { HoverProvider } from './features/hoverProvider';
 import { DefinitionProvider } from './features/definitionProvider';
@@ -34,7 +33,6 @@ interface DocumentCache
 {
     documentVersion: number;
     lspDriverOutput: LSPDriverOutput;
-    astAnalyzer: ASTAnalyzer;
     semanticAnalyzer: SemanticAnalyzer;
     hoverProvider: HoverProvider;
     definitionProvider: DefinitionProvider;
@@ -273,12 +271,11 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
     connection.sendDiagnostics({ uri, diagnostics });
 
     logger.log('[PROVIDERS] Creating all feature providers...');
-    const astAnalyzer = new ASTAnalyzer(lspDriverOutput.ast || null, logger);
 
     const hoverProvider = new HoverProvider(semanticAnalyzer, logger);
     const definitionProvider = new DefinitionProvider(semanticAnalyzer, logger);
     const completionProvider = new CompletionProvider(semanticAnalyzer);
-    const documentSymbolProvider = new DocumentSymbolProvider(astAnalyzer, lspDriverOutput.ast || null);
+    const documentSymbolProvider = new DocumentSymbolProvider(semanticAnalyzer);
     const referenceProvider = new ReferenceProvider(semanticAnalyzer, lspDriverOutput.tokens);
     const signatureHelpProvider = new SignatureHelpProvider(semanticAnalyzer);
     const renameProvider = new RenameProvider(semanticAnalyzer);
@@ -290,7 +287,6 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
     {
         documentVersion: requestedVersion,
         lspDriverOutput,
-        astAnalyzer,
         semanticAnalyzer,
         hoverProvider,
         definitionProvider,
@@ -315,7 +311,6 @@ connection.languages.semanticTokens.on(async (params: SemanticTokensParams) =>
     {
         const tokenProvider = new SemanticTokenProvider(
             cache.lspDriverOutput.tokens,
-            cache.astAnalyzer,
             cache.semanticAnalyzer
         );
         const result = tokenProvider.buildSemanticTokens().build();

@@ -9,8 +9,8 @@
 #include "Semantic/SemanticAnalyzer.hpp"
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
+#include "Utils/Enum/Enum.hpp"
 #include "Utils/Str/Str.hpp"
-#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -193,10 +193,8 @@ static void outputSemanticErrorsArray(const SemanticAnalyzer &analyzer)
     for (const SemanticError &err : analyzer.errors())
     {
         outputCommaIfNeeded(first);
-        const auto kindStr = semantic_error_literals::KIND_NAMES[static_cast<uint8_t>(err.kind)];
-        const auto sevStr = semanticErrorSeverityName(err.severity);
         std::cout << std::format(R"({{"kind":"{}","severity":"{}","message":"{}","line":{},"column":{},"length":{}}})",
-            utils::str::toEscapedJson(kindStr), utils::str::toEscapedJson(sevStr),
+            utils::str::toEscapedJson(utils::enums::name(err.kind)), utils::str::toEscapedJson(utils::enums::name(err.severity)),
             utils::str::toEscapedJson(err.message),
             err.line, err.column, err.length);
     }
@@ -218,8 +216,8 @@ static void outputSymbolsArray(const SemanticAnalyzer &analyzer)
                 R"({{"name":"{}","type":"{}","kind":"{}","visibility":"{}","line":{},"column":{},"scope":"{}"}})",
                 utils::str::toEscapedJson(symName),
                 utils::str::toEscapedJson(utils::str::withDimensions(sym->type, sym->dimensions)),
-                utils::str::toEscapedJson(symbolKindName(sym->kind)),
-                utils::str::toEscapedJson(visibilityName(sym->visibility)),
+                utils::str::toEscapedJson(utils::enums::name(sym->kind)),
+                utils::str::toEscapedJson(utils::enums::name(sym->visibility)),
                 sym->line, sym->column,
                 utils::str::toEscapedJson(scope->name));
         }
@@ -232,7 +230,7 @@ static void outputClassMemberObject(const SymbolEntry &memberSym, std::string_vi
     std::cout << std::format(R"({{"name":"{}","type":"{}","visibility":"{}"}})",
         utils::str::toEscapedJson(memberName),
         utils::str::toEscapedJson(utils::str::withDimensions(memberSym.type, memberSym.dimensions)),
-        utils::str::toEscapedJson(visibilityName(memberSym.visibility)));
+        utils::str::toEscapedJson(utils::enums::name(memberSym.visibility)));
 }
 
 static void outputClassMethodObject(const FunctionEntry &method, std::string_view methodName)
@@ -240,7 +238,7 @@ static void outputClassMethodObject(const FunctionEntry &method, std::string_vie
     std::cout << std::format(R"({{"name":"{}","returnType":"{}","visibility":"{}",)",
         utils::str::toEscapedJson(methodName),
         utils::str::toEscapedJson(method.returnType),
-        utils::str::toEscapedJson(visibilityName(method.visibility)));
+        utils::str::toEscapedJson(utils::enums::name(method.visibility)));
     outputParamsArray(method.parameters);
     std::cout << "}";
 }
@@ -297,7 +295,7 @@ static void outputFunctionObject(const FunctionEntry &func)
         utils::str::toEscapedJson(func.name),
         utils::str::toEscapedJson(func.returnType),
         func.line, func.column,
-        utils::str::toEscapedJson(visibilityName(func.visibility)));
+        utils::str::toEscapedJson(utils::enums::name(func.visibility)));
     outputParamsArray(func.parameters);
     std::cout << "}";
 }

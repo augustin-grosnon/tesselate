@@ -7,13 +7,11 @@
 #include <cstddef>
 #include <string_view>
 
-// TODO: fix and use
-
 namespace utils::enums
 {
 
-    template<ranges::StrictEnum E>
-    concept NamedEnum = requires(E e)
+    template<typename E>
+    concept NamedEnum = ranges::StrictEnum<E> && requires(E e)
     {
         { enumName(e) } -> std::same_as<std::string_view>;
     };

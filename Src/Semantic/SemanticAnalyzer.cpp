@@ -36,44 +36,23 @@ void SemanticAnalyzer::visitNode(ASTNode &node)
 {
     switch (node.getType())
     {
-        case ASTNodeType::Prog:           visitProgram(node);       return;
-        case ASTNodeType::ClassDecl:      visitClass(node);         return;
-        case ASTNodeType::FuncDef:        visitFunctionDef(node);   return;
-        case ASTNodeType::FuncDecl:       visitMemberFuncDecl(node);return;
-        case ASTNodeType::VarDecl:        visitVarDecl(node);       return;
-        case ASTNodeType::AssignStat:     visitAssignment(node);    return;
-        case ASTNodeType::IfStat:         visitIfStatement(node);   return;
-        case ASTNodeType::WhileStat:      visitWhileStatement(node);return;
-        case ASTNodeType::ReturnStat:     visitReturnStatement(node);return;
+        case ASTNodeType::Prog:        visitProgram(node);         return;
+        case ASTNodeType::ClassDecl:   visitClass(node);           return;
+        case ASTNodeType::FuncDef:     visitFunctionDef(node);     return;
+        case ASTNodeType::FuncDecl:    visitMemberFuncDecl(node);  return;
+        case ASTNodeType::VarDecl:     visitVarDecl(node);         return;
+        case ASTNodeType::AssignStat:  visitAssignment(node);      return;
+        case ASTNodeType::IfStat:      visitIfStatement(node);     return;
+        case ASTNodeType::WhileStat:   visitWhileStatement(node);  return;
+        case ASTNodeType::ReturnStat:  visitReturnStatement(node); return;
         case ASTNodeType::GetStat:
-        case ASTNodeType::PutStat:        visitIOStatement(node);   return;
-        case ASTNodeType::FCall:          visitFunctionCall(node);  return;
-        case ASTNodeType::Dot:            visitMemberAccess(node);  return;
-        case ASTNodeType::StatBlock:      visitStatBlock(node);     return;
-        case ASTNodeType::FuncDefList:
-            for (ASTNode *child : node.getChildren() | utils::ranges::nonNull)
-            {
-                visitNode(*child);
-            }
-            return;
-        case ASTNodeType::Id:
-        {
-            typeChecker_.inferType(node);
-            const std::string_view name = node.getData();
-            if (!name.empty())
-            {
-                symbolTable_.addReference(name, node.getLine(), node.getColumn(),
-                                          name.size(), ReferenceEntry::Kind::Read);
-            }
-            return;
-        }
-        default:
-            typeChecker_.inferType(node);
-            for (ASTNode *child : node.getChildren() | utils::ranges::nonNull)
-            {
-                visitNode(*child);
-            }
-            return;
+        case ASTNodeType::PutStat:     visitIOStatement(node);     return;
+        case ASTNodeType::FCall:       visitFunctionCall(node);    return;
+        case ASTNodeType::Dot:         visitMemberAccess(node);    return;
+        case ASTNodeType::StatBlock:   visitStatBlock(node);       return;
+        case ASTNodeType::FuncDefList: visitFuncDefList(node);     return;
+        case ASTNodeType::Id:          visitIdentifier(node);      return;
+        default:                       visitChildren(node);        return;
     }
 }
 
@@ -403,6 +382,33 @@ void SemanticAnalyzer::visitStatBlock(ASTNode &node)
         visitNode(*child);
 
         if (child->getType() == ASTNodeType::ReturnStat) { foundReturn = true; }
+    }
+}
+
+void SemanticAnalyzer::visitFuncDefList(ASTNode &node)
+{
+    for (ASTNode *child : node.getChildren() | utils::ranges::nonNull)
+    {
+        visitNode(*child);
+    }
+}
+
+void SemanticAnalyzer::visitIdentifier(ASTNode &node)
+{
+    typeChecker_.inferType(node);
+    const std::string_view name = node.getData();
+    if (!name.empty())
+    {
+        symbolTable_.addReference(name, node.getLine(), node.getColumn(), name.size(), ReferenceEntry::Kind::Read);
+    }
+}
+
+void SemanticAnalyzer::visitChildren(ASTNode &node)
+{
+    typeChecker_.inferType(node);
+    for (ASTNode *child : node.getChildren() | utils::ranges::nonNull)
+    {
+        visitNode(*child);
     }
 }
 

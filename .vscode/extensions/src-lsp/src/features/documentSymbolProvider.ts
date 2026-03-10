@@ -1,177 +1,90 @@
 import { DocumentSymbol, DocumentSymbolParams, SymbolKind } from 'vscode-languageserver/node';
-import { ASTAnalyzer } from '../astAnalyzer';
-import { ASTNode, ASTNodeType } from '../types';
-import { Logger } from '../utils';
+import { SemanticAnalyzer } from '../semantic/semanticAnalyzer';
+import { ClassInfo, FunctionSignature } from '../types';
 
 export class DocumentSymbolProvider
 {
-    constructor(
-        private astAnalyzer: ASTAnalyzer,
-        private ast: ASTNode | null,
-        private logger?: Logger
-    ) {}
+    constructor(private semanticAnalyzer: SemanticAnalyzer) {}
 
-    provideDocumentSymbols(params: DocumentSymbolParams): DocumentSymbol[]
-    {
-        if (!this.ast) return [];
-
-        return this.extractSymbols(this.ast);
-    }
-
-    private extractSymbols(node: ASTNode): DocumentSymbol[]
+    provideDocumentSymbols(_params: DocumentSymbolParams): DocumentSymbol[]
     {
         const symbols: DocumentSymbol[] = [];
 
-        switch (node.type)
+        for (const [, cls] of this.semanticAnalyzer.getAllClasses())
         {
-            case ASTNodeType.Prog:
-                if (node.children)
-                {
-                    for (const child of node.children)
-                    {
-                        symbols.push(...this.extractSymbols(child));
-                    }
-                }
-                break;
+            symbols.push(this.createClassSymbol(cls));
+        }
 
-            case ASTNodeType.ClassList:
-                if (node.children)
-                {
-                    for (const classNode of node.children)
-                    {
-                        const classSymbol = this.createClassSymbol(classNode);
-                        if (classSymbol) symbols.push(classSymbol);
-                    }
-                }
-                break;
-
-            case ASTNodeType.FuncDefList:
-                if (node.children)
-                {
-                    for (const funcNode of node.children)
-                    {
-                        const funcSymbol = this.createFunctionSymbol(funcNode);
-                        if (funcSymbol) symbols.push(funcSymbol);
-                    }
-                }
-                break;
+        for (const [name, func] of this.semanticAnalyzer.getAllFunctions())
+        {
+            if (name.includes('::')) { continue; }
+            symbols.push(this.createFunctionSymbol(func));
         }
 
         return symbols;
     }
 
-    private createClassSymbol(node: ASTNode): DocumentSymbol | null
+    private createClassSymbol(cls: ClassInfo): DocumentSymbol
     {
-        if (node.type !== ASTNodeType.ClassDecl || !node.children) return null;
-
-        const className = this.findChildData(node, ASTNodeType.Id);
-        if (!className) return null;
-
-        const classInfo = this.astAnalyzer.getClassInfo(className);
+        const startPos = this.safePosition(cls.line, cls.column);
 
         const symbol: DocumentSymbol =
         {
-            name: className,
+            name: cls.name,
             kind: SymbolKind.Class,
-            range: this.getRange(node),
-            selectionRange: this.getRange(node),
+            range: { start: startPos, end: { line: startPos.line, character: startPos.character + cls.name.length } },
+            selectionRange: { start: startPos, end: { line: startPos.line, character: startPos.character + cls.name.length } },
             children: []
         };
 
-        if (classInfo)
+        for (const [name, member] of cls.members)
         {
-            for (const [name, member] of classInfo.members)
-            {
-                const startPos = this.safePosition(member.line, member.column);
-                const endColumn = startPos.character + member.length;
+            const memberPos = this.safePosition(member.line, member.column);
+            const endChar = memberPos.character + member.length;
 
-                symbol.children?.push({
-                    name: `${name}: ${member.type}`,
-                    kind: SymbolKind.Property,
-                    range:
-                    {
-                        start: startPos,
-                        end: { line: startPos.line, character: endColumn }
-                    },
-                    selectionRange:
-                    {
-                        start: startPos,
-                        end: { line: startPos.line, character: endColumn }
-                    }
-                });
-            }
+            symbol.children!.push({
+                name: `${name}: ${member.type}`,
+                kind: SymbolKind.Property,
+                range: { start: memberPos, end: { line: memberPos.line, character: endChar } },
+                selectionRange: { start: memberPos, end: { line: memberPos.line, character: endChar } }
+            });
+        }
 
-            for (const [name, method] of classInfo.methods)
-            {
-                const params = method.parameters.map(p => `${p.name}: ${p.type}`).join(', ');
-                const startPos = this.safePosition(method.line, method.column);
-                const endColumn = startPos.character + name.length;
+        for (const [name, method] of cls.methods)
+        {
+            const params = method.parameters.map(p => `${p.name}: ${p.type}`).join(', ');
+            const methodPos = this.safePosition(method.line, method.column);
+            const endChar = methodPos.character + name.length;
 
-                symbol.children?.push({
-                    name: `${name}(${params}): ${method.returnType}`,
-                    kind: SymbolKind.Method,
-                    range:
-                    {
-                        start: startPos,
-                        end: { line: startPos.line, character: endColumn }
-                    },
-                    selectionRange:
-                    {
-                        start: startPos,
-                        end: { line: startPos.line, character: endColumn }
-                    }
-                });
-            }
+            symbol.children!.push({
+                name: `${name}(${params}): ${method.returnType}`,
+                kind: SymbolKind.Method,
+                range: { start: methodPos, end: { line: methodPos.line, character: endChar } },
+                selectionRange: { start: methodPos, end: { line: methodPos.line, character: endChar } }
+            });
         }
 
         return symbol;
     }
 
-    private createFunctionSymbol(node: ASTNode): DocumentSymbol | null
+    private createFunctionSymbol(func: FunctionSignature): DocumentSymbol
     {
-        if (node.type !== ASTNodeType.FuncDef || !node.children) return null;
-
-        const funcName = this.findChildData(node, ASTNodeType.Id);
-        if (!funcName) return null;
-
-        const funcInfo = this.astAnalyzer.getFunctionSignature(funcName);
-        const params = funcInfo
-            ? funcInfo.parameters.map(p => `${p.name}: ${p.type}`).join(', ')
-            : '';
-
-        const returnType = funcInfo ? funcInfo.returnType : 'void';
+        const params = func.parameters.map(p => `${p.name}: ${p.type}`).join(', ');
+        const startPos = this.safePosition(func.line, func.column);
 
         return {
-            name: `${funcName}(${params}): ${returnType}`,
+            name: `${func.name}(${params}): ${func.returnType}`,
             kind: SymbolKind.Function,
-            range: this.getRange(node),
-            selectionRange: this.getRange(node)
-        };
-    }
-
-    private getRange(node: ASTNode)
-    {
-        const line = (node.line || 1) - 1;
-        const column = (node.column || 1) - 1;
-        const length = node.length || 1;
-
-        return {
-            start: { line: Math.max(0, line), character: Math.max(0, column) },
-            end: { line: Math.max(0, line), character: Math.max(0, column + length) }
+            range: { start: startPos, end: { line: startPos.line, character: startPos.character + func.name.length } },
+            selectionRange: { start: startPos, end: { line: startPos.line, character: startPos.character + func.name.length } }
         };
     }
 
     private safePosition(line: number, column: number)
     {
-        const safeLine = Math.max(0, (line || 1) - 1);
-        const safeColumn = Math.max(0, (column || 1) - 1);
-        return { line: safeLine, character: safeColumn };
-    }
-
-    private findChildData(node: ASTNode, type: ASTNodeType): string | null
-    {
-        if (!node.children) return null;
-        const child = node.children.find(c => c.type === type);
-        return child?.data || null;
+        return {
+            line: Math.max(0, (line || 1) - 1),
+            character: Math.max(0, (column || 1) - 1)
+        };
     }
 }
