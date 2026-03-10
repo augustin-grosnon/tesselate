@@ -104,6 +104,8 @@ void SymbolTable::addReference(std::string_view name, size_t line, size_t column
 
 auto SymbolTable::getScopeAtLine(size_t line) const -> Scope *
 {
+    if (line == scopeCacheLine_ && scopeCache_ != nullptr) { return scopeCache_; }
+
     const auto contains = [line](const Scope *s) -> bool
     {
         return s->startLine > 0 && s->startLine <= line && (s->endLine == 0 || s->endLine >= line);
@@ -128,6 +130,8 @@ auto SymbolTable::getScopeAtLine(size_t line) const -> Scope *
         current = next;
     }
 
+    scopeCacheLine_ = line;
+    scopeCache_     = result;
     return result;
 }
 
@@ -138,6 +142,8 @@ void SymbolTable::reset()
     classIndex_.clear();
     functionIndex_.clear();
     allScopes_.clear();
+    scopeCacheLine_ = 0;
+    scopeCache_     = nullptr;
     globalScope_  = makeScope("global", ScopeKind::Global, 0);
     currentScope_ = globalScope_;
 }

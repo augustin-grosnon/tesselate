@@ -184,6 +184,9 @@ class SymbolTable
         HashTable<std::string_view, ClassEntry *>    classIndex_;
         HashTable<std::string_view, FunctionEntry *> functionIndex_;
 
+        mutable size_t  scopeCacheLine_ = 0;
+        mutable Scope  *scopeCache_     = nullptr;
+
         [[nodiscard]] auto makeScope(std::string_view name, ScopeKind kind, size_t startLine) -> Scope *;
 };
 
