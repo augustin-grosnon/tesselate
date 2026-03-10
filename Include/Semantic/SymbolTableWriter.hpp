@@ -16,10 +16,10 @@ class SymbolTableWriter
         explicit SymbolTableWriter(const std::filesystem::path &path);
         ~SymbolTableWriter() = default;
 
-        SymbolTableWriter(const SymbolTableWriter &) = delete;
+        SymbolTableWriter(const SymbolTableWriter &)                     = delete;
         auto operator=(const SymbolTableWriter &) -> SymbolTableWriter & = delete;
-        SymbolTableWriter(SymbolTableWriter &&) = delete;
-        auto operator=(SymbolTableWriter &&) -> SymbolTableWriter & = delete;
+        SymbolTableWriter(SymbolTableWriter &&)                          = delete;
+        auto operator=(SymbolTableWriter &&) -> SymbolTableWriter &      = delete;
 
         explicit operator bool() const;
         void write(const SymbolTable &table);

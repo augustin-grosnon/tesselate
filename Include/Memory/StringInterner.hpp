@@ -9,16 +9,16 @@
 class StringInterner final
 {
     public:
-        explicit StringInterner(Arena &arena)
+        explicit StringInterner(Arena &arena) // TODO: move ctor to .cpp
             : arena_(arena)
             , table_(arena.resource())
         {}
         ~StringInterner() = default;
 
-        StringInterner(const StringInterner &) = delete;
+        StringInterner(const StringInterner &)                     = delete;
         auto operator=(const StringInterner &) -> StringInterner & = delete;
-        StringInterner(StringInterner &&) = delete;
-        auto operator=(StringInterner &&) -> StringInterner & = delete;
+        StringInterner(StringInterner &&)                          = delete;
+        auto operator=(StringInterner &&) -> StringInterner &      = delete;
 
         [[nodiscard]] auto intern(std::string_view sv) -> std::string_view;
 

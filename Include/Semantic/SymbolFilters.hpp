@@ -42,6 +42,8 @@ namespace sym
         });
     }
 
+    // TODO: fix all warnings (might be removing the check, but need to ensure this is not an actual issue first)
+
     inline constexpr auto qualifiedScopes =
         utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r) noexcept
         -> auto {

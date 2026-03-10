@@ -12,7 +12,7 @@
 
 enum class SymbolKind : uint8_t
 {
-    Variable  = 0,
+    Variable = 0,
     Parameter,
     Function,
     Class,
@@ -22,7 +22,7 @@ enum class SymbolKind : uint8_t
 
 static_assert(sizeof(SymbolKind) == 1, "SymbolKind must fit in 1 byte");
 
-[[nodiscard]] constexpr auto symbolKindName(SymbolKind kind) noexcept -> std::string_view
+[[nodiscard]] constexpr auto enumName(SymbolKind kind) noexcept -> std::string_view
 {
     using std::literals::string_view_literals::operator""sv;
     switch (kind)
@@ -37,11 +37,9 @@ static_assert(sizeof(SymbolKind) == 1, "SymbolKind must fit in 1 byte");
     return "unknown"sv;
 }
 
-[[nodiscard]] constexpr auto enumName(SymbolKind kind) noexcept -> std::string_view { return symbolKindName(kind); }
-
 enum class ScopeKind : uint8_t
 {
-    Global   = 0,
+    Global = 0,
     Class,
     Function,
     Block
@@ -57,13 +55,11 @@ enum class Visibility : uint8_t
 
 static_assert(sizeof(Visibility) == 1, "Visibility must fit in 1 byte");
 
-[[nodiscard]] constexpr auto visibilityName(Visibility vis) noexcept -> std::string_view
+[[nodiscard]] constexpr auto enumName(Visibility vis) noexcept -> std::string_view
 {
     using std::literals::string_view_literals::operator""sv;
     return (vis == Visibility::Private) ? "private"sv : "public"sv;
 }
-
-[[nodiscard]] constexpr auto enumName(Visibility vis) noexcept -> std::string_view { return visibilityName(vis); }
 
 struct ParameterEntry
 {
@@ -140,10 +136,10 @@ class SymbolTable
         explicit SymbolTable(Arena &arena);
         ~SymbolTable() = default;
 
-        SymbolTable(const SymbolTable &) = delete;
+        SymbolTable(const SymbolTable &)                     = delete;
         auto operator=(const SymbolTable &) -> SymbolTable & = delete;
-        SymbolTable(SymbolTable &&) = delete;
-        auto operator=(SymbolTable &&) -> SymbolTable & = delete;
+        SymbolTable(SymbolTable &&)                          = delete;
+        auto operator=(SymbolTable &&) -> SymbolTable &      = delete;
 
         auto enterScope(std::string_view name, ScopeKind kind, size_t startLine = 0) -> Scope *;
         void exitScope(size_t endLine = 0);
@@ -161,14 +157,15 @@ class SymbolTable
         void addReference(std::string_view name, size_t line, size_t column, size_t length,
                           ReferenceEntry::Kind kind) const;
 
+        // TODO: move all func impl to .cpp
         [[nodiscard]] auto getCurrentScope() const noexcept -> Scope * { return currentScope_; }
         [[nodiscard]] auto getGlobalScope()  const noexcept -> Scope * { return globalScope_;  }
 
         [[nodiscard]] auto getScopeAtLine(size_t line) const -> Scope *;
 
-        [[nodiscard]] auto allClasses()   const noexcept -> std::span<ClassEntry * const>   { return classes_;   }
+        [[nodiscard]] auto allClasses()   const noexcept -> std::span<ClassEntry * const>    { return classes_;   }
         [[nodiscard]] auto allFunctions() const noexcept -> std::span<FunctionEntry * const> { return functions_; }
-        [[nodiscard]] auto allScopes()    const noexcept -> std::span<Scope * const>          { return allScopes_; }
+        [[nodiscard]] auto allScopes()    const noexcept -> std::span<Scope * const>         { return allScopes_; }
 
         [[nodiscard]] auto arena() noexcept -> Arena & { return arena_; }
 
@@ -176,8 +173,8 @@ class SymbolTable
 
     private:
         Arena                                       &arena_;
-        Scope                                       *globalScope_   = nullptr;
-        Scope                                       *currentScope_  = nullptr;
+        Scope                                       *globalScope_  = nullptr;
+        Scope                                       *currentScope_ = nullptr;
         std::vector<Scope *>                         allScopes_;
         std::vector<ClassEntry *>                    classes_;
         std::vector<FunctionEntry *>                 functions_;

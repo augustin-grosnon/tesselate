@@ -36,13 +36,11 @@ static_assert(token_literals::TOKEN_STRINGS.size() == static_cast<std::size_t>(s
 static_assert(std::to_underlying(TokenType::Identifier) == 0, "TokenType must start at 0 for direct array indexing");
 static_assert(token_literals::TOKEN_STRINGS[std::to_underlying(TokenType::Unknown)] == std::string_view{"unknown"}, "TOKEN_STRINGS[Unknown] entry mismatch");
 
-[[nodiscard]] constexpr auto tokenTypeToStringView(TokenType type) noexcept -> std::string_view
+[[nodiscard]] constexpr auto enumName(TokenType type) noexcept -> std::string_view
 {
     using std::literals::string_view_literals::operator""sv;
     const auto idx = static_cast<std::size_t>(std::to_underlying(type));
     return (idx < token_literals::TOKEN_STRINGS.size()) ? token_literals::TOKEN_STRINGS[idx] : "unknown"sv;
 }
-
-[[nodiscard]] constexpr auto enumName(TokenType type) noexcept -> std::string_view { return tokenTypeToStringView(type); }
 
 #endif /* COMPILER_UTILS_TOKENTYPETOSTRING_HPP_ */

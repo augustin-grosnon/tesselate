@@ -345,7 +345,7 @@ auto Arena::getStats() const -> Arena::Stats
     return s;
 }
 
-void Arena::printStats(std::ostream &out) const
+void Arena::printStats(std::ostream &out) const // TODO: check if we should remove it as we have other tools to do the exact same supposedly
 {
     const auto  &s = stats_;
     const size_t padding = (s.totalBytesConsumed >= bytesAllocated_)

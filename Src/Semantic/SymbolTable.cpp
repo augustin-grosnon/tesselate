@@ -114,7 +114,7 @@ auto SymbolTable::getScopeAtLine(size_t line) const -> Scope *
     Scope *result  = globalScope_;
     Scope *current = globalScope_;
 
-    for (;;)
+    for (;;) // TODO: replace by while(true)? check usage accross codebase, be consistent
     {
         Scope *next = nullptr;
         for (Scope *child : current->children)

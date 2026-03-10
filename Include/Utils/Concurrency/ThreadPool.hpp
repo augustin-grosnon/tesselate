@@ -16,6 +16,7 @@
 
 class ThreadPool
 {
+    // TODO: move all func impl to .cpp
     public:
         explicit ThreadPool(std::size_t threadCount = std::max(std::size_t{1}, std::size_t{std::thread::hardware_concurrency()}))
         {
@@ -34,10 +35,10 @@ class ThreadPool
             std::ranges::for_each(workers_, &std::jthread::join);
         }
 
-        ThreadPool(const ThreadPool &) = delete;
+        ThreadPool(const ThreadPool &)                     = delete;
         auto operator=(const ThreadPool &) -> ThreadPool & = delete;
-        ThreadPool(ThreadPool &&) = delete;
-        auto operator=(ThreadPool &&) -> ThreadPool & = delete;
+        ThreadPool(ThreadPool &&)                          = delete;
+        auto operator=(ThreadPool &&) -> ThreadPool &      = delete;
 
         template <std::invocable Task>
         void submit(Task &&task)
@@ -54,18 +55,18 @@ class ThreadPool
         void waitAll()
         {
             std::unique_lock lock(mutex_);
-            idle_.wait(lock, [this] { return pending_ == 0; });
+            idle_.wait(lock, [this] -> bool { return pending_ == 0; });
         }
 
     private:
         void workerLoop(std::stop_token stop);
 
-        std::vector<std::jthread> workers_;
+        std::vector<std::jthread>                   workers_;
         std::queue<std::move_only_function<void()>> tasks_;
-        mutable std::mutex mutex_;
-        std::condition_variable taskReady_;
-        std::condition_variable idle_;
-        std::size_t pending_{};
+        mutable std::mutex                          mutex_;
+        std::condition_variable                     taskReady_;
+        std::condition_variable                     idle_;
+        std::size_t                                 pending_{};
 };
 
 #endif /* COMPILER_UTILS_CONCURRENCY_THREADPOOL_HPP_ */

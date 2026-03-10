@@ -78,8 +78,8 @@ class TypeChecker
         SemanticErrorCollector &errors_;
         std::string_view        currentClassContext_;
 
-        [[nodiscard]] auto inferIdentifierType(ASTNode &node) -> std::optional<TypeInfo>;
-        [[nodiscard]] auto inferArithmeticType(ASTNode &node) -> std::optional<TypeInfo>;
+        [[nodiscard]] auto inferIdentifierType(ASTNode &node)   -> std::optional<TypeInfo>;
+        [[nodiscard]] auto inferArithmeticType(ASTNode &node)   -> std::optional<TypeInfo>;
         [[nodiscard]] auto inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo>;
         [[nodiscard]] auto inferMemberAccessType(ASTNode &node) -> std::optional<TypeInfo>;
 

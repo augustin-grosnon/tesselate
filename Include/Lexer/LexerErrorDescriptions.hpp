@@ -7,7 +7,7 @@
 #include <compare>
 #include <string_view>
 
-struct alignas(32) LexerErrorDescriptionEntry
+struct alignas(32) LexerErrorDescriptionEntry // TODO: check alignment, might not be useful here
 {
     TokenType type;
     std::string_view description;
@@ -18,17 +18,17 @@ struct alignas(32) LexerErrorDescriptionEntry
 
 inline constexpr std::array ERROR_DESCRIPTIONS
 {
-    LexerErrorDescriptionEntry{.type=TokenType::InvalidChar, .description="Invalid character"},
-    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumLeadingZeroInInteger, .description="Invalid number (leading zero in integer)"},
-    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumLeadingZeroInFloat, .description="Invalid number (leading zero in float)"},
-    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumTrailingZeroInFloat, .description="Invalid number (trailing zero in float)"},
-    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumLeadingZeroInFloatExponent, .description="Invalid number (leading zero in float exponent)"},
-    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumNoDigitAfterDecimalPoint, .description="Invalid number (no digit after decimal point)"},
-    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumNoDigitOrSignAfterExponent, .description="Invalid number (no digit or sign after exponent)"},
-    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumExponentRequiresFraction, .description="Invalid number (exponent requires fraction)"},
+    LexerErrorDescriptionEntry{.type=TokenType::InvalidChar,                           .description="Invalid character"},
+    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumLeadingZeroInInteger,        .description="Invalid number (leading zero in integer)"},
+    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumLeadingZeroInFloat,          .description="Invalid number (leading zero in float)"},
+    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumTrailingZeroInFloat,         .description="Invalid number (trailing zero in float)"},
+    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumLeadingZeroInFloatExponent,  .description="Invalid number (leading zero in float exponent)"},
+    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumNoDigitAfterDecimalPoint,    .description="Invalid number (no digit after decimal point)"},
+    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumNoDigitOrSignAfterExponent,  .description="Invalid number (no digit or sign after exponent)"},
+    LexerErrorDescriptionEntry{.type=TokenType::InvalidNumExponentRequiresFraction,    .description="Invalid number (exponent requires fraction)"},
     LexerErrorDescriptionEntry{.type=TokenType::InvalidNumAlphabeticCharacterInNumber, .description="Invalid number (alphabetic character in number)"},
-    LexerErrorDescriptionEntry{.type=TokenType::InvalidIdStartingWithUnderscore, .description="Invalid identifier (starting with '_')"},
-    LexerErrorDescriptionEntry{.type=TokenType::UnterminatedBlockComment, .description="Unterminated block comment"}
+    LexerErrorDescriptionEntry{.type=TokenType::InvalidIdStartingWithUnderscore,       .description="Invalid identifier (starting with '_')"},
+    LexerErrorDescriptionEntry{.type=TokenType::UnterminatedBlockComment,              .description="Unterminated block comment"}
 };
 static_assert(std::ranges::is_sorted(ERROR_DESCRIPTIONS, {}, &LexerErrorDescriptionEntry::type), "ERROR_DESCRIPTIONS must be sorted by TokenType for correct lookup");
 

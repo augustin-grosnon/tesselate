@@ -31,6 +31,7 @@ void TypeChecker::clearCurrentClassContext()
     currentClassContext_ = {};
 }
 
+// TODO: check if this should use some kind of visitor, not sure at all
 auto TypeChecker::inferType(ASTNode &node) -> std::optional<TypeInfo>
 {
     switch (node.getType())
@@ -444,3 +445,5 @@ void TypeChecker::checkMemberVisibility(const SymbolEntry   *memberSym,
                                     memberNode.getLine(), memberNode.getColumn());
     }
 }
+
+// TODO: check if pipelines could help for anything here, not sure at all

@@ -37,8 +37,7 @@ namespace utils::meta
     struct is_specialization_of<Tmpl<Args...>, Tmpl> : std::true_type {};
 
     template<typename T, template<typename...> typename Tmpl>
-    inline constexpr bool is_specialization_of_v =
-        is_specialization_of<base_type_t<T>, Tmpl>::value;
+    inline constexpr bool is_specialization_of_v = is_specialization_of<base_type_t<T>, Tmpl>::value;
 
     template<typename T, template<typename...> typename Tmpl>
     concept SpecializationOf = is_specialization_of_v<T, Tmpl>;
@@ -53,8 +52,7 @@ namespace utils::meta
     concept Trivial = std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T>;
 
     template<typename T>
-    concept NothrowMoveOrCopy =
-        std::is_nothrow_move_constructible_v<T> || std::is_copy_constructible_v<T>;
+    concept NothrowMoveOrCopy = std::is_nothrow_move_constructible_v<T> || std::is_copy_constructible_v<T>;
 
     template<typename From, typename To>
     concept ExplicitlyConvertibleTo = requires(From &&from)
@@ -111,5 +109,8 @@ namespace utils::meta
     concept ScopedEnum = Enum<T> && !std::is_convertible_v<std::remove_cvref_t<T>, int>;
 
 } /* namespace utils::meta */
+
+// TODO: use accross the codebase and expand with more traits as needed
+// TODO: use in static_asserts
 
 #endif /* COMPILER_UTILS_META_TRAITS_HPP_ */

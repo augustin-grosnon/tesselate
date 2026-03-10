@@ -38,7 +38,7 @@ void SemanticAnalyzer::analyze(ASTNode *root)
     checkCircularInheritance();
 }
 
-void SemanticAnalyzer::visitNode(ASTNode &node)
+void SemanticAnalyzer::visitNode(ASTNode &node) // TODO: update to use ASTWriter, override (if possible, might need some update) insetad of this switch case
 {
     switch (node.getType())
     {
@@ -66,6 +66,7 @@ void SemanticAnalyzer::visitProgram(ASTNode &node)
 {
     validatedClassDecls_.clear();
 
+    // TODO: try to improve (e.g. merge loops) using pipelines
     for (ASTNode *classList : ast::childrenOfType(node, ASTNodeType::ClassList))
     {
         for (ASTNode *classNode : ast::childrenOfType(*classList, ASTNodeType::ClassDecl))
@@ -74,6 +75,7 @@ void SemanticAnalyzer::visitProgram(ASTNode &node)
         }
     }
 
+    // TODO: try to improve using pipelines
     for (ASTNode *child : ast::childrenOf(node))
     {
         if (child->getType() == ASTNodeType::StatBlock)
@@ -118,10 +120,10 @@ void SemanticAnalyzer::preRegisterClass(ASTNode &node)
     }
 
     auto *entry = arena_.create<ClassEntry>();
-    entry->name    = interner_.intern(className);
+    entry->name     = interner_.intern(className);
     entry->inherits = extractInheritance(node, arena_);
-    entry->line    = node.getLine();
-    entry->column  = node.getColumn();
+    entry->line     = node.getLine();
+    entry->column   = node.getColumn();
     symbolTable_.addClass(entry);
 }
 
@@ -364,7 +366,6 @@ void SemanticAnalyzer::visitStatBlock(ASTNode &node)
     bool foundReturn = false;
     for (ASTNode *child : node.getChildren() | utils::ranges::nonNull)
     {
-
         if (foundReturn)
         {
             errorCollector_.unreachableCode(child->getLine(), child->getColumn(), 1);

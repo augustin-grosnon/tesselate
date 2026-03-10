@@ -13,7 +13,6 @@
 
 namespace utils::ranges
 {
-
     template<std::ranges::input_range R, typename Pred>
     [[nodiscard]] constexpr auto findFirst(R &&r, Pred pred)
         -> std::optional<std::ranges::range_value_t<std::remove_cvref_t<R>>>
@@ -99,7 +98,7 @@ namespace utils::ranges
     }
 
     template<std::ranges::input_range R, typename Pred>
-    [[nodiscard]] auto partition(R &&r, Pred &&pred)
+    [[nodiscard]] auto partition(R &&r, Pred &&pred) // TODO: fix forwarded ref issue
         -> std::pair<
             std::vector<std::ranges::range_value_t<std::remove_cvref_t<R>>>,
             std::vector<std::ranges::range_value_t<std::remove_cvref_t<R>>>>
@@ -136,5 +135,7 @@ namespace utils::ranges
         return freq;
     }
 } /* namespace utils::ranges */
+
+// TODO: use accross the codebase and expand with more algorithms as needed
 
 #endif /* COMPILER_UTILS_RANGES_ALGORITHMS_HPP_ */

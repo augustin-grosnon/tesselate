@@ -9,7 +9,7 @@
 
 namespace utils::str
 {
-
+    // TODO: move all func impl to .cpp
     namespace detail
     {
         [[nodiscard]] constexpr auto chunkToStringView(auto &&chunk) noexcept -> std::string_view
@@ -82,5 +82,7 @@ namespace utils::str
         });
 
 } /* namespace utils::str */
+
+// TODO: use accross the codebase and expand with more views as needed
 
 #endif /* COMPILER_UTILS_STR_VIEWS_HPP_ */

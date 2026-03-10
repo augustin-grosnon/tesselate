@@ -9,7 +9,6 @@
 
 namespace utils::ranges
 {
-
     inline constexpr auto nonNull =
         std::views::filter([]<typename T>(const T &p) -> bool
             requires PointerLike<T>
@@ -120,5 +119,7 @@ namespace utils::ranges
         });
 
 } /* namespace utils::ranges */
+
+// TODO: use accross the codebase and expand with more filters as needed
 
 #endif /* COMPILER_UTILS_RANGES_FILTERS_HPP_ */

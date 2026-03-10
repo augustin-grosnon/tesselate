@@ -12,10 +12,11 @@ class FileWriter
         FileWriter();
         explicit FileWriter(const std::filesystem::path &path);
         ~FileWriter();
-        FileWriter(const FileWriter &) = delete;
+
+        FileWriter(const FileWriter &)                     = delete;
         auto operator=(const FileWriter &) -> FileWriter & = delete;
-        FileWriter(FileWriter &&) = delete;
-        auto operator=(FileWriter &&) -> FileWriter & = delete;
+        FileWriter(FileWriter &&)                          = delete;
+        auto operator=(FileWriter &&) -> FileWriter &      = delete;
 
         explicit operator bool() const;
         void open(const std::filesystem::path &path);

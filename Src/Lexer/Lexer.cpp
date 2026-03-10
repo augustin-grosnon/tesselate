@@ -6,7 +6,7 @@
 #include <string_view>
 #include <tuple>
 
-static  constexpr auto isAlpha(char chr) noexcept -> bool
+static constexpr auto isAlpha(char chr) noexcept -> bool
 {
     return (chr >= 'a' && chr <= 'z') || (chr >= 'A' && chr <= 'Z');
 }
@@ -444,3 +444,5 @@ auto Lexer::end() noexcept -> Lexer::Iterator
 {
     return {this, &endToken_};
 }
+
+// TODO: check if we could use pipelines or other utils to simplify and clean

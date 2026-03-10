@@ -1,6 +1,7 @@
+#include "Utils/Enum/Enum.hpp"
 #include "Lexer/LexerErrorDescriptions.hpp"
 #include "Lexer/Token.hpp"
-#include "Lexer/TokenHelpers.hpp"
+#include "Lexer/TokenHelpers.hpp" // IWYU pragma: keep
 #include "Utils/IO/FileWriter.hpp"
 #include "Utils/IO/TokenWriter.hpp"
 #include "Utils/Str/Str.hpp"
@@ -39,9 +40,11 @@ void appendEscapedText(FileWriter &out, std::span<const char> text, bool escapeN
     }
 }
 
-void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsOut, const Token *token, std::string_view filePath, size_t &currentLine, bool &firstInLineToken, bool &firstInLineFlaci)
+void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsOut,
+                const Token *token, std::string_view filePath, size_t &currentLine,
+                bool &firstInLineToken, bool &firstInLineFlaci)
 {
-    auto tokenStr = tokenTypeToStringView(token->type);
+    auto tokenStr = utils::enums::name(token->type);
     bool escapeNeeded = needsEscaping(token->type);
 
     if (isErrorToken(token->type))

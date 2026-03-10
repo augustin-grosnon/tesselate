@@ -45,7 +45,7 @@ class Parser
         [[nodiscard]] auto makeWithData(std::string_view data) -> NodeType *;
 
         template<std::derived_from<ASTNode> T>
-        [[nodiscard]] auto setLocationFromToken(Token *token) -> T *
+        [[nodiscard]] auto setLocationFromToken(Token *token) -> T * // TODO: move to bottom of file like other templated methods or move templated methods to inside the class and do the same for every file (check which is better)
         {
             if (token == nullptr) { return nullptr; }
             T *node = makeWithData<T>(token->lexeme);
@@ -72,7 +72,7 @@ class Parser
         void parseListMultiToken(const std::initializer_list<TokenType> &triggerTokens, std::string_view epsilonProduction, std::string_view recursiveProduction, Func elementParser);
         void matchTerminal(const std::initializer_list<TokenType> &types, std::string_view production, std::string_view errorMessage);
         void matchTerminalWithDerivation(const std::initializer_list<std::tuple<TokenType, std::string_view>> &typesAndProductions, std::string_view errorMessage);
-        void matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string_view>> &typesAndProductions, std::string_view errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false);
+        void matchTerminalWithDerivationAndSkipToFirstOrFollow(const std::initializer_list<std::tuple<TokenType, std::string_view>> &typesAndProductions,std::string_view errorMessage, const std::initializer_list<TokenType> &firstSet, const std::initializer_list<TokenType> &followSet, bool usePrevious = false); // TODO: rename, same with some methods around that are too lengthy
         [[nodiscard]] auto checkToken(TokenType type) -> bool;
         [[nodiscard]] auto checkOneOf(const std::initializer_list<TokenType> &types) -> bool;
 

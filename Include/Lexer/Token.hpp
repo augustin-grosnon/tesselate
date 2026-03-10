@@ -70,19 +70,6 @@ enum class TokenType : uint8_t
     EndOfFile,
 
     InvalidChar,
-    /*
-        InvalidNum:
-
-        leading zero in integer
-        leading zero in float
-
-        trailing zero in float
-        leading zero in float exponent
-        no digit after decimal point
-        no digit or sign after exponent
-        exponent requires fraction
-        alphabetic character in number
-    */
     InvalidNumLeadingZeroInInteger,
     InvalidNumLeadingZeroInFloat,
     InvalidNumTrailingZeroInFloat,
@@ -91,11 +78,6 @@ enum class TokenType : uint8_t
     InvalidNumNoDigitOrSignAfterExponent,
     InvalidNumExponentRequiresFraction,
     InvalidNumAlphabeticCharacterInNumber,
-    /*
-        InvalidId:
-
-        starting with '_'
-    */
     InvalidIdStartingWithUnderscore,
     UnterminatedBlockComment,
 

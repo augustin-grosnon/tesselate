@@ -91,14 +91,6 @@ static_assert(semantic_error_literals::KIND_NAMES.size() ==
               static_cast<size_t>(std::to_underlying(SemanticErrorKind::Unknown)) + 1,
               "KIND_NAMES size mismatch with SemanticErrorKind enum");
 
-[[nodiscard]] constexpr auto semanticErrorKindName(SemanticErrorKind kind) noexcept -> std::string_view
-{
-    const auto idx = static_cast<size_t>(std::to_underlying(kind));
-    return (idx < semantic_error_literals::KIND_NAMES.size())
-               ? semantic_error_literals::KIND_NAMES[idx]
-               : "Unknown";
-}
-
 enum class SemanticErrorSeverity : uint8_t
 {
     Error = 0,
@@ -109,7 +101,15 @@ enum class SemanticErrorSeverity : uint8_t
 
 static_assert(sizeof(SemanticErrorSeverity) == 1, "SemanticErrorSeverity must fit in 1 byte");
 
-[[nodiscard]] constexpr auto semanticErrorSeverityName(SemanticErrorSeverity sev) noexcept -> std::string_view
+[[nodiscard]] constexpr auto enumName(SemanticErrorKind kind) noexcept -> std::string_view
+{
+    const auto idx = static_cast<size_t>(std::to_underlying(kind));
+    return (idx < semantic_error_literals::KIND_NAMES.size())
+            ? semantic_error_literals::KIND_NAMES[idx]
+            : "Unknown";
+}
+
+[[nodiscard]] constexpr auto enumName(SemanticErrorSeverity sev) noexcept -> std::string_view
 {
     using std::literals::string_view_literals::operator""sv;
     switch (sev)
@@ -121,9 +121,6 @@ static_assert(sizeof(SemanticErrorSeverity) == 1, "SemanticErrorSeverity must fi
     }
     return "error"sv;
 }
-
-[[nodiscard]] constexpr auto enumName(SemanticErrorKind kind) noexcept -> std::string_view { return semanticErrorKindName(kind); }
-[[nodiscard]] constexpr auto enumName(SemanticErrorSeverity sev) noexcept -> std::string_view { return semanticErrorSeverityName(sev); }
 
 struct SemanticRelatedInfo
 {
@@ -138,9 +135,9 @@ struct SemanticError
     SemanticErrorKind     kind     = SemanticErrorKind::Unknown;
     SemanticErrorSeverity severity = SemanticErrorSeverity::Error;
     std::string_view      message;
-    size_t                line   = 0;
-    size_t                column = 0;
-    size_t                length = 0;
+    size_t                line     = 0;
+    size_t                column   = 0;
+    size_t                length   = 0;
     std::span<const SemanticRelatedInfo> related;
 };
 
@@ -150,10 +147,12 @@ class SemanticErrorCollector
         explicit SemanticErrorCollector(Arena &arena) : arena_(arena) {}
         ~SemanticErrorCollector() = default;
 
-        SemanticErrorCollector(const SemanticErrorCollector &) = delete;
+        SemanticErrorCollector(const SemanticErrorCollector &)                     = delete;
         auto operator=(const SemanticErrorCollector &) -> SemanticErrorCollector & = delete;
-        SemanticErrorCollector(SemanticErrorCollector &&) = delete;
-        auto operator=(SemanticErrorCollector &&) -> SemanticErrorCollector & = delete;
+        SemanticErrorCollector(SemanticErrorCollector &&)                          = delete;
+        auto operator=(SemanticErrorCollector &&) -> SemanticErrorCollector &      = delete;
+
+        // TODO: move all function impl to .cpp
 
         void add(SemanticErrorKind kind, std::string_view message,
                  size_t line, size_t column, size_t length,
@@ -337,7 +336,6 @@ class SemanticErrorCollector
         }
 };
 
-static_assert(!std::is_copy_constructible_v<SemanticErrorCollector>,
-              "SemanticErrorCollector must not be copy-constructible");
+static_assert(!std::is_copy_constructible_v<SemanticErrorCollector>, "SemanticErrorCollector must not be copy-constructible");
 
 #endif /* COMPILER_SEMANTIC_SEMANTICERROR_HPP_ */

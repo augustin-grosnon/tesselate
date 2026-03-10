@@ -14,7 +14,6 @@
 
 namespace utils::ranges
 {
-
     template<std::ranges::input_range R>
     [[nodiscard]] auto toVector(R &&r)
     {
@@ -98,5 +97,7 @@ namespace utils::ranges
     }
 
 } /* namespace utils::ranges */
+
+// TODO: use accross the codebase and expand with more collectors as needed
 
 #endif /* COMPILER_UTILS_RANGES_COLLECTORS_HPP_ */

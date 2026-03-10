@@ -1,8 +1,9 @@
 #ifndef COMPILER_AST_ASTNODE_HPP_
 #define COMPILER_AST_ASTNODE_HPP_
 
-#include "Memory/Arena.hpp"
 #include "ASTVisitor.hpp"
+#include "Memory/Arena.hpp"
+#include "Utils/Enum/Enum.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -83,14 +84,12 @@ static_assert(ast_node_literals::NODE_TYPE_NAMES.size() == static_cast<std::size
 static_assert(ast_node_literals::NODE_TYPE_NAMES[std::to_underlying(ASTNodeType::Prog)] == std::string_view{"Prog"}, "NODE_TYPE_NAMES[Prog] entry mismatch");
 static_assert(ast_node_literals::NODE_TYPE_NAMES[std::to_underlying(ASTNodeType::Unknown)] == std::string_view{"Unknown"}, "NODE_TYPE_NAMES[Unknown] entry mismatch");
 
-[[nodiscard]] constexpr auto astNodeTypeName(ASTNodeType type) noexcept -> std::string_view
+[[nodiscard]] constexpr auto enumName(ASTNodeType type) noexcept -> std::string_view
 {
     using std::literals::string_view_literals::operator""sv;
     const auto idx = static_cast<std::size_t>(std::to_underlying(type));
     return (idx < ast_node_literals::NODE_TYPE_NAMES.size()) ? ast_node_literals::NODE_TYPE_NAMES[idx] : "unknown"sv;
 }
-
-[[nodiscard]] constexpr auto enumName(ASTNodeType type) noexcept -> std::string_view { return astNodeTypeName(type); }
 
 class ASTNode
 {
@@ -150,7 +149,7 @@ class ASTNodeBase : public ASTNode
     friend Derived;
 
     public:
-        [[nodiscard]] auto getName() const noexcept -> std::string_view override { return astNodeTypeName(NodeTypeValue); }
+        [[nodiscard]] auto getName() const noexcept -> std::string_view override { return utils::enums::name(NodeTypeValue); }
 
         void accept(ASTVisitor &visitor) override
         {

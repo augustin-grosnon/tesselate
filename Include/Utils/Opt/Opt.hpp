@@ -115,4 +115,6 @@ namespace utils::opt
 
 } /* namespace utils::opt */
 
+// TODO: use accross the codebase and expand with more combinators as needed
+
 #endif /* COMPILER_UTILS_OPT_OPT_HPP_ */

@@ -3,7 +3,7 @@
 #include "Lexer/Lexer.hpp"
 #include "Lexer/LexerErrorDescriptions.hpp"
 #include "Lexer/Token.hpp"
-#include "Lexer/TokenHelpers.hpp"
+#include "Lexer/TokenHelpers.hpp" // IWYU pragma: keep
 #include "Memory/Arena.hpp"
 #include "Parser/Parser.hpp"
 #include "Semantic/SemanticAnalyzer.hpp"
@@ -113,7 +113,7 @@ static void outputTokensArray(const std::vector<Token *> &tokens)
     for (const auto [idx, token] : std::views::enumerate(tokens))
     {
         if (idx != 0) { std::cout << ","; }
-        std::cout << std::format(R"({{"type":"{}","lexeme":")", tokenTypeToStringView(token->type));
+        std::cout << std::format(R"({{"type":"{}","lexeme":")", utils::enums::name(token->type));
         std::cout << utils::str::toEscapedJson(token->lexeme);
         std::cout << std::format(R"(","line":{},"column":{},"length":{}}})",
             token->line, token->column, token->lexeme.size());
@@ -124,7 +124,7 @@ static void outputTokensArray(const std::vector<Token *> &tokens)
 static void outputLexingErrorsArray(const std::vector<Token *> &tokens)
 {
     std::cout << "\"lexingErrors\":[";
-    for (const auto [idx, token] : tokens | std::views::filter([](Token *t) { return isErrorToken(t->type); }) | std::views::enumerate)
+    for (const auto [idx, token] : tokens | std::views::filter([](Token *t) -> bool { return isErrorToken(t->type); }) | std::views::enumerate) // TODO: add filtering helpers for cleaner code
     {
         if (idx != 0) { std::cout << ","; }
         std::cout << std::format(R"({{"message":"{}","line":{},"column":{},"length":{}}})",

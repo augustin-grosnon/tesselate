@@ -30,8 +30,8 @@ class HashTable
     static_assert(std::is_nothrow_move_constructible_v<Key>   || std::is_copy_constructible_v<Key>,   "Key must be movable or copyable");
     static_assert(std::is_nothrow_move_constructible_v<Value> || std::is_copy_constructible_v<Value>, "Value must be movable or copyable");
 
-    static constexpr float    kMaxLoadFactor   = 0.7F;
-    static constexpr size_t   kMinCapacity      = 8;
+    static constexpr float  kMaxLoadFactor = 0.7F;
+    static constexpr size_t kMinCapacity   = 8;
 
     struct Slot
     {
@@ -51,7 +51,7 @@ class HashTable
         using hasher          = Hash;
         using key_equal       = KeyEqual;
 
-        class iterator
+        class Iterator
         {
             friend class HashTable;
             public:
@@ -59,34 +59,35 @@ class HashTable
                 using value_type        = std::pair<const Key&, Value&>;
                 using difference_type   = ptrdiff_t;
 
-                iterator() = default;
+                Iterator() = default;
 
+                // TODO: move all func impl to .cpp
                 auto operator*() const -> value_type
                 {
                     return {slot_->key, slot_->value};
                 }
 
-                auto operator->() const -> value_type* = delete;
+                auto operator->() const -> value_type * = delete;
 
-                auto operator++() -> iterator &
+                auto operator++() -> Iterator &
                 {
                     ++slot_;
                     advance();
                     return *this;
                 }
 
-                auto operator++(int) -> iterator
+                auto operator++(int) -> Iterator
                 {
-                    iterator tmp = *this;
+                    Iterator tmp = *this;
                     ++(*this);
                     return tmp;
                 }
 
-                auto operator==(const iterator &rhs) const noexcept -> bool { return slot_ == rhs.slot_; }
-                auto operator!=(const iterator &rhs) const noexcept -> bool { return slot_ != rhs.slot_; }
+                auto operator==(const Iterator &rhs) const noexcept -> bool { return slot_ == rhs.slot_; }
+                auto operator!=(const Iterator &rhs) const noexcept -> bool { return slot_ != rhs.slot_; }
 
             private:
-                explicit iterator(Slot *slot, Slot *end) : slot_(slot), end_(end) { advance(); }
+                explicit Iterator(Slot *slot, Slot *end) : slot_(slot), end_(end) { advance(); }
 
                 void advance() noexcept
                 {
@@ -97,7 +98,7 @@ class HashTable
                 Slot *end_  = nullptr;
         };
 
-        class const_iterator
+        class ConstIterator
         {
             friend class HashTable;
             public:
@@ -105,33 +106,34 @@ class HashTable
                 using value_type        = std::pair<const Key&, const Value&>;
                 using difference_type   = ptrdiff_t;
 
-                const_iterator() = default;
-                explicit const_iterator(iterator it) : slot_(it.slot_), end_(it.end_) {}
+                ConstIterator() = default;
+                // TODO: move all func impl to .cpp
+                explicit ConstIterator(Iterator it) : slot_(it.slot_), end_(it.end_) {}
 
                 auto operator*() const -> value_type
                 {
                     return {slot_->key, slot_->value};
                 }
 
-                auto operator++() -> const_iterator &
+                auto operator++() -> ConstIterator &
                 {
                     ++slot_;
                     advance();
                     return *this;
                 }
 
-                auto operator++(int) -> const_iterator
+                auto operator++(int) -> ConstIterator
                 {
-                    const_iterator tmp = *this;
+                    ConstIterator tmp = *this;
                     ++(*this);
                     return tmp;
                 }
 
-                auto operator==(const const_iterator &rhs) const noexcept -> bool { return slot_ == rhs.slot_; }
-                auto operator!=(const const_iterator &rhs) const noexcept -> bool { return slot_ != rhs.slot_; }
+                auto operator==(const ConstIterator &rhs) const noexcept -> bool { return slot_ == rhs.slot_; }
+                auto operator!=(const ConstIterator &rhs) const noexcept -> bool { return slot_ != rhs.slot_; }
 
             private:
-                explicit const_iterator(const Slot *slot, const Slot *end) : slot_(slot), end_(end) { advance(); }
+                explicit ConstIterator(const Slot *slot, const Slot *end) : slot_(slot), end_(end) { advance(); }
 
                 void advance() noexcept
                 {
@@ -142,6 +144,7 @@ class HashTable
                 const Slot *end_  = nullptr;
         };
 
+        // TODO: move all func impl to .cpp
         HashTable() : HashTable(kMinCapacity) {}
 
         explicit HashTable(size_type initialCapacity)
@@ -183,45 +186,45 @@ class HashTable
             size_ = 0;
         }
 
-        [[nodiscard]] auto begin() noexcept -> iterator
+        [[nodiscard]] auto begin() noexcept -> Iterator
         {
-            return iterator(slots_.get(), slots_.get() + capacity_);
+            return Iterator(slots_.get(), slots_.get() + capacity_);
         }
 
-        [[nodiscard]] auto end() noexcept -> iterator
+        [[nodiscard]] auto end() noexcept -> Iterator
         {
-            return iterator(slots_.get() + capacity_, slots_.get() + capacity_);
+            return Iterator(slots_.get() + capacity_, slots_.get() + capacity_);
         }
 
-        [[nodiscard]] auto begin() const noexcept -> const_iterator
+        [[nodiscard]] auto begin() const noexcept -> ConstIterator
         {
-            return const_iterator(slots_.get(), slots_.get() + capacity_);
+            return ConstIterator(slots_.get(), slots_.get() + capacity_);
         }
 
-        [[nodiscard]] auto end() const noexcept -> const_iterator
+        [[nodiscard]] auto end() const noexcept -> ConstIterator
         {
-            return const_iterator(slots_.get() + capacity_, slots_.get() + capacity_);
+            return ConstIterator(slots_.get() + capacity_, slots_.get() + capacity_);
         }
 
-        [[nodiscard]] auto cbegin() const noexcept -> const_iterator { return begin(); }
-        [[nodiscard]] auto cend()   const noexcept -> const_iterator { return end();   }
+        [[nodiscard]] auto cbegin() const noexcept -> ConstIterator { return begin(); }
+        [[nodiscard]] auto cend()   const noexcept -> ConstIterator { return end();   }
 
-        [[nodiscard]] auto find(const Key &key) -> iterator
+        [[nodiscard]] auto find(const Key &key) -> Iterator
         {
             const size_type idx = probe(key);
             if (idx < capacity_ && slots_[idx].occupied)
             {
-                return iterator(slots_.get() + idx, slots_.get() + capacity_);
+                return Iterator(slots_.get() + idx, slots_.get() + capacity_);
             }
             return end();
         }
 
-        [[nodiscard]] auto find(const Key &key) const -> const_iterator
+        [[nodiscard]] auto find(const Key &key) const -> ConstIterator
         {
             const size_type idx = probe(key);
             if (idx < capacity_ && slots_[idx].occupied)
             {
-                return const_iterator(slots_.get() + idx, slots_.get() + capacity_);
+                return ConstIterator(slots_.get() + idx, slots_.get() + capacity_);
             }
             return cend();
         }
@@ -245,7 +248,7 @@ class HashTable
         }
 
         template<typename K, typename V>
-        auto insertOrAssign(K &&key, V &&val) -> std::pair<iterator, bool>
+        auto insertOrAssign(K &&key, V &&val) -> std::pair<Iterator, bool>
         {
             growIfNeeded();
             const size_type hash_val = Hash{}(key);
@@ -259,12 +262,12 @@ class HashTable
                     slots_[idx].value    = std::forward<V>(val);
                     slots_[idx].occupied = true;
                     ++size_;
-                    return {iterator(slots_.get() + idx, slots_.get() + capacity_), true};
+                    return {Iterator(slots_.get() + idx, slots_.get() + capacity_), true};
                 }
                 if (KeyEqual{}(slots_[idx].key, key))
                 {
                     slots_[idx].value = std::forward<V>(val);
-                    return {iterator(slots_.get() + idx, slots_.get() + capacity_), false};
+                    return {Iterator(slots_.get() + idx, slots_.get() + capacity_), false};
                 }
             }
 
@@ -273,7 +276,7 @@ class HashTable
         }
 
         template<typename K, typename... Args>
-        auto emplace(K &&key, Args&&... args) -> std::pair<iterator, bool>
+        auto emplace(K &&key, Args&&... args) -> std::pair<Iterator, bool>
         {
             growIfNeeded();
             const size_type hash_val = Hash{}(key);
@@ -287,11 +290,11 @@ class HashTable
                     slots_[idx].value    = Value(std::forward<Args>(args)...);
                     slots_[idx].occupied = true;
                     ++size_;
-                    return {iterator(slots_.get() + idx, slots_.get() + capacity_), true};
+                    return {Iterator(slots_.get() + idx, slots_.get() + capacity_), true};
                 }
                 if (KeyEqual{}(slots_[idx].key, key))
                 {
-                    return {iterator(slots_.get() + idx, slots_.get() + capacity_), false};
+                    return {Iterator(slots_.get() + idx, slots_.get() + capacity_), false};
                 }
             }
 
@@ -327,9 +330,9 @@ class HashTable
         [[nodiscard]] auto maxLoadFactor() const noexcept -> float { return kMaxLoadFactor; }
 
     private:
-        size_type                  capacity_ = kMinCapacity;
-        size_type                  size_     = 0;
-        std::unique_ptr<Slot[]>    slots_    {};
+        size_type               capacity_ = kMinCapacity;
+        size_type               size_     = 0;
+        std::unique_ptr<Slot[]> slots_    {};
 
         [[nodiscard]] auto mask() const noexcept -> size_type { return capacity_ - 1; }
 
@@ -427,5 +430,7 @@ static_assert(std::is_move_constructible_v<HashTable<int, int>>,     "HashTable 
 static_assert(std::is_copy_constructible_v<HashTable<int, int>>,       "HashTable must be copy-constructible");
 
 #endif /* HASHTABLE_USE_STD */
+
+// TODO: improve hashtable performance with smarter technique
 
 #endif /* COMPILER_UTILS_CONTAINERS_HASHTABLE_HPP_ */

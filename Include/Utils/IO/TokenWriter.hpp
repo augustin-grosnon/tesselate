@@ -11,6 +11,8 @@
 
 void appendEscapedText(FileWriter &out, std::span<const char> text, bool escapeNeeded);
 
-void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsOut, const Token *token, std::string_view filePath, size_t &currentLine, bool &firstInLineToken, bool &firstInLineFlaci);
+void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsOut,
+                const Token *token, std::string_view filePath, size_t &currentLine,
+                bool &firstInLineToken, bool &firstInLineFlaci);
 
 #endif /* COMPILER_UTILS_IO_TOKENWRITER_HPP_ */

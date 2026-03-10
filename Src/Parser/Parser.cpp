@@ -2155,3 +2155,5 @@ auto Parser::attachToContext(ASTNode *context, ASTNode *node) -> ASTNode *
     }
     return node;
 }
+
+// TODO: check if we can use pipelines and other utils to massively simplify and clean

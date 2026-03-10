@@ -11,13 +11,13 @@ void StatsAccumulator::merge(const Arena &arena) noexcept
     const Arena::Stats s = arena.getStats();
     std::scoped_lock lock(mutex);
     total.totalBytesRequested += s.totalBytesRequested;
-    total.totalBytesConsumed += s.totalBytesConsumed;
-    total.allocationCount += s.allocationCount;
-    total.blockAllocCount += s.blockAllocCount;
-    total.dtorCount += s.dtorCount;
-    total.blockCount += s.blockCount;
-    total.liveBytes += s.liveBytes;
-    total.peakBytesAllocated = std::max(total.peakBytesAllocated, s.peakBytesAllocated);
+    total.totalBytesConsumed  += s.totalBytesConsumed;
+    total.allocationCount     += s.allocationCount;
+    total.blockAllocCount     += s.blockAllocCount;
+    total.dtorCount           += s.dtorCount;
+    total.blockCount          += s.blockCount;
+    total.liveBytes           += s.liveBytes;
+    total.peakBytesAllocated   = std::max(total.peakBytesAllocated, s.peakBytesAllocated);
     if (total.blockSize == 0) { total.blockSize = s.blockSize; }
 }
 

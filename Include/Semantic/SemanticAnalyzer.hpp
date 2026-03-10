@@ -14,25 +14,27 @@
 #include <unordered_set>
 #include <utility>
 
+// TODO: should we use an ASTVisitor? currently recoding a second kind of visitor also for the AST
+
 class SemanticAnalyzer
 {
     public:
         explicit SemanticAnalyzer(ASTNode *root, Arena &arena);
         ~SemanticAnalyzer() = default;
 
-        SemanticAnalyzer(const SemanticAnalyzer &) = delete;
+        SemanticAnalyzer(const SemanticAnalyzer &)                     = delete; // TODO: align all of these delete x4 in other files too
         auto operator=(const SemanticAnalyzer &) -> SemanticAnalyzer & = delete;
-        SemanticAnalyzer(SemanticAnalyzer &&) = delete;
-        auto operator=(SemanticAnalyzer &&) -> SemanticAnalyzer & = delete;
+        SemanticAnalyzer(SemanticAnalyzer &&)                          = delete;
+        auto operator=(SemanticAnalyzer &&) -> SemanticAnalyzer &      = delete;
 
-        [[nodiscard]] auto errors() const noexcept -> std::span<const SemanticError>
+        [[nodiscard]] auto errors() const noexcept -> std::span<const SemanticError> // TODO: move to .cpp
         {
             return errorCollector_.errors();
         }
 
-        [[nodiscard]] auto symbolTable() const noexcept -> const SymbolTable & { return symbolTable_; }
-        [[nodiscard]] auto symbolTable()       noexcept ->       SymbolTable & { return symbolTable_; }
-        [[nodiscard]] auto hasErrors()   const noexcept -> bool { return errorCollector_.hasErrors(); }
+        [[nodiscard]] auto symbolTable() const noexcept -> const SymbolTable & { return symbolTable_; } // TODO: move to .cpp
+        [[nodiscard]] auto symbolTable()       noexcept ->       SymbolTable & { return symbolTable_; } // TODO: move to .cpp
+        [[nodiscard]] auto hasErrors()   const noexcept -> bool { return errorCollector_.hasErrors(); } // TODO: move to .cpp
 
     private:
         Arena                  &arena_;
@@ -89,14 +91,15 @@ class SemanticAnalyzer
 
         void checkCircularInheritance();
         [[nodiscard]] auto hasCircularInheritance(std::string_view className,
-                                                   std::unordered_set<std::string_view> &visited) const -> bool;
+                                                  std::unordered_set<std::string_view> &visited)
+                                                  const -> bool;
 
         void incrementClassReference(std::string_view className);
         void incrementFunctionReference(std::string_view funcName);
         void incrementMethodReference(ClassEntry &classInfo, std::string_view methodName);
 
         [[nodiscard]] static auto resolvePosition(const ASTNode *node, const ASTNode *fallback = nullptr)
-            -> std::pair<size_t, size_t>;
+                                                  -> std::pair<size_t, size_t>;
 
         [[nodiscard]] static auto findChildData(const ASTNode &node, ASTNodeType type) -> std::string_view;
         [[nodiscard]] static auto extractInheritance(const ASTNode &node, Arena &arena) -> std::span<const std::string_view>;
@@ -108,7 +111,6 @@ class SemanticAnalyzer
         [[nodiscard]] static auto normalizeMemberCallExpr(ASTNode &node) -> ASTNode &;
 };
 
-static_assert(!std::is_copy_constructible_v<SemanticAnalyzer>,
-              "SemanticAnalyzer must not be copy-constructible");
+static_assert(!std::is_copy_constructible_v<SemanticAnalyzer>, "SemanticAnalyzer must not be copy-constructible");
 
 #endif /* COMPILER_SEMANTIC_SEMANTICANALYZER_HPP_ */

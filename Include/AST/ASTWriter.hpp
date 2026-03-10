@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <string_view>
 
+// TODO: separate ASTWriter into the 3 separate files for each class
+
 class TextASTWriter : public ASTVisitor
 {
     public:

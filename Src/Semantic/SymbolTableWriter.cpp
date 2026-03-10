@@ -17,6 +17,8 @@
 #include <utility>
 #include <vector>
 
+// TODO: check if this should be some kind of visitor, not sure at all
+
 void SymbolTableWriter::ColumnLayout::update(std::string_view kind, std::string_view name,
                                              std::string_view info,
                                              std::string_view vis) noexcept

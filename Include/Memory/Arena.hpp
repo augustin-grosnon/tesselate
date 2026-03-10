@@ -94,14 +94,14 @@ class Arena final
         struct Stats
         {
             size_t totalBytesRequested = 0;
-            size_t totalBytesConsumed = 0;
-            size_t allocationCount = 0;
-            size_t blockCount = 0;
-            size_t blockAllocCount = 0;
-            size_t peakBytesAllocated = 0;
-            size_t dtorCount = 0;
-            size_t liveBytes = 0;
-            size_t blockSize = 0;
+            size_t totalBytesConsumed  = 0;
+            size_t allocationCount     = 0;
+            size_t blockCount          = 0;
+            size_t blockAllocCount     = 0;
+            size_t peakBytesAllocated  = 0;
+            size_t dtorCount           = 0;
+            size_t liveBytes           = 0;
+            size_t blockSize           = 0;
         };
 
         [[nodiscard]] auto getStats() const -> Stats;
@@ -115,24 +115,26 @@ class Arena final
 
             explicit PmrAdapter(Arena *owner) noexcept : owner_(owner) {}
 
-            auto do_allocate(size_t bytes, size_t align) -> void * override
+            auto do_allocate(size_t bytes, size_t align) -> void * override // TODO: move to .cpp
             {
                 return owner_->allocate(bytes, align);
             }
-            void do_deallocate(void * /*ptr*/, size_t /*bytes*/, size_t /*align*/) noexcept override {}
-            [[nodiscard]] auto do_is_equal(const std::pmr::memory_resource &other) const noexcept -> bool override
+
+            void do_deallocate(void * /*ptr*/, size_t /*bytes*/, size_t /*align*/) noexcept override {} // TODO: move to .cpp
+
+            [[nodiscard]] auto do_is_equal(const std::pmr::memory_resource &other) const noexcept -> bool override // TODO: move to .cpp
             {
                 return this == &other;
             }
         };
 
-        Block *head_;
-        Block *tail_;
-        Block *current_;
-        size_t blockSize_;
-        size_t bytesAllocated_;
-        Dtor *dtors_;
-        PmrAdapter pmrAdapter_;
+        Block      *head_;
+        Block      *tail_;
+        Block      *current_;
+        size_t      blockSize_;
+        size_t      bytesAllocated_;
+        Dtor       *dtors_;
+        PmrAdapter  pmrAdapter_;
 
         void registerDestructor(void *obj, void (*call)(void *));
         void callDtorsUntil(const Dtor *sentinel);
@@ -141,7 +143,7 @@ class Arena final
         auto allocateBlock(size_t minSize) -> Block *;
         auto allocateRaw(size_t size, size_t alignment) -> void *;
 
-        static constexpr auto alignUp(size_t value, size_t alignment) noexcept -> size_t
+        static constexpr auto alignUp(size_t value, size_t alignment) noexcept -> size_t // TODO: move to .cpp
         {
             return (value + alignment - 1) & ~(alignment - 1);
         }
@@ -156,8 +158,8 @@ class Arena final
 #ifdef ARENA_USE_SYSTEM_ALLOC
         struct SysAlloc
         {
-            void *ptr;
-            size_t alignment;
+            void     *ptr;
+            size_t    alignment;
             SysAlloc *next;
         };
         SysAlloc *sysAllocs_;
