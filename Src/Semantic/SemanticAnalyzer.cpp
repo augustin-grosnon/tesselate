@@ -8,9 +8,9 @@
 #include "Utils/Ranges/Algorithms.hpp"
 #include "Utils/Ranges/Collectors.hpp"
 #include "Utils/Ranges/Filters.hpp"
-#include "Utils/Ranges/Generators.hpp"
 #include "Utils/Ranges/Transforms.hpp"
 #include "Utils/Str/Str.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <format>
 #include <optional>
@@ -315,7 +315,7 @@ void SemanticAnalyzer::validateMethodDefinition(const FunctionEntry &sig, ASTNod
         return;
     }
 
-    for (auto &&[idx, params] : utils::ranges::enumerate(utils::ranges::zip(declared->parameters, sig.parameters)))
+    for (auto &&[idx, params] : std::views::enumerate(std::views::zip(declared->parameters, sig.parameters)))
     {
         const auto &[decPar, sigPar] = params;
         if (decPar.type != sigPar.type)
@@ -804,7 +804,7 @@ auto SemanticAnalyzer::hasCircularInheritance(std::string_view className,
     const ClassEntry *entry = symbolTable_.lookupClass(className);
     if (entry == nullptr) { visited.erase(className); return false; }
 
-    const bool circular = utils::ranges::anyOf(entry->inherits, [&](std::string_view parent) -> bool {
+    const bool circular = std::ranges::any_of(entry->inherits, [&](std::string_view parent) -> bool {
         return hasCircularInheritance(parent, visited);
     });
     visited.erase(className);

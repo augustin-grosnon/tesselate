@@ -31,10 +31,10 @@ void appendEscapedText(FileWriter &out, std::span<const char> text, bool escapeN
         const char *cret = static_cast<const char*>(std::memchr(it, '\r', static_cast<size_t>(end - it)));
         if (cret == nullptr)
         {
-            out.append(it, static_cast<size_t>(end - it));
+            out << std::string_view{it, static_cast<size_t>(end - it)};
             break;
         }
-        if (cret > it) { out.append(it, static_cast<size_t>(cret - it)); }
+        if (cret > it) { out << std::string_view{it, static_cast<size_t>(cret - it)}; }
         it = cret + 1;
     }
 }
@@ -46,26 +46,17 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
 
     if (isErrorToken(token->type))
     {
-        errorsOut.append(filePath);
-        errorsOut.append(':');
-        errorsOut.appendInt(token->line);
-        errorsOut.append(':');
-        errorsOut.appendInt(token->column);
-        errorsOut.append(": Lexical error: ");
-
-        errorsOut.append(getErrorDescription(token->type));
-        errorsOut.append(": \"");
-
-        appendEscapedText(errorsOut, {token->lexeme }, escapeNeeded);
-
-        errorsOut.append("\"\n", 2);
+        errorsOut << filePath << ':' << token->line << ':' << token->column
+                  << ": Lexical error: " << getErrorDescription(token->type) << ": \"";
+        appendEscapedText(errorsOut, {token->lexeme}, escapeNeeded);
+        errorsOut << "\"\n";
     }
 
     if (token->line != currentLine)
     {
         if (!firstInLineToken)
         {
-            tokensOut.append('\n');
+            tokensOut << '\n';
         }
         currentLine = token->line;
         firstInLineToken = true;
@@ -73,25 +64,17 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
 
     if (!firstInLineToken)
     {
-        tokensOut.append(' ');
+        tokensOut << ' ';
     }
 
-    tokensOut.append('[');
-    tokensOut.append(tokenStr.data(), tokenStr.size());
-    tokensOut.append(", ", 2);
-
+    tokensOut << '[' << tokenStr << ", ";
     appendEscapedText(tokensOut, { token->lexeme }, escapeNeeded);
-
-    tokensOut.append(", ", 2);
-    tokensOut.appendInt(token->line);
-    tokensOut.append(':');
-    tokensOut.appendInt(token->column);
-    tokensOut.append(']');
+    tokensOut << ", " << token->line << ':' << token->column << ']';
     firstInLineToken = false;
 
     if (!firstInLineFlaci)
     {
-        flaciOut.append(' ');
+        flaciOut << ' ';
     }
     else
     {
@@ -100,6 +83,6 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
 
     if (token->type != TokenType::BlockComment && token->type != TokenType::InlineComment)
     {
-        flaciOut.append(tokenStr.data(), tokenStr.size());
+        flaciOut << tokenStr;
     }
 }

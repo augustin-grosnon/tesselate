@@ -70,7 +70,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
         ++tokenCount;
     });
 
-    tokensOut.append('\n');
+    tokensOut << '\n';
     totalTokens.fetch_add(tokenCount, std::memory_order_relaxed);
 
     const auto lexEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
@@ -112,8 +112,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
         FileWriter semErrors(fs::path(semanticDir) += ".outsemanticerrors");
         for (const SemanticError &err : analyzer.errors())
         {
-            semErrors.append(err.message);
-            semErrors.append('\n');
+            semErrors << err.message << '\n';
         }
     }
 

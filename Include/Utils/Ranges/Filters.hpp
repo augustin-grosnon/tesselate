@@ -49,18 +49,6 @@ namespace utils::ranges
             return opt.has_value();
         });
 
-    template<typename Pred>
-    [[nodiscard]] constexpr auto satisfying(Pred &&pred)
-    {
-        return std::views::filter(std::forward<Pred>(pred));
-    }
-
-    template<typename Pred>
-    [[nodiscard]] constexpr auto where(Pred &&pred)
-    {
-        return std::views::filter(std::forward<Pred>(pred));
-    }
-
     template<typename T>
     [[nodiscard]] constexpr auto ofType()
     {
@@ -113,18 +101,6 @@ namespace utils::ranges
         {
             return v >= l && v <= h;
         });
-    }
-
-    template<typename Pred>
-    [[nodiscard]] constexpr auto takeWhile(Pred &&pred)
-    {
-        return std::views::take_while(std::forward<Pred>(pred));
-    }
-
-    template<typename Pred>
-    [[nodiscard]] constexpr auto dropWhile(Pred &&pred)
-    {
-        return std::views::drop_while(std::forward<Pred>(pred));
     }
 
     inline constexpr auto onlyTrue =

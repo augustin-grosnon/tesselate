@@ -23,20 +23,19 @@ void TextASTWriter::write(ASTNode *root)
 
 void TextASTWriter::writeIndent()
 {
-    std::ranges::for_each(std::views::repeat(std::string_view{"| "}, depth_), [&](auto sv) -> auto { output_.append(sv); });
+    std::ranges::for_each(std::views::repeat(std::string_view{"| "}, depth_), [&](auto sv) -> auto { output_ << sv; });
 }
 
 void TextASTWriter::writeNode(std::string_view name, std::string_view data)
 {
     writeIndent();
-    output_.append(name);
-    std::ranges::for_each(std::views::iota(std::ssize(name), static_cast<ptrdiff_t>(indentSize_)), [&](auto) -> auto { output_.append(' '); });
+    output_ << name;
+    std::ranges::for_each(std::views::iota(std::ssize(name), static_cast<ptrdiff_t>(indentSize_)), [&](auto) -> auto { output_ << ' '; });
     if (!data.empty())
     {
-        output_.append("| ");
-        output_.append(data);
+        output_ << "| " << data;
     }
-    output_.append('\n');
+    output_ << '\n';
 }
 
 void TextASTWriter::visitChildren(ASTNode &node)
@@ -72,15 +71,15 @@ void DotASTWriter::write(ASTNode *root)
 
 void DotASTWriter::writeHeader()
 {
-    output_.append("digraph AST {\n");
-    output_.append("node [shape=record];\n");
-    output_.append(" node [fontname=Sans];");
-    output_.append("charset=\"UTF-8\" splines=true splines=spline rankdir =LR\n");
+    output_ << "digraph AST {\n"
+            << "node [shape=record];\n"
+            << " node [fontname=Sans];"
+            << "charset=\"UTF-8\" splines=true splines=spline rankdir =LR\n";
 }
 
 void DotASTWriter::writeFooter()
 {
-    output_.append("}\n");
+    output_ << "}\n";
 }
 
 void DotASTWriter::appendEscaped(std::string_view text)
@@ -91,35 +90,30 @@ void DotASTWriter::appendEscaped(std::string_view text)
 auto DotASTWriter::writeNode(std::string_view name, std::string_view data) -> int
 {
     int currentId = nodeId_++;
-    output_.appendInt(static_cast<size_t>(currentId));
-    output_.append("[label=\"");
+    output_ << static_cast<size_t>(currentId) << "[label=\"";
     appendEscaped(name);
     if (!data.empty())
     {
-        output_.append(" | ");
+        output_ << " | ";
         appendEscaped(data);
     }
-    output_.append("\"];\n");
+    output_ << "\"];\n";
     return currentId;
 }
 
 void DotASTWriter::writeEdge(int parent, int child)
 {
-    output_.appendInt(static_cast<size_t>(parent));
+    output_ << static_cast<size_t>(parent);
     output_.append('-', '>');
-    output_.appendInt(static_cast<size_t>(child));
+    output_ << static_cast<size_t>(child);
     output_.append(';', '\n');
 }
 
 void DotASTWriter::writeEmptyList(int parent)
 {
     nodeId_++;
-    output_.append("none");
-    output_.appendInt(static_cast<size_t>(parent));
-    output_.append("[shape=point];\n");
-    output_.appendInt(static_cast<size_t>(parent));
-    output_.append("->none");
-    output_.appendInt(static_cast<size_t>(parent));
+    output_ << "none" << static_cast<size_t>(parent) << "[shape=point];\n"
+            << static_cast<size_t>(parent) << "->none" << static_cast<size_t>(parent);
     output_.append(';', '\n');
 }
 
@@ -157,13 +151,13 @@ void JsonASTWriter::write(ASTNode *root)
     if ((root != nullptr) && output_)
     {
         root->accept(*this);
-        output_.append('\n');
+        output_ << '\n';
     }
 }
 
 void JsonASTWriter::writeIndent()
 {
-    std::ranges::for_each(std::views::repeat(std::string_view{"  "}, depth_), [&](auto sv) -> auto { output_.append(sv); });
+    std::ranges::for_each(std::views::repeat(std::string_view{"  "}, depth_), [&](auto sv) -> auto { output_ << sv; });
 }
 
 void JsonASTWriter::appendJsonEscaped(std::string_view str)
@@ -174,67 +168,61 @@ void JsonASTWriter::appendJsonEscaped(std::string_view str)
 void JsonASTWriter::writeNodeStart(std::string_view name, std::string_view data)
 {
     writeIndent();
-    output_.append("{\n", 2);
+    output_ << "{\n";
     ++depth_;
 
     writeIndent();
-    output_.append(R"("type": ")", 9);
-    output_.append(name.data(), name.size());
-    output_.append('"');
+    output_ << R"("type": ")" << name << '"';
 
     if (!data.empty())
     {
-        output_.append(",\n", 2);
+        output_ << ",\n";
         writeIndent();
-        output_.append(R"("data": ")", 9);
+        output_ << R"("data": ")";
         appendJsonEscaped(data);
-        output_.append('"');
+        output_ << '"';
     }
 }
 
 void JsonASTWriter::writeNodeStart(std::string_view name, std::string_view data, size_t line, size_t column)
 {
     writeIndent();
-    output_.append("{\n", 2);
+    output_ << "{\n";
     ++depth_;
 
     writeIndent();
-    output_.append(R"("type": ")", 9);
-    output_.append(name.data(), name.size());
-    output_.append('"');
+    output_ << R"("type": ")" << name << '"';
 
     if (!data.empty())
     {
-        output_.append(",\n", 2);
+        output_ << ",\n";
         writeIndent();
-        output_.append(R"("data": ")", 9);
+        output_ << R"("data": ")";
         appendJsonEscaped(data);
-        output_.append('"');
+        output_ << '"';
     }
 
     if (line > 0)
     {
-        output_.append(",\n", 2);
+        output_ << ",\n";
         writeIndent();
-        output_.append("\"line\": ", 8);
-        output_.appendInt(line);
+        output_ << "\"line\": " << line;
     }
 
     if (column > 0)
     {
-        output_.append(",\n", 2);
+        output_ << ",\n";
         writeIndent();
-        output_.append("\"column\": ", 10);
-        output_.appendInt(column);
+        output_ << "\"column\": " << column;
     }
 }
 
 void JsonASTWriter::writeNodeEnd()
 {
-    output_.append('\n');
+    output_ << '\n';
     --depth_;
     writeIndent();
-    output_.append('}');
+    output_ << '}';
 }
 
 void JsonASTWriter::visitChildren(ASTNode &node)
@@ -246,9 +234,9 @@ void JsonASTWriter::visitChildren(ASTNode &node)
         return;
     }
 
-    output_.append(",\n", 2);
+    output_ << ",\n";
     writeIndent();
-    output_.append("\"children\": [\n", 14);
+    output_ << "\"children\": [\n";
     ++depth_;
 
     bool first = true;
@@ -256,16 +244,16 @@ void JsonASTWriter::visitChildren(ASTNode &node)
     {
         if (!first)
         {
-            output_.append(",\n", 2);
+            output_ << ",\n";
         }
         first = false;
         child->accept(*this);
     }
 
-    output_.append('\n');
+    output_ << '\n';
     --depth_;
     writeIndent();
-    output_.append(']');
+    output_ << ']';
 }
 
 void JsonASTWriter::visit(ASTNode &node)

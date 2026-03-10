@@ -4,12 +4,12 @@
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include "Utils/Ranges/Algorithms.hpp"
-#include "Utils/Ranges/Generators.hpp"
 #include "Utils/Str/Str.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -305,7 +305,7 @@ void TypeChecker::validateArgumentList(std::span<const ParameterEntry> expectedP
     if (argListNode == nullptr) { return; }
 
     const auto argChildren = argListNode->getChildren();
-    for (auto &&[param, argNode] : utils::ranges::zip(expectedParams, argChildren))
+    for (auto &&[param, argNode] : std::views::zip(expectedParams, argChildren))
     {
         auto argType = inferType(*argNode);
         if (!argType) { continue; }

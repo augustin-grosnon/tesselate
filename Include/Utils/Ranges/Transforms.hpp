@@ -4,7 +4,6 @@
 #include "Adaptors.hpp"
 #include "Concepts.hpp"
 #include <ranges>
-#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -23,29 +22,11 @@ namespace utils::ranges
             return &v;
         });
 
-    inline constexpr auto keys =
-        std::views::transform([]<PairLike P>(P &&pair) -> decltype(auto)
-        {
-            return std::get<0>(std::forward<P>(pair));
-        });
-
-    inline constexpr auto values =
-        std::views::transform([]<PairLike P>(P &&pair) -> decltype(auto)
-        {
-            return std::get<1>(std::forward<P>(pair));
-        });
-
     inline constexpr auto orElseNull =
         std::views::transform([](auto const &opt) -> decltype(auto)
             requires OptionalLike<decltype(opt)>
         {
             return opt.has_value() ? &*opt : nullptr;
-        });
-
-    inline constexpr auto asStringView =
-        std::views::transform([](auto const &v) -> std::string_view
-        {
-            return std::string_view{v};
         });
 
     inline constexpr auto asConst =
@@ -63,12 +44,6 @@ namespace utils::ranges
         });
     }
 
-    template<typename MemberPtr>
-    [[nodiscard]] constexpr auto via(MemberPtr &&proj)
-    {
-        return std::views::transform(std::forward<MemberPtr>(proj));
-    }
-
     template<auto MemberPtrVal>
     [[nodiscard]] constexpr auto field()
     {
@@ -76,17 +51,6 @@ namespace utils::ranges
         {
             return std::forward<decltype(obj)>(obj).*MemberPtrVal;
         });
-    }
-
-    [[nodiscard]] constexpr auto withIndex()
-    {
-        return std::views::enumerate;
-    }
-
-    template<typename F>
-    [[nodiscard]] constexpr auto transformWith(F &&fn)
-    {
-        return std::views::transform(std::forward<F>(fn));
     }
 
     inline constexpr auto unwrapOpt =
@@ -97,31 +61,6 @@ namespace utils::ranges
                 | std::views::filter([](const auto &opt) noexcept -> bool { return opt.has_value(); })
                 | std::views::transform([](auto &&opt) -> decltype(auto) { return *std::forward<decltype(opt)>(opt); });
         });
-
-    inline constexpr auto flatten =
-        makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r)
-            -> auto requires RangeOfRanges<std::remove_cvref_t<R>>
-        {
-            return std::forward<R>(r) | std::views::join;
-        });
-
-    inline constexpr auto pairwise =
-        makePipeAdaptor([]<std::ranges::viewable_range R>(R &&r)
-        -> auto {
-            return std::forward<R>(r) | std::views::pairwise;
-        });
-
-    template<typename T>
-    [[nodiscard]] constexpr auto narrow()
-    {
-        return std::views::transform([](auto &&v) -> T
-        {
-            return static_cast<T>(std::forward<decltype(v)>(v));
-        });
-    }
-
-    inline constexpr auto toStringView =
-        std::views::transform([](const auto &v) -> std::string_view { return std::string_view{v}; });
 
 } /* namespace utils::ranges */
 

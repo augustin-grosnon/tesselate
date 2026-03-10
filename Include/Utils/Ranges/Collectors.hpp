@@ -2,8 +2,6 @@
 #define COMPILER_UTILS_RANGES_COLLECTORS_HPP_
 
 #include "Concepts.hpp"
-#include "Filters.hpp"
-#include "Transforms.hpp"
 #include <algorithm>
 #include <concepts>
 #include <functional>
@@ -95,42 +93,6 @@ namespace utils::ranges
     [[nodiscard]] auto collectSortedBy(R &&range, Proj &&proj, Comp comp = {})
     {
         auto result = toVector(std::forward<R>(range));
-        std::ranges::sort(result, comp, std::forward<Proj>(proj));
-        return result;
-    }
-
-    template<RangeOfPointers R>
-    [[nodiscard]] auto collectNonNull(R &&range)
-    {
-        using ptr_t = std::ranges::range_value_t<std::remove_cvref_t<R>>;
-        return std::forward<R>(range)
-            | nonNull
-            | std::ranges::to<std::vector<ptr_t>>();
-    }
-
-    template<RangeOfPointers R>
-    [[nodiscard]] auto collectNonNullDeref(R &&range)
-    {
-        using elem_t = std::remove_pointer_t<std::ranges::range_value_t<std::remove_cvref_t<R>>>;
-        return std::forward<R>(range)
-            | nonNull
-            | deref
-            | std::ranges::to<std::vector<std::reference_wrapper<elem_t>>>();
-    }
-
-    template<std::ranges::input_range R, typename F>
-    [[nodiscard]] auto transformToVector(R &&range, F &&fn)
-    {
-        using result_t = std::invoke_result_t<F, std::ranges::range_reference_t<R>>;
-        return std::forward<R>(range)
-            | std::views::transform(std::forward<F>(fn))
-            | std::ranges::to<std::vector<result_t>>();
-    }
-
-    template<std::ranges::input_range R, typename F, typename Proj, typename Comp = std::less<>>
-    [[nodiscard]] auto transformSortedBy(R &&range, F &&fn, Proj &&proj, Comp comp = {})
-    {
-        auto result = transformToVector(std::forward<R>(range), std::forward<F>(fn));
         std::ranges::sort(result, comp, std::forward<Proj>(proj));
         return result;
     }

@@ -4,6 +4,7 @@
 #include "Utils/Ranges/Collectors.hpp"
 #include "Utils/Ranges/Filters.hpp"
 #include <cstddef>
+#include <ranges>
 #include <string_view>
 
 SymbolTable::SymbolTable(Arena &arena) : arena_(arena)
@@ -110,7 +111,7 @@ auto SymbolTable::getScopeAtLine(size_t line) const -> Scope *
     const auto candidates = utils::ranges::toVector(
         allScopes_
             | utils::ranges::nonNull
-            | utils::ranges::satisfying([line](const Scope *s) -> bool {
+            | std::views::filter([line](const Scope *s) -> bool {
                   return s->startLine > 0 && s->startLine <= line &&
                          (s->endLine == 0 || s->endLine >= line);
               }));
