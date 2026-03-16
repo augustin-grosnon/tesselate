@@ -20,25 +20,68 @@
 //   end
 
 
-class CL {
-	public eval(float t) : float;
-  public float value;
+// class CL {
+// 	public eval(float t) : float;
+//   public float value;
+// };
+
+// CL::eval(float t) : float
+//   local
+//     float result;
+//   do
+//     value = 42;
+//     return (result + value);
+//   end
+
+// main
+//   local
+//     float result;
+//     CL test;
+//   do
+//     result = test.eval(result);
+//     result = result + test.value;
+//   end
+
+class CL_BASE_1 {
+  public eval(float t) : float;
+  public only_in_base_1(float x) : float;
 };
 
-CL::eval(float t) : float
+class CL_BASE_2 {
+  public eval(float t) : float;
+  public only_in_base_2(float x) : float;
+};
+
+class CL_DERIVED inherits CL_BASE_1, CL_BASE_2 { // ? which class's eval is called when we call eval on CL_DERIVED?
+  public eval(float t) : float;
+};
+
+CL_BASE_1::eval(float t) : float
   local
     float result;
   do
-    value = 42;
-    return (result + value);
+    return (result + 1);
+  end
+
+CL_BASE_2::eval(float t) : float
+  local
+    float result;
+  do
+    return (result + 2);
+  end
+
+CL_DERIVED::eval(float t) : float
+  local
+    float result;
+  do
+    return (result + 3);
   end
 
 main
   local
-    float result;
-    CL test;
+    CL_DERIVED test;
   do
-    result = test.eval(result);
-    result = result + test.value;
-    return (result);
+    test.eval(3.14);
+    test.only_in_base_1(2.71);
+    test.only_in_base_2(1.41);
   end

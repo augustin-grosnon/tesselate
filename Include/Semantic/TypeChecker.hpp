@@ -1,7 +1,7 @@
 #ifndef COMPILER_SEMANTIC_TYPECHECKER_HPP_
 #define COMPILER_SEMANTIC_TYPECHECKER_HPP_
 
-#include "ASTNode.hpp"
+#include "AST/ASTNode.hpp"
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include <array>
@@ -10,6 +10,7 @@
 #include <span>
 #include <string_view>
 #include <type_traits>
+#include <unordered_set>
 #include <vector>
 
 class ASTNode;
@@ -143,14 +144,41 @@ class TypeChecker
                                   size_t errorLength);
 
         [[nodiscard]] auto resolveStandaloneMethodCall(const ASTNode   &dotNode,
-                                                       std::string_view methodName,
-                                                       const ASTNode   *argListNode,
-                                                       size_t           errorLine,
-                                                       size_t           errorColumn)
-                                                       -> std::optional<TypeInfo>;
-        [[nodiscard]] static auto lookupClassMethod(ClassEntry       &classInfo,
-                                                    std::string_view  methodName)
-                                                    -> const FunctionEntry *;
+                                   std::string_view methodName,
+                                   const ASTNode   *argListNode,
+                                   size_t           errorLine,
+                                   size_t           errorColumn)
+                                   -> std::optional<TypeInfo>;
+        [[nodiscard]] static auto lookupClassMethod(const ClassEntry &classInfo,
+                                std::string_view  methodName)
+                                -> const FunctionEntry *;
+        [[nodiscard]] static auto lookupClassMember(const ClassEntry &classInfo,
+                                std::string_view  memberName)
+                                -> const SymbolEntry *;
+        void collectMethodCandidates(const ClassEntry                      &classInfo,
+                         std::string_view                       methodName,
+                         std::vector<const FunctionEntry *>    &entries,
+                         std::vector<std::string_view>         &owners,
+                         std::unordered_set<std::string_view>  &visited) const;
+        void collectMemberCandidates(const ClassEntry                      &classInfo,
+                         std::string_view                       memberName,
+                         std::vector<const SymbolEntry *>      &entries,
+                         std::vector<std::string_view>         &owners,
+                         std::unordered_set<std::string_view>  &visited) const;
+        [[nodiscard]] auto resolveMethodInHierarchy(const ClassEntry &classInfo,
+                                std::string_view   methodName,
+                                size_t             line,
+                                size_t             column,
+                                std::string_view  &ownerClass,
+                                bool              &hasDiagnostic)
+                                -> const FunctionEntry *;
+        [[nodiscard]] auto resolveMemberInHierarchy(const ClassEntry &classInfo,
+                                std::string_view   memberName,
+                                size_t             line,
+                                size_t             column,
+                                std::string_view  &ownerClass,
+                                bool              &hasDiagnostic)
+                                -> const SymbolEntry *;
         [[nodiscard]] static auto extractMemberName(ASTNode  &memberNode,
                                                     ASTNode *&callNode) noexcept
                                                     -> std::string_view;

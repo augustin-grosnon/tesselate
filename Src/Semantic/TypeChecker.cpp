@@ -13,6 +13,7 @@
 #include <ranges>
 #include <span>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -386,16 +387,24 @@ auto TypeChecker::resolveStandaloneMethodCall(const ASTNode &dotNode,
         return std::nullopt;
     }
 
-    const FunctionEntry *methodEntry = lookupClassMethod(*classInfo, methodName);
+    std::string_view ownerClass;
+    bool hasDiagnostic = false;
+    const FunctionEntry *methodEntry = resolveMethodInHierarchy(*classInfo, methodName,
+                                                                errorLine, errorColumn,
+                                                                ownerClass,
+                                                                hasDiagnostic);
     if (methodEntry == nullptr)
     {
-        errors_.undefinedMember(methodName, receiverType->baseType, errorLine, errorColumn);
+        if (!hasDiagnostic)
+        {
+            errors_.undefinedMember(methodName, receiverType->baseType, errorLine, errorColumn);
+        }
         return std::nullopt;
     }
 
-    if (methodEntry->visibility == Visibility::Private && currentClassContext_ != receiverType->baseType)
+    if (methodEntry->visibility == Visibility::Private && currentClassContext_ != ownerClass)
     {
-        errors_.privateMemberAccess(methodName, receiverType->baseType, errorLine, errorColumn);
+        errors_.privateMemberAccess(methodName, ownerClass, errorLine, errorColumn);
     }
 
     validateArgumentList(methodEntry->parameters, argListNode, errorLine, errorColumn, methodName.size());
@@ -403,7 +412,7 @@ auto TypeChecker::resolveStandaloneMethodCall(const ASTNode &dotNode,
     return makeFuncTypeInfo(methodEntry->returnType);
 }
 
-auto TypeChecker::lookupClassMethod(ClassEntry &classInfo, std::string_view methodName)
+auto TypeChecker::lookupClassMethod(const ClassEntry &classInfo, std::string_view methodName)
     -> const FunctionEntry *
 {
     auto it = classInfo.methods.find(methodName);
@@ -412,6 +421,159 @@ auto TypeChecker::lookupClassMethod(ClassEntry &classInfo, std::string_view meth
     const auto qualName = utils::str::qualifiedName(classInfo.name, methodName);
     it = classInfo.methods.find(std::string_view{qualName});
     return (it != classInfo.methods.end()) ? (*it).second : nullptr;
+}
+
+auto TypeChecker::lookupClassMember(const ClassEntry &classInfo, std::string_view memberName)
+    -> const SymbolEntry *
+{
+    auto it = classInfo.members.find(memberName);
+    return (it != classInfo.members.end()) ? (*it).second : nullptr;
+}
+
+void TypeChecker::collectMethodCandidates(const ClassEntry                     &classInfo,
+                                          std::string_view                      methodName,
+                                          std::vector<const FunctionEntry *>   &entries,
+                                          std::vector<std::string_view>        &owners,
+                                          std::unordered_set<std::string_view> &visited) const
+{
+    if (visited.contains(classInfo.name)) { return; }
+    visited.insert(classInfo.name);
+
+    if (const FunctionEntry *entry = lookupClassMethod(classInfo, methodName); entry != nullptr)
+    {
+        if (std::ranges::find(entries, entry) == entries.end())
+        {
+            entries.push_back(entry);
+            owners.push_back(classInfo.name);
+        }
+    }
+
+    for (const std::string_view parentName : classInfo.inherits)
+    {
+        const ClassEntry *parent = symbolTable_.lookupClass(parentName);
+        if (parent != nullptr)
+        {
+            collectMethodCandidates(*parent, methodName, entries, owners, visited);
+        }
+    }
+}
+
+void TypeChecker::collectMemberCandidates(const ClassEntry                     &classInfo,
+                                          std::string_view                      memberName,
+                                          std::vector<const SymbolEntry *>     &entries,
+                                          std::vector<std::string_view>        &owners,
+                                          std::unordered_set<std::string_view> &visited) const
+{
+    if (visited.contains(classInfo.name)) { return; }
+    visited.insert(classInfo.name);
+
+    if (const SymbolEntry *entry = lookupClassMember(classInfo, memberName); entry != nullptr)
+    {
+        if (std::ranges::find(entries, entry) == entries.end())
+        {
+            entries.push_back(entry);
+            owners.push_back(classInfo.name);
+        }
+    }
+
+    for (const std::string_view parentName : classInfo.inherits)
+    {
+        const ClassEntry *parent = symbolTable_.lookupClass(parentName);
+        if (parent != nullptr)
+        {
+            collectMemberCandidates(*parent, memberName, entries, owners, visited);
+        }
+    }
+}
+
+auto TypeChecker::resolveMethodInHierarchy(const ClassEntry &classInfo,
+                                           std::string_view   methodName,
+                                           size_t             line,
+                                           size_t             column,
+                                           std::string_view  &ownerClass,
+                                           bool              &hasDiagnostic)
+    -> const FunctionEntry *
+{
+    hasDiagnostic = false;
+
+    if (const FunctionEntry *localEntry = lookupClassMethod(classInfo, methodName); localEntry != nullptr)
+    {
+        ownerClass = classInfo.name;
+        return localEntry;
+    }
+
+    std::vector<const FunctionEntry *> candidates;
+    std::vector<std::string_view> owners;
+    std::unordered_set<std::string_view> visited;
+
+    for (const std::string_view parentName : classInfo.inherits)
+    {
+        const ClassEntry *parent = symbolTable_.lookupClass(parentName);
+        if (parent != nullptr)
+        {
+            collectMethodCandidates(*parent, methodName, candidates, owners, visited);
+        }
+    }
+
+    if (candidates.empty()) { return nullptr; }
+
+    if (candidates.size() > 1)
+    {
+        errors_.add(SemanticErrorKind::InvalidMemberAccess,
+                    std::format("Ambiguous member access '{}': inherited from multiple base classes in '{}'",
+                                methodName, classInfo.name),
+                    line, column, methodName.size());
+        hasDiagnostic = true;
+        return nullptr;
+    }
+
+    ownerClass = owners[0];
+    return candidates[0];
+}
+
+auto TypeChecker::resolveMemberInHierarchy(const ClassEntry &classInfo,
+                                           std::string_view   memberName,
+                                           size_t             line,
+                                           size_t             column,
+                                           std::string_view  &ownerClass,
+                                           bool              &hasDiagnostic)
+    -> const SymbolEntry *
+{
+    hasDiagnostic = false;
+
+    if (const SymbolEntry *localEntry = lookupClassMember(classInfo, memberName); localEntry != nullptr)
+    {
+        ownerClass = classInfo.name;
+        return localEntry;
+    }
+
+    std::vector<const SymbolEntry *> candidates;
+    std::vector<std::string_view> owners;
+    std::unordered_set<std::string_view> visited;
+
+    for (const std::string_view parentName : classInfo.inherits)
+    {
+        const ClassEntry *parent = symbolTable_.lookupClass(parentName);
+        if (parent != nullptr)
+        {
+            collectMemberCandidates(*parent, memberName, candidates, owners, visited);
+        }
+    }
+
+    if (candidates.empty()) { return nullptr; }
+
+    if (candidates.size() > 1)
+    {
+        errors_.add(SemanticErrorKind::InvalidMemberAccess,
+                    std::format("Ambiguous member access '{}': inherited from multiple base classes in '{}'",
+                                memberName, classInfo.name),
+                    line, column, memberName.size());
+        hasDiagnostic = true;
+        return nullptr;
+    }
+
+    ownerClass = owners[0];
+    return candidates[0];
 }
 
 auto TypeChecker::extractMemberName(ASTNode &memberNode, ASTNode *&callNode) noexcept
@@ -442,35 +604,74 @@ auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
                                          std::string_view  ownerTypeName)
     -> std::optional<TypeInfo>
 {
-    const SymbolEntry   *memberSym   = nullptr;
-    const FunctionEntry *methodEntry = nullptr;
-
-    const auto memberIt = classInfo.members.find(memberName);
-    if (memberIt != classInfo.members.end()) { memberSym = (*memberIt).second; }
-
-    if (memberSym == nullptr) { methodEntry = lookupClassMethod(classInfo, memberName); }
-
-    if (memberSym == nullptr && methodEntry == nullptr)
+    if (callNode != nullptr)
     {
-        errors_.undefinedMember(memberName, ownerTypeName,
-                                memberNode.getLine(), memberNode.getColumn());
-        return std::nullopt;
-    }
-
-    checkMemberVisibility(memberSym, methodEntry, memberName, ownerTypeName, memberNode);
-
-    if (methodEntry != nullptr)
-    {
-        if (callNode != nullptr)
+        std::string_view methodOwner;
+        bool hasMethodDiagnostic = false;
+        const FunctionEntry *methodEntry = resolveMethodInHierarchy(classInfo, memberName,
+                                                                    memberNode.getLine(), memberNode.getColumn(),
+                                                                    methodOwner,
+                                                                    hasMethodDiagnostic);
+        if (methodEntry == nullptr)
         {
-            const auto *argList = callNode->findFirstChild(ASTNodeType::AParams);
-            validateArgumentList(methodEntry->parameters, argList,
-                                 memberNode.getLine(), memberNode.getColumn(), memberName.size());
+            bool hasMemberDiagnostic = false;
+            const SymbolEntry *memberSym = resolveMemberInHierarchy(classInfo, memberName,
+                                                                    memberNode.getLine(), memberNode.getColumn(),
+                                                                    methodOwner,
+                                                                    hasMemberDiagnostic);
+            if (memberSym != nullptr)
+            {
+                errors_.add(SemanticErrorKind::InvalidMethodCall,
+                            std::format("'{}' is not a method in class '{}'", memberName, ownerTypeName),
+                            memberNode.getLine(), memberNode.getColumn(), memberName.size());
+            }
+            else if (!hasMethodDiagnostic && !hasMemberDiagnostic)
+            {
+                errors_.undefinedMember(memberName, ownerTypeName,
+                                        memberNode.getLine(), memberNode.getColumn());
+            }
+            return std::nullopt;
         }
+
+        checkMemberVisibility(nullptr, methodEntry, memberName, methodOwner, memberNode);
+
+        const auto *argList = callNode->findFirstChild(ASTNodeType::AParams);
+        validateArgumentList(methodEntry->parameters, argList,
+                             memberNode.getLine(), memberNode.getColumn(), memberName.size());
         return makeFuncTypeInfo(methodEntry->returnType);
     }
 
-    return makeTypeInfo(*memberSym);
+    std::string_view memberOwner;
+    bool hasMemberDiagnostic = false;
+    if (const SymbolEntry *memberSym = resolveMemberInHierarchy(classInfo, memberName,
+                                                                 memberNode.getLine(), memberNode.getColumn(),
+                                                                 memberOwner,
+                                                                 hasMemberDiagnostic);
+        memberSym != nullptr)
+    {
+        checkMemberVisibility(memberSym, nullptr, memberName, memberOwner, memberNode);
+        return makeTypeInfo(*memberSym);
+    }
+
+    std::string_view methodOwner;
+    bool hasMethodDiagnostic = false;
+    if (const FunctionEntry *methodEntry = resolveMethodInHierarchy(classInfo, memberName,
+                                                                     memberNode.getLine(), memberNode.getColumn(),
+                                                                     methodOwner,
+                                                                     hasMethodDiagnostic);
+        methodEntry != nullptr)
+    {
+        checkMemberVisibility(nullptr, methodEntry, memberName, methodOwner, memberNode);
+        return makeFuncTypeInfo(methodEntry->returnType);
+    }
+
+    if (!hasMemberDiagnostic && !hasMethodDiagnostic)
+    {
+        errors_.undefinedMember(memberName, ownerTypeName,
+                                memberNode.getLine(), memberNode.getColumn());
+    }
+    return std::nullopt;
+
 }
 
 void TypeChecker::checkMemberVisibility(const SymbolEntry   *memberSym,
