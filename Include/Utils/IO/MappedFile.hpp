@@ -5,6 +5,7 @@
 #include <expected>
 #include <filesystem>
 #include <system_error>
+#include <type_traits>
 
 class MappedFile
 {
@@ -28,5 +29,8 @@ class MappedFile
         char  *data_;
         size_t size_;
 };
+
+static_assert(std::is_nothrow_move_constructible_v<MappedFile>, "MappedFile must be nothrow move-constructible");
+static_assert(std::is_nothrow_move_assignable_v<MappedFile>, "MappedFile must be nothrow move-assignable");
 
 #endif /* COMPILER_UTILS_IO_MAPPEDFILE_HPP_ */

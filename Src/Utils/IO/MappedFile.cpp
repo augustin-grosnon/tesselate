@@ -1,4 +1,5 @@
 #include "Utils/IO/MappedFile.hpp"
+#include <cassert>
 #include <cerrno>
 #include <cstring>
 #include <expected>
@@ -15,6 +16,7 @@ MappedFile::MappedFile(char *data, size_t size) : data_(data), size_(size) {}
 
 MappedFile::~MappedFile()
 {
+    assert(((data_ != nullptr) || size_ == 0) && "MappedFile must not track a non-zero size without mapped data");
     if ((data_ != nullptr) && data_ != MAP_FAILED)
     {
         munmap(data_, size_ + 1);
@@ -31,6 +33,7 @@ auto MappedFile::operator=(MappedFile &&other) noexcept -> MappedFile &
 {
     if (this != &other)
     {
+        assert(((other.data_ != nullptr) || other.size_ == 0) && "MappedFile move source must not track a non-zero size without mapped data");
         if ((data_ != nullptr) && data_ != MAP_FAILED)
         {
             munmap(data_, size_ + 1);
@@ -64,6 +67,7 @@ auto MappedFile::load(const std::filesystem::path &filePath) -> std::expected<Ma
         return std::unexpected(std::error_code(errno, std::generic_category()));
     }
 
+    assert(st.st_size >= 0 && "MappedFile requires fstat to report a non-negative file size");
     auto size = static_cast<size_t>(st.st_size);
     if (size == 0)
     {

@@ -2,6 +2,7 @@
 #define COMPILER_MEMORY_ARENA_HPP_
 
 #include <algorithm>
+#include <cassert>
 #include <cstddef>
 #include <memory_resource>
 #include <span>
@@ -78,6 +79,7 @@ class Arena final
         [[nodiscard]] auto copySpan(std::span<const T> src) -> std::span<const T>
         {
             if (src.empty()) { return {}; }
+            assert(src.data() != nullptr && "Arena::copySpan requires non-null data for non-empty spans");
             T *buf = static_cast<T *>(allocate(sizeof(T) * src.size(), alignof(T)));
             std::copy(src.begin(), src.end(), buf);
             return {buf, src.size()};

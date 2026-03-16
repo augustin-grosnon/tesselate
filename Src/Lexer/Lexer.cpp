@@ -2,6 +2,7 @@
 #include "Lexer/KeywordTable.hpp"
 #include "Lexer/Lexer.hpp"
 #include "Lexer/Token.hpp"
+#include <cassert>
 #include <cstddef>
 #include <string_view>
 #include <tuple>
@@ -25,10 +26,13 @@ Lexer::Lexer(const char *source, Arena &arena)
     : start_(source), current_(source), line_(1), column_(1), startColumn_(1), arena_(arena), keywords_(),
       endToken_{.type=TokenType::EndOfFile, .lexeme=std::string_view{}, .line=0, .column=0}
 {
+    assert(source != nullptr && "Lexer source buffer must not be null");
 }
 
 inline auto Lexer::advance(size_t n) noexcept -> char
 {
+    assert(current_ != nullptr && "Lexer current pointer must not be null");
+    assert(!isAtEnd() && "Lexer::advance must not be called at end of input");
     char chr = *current_;
     current_ += n;
     column_ += n;
@@ -47,6 +51,7 @@ constexpr auto Lexer::peekNext() const noexcept -> char
 
 inline auto Lexer::match(char expected) noexcept -> bool
 {
+    assert(current_ != nullptr && "Lexer current pointer must not be null");
     if (isAtEnd() or *current_ != expected) { return false; }
     current_++;
     column_++;
@@ -83,6 +88,11 @@ inline void Lexer::skipWhitespace() noexcept
 
 inline auto Lexer::skipComments() -> Token *
 {
+    if (isAtEnd())
+    {
+        return nullptr;
+    }
+
     if (peek() == '/' and peekNext() == '/')
     {
         const auto [startCmt, startLine, startCol] = std::tuple{current_, line_, column_};
@@ -344,6 +354,7 @@ inline void Lexer::resetColumn() noexcept
 
 auto Lexer::nextToken() -> Token *
 {
+    assert(current_ != nullptr && "Lexer current pointer must not be null");
     while (true)
     {
         skipWhitespace();
@@ -423,8 +434,10 @@ auto Lexer::Iterator::operator->() const noexcept -> Token *
 
 auto Lexer::Iterator::operator++() -> Lexer::Iterator &
 {
+    assert(current_ != nullptr && "Lexer iterator must always reference a token");
     if ((current_ != nullptr) && current_->type != TokenType::EndOfFile)
     {
+        assert(lexer_ != nullptr && "Lexer iterator requires a valid lexer before increment");
         current_ = lexer_->nextToken();
     }
     return *this;
@@ -432,6 +445,8 @@ auto Lexer::Iterator::operator++() -> Lexer::Iterator &
 
 auto Lexer::Iterator::operator!=(const Iterator &other) const noexcept -> bool
 {
+    assert(current_ != nullptr && "Lexer iterator lhs token must not be null");
+    assert(other.current_ != nullptr && "Lexer iterator rhs token must not be null");
     return current_->type != other.current_->type;
 }
 

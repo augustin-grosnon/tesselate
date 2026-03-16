@@ -1,5 +1,6 @@
 #include "Semantic/SymbolTable.hpp"
 #include "Memory/Arena.hpp"
+#include <cassert>
 #include <cstddef>
 #include <span>
 #include <string_view>
@@ -8,11 +9,14 @@ SymbolTable::SymbolTable(Arena &arena) : arena_(arena)
 {
     globalScope_  = makeScope("global", ScopeKind::Global, 0);
     currentScope_ = globalScope_;
+    assert(globalScope_ != nullptr && "SymbolTable must create a global scope at construction");
+    assert(currentScope_ == globalScope_ && "SymbolTable current scope must start at the global scope");
 }
 
 auto SymbolTable::makeScope(std::string_view name, ScopeKind kind, size_t startLine) -> Scope *
 {
     auto *scope= arena_.create<Scope>();
+    assert(scope != nullptr && "SymbolTable scope allocation must succeed");
     scope->name      = arena_.copyStr(name); // TODO: check if we should copy here
     scope->kind      = kind;
     scope->startLine = startLine;
@@ -22,6 +26,7 @@ auto SymbolTable::makeScope(std::string_view name, ScopeKind kind, size_t startL
 
 auto SymbolTable::enterScope(std::string_view name, ScopeKind kind, size_t startLine) -> Scope *
 {
+    assert(currentScope_ != nullptr && "SymbolTable must have a current scope before entering a child scope");
     Scope *scope = makeScope(name, kind, startLine);
     scope->parent = currentScope_;
     currentScope_->children.push_back(scope);
@@ -31,12 +36,17 @@ auto SymbolTable::enterScope(std::string_view name, ScopeKind kind, size_t start
 
 void SymbolTable::exitScope(size_t endLine)
 {
+    assert(currentScope_ != nullptr && "SymbolTable must have a current scope before exiting");
     if (currentScope_->endLine == 0) { currentScope_->endLine = endLine; }
+    assert((currentScope_->parent != nullptr || currentScope_ == globalScope_) && "SymbolTable scope chain must remain rooted at the global scope");
     if (currentScope_->parent != nullptr) { currentScope_ = currentScope_->parent; }
 }
 
 auto SymbolTable::addSymbol(SymbolEntry *entry) -> bool
 {
+    assert(currentScope_ != nullptr && "SymbolTable must have a current scope before adding symbols");
+    assert(entry != nullptr && "SymbolTable::addSymbol requires a valid symbol entry");
+    assert((!entry->isArray || !entry->dimensions.empty()) && "Array symbols must carry at least one dimension");
     if (currentScope_->symbols.contains(entry->name)) { return false; }
 #ifndef HASHTABLE_USE_STD
     currentScope_->symbols.insertOrAssign(entry->name, entry);
@@ -48,6 +58,8 @@ auto SymbolTable::addSymbol(SymbolEntry *entry) -> bool
 
 void SymbolTable::addClass(ClassEntry *entry)
 {
+    assert(entry != nullptr && "SymbolTable::addClass requires a valid class entry");
+    assert(!entry->name.empty() && "SymbolTable classes must have a non-empty name");
     classes_.push_back(entry);
 #ifndef HASHTABLE_USE_STD
     classIndex_.insertOrAssign(entry->name, entry);
@@ -58,6 +70,8 @@ void SymbolTable::addClass(ClassEntry *entry)
 
 void SymbolTable::addFunction(FunctionEntry *entry)
 {
+    assert(entry != nullptr && "SymbolTable::addFunction requires a valid function entry");
+    assert(!entry->name.empty() && "SymbolTable functions must have a non-empty name");
     functions_.push_back(entry);
 #ifndef HASHTABLE_USE_STD
     functionIndex_.insertOrAssign(entry->name, entry);
@@ -69,6 +83,7 @@ void SymbolTable::addFunction(FunctionEntry *entry)
 auto SymbolTable::lookupSymbol(std::string_view name, size_t line) const -> SymbolEntry *
 {
     const Scope *startScope = (line > 0) ? getScopeAtLine(line) : currentScope_;
+    assert(startScope != nullptr && "SymbolTable lookup requires a valid starting scope");
 
     for (const Scope *scope = startScope; scope != nullptr; scope = scope->parent)
     {
@@ -117,6 +132,7 @@ void SymbolTable::addReference(std::string_view name, size_t line, size_t column
 
 auto SymbolTable::getScopeAtLine(size_t line) const -> Scope *
 {
+    assert(globalScope_ != nullptr && "SymbolTable must keep a global scope for line-based lookup");
     if (line == scopeCacheLine_ && scopeCache_ != nullptr) { return scopeCache_; }
 
     const auto contains = [line](const Scope *s) -> bool
@@ -129,6 +145,7 @@ auto SymbolTable::getScopeAtLine(size_t line) const -> Scope *
 
     for (;;) // TODO: replace by while(true)? check usage accross codebase, be consistent
     {
+        assert(current != nullptr && "SymbolTable scope walk must not encounter a null scope");
         Scope *next = nullptr;
         for (Scope *child : current->children)
         {
@@ -171,4 +188,6 @@ void SymbolTable::reset()
     scopeCache_     = nullptr;
     globalScope_  = makeScope("global", ScopeKind::Global, 0);
     currentScope_ = globalScope_;
+    assert(globalScope_ != nullptr && "SymbolTable reset must recreate the global scope");
+    assert(currentScope_ == globalScope_ && "SymbolTable reset must restore the current scope to global");
 }

@@ -110,7 +110,4 @@ namespace utils::meta
 
 } /* namespace utils::meta */
 
-// TODO: use accross the codebase and expand with more traits as needed
-// TODO: use in static_asserts
-
 #endif /* COMPILER_UTILS_META_TRAITS_HPP_ */

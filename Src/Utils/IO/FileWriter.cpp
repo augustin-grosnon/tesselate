@@ -1,5 +1,6 @@
 #include "Utils/IO/FileWriter.hpp"
 #include <array>
+#include <cassert>
 #include <cstring>
 #include <fcntl.h>
 #include <filesystem>
@@ -34,6 +35,7 @@ void FileWriter::open(const std::filesystem::path &path)
     {
         buf_ = std::make_unique<char[]>(BUF_SIZE);
     }
+    assert((fd_ < 0 || buf_ != nullptr) && "FileWriter must allocate its buffer when opening succeeds");
 }
 
 auto FileWriter::operator<<(std::string_view sv) -> FileWriter &
@@ -56,12 +58,14 @@ auto FileWriter::operator<<(size_t n)            -> FileWriter &
 
 auto FileWriter::operator<<(int n)               -> FileWriter &
 {
+    assert(n >= 0 && "FileWriter integer output only supports non-negative values"); // * should pass unsigned int then, or remove this method
     appendInt(static_cast<size_t>(n));
     return *this;
 }
 
 auto FileWriter::operator<<(const char *s)       -> FileWriter &
 {
+    assert(s != nullptr && "FileWriter string output requires a non-null C string");
     append(std::string_view{s});
     return *this;
 }
@@ -80,6 +84,13 @@ FileWriter::operator bool() const { return fd_ >= 0; }
 
 void FileWriter::append(const char *ptr, size_t n)
 {
+    assert((ptr != nullptr || n == 0) && "FileWriter append requires non-null data unless the length is zero");
+    assert(fd_ >= 0 && "FileWriter append requires an open file descriptor");
+    assert(buf_ != nullptr && "FileWriter append requires an allocated buffer");
+    assert(pos_ <= BUF_SIZE && "FileWriter buffer position must stay within the buffer bounds");
+
+    if (n == 0) { return; } // ! that's necessary because we sometimes pass empty strings, but that should supposedly not happen
+
     if (n >= BUF_SIZE / 2) [[unlikely]]
     {
         flush();
@@ -102,6 +113,9 @@ void FileWriter::append(std::string_view sv)
 
 void FileWriter::append(char chr)
 {
+    assert(fd_ >= 0 && "FileWriter append requires an open file descriptor");
+    assert(buf_ != nullptr && "FileWriter append requires an allocated buffer");
+    assert(pos_ <= BUF_SIZE && "FileWriter buffer position must stay within the buffer bounds");
     if (pos_ >= BUF_SIZE) [[unlikely]]
     {
         flush();
@@ -111,6 +125,9 @@ void FileWriter::append(char chr)
 
 void FileWriter::append(char chr1, char chr2)
 {
+    assert(fd_ >= 0 && "FileWriter append requires an open file descriptor");
+    assert(buf_ != nullptr && "FileWriter append requires an allocated buffer");
+    assert(pos_ <= BUF_SIZE && "FileWriter buffer position must stay within the buffer bounds");
     if (pos_ + 2 > BUF_SIZE)
     {
         flush();
@@ -134,6 +151,10 @@ void FileWriter::appendInt(size_t value)
         '8','0','8','1','8','2','8','3','8','4','8','5','8','6','8','7','8','8','8','9',
         '9','0','9','1','9','2','9','3','9','4','9','5','9','6','9','7','9','8','9','9'
     };
+
+    assert(fd_ >= 0 && "FileWriter appendInt requires an open file descriptor");
+    assert(buf_ != nullptr && "FileWriter appendInt requires an allocated buffer");
+    assert(pos_ <= BUF_SIZE && "FileWriter buffer position must stay within the buffer bounds");
 
     if (value < 100)
     {
@@ -235,6 +256,8 @@ void FileWriter::appendInt(size_t value)
 
 void FileWriter::flush()
 {
+    assert(pos_ <= BUF_SIZE && "FileWriter buffer position must stay within the buffer bounds");
+    assert((pos_ == 0 || buf_ != nullptr) && "FileWriter must have a buffer before flushing buffered data");
     if (pos_ > 0 && fd_ >= 0)
     {
         ::write(fd_, buf_.get(), pos_);

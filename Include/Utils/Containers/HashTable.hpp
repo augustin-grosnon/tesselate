@@ -35,6 +35,9 @@ class HashTable
     static constexpr float  kMaxLoadFactor = 0.7F;
     static constexpr size_t kMinCapacity   = 8;
 
+    static_assert(kMaxLoadFactor > 0.0F && kMaxLoadFactor < 1.0F, "HashTable load factor must stay within (0, 1)");
+    static_assert(std::has_single_bit(kMinCapacity), "HashTable minimum capacity must be a power of two");
+
     struct Slot
     {
         Key   key   {};
@@ -149,7 +152,10 @@ class HashTable
         explicit HashTable(size_type initialCapacity)
             : capacity_(std::bit_ceil(std::max(initialCapacity, kMinCapacity)))
             , slots_(std::make_unique<Slot[]>(capacity_))
-        {}
+        {
+            assert(capacity_ >= kMinCapacity && "HashTable capacity must not drop below kMinCapacity");
+            assert(std::has_single_bit(capacity_) && "HashTable capacity must remain a power of two");
+        }
 
         HashTable(const HashTable &other)
             : capacity_(other.capacity_)
@@ -181,6 +187,7 @@ class HashTable
 
         void clear() noexcept
         {
+            assert(slots_ != nullptr && "HashTable storage must be allocated before clear");
             for (size_type i = 0; i < capacity_; ++i) { slots_[i].occupied = false; }
             size_ = 0;
         }
@@ -333,7 +340,12 @@ class HashTable
         size_type               size_     = 0;
         std::unique_ptr<Slot[]> slots_    {};
 
-        [[nodiscard]] auto mask() const noexcept -> size_type { return capacity_ - 1; }
+        [[nodiscard]] auto mask() const noexcept -> size_type
+        {
+            assert(capacity_ >= kMinCapacity && "HashTable capacity must not drop below kMinCapacity");
+            assert(std::has_single_bit(capacity_) && "HashTable capacity must remain a power of two");
+            return capacity_ - 1;
+        }
 
         [[nodiscard]] auto probe(const Key &key) const -> size_type
         {
@@ -351,6 +363,7 @@ class HashTable
 
         void growIfNeeded()
         {
+            assert(size_ <= capacity_ && "HashTable size must never exceed capacity");
             if (static_cast<float>(size_ + 1) > static_cast<float>(capacity_) * kMaxLoadFactor)
             {
                 rehash(capacity_ * 2);
@@ -359,6 +372,7 @@ class HashTable
 
         void rehash(size_type newCapacity)
         {
+            assert(newCapacity >= kMinCapacity && "HashTable rehash target must not drop below kMinCapacity");
             assert(std::has_single_bit(newCapacity) && "HashTable capacity must be a power of two");
 
             auto oldSlots    = std::move(slots_);

@@ -2,6 +2,7 @@
 #define COMPILER_UTILS_CONCURRENCY_THREADPOOL_HPP_
 
 #include <algorithm>
+#include <cassert>
 #include <concepts>
 #include <condition_variable>
 #include <cstddef>
@@ -30,6 +31,7 @@ class ThreadPool
         void submit(Task &&task)
         {
             static_assert(std::is_move_constructible_v<std::decay_t<Task>>, "Task must be move-constructible to be stored in the queue");
+            assert(!workers_.empty() && "ThreadPool must have workers before tasks are submitted");
             {
                 std::scoped_lock lock(mutex_);
                 tasks_.emplace(std::forward<Task>(task));

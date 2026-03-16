@@ -206,7 +206,4 @@ namespace utils::ranges
 
 } /* namespace utils::ranges */
 
-// TODO: use accross the codebase and expand with more concepts as needed
-// TODO: use in static_asserts
-
 #endif /* COMPILER_UTILS_RANGES_CONCEPTS_HPP_ */

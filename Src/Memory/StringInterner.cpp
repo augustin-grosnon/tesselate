@@ -1,5 +1,6 @@
 #include "Memory/StringInterner.hpp"
 #include "Memory/Arena.hpp"
+#include <cassert>
 #include <cstddef>
 #include <string_view>
 
@@ -17,8 +18,10 @@ auto StringInterner::intern(std::string_view sv) -> std::string_view
         return *it;
     }
     const std::string_view stored = arena_.copyStr(sv);
-    table_.insert(stored);
-    return stored;
+    const auto [inserted, wasInserted] = table_.insert(stored);
+    assert(wasInserted && "StringInterner must insert newly copied strings exactly once");
+    assert(*inserted == stored && "StringInterner must return the interned string that was inserted");
+    return *inserted;
 }
 
 auto StringInterner::size() const noexcept -> std::size_t

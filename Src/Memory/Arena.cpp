@@ -1,5 +1,6 @@
 #include "Memory/Arena.hpp"
 #include <algorithm>
+#include <cassert>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -43,10 +44,14 @@ Arena::Arena(size_t blockSize)
     , sysAllocs_(nullptr)
 #endif
 {
+    assert(blockSize_ > 0 && "Arena block size must be greater than zero");
 #ifndef ARENA_USE_SYSTEM_ALLOC
     head_ = allocateBlock(blockSize_); // ! allocating without all fields initialized -> should be safe in this context
     tail_ = head_;
     current_ = head_;
+    assert(head_ != nullptr && "Arena must allocate an initial block");
+    assert(tail_ == head_ && "Arena tail must initially match the head block");
+    assert(current_ == head_ && "Arena current block must initially match the head block");
 #endif
 
 #ifdef ARENA_LOG
@@ -115,6 +120,9 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
 
 #else
 
+    assert(current_ != nullptr && "Arena must have a current block before allocating");
+    assert(current_->data != nullptr && "Arena current block data must be allocated");
+
     std::byte *ptr = current_->data + current_->used;
     size_t space = current_->size - current_->used;
 
@@ -171,6 +179,8 @@ auto Arena::allocate(size_t size, size_t alignment) -> void *
         alignment = alignof(std::max_align_t);
     }
 
+    assert(std::has_single_bit(alignment) && "Arena allocation alignment must be a power of two");
+
 #ifdef ARENA_STATS
     stats_.totalBytesRequested += size;
     ++stats_.allocationCount;
@@ -190,6 +200,7 @@ void Arena::reset()
 #ifdef ARENA_USE_SYSTEM_ALLOC
     freeSysAllocs();
 #else
+    assert(head_ != nullptr && "Arena reset requires an initialized block list");
     for (Block *block = head_; block != nullptr; block = block->next)
     {
         block->used = 0;
@@ -216,6 +227,8 @@ auto Arena::bytesAllocated() const noexcept -> size_t
 
 void Arena::registerDestructor(void *obj, void (*call)(void *))
 {
+    assert(obj != nullptr && "Arena destructor registration requires a valid object pointer");
+    assert(call != nullptr && "Arena destructor registration requires a valid destructor callback");
 #ifdef ARENA_USE_SYSTEM_ALLOC
     auto *d = static_cast<Dtor *>(std::malloc(sizeof(Dtor)));
     if (d == nullptr) { std::abort(); }
@@ -239,6 +252,7 @@ void Arena::callDtorsUntil(const Dtor *sentinel)
 {
     while (dtors_ != sentinel)
     {
+        assert(dtors_ != nullptr && "Arena destructor list must be valid while unwinding destructors");
         Dtor *d = std::exchange(dtors_, dtors_->next);
         d->call(d->object);
 #ifdef ARENA_USE_SYSTEM_ALLOC
@@ -300,6 +314,7 @@ auto Arena::copyStr(std::string_view sv) -> std::string_view
 
 auto Arena::allocateBlock(size_t minSize) -> Arena::Block *
 {
+    assert(minSize > 0 && "Arena block allocation requires a positive minimum size");
     const size_t size = std::max(blockSize_, minSize);
 
     auto *block = static_cast<Block *>(
@@ -309,6 +324,8 @@ auto Arena::allocateBlock(size_t minSize) -> Arena::Block *
 
     constexpr size_t MaxArenaAlignment = 64;
     const size_t dataSize = (size + MaxArenaAlignment - 1) & ~(MaxArenaAlignment - 1);
+    assert(dataSize >= size && "Arena block storage size must cover the requested block size");
+    assert(dataSize % MaxArenaAlignment == 0 && "Arena block storage size must preserve aligned_alloc alignment");
 
     auto *data = static_cast<std::byte *>(
         std::aligned_alloc(MaxArenaAlignment, dataSize)

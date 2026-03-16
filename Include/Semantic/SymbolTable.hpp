@@ -21,6 +21,8 @@ enum class SymbolKind : uint8_t
 };
 
 static_assert(sizeof(SymbolKind) == 1, "SymbolKind must fit in 1 byte");
+static_assert(std::is_same_v<std::underlying_type_t<SymbolKind>, uint8_t>, "SymbolKind underlying type must be uint8_t");
+static_assert(static_cast<uint8_t>(SymbolKind::Variable) == 0, "SymbolKind must start at 0");
 
 [[nodiscard]] constexpr auto enumName(SymbolKind kind) noexcept -> std::string_view
 {
@@ -46,6 +48,8 @@ enum class ScopeKind : uint8_t
 };
 
 static_assert(sizeof(ScopeKind) == 1, "ScopeKind must fit in 1 byte");
+static_assert(std::is_same_v<std::underlying_type_t<ScopeKind>, uint8_t>, "ScopeKind underlying type must be uint8_t");
+static_assert(static_cast<uint8_t>(ScopeKind::Global) == 0, "ScopeKind must start at 0");
 
 enum class Visibility : uint8_t
 {
@@ -54,6 +58,9 @@ enum class Visibility : uint8_t
 };
 
 static_assert(sizeof(Visibility) == 1, "Visibility must fit in 1 byte");
+static_assert(std::is_same_v<std::underlying_type_t<Visibility>, uint8_t>, "Visibility underlying type must be uint8_t");
+static_assert(static_cast<uint8_t>(Visibility::Public) == 0, "Visibility::Public must remain 0");
+static_assert(static_cast<uint8_t>(Visibility::Private) == 1, "Visibility::Private must remain 1");
 
 [[nodiscard]] constexpr auto enumName(Visibility vis) noexcept -> std::string_view
 {

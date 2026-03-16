@@ -7,6 +7,7 @@
 #include "Utils/Str/Str.hpp"
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <format>
 #include <optional>
@@ -36,6 +37,7 @@ void TypeChecker::clearCurrentClassContext()
 auto TypeChecker::inferType(ASTNode &node) -> std::optional<TypeInfo>
 {
     const auto idx = static_cast<size_t>(std::to_underlying(node.getType()));
+    assert(idx < inferTypeDispatchTable_.size() && "TypeChecker dispatch index must stay within the dispatch table bounds");
     return (idx < inferTypeDispatchTable_.size())
         ? inferTypeDispatchTable_[idx](*this, node)
         : inferTypeUnknown(*this, node);

@@ -63,6 +63,4 @@ namespace utils::ranges
 
 } /* namespace utils::ranges */
 
-// TODO: use accross the codebase and expand with more transforms as needed
-
 #endif /* COMPILER_UTILS_RANGES_TRANSFORMS_HPP_ */

@@ -138,6 +138,11 @@ class TypeChecker
             return table;
         }();
 
+        static_assert(inferTypeDispatchTable_.size() == static_cast<size_t>(ASTNodeType::Unknown) + 1,
+                      "TypeChecker dispatch table size must match ASTNodeType");
+        static_assert(inferTypeDispatchTable_[static_cast<size_t>(ASTNodeType::Unknown)] == &TypeChecker::inferTypeUnknown,
+                      "TypeChecker unknown-node dispatch must stay mapped to inferTypeUnknown");
+
         void validateArgumentList(std::span<const ParameterEntry> expectedParams,
                                   const ASTNode *argListNode,
                                   size_t errorLine, size_t errorColumn,

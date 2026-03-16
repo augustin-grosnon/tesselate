@@ -82,6 +82,4 @@ namespace utils::str
 
 } /* namespace utils::str */
 
-// TODO: use accross the codebase and expand with more views as needed
-
 #endif /* COMPILER_UTILS_STR_VIEWS_HPP_ */
