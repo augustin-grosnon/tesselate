@@ -1,6 +1,7 @@
 #include "Semantic/SymbolTable.hpp"
 #include "Memory/Arena.hpp"
 #include <cstddef>
+#include <span>
 #include <string_view>
 
 SymbolTable::SymbolTable(Arena &arena) : arena_(arena)
@@ -37,20 +38,32 @@ void SymbolTable::exitScope(size_t endLine)
 auto SymbolTable::addSymbol(SymbolEntry *entry) -> bool
 {
     if (currentScope_->symbols.contains(entry->name)) { return false; }
+#ifndef HASHTABLE_USE_STD
     currentScope_->symbols.insertOrAssign(entry->name, entry);
+#else
+    currentScope_->symbols[entry->name] = entry;
+#endif /* HASHTABLE_USE_STD */
     return true;
 }
 
 void SymbolTable::addClass(ClassEntry *entry)
 {
     classes_.push_back(entry);
+#ifndef HASHTABLE_USE_STD
     classIndex_.insertOrAssign(entry->name, entry);
+#else
+    classIndex_[entry->name] = entry;
+#endif /* HASHTABLE_USE_STD */
 }
 
 void SymbolTable::addFunction(FunctionEntry *entry)
 {
     functions_.push_back(entry);
+#ifndef HASHTABLE_USE_STD
     functionIndex_.insertOrAssign(entry->name, entry);
+#else
+    functionIndex_[entry->name] = entry;
+#endif /* HASHTABLE_USE_STD */
 }
 
 auto SymbolTable::lookupSymbol(std::string_view name, size_t line) const -> SymbolEntry *
@@ -134,6 +147,18 @@ auto SymbolTable::getScopeAtLine(size_t line) const -> Scope *
     scopeCache_     = result;
     return result;
 }
+
+auto SymbolTable::getCurrentScope() const noexcept -> Scope * { return currentScope_; }
+
+auto SymbolTable::getGlobalScope() const noexcept -> Scope * { return globalScope_; }
+
+auto SymbolTable::allClasses() const noexcept -> std::span<ClassEntry * const> { return classes_; }
+
+auto SymbolTable::allFunctions() const noexcept -> std::span<FunctionEntry * const> { return functions_; }
+
+auto SymbolTable::allScopes() const noexcept -> std::span<Scope * const> { return allScopes_; }
+
+auto SymbolTable::arena() noexcept -> Arena & { return arena_; }
 
 void SymbolTable::reset()
 {

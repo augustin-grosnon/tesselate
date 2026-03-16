@@ -157,17 +157,16 @@ class SymbolTable
         void addReference(std::string_view name, size_t line, size_t column, size_t length,
                           ReferenceEntry::Kind kind) const;
 
-        // TODO: move all func impl to .cpp
-        [[nodiscard]] auto getCurrentScope() const noexcept -> Scope * { return currentScope_; }
-        [[nodiscard]] auto getGlobalScope()  const noexcept -> Scope * { return globalScope_;  }
+        [[nodiscard]] auto getCurrentScope() const noexcept -> Scope *;
+        [[nodiscard]] auto getGlobalScope()  const noexcept -> Scope *;
 
         [[nodiscard]] auto getScopeAtLine(size_t line) const -> Scope *;
 
-        [[nodiscard]] auto allClasses()   const noexcept -> std::span<ClassEntry * const>    { return classes_;   }
-        [[nodiscard]] auto allFunctions() const noexcept -> std::span<FunctionEntry * const> { return functions_; }
-        [[nodiscard]] auto allScopes()    const noexcept -> std::span<Scope * const>         { return allScopes_; }
+        [[nodiscard]] auto allClasses()   const noexcept -> std::span<ClassEntry * const>;
+        [[nodiscard]] auto allFunctions() const noexcept -> std::span<FunctionEntry * const>;
+        [[nodiscard]] auto allScopes()    const noexcept -> std::span<Scope * const>;
 
-        [[nodiscard]] auto arena() noexcept -> Arena & { return arena_; }
+        [[nodiscard]] auto arena() noexcept -> Arena &;
 
         void reset();
 

@@ -6,7 +6,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -144,187 +143,55 @@ struct SemanticError
 class SemanticErrorCollector
 {
     public:
-        explicit SemanticErrorCollector(Arena &arena) : arena_(arena) {}
-        ~SemanticErrorCollector() = default;
-
+        explicit SemanticErrorCollector(Arena &arena);
+        ~SemanticErrorCollector()                                                  = default;
         SemanticErrorCollector(const SemanticErrorCollector &)                     = delete;
         auto operator=(const SemanticErrorCollector &) -> SemanticErrorCollector & = delete;
         SemanticErrorCollector(SemanticErrorCollector &&)                          = delete;
         auto operator=(SemanticErrorCollector &&) -> SemanticErrorCollector &      = delete;
 
-        // TODO: move all function impl to .cpp
-
         void add(SemanticErrorKind kind, std::string_view message,
                  size_t line, size_t column, size_t length,
-                 SemanticErrorSeverity severity = SemanticErrorSeverity::Error)
-        {
-            errors_.push_back({kind, severity, arena_.copyStr(message), line, column, length, {}}); // TODO: check if we should copy here
-        }
+                 SemanticErrorSeverity severity = SemanticErrorSeverity::Error);
 
         void addWithRelated(SemanticErrorKind kind, std::string_view message,
                             size_t line, size_t column, size_t length,
                             std::span<const SemanticRelatedInfo> related,
-                            SemanticErrorSeverity severity = SemanticErrorSeverity::Error)
-        {
-            const auto relatedCopy = copyRelated(related);
-            errors_.push_back({kind, severity, arena_.copyStr(message), line, column, length, relatedCopy}); // TODO: check if we should copy here
-        }
+                            SemanticErrorSeverity severity = SemanticErrorSeverity::Error);
 
-        void undeclaredVariable(std::string_view name, size_t line, size_t column)
-        {
-            add(SemanticErrorKind::UndeclaredVariable,
-                std::format("Undeclared variable '{}'", name),
-                line, column, name.size());
-        }
-
-        void undeclaredFunction(std::string_view name, size_t line, size_t column)
-        {
-            add(SemanticErrorKind::UndeclaredFunction,
-                std::format("Undeclared function '{}'", name),
-                line, column, name.size());
-        }
-
-        void undeclaredClass(std::string_view name, size_t line, size_t column)
-        {
-            add(SemanticErrorKind::UndeclaredClass,
-                std::format("Undeclared class '{}'", name),
-                line, column, name.size());
-        }
-
-        void duplicateDeclaration(std::string_view name, size_t line, size_t column, size_t originalLine)
-        {
-            const SemanticRelatedInfo related[1] = {{
-                .message=arena_.copyStr(std::format("'{}' was first declared here", name)), // TODO: check if we should copy here
-                .line=originalLine, .column=0, .length=name.size()
-            }};
-            addWithRelated(
-                SemanticErrorKind::DuplicateDeclaration,
-                std::format("Duplicate declaration of '{}'", name),
-                line, column, name.size(), related);
-        }
-
+        void undeclaredVariable(std::string_view name, size_t line, size_t column);
+        void undeclaredFunction(std::string_view name, size_t line, size_t column);
+        void undeclaredClass(std::string_view name, size_t line, size_t column);
+        void duplicateDeclaration(std::string_view name, size_t line, size_t column, size_t originalLine);
         void typeMismatch(std::string_view expected, std::string_view actual,
-                          size_t line, size_t column, size_t length)
-        {
-            add(SemanticErrorKind::TypeMismatch,
-                std::format("Type mismatch: expected '{}', got '{}'", expected, actual),
-                line, column, length);
-        }
-
+                          size_t line, size_t column, size_t length);
         void invalidOperandType(std::string_view op, std::string_view type,
-                                size_t line, size_t column)
-        {
-            add(SemanticErrorKind::InvalidOperandType,
-                std::format("Invalid operand type '{}' for operator '{}'", type, op),
-                line, column, op.size());
-        }
-
+                                size_t line, size_t column);
         void argumentCountMismatch(size_t expected, size_t actual,
-                                   size_t line, size_t column, size_t length)
-        {
-            add(SemanticErrorKind::ArgumentCountMismatch,
-                std::format("Expected {} argument(s), got {}", expected, actual),
-                line, column, length);
-        }
-
+                                   size_t line, size_t column, size_t length);
         void argumentTypeMismatch(std::string_view paramName,
                                   std::string_view expected, std::string_view actual,
-                                  size_t line, size_t column, size_t length)
-        {
-            add(SemanticErrorKind::ArgumentTypeMismatch,
-                std::format("Argument '{}': expected type '{}', got '{}'", paramName, expected, actual),
-                line, column, length);
-        }
-
+                                  size_t line, size_t column, size_t length);
         void undefinedMember(std::string_view member, std::string_view className,
-                             size_t line, size_t column)
-        {
-            add(SemanticErrorKind::UndefinedMember,
-                std::format("Class '{}' has no member '{}'", className, member),
-                line, column, member.size());
-        }
-
+                             size_t line, size_t column);
         void privateMemberAccess(std::string_view member, std::string_view className,
-                                 size_t line, size_t column)
-        {
-            add(SemanticErrorKind::PrivateMemberAccess,
-                std::format("'{}' is private in class '{}'", member, className),
-                line, column, member.size());
-        }
-
+                                 size_t line, size_t column);
         void orphanMethodDefinition(std::string_view method, std::string_view className,
-                                    size_t line, size_t column)
-        {
-            add(SemanticErrorKind::OrphanMethodDefinition,
-                std::format("'{}' is not declared in class '{}'", method, className),
-                line, column, method.size());
-        }
-
+                                    size_t line, size_t column);
         void signatureMismatch(std::string_view method, std::string_view className,
-                               std::string_view reason, size_t line, size_t column)
-        {
-            add(SemanticErrorKind::SignatureMismatch,
-                std::format("Definition of '{}::{}' does not match its declaration: {}",
-                            className, method, reason),
-                line, column, method.size());
-        }
-
+                               std::string_view reason, size_t line, size_t column);
         void arrayDimensionMismatch(size_t expected, size_t actual,
-                                    size_t line, size_t column, size_t length)
-        {
-            add(SemanticErrorKind::ArrayDimensionMismatch,
-                std::format("Array dimension mismatch: expected {}, got {}", expected, actual),
-                line, column, length);
-        }
+                                    size_t line, size_t column, size_t length);
+        void nonArrayIndexed(std::string_view type, size_t line, size_t column, size_t length);
+        void circularInheritance(std::string_view className, size_t line, size_t column);
+        void missingReturnStatement(std::string_view funcName, size_t line, size_t column);
+        void unreachableCode(size_t line, size_t column, size_t length);
 
-        void nonArrayIndexed(std::string_view type, size_t line, size_t column, size_t length)
-        {
-            add(SemanticErrorKind::NonArrayIndexed,
-                std::format("Cannot index non-array type '{}'", type),
-                line, column, length);
-        }
-
-        void circularInheritance(std::string_view className, size_t line, size_t column)
-        {
-            add(SemanticErrorKind::CircularInheritance,
-                std::format("Circular inheritance detected in class '{}'", className),
-                line, column, className.size());
-        }
-
-        void missingReturnStatement(std::string_view funcName, size_t line, size_t column)
-        {
-            add(SemanticErrorKind::MissingReturnStatement,
-                std::format("Function '{}' is missing a return statement", funcName),
-                line, column, funcName.size(),
-                SemanticErrorSeverity::Warning);
-        }
-
-        void unreachableCode(size_t line, size_t column, size_t length)
-        {
-            add(SemanticErrorKind::UnreachableCode,
-                "Unreachable code detected",
-                line, column, length,
-                SemanticErrorSeverity::Warning);
-        }
-
-        [[nodiscard]] auto errors() const noexcept -> std::span<const SemanticError> { return errors_; }
-
-        [[nodiscard]] auto hasErrors() const noexcept -> bool
-        {
-            return std::ranges::contains(errors_, SemanticErrorSeverity::Error, &SemanticError::severity);
-        }
-
-        [[nodiscard]] auto errorCount() const noexcept -> size_t
-        {
-            return static_cast<size_t>(std::ranges::count(errors_, SemanticErrorSeverity::Error, &SemanticError::severity));
-        }
-
-        [[nodiscard]] auto warningCount() const noexcept -> size_t
-        {
-            return static_cast<size_t>(std::ranges::count(errors_, SemanticErrorSeverity::Warning, &SemanticError::severity));
-        }
-
-        void clear() { errors_.clear(); }
+        [[nodiscard]] auto errors() const noexcept -> std::span<const SemanticError>;
+        [[nodiscard]] auto hasErrors() const noexcept -> bool;
+        [[nodiscard]] auto errorCount() const noexcept -> size_t;
+        [[nodiscard]] auto warningCount() const noexcept -> size_t;
+        void clear();
 
     private:
         Arena                      &arena_;

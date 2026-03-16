@@ -1,4 +1,5 @@
-#include "AST/ASTWriter.hpp"
+#include "AST/DotASTWriter.hpp"
+#include "AST/TextASTWriter.hpp"
 #include "Lexer/Lexer.hpp"
 #include "Lexer/Token.hpp"
 #include "Memory/Arena.hpp"
@@ -41,7 +42,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
     Arena arena;
     const auto fileStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
-    auto source = mmapSourceFile(filePath);
+    auto source = MappedFile::load(filePath);
     if (!source) [[unlikely]] { return; }
 
     const auto sourceName = filePath.stem().native();

@@ -17,6 +17,20 @@
 #include <iostream>
 #endif
 
+auto Arena::PmrAdapter::do_allocate(size_t bytes, size_t align) -> void *
+{
+    return owner_->allocate(bytes, align);
+}
+
+void Arena::PmrAdapter::do_deallocate(void * /*ptr*/, size_t /*bytes*/, size_t /*align*/) noexcept
+{
+}
+
+auto Arena::PmrAdapter::do_is_equal(const std::pmr::memory_resource &other) const noexcept -> bool
+{
+    return this == &other;
+}
+
 Arena::Arena(size_t blockSize)
     : head_(nullptr)
     , tail_(nullptr)

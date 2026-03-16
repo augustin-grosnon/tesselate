@@ -3,6 +3,12 @@
 #include <cstddef>
 #include <string_view>
 
+StringInterner::StringInterner(Arena &arena)
+    : arena_(arena)
+    , table_(arena.resource())
+{
+}
+
 auto StringInterner::intern(std::string_view sv) -> std::string_view
 {
     const auto it = table_.find(sv);

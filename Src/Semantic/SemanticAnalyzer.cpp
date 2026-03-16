@@ -21,6 +21,26 @@
 #include <utility>
 #include <vector>
 
+auto SemanticAnalyzer::errors() const noexcept -> std::span<const SemanticError>
+{
+    return errorCollector_.errors();
+}
+
+auto SemanticAnalyzer::symbolTable() const noexcept -> const SymbolTable &
+{
+    return symbolTable_;
+}
+
+auto SemanticAnalyzer::symbolTable() noexcept -> SymbolTable &
+{
+    return symbolTable_;
+}
+
+auto SemanticAnalyzer::hasErrors() const noexcept -> bool
+{
+    return errorCollector_.hasErrors();
+}
+
 SemanticAnalyzer::SemanticAnalyzer(ASTNode *root, Arena &arena)
     : arena_(arena)
     , interner_(arena)
@@ -198,7 +218,11 @@ void SemanticAnalyzer::processMemberVarDecl(ASTNode &memberNode, Visibility vis,
     sym->visibility = vis;
     sym->classOwner = classInfo.name;
     auto *symCopy = arena_.create<SymbolEntry>(*sym);
+#ifndef HASHTABLE_USE_STD
     classInfo.members.insertOrAssign(sym->name, symCopy);
+#else
+    classInfo.members[sym->name] = symCopy;
+#endif /* HASHTABLE_USE_STD */
 }
 
 void SemanticAnalyzer::processMemberMethodDecl(ASTNode &memberNode, Visibility vis, ClassEntry &classInfo)
@@ -214,7 +238,11 @@ void SemanticAnalyzer::processMemberMethodDecl(ASTNode &memberNode, Visibility v
     }
     else
     {
+#ifndef HASHTABLE_USE_STD
         classInfo.methods.insertOrAssign(method->name, method);
+#else
+        classInfo.methods[method->name] = method;
+#endif /* HASHTABLE_USE_STD */
     }
 }
 
@@ -230,7 +258,11 @@ void SemanticAnalyzer::visitMemberFuncDecl(ASTNode &node)
 
     if (!classInfo->methods.contains(sig->name))
     {
+#ifndef HASHTABLE_USE_STD
         classInfo->methods.insertOrAssign(sig->name, sig);
+#else
+        classInfo->methods[sig->name] = sig;
+#endif /* HASHTABLE_USE_STD */
     }
 }
 

@@ -115,17 +115,9 @@ class Arena final
 
             explicit PmrAdapter(Arena *owner) noexcept : owner_(owner) {}
 
-            auto do_allocate(size_t bytes, size_t align) -> void * override // TODO: move to .cpp
-            {
-                return owner_->allocate(bytes, align);
-            }
-
-            void do_deallocate(void * /*ptr*/, size_t /*bytes*/, size_t /*align*/) noexcept override {} // TODO: move to .cpp
-
-            [[nodiscard]] auto do_is_equal(const std::pmr::memory_resource &other) const noexcept -> bool override // TODO: move to .cpp
-            {
-                return this == &other;
-            }
+            auto do_allocate(size_t bytes, size_t align) -> void * override;
+            void do_deallocate(void * /*ptr*/, size_t /*bytes*/, size_t /*align*/) noexcept override;
+            [[nodiscard]] auto do_is_equal(const std::pmr::memory_resource &other) const noexcept -> bool override;
         };
 
         Block      *head_;
@@ -143,10 +135,7 @@ class Arena final
         auto allocateBlock(size_t minSize) -> Block *;
         auto allocateRaw(size_t size, size_t alignment) -> void *;
 
-        static constexpr auto alignUp(size_t value, size_t alignment) noexcept -> size_t // TODO: move to .cpp
-        {
-            return (value + alignment - 1) & ~(alignment - 1);
-        }
+        static constexpr auto alignUp(size_t value, size_t alignment) noexcept -> size_t;
 
         // static constexpr size_t defaultBlockSize_ = static_cast<size_t>(64 * 1024);
         static constexpr size_t defaultBlockSize_ = static_cast<size_t>(256 * 1024);
@@ -166,5 +155,10 @@ class Arena final
         void freeSysAllocs();
 #endif
 };
+
+constexpr auto Arena::alignUp(size_t value, size_t alignment) noexcept -> size_t
+{
+    return (value + alignment - 1) & ~(alignment - 1);
+}
 
 #endif  /* COMPILER_MEMORY_ARENA_HPP_ */

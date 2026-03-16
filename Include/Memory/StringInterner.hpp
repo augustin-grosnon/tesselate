@@ -9,10 +9,7 @@
 class StringInterner final
 {
     public:
-        explicit StringInterner(Arena &arena) // TODO: move ctor to .cpp
-            : arena_(arena)
-            , table_(arena.resource())
-        {}
+        explicit StringInterner(Arena &arena);
         ~StringInterner() = default;
 
         StringInterner(const StringInterner &)                     = delete;

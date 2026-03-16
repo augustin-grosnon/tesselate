@@ -16,24 +16,10 @@
 
 class ThreadPool
 {
-    // TODO: move all func impl to .cpp
     public:
-        explicit ThreadPool(std::size_t threadCount = std::max(std::size_t{1}, std::size_t{std::thread::hardware_concurrency()}))
-        {
-            workers_.reserve(threadCount);
-            for (std::size_t i = 0; i < threadCount; ++i)
-            {
-                workers_.emplace_back([this](const std::stop_token &stop) -> void { workerLoop(stop); });
-            }
-        }
+        explicit ThreadPool(std::size_t threadCount = std::max(std::size_t{1}, std::size_t{std::thread::hardware_concurrency()}));
 
-        ~ThreadPool()
-        {
-            waitAll();
-            std::ranges::for_each(workers_, &std::jthread::request_stop);
-            taskReady_.notify_all();
-            std::ranges::for_each(workers_, &std::jthread::join);
-        }
+        ~ThreadPool();
 
         ThreadPool(const ThreadPool &)                     = delete;
         auto operator=(const ThreadPool &) -> ThreadPool & = delete;
@@ -52,11 +38,7 @@ class ThreadPool
             taskReady_.notify_one();
         }
 
-        void waitAll()
-        {
-            std::unique_lock lock(mutex_);
-            idle_.wait(lock, [this] -> bool { return pending_ == 0; });
-        }
+        void waitAll();
 
     private:
         void workerLoop(std::stop_token stop);

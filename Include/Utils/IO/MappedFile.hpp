@@ -19,15 +19,14 @@ class MappedFile
 
         explicit operator bool() const;
 
-        // TODO: move all impl to .cpp
-        [[nodiscard]] auto getData() const -> char * { return data_; }
-        [[nodiscard]] auto getSize() const -> size_t { return size_; }
+        [[nodiscard]] auto getData() const -> char *;
+        [[nodiscard]] auto getSize() const -> size_t;
+
+        [[nodiscard]] static auto load(const std::filesystem::path &filePath) -> std::expected<MappedFile, std::error_code>;
 
     private:
         char  *data_;
         size_t size_;
 };
-
-[[nodiscard]] auto mmapSourceFile(const std::filesystem::path &filePath) -> std::expected<MappedFile, std::error_code>; // TODO: move into MappedFile class as static method
 
 #endif /* COMPILER_UTILS_IO_MAPPEDFILE_HPP_ */

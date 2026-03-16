@@ -45,7 +45,11 @@ auto MappedFile::operator=(MappedFile &&other) noexcept -> MappedFile &
 
 MappedFile::operator bool() const { return (data_ != nullptr) && data_ != MAP_FAILED; }
 
-auto mmapSourceFile(const std::filesystem::path &filePath) -> std::expected<MappedFile, std::error_code>
+auto MappedFile::getData() const -> char * { return data_; }
+
+auto MappedFile::getSize() const -> size_t { return size_; }
+
+auto MappedFile::load(const std::filesystem::path &filePath) -> std::expected<MappedFile, std::error_code>
 {
     int fd = open(filePath.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0)

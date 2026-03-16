@@ -16,7 +16,6 @@
 
 namespace utils::str
 {
-    // TODO: put all func impl in .cpp
     inline void appendDimensions(std::string &out, std::span<const int> dims)
     {
         for (const int dim : dims)

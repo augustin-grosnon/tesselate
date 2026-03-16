@@ -1,5 +1,5 @@
 #include "AST/ASTNode.hpp"
-#include "AST/ASTWriter.hpp"
+#include "AST/JsonASTWriter.hpp"
 #include "Lexer/Lexer.hpp"
 #include "Lexer/LexerErrorDescriptions.hpp"
 #include "Lexer/Token.hpp"

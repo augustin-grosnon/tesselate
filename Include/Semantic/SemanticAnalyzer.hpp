@@ -27,14 +27,10 @@ class SemanticAnalyzer
         SemanticAnalyzer(SemanticAnalyzer &&)                          = delete;
         auto operator=(SemanticAnalyzer &&) -> SemanticAnalyzer &      = delete;
 
-        [[nodiscard]] auto errors() const noexcept -> std::span<const SemanticError> // TODO: move to .cpp
-        {
-            return errorCollector_.errors();
-        }
-
-        [[nodiscard]] auto symbolTable() const noexcept -> const SymbolTable & { return symbolTable_; } // TODO: move to .cpp
-        [[nodiscard]] auto symbolTable()       noexcept ->       SymbolTable & { return symbolTable_; } // TODO: move to .cpp
-        [[nodiscard]] auto hasErrors()   const noexcept -> bool { return errorCollector_.hasErrors(); } // TODO: move to .cpp
+        [[nodiscard]] auto errors() const noexcept -> std::span<const SemanticError>;
+        [[nodiscard]] auto symbolTable() const noexcept -> const SymbolTable &;
+        [[nodiscard]] auto symbolTable()       noexcept ->       SymbolTable &;
+        [[nodiscard]] auto hasErrors()   const noexcept -> bool;
 
     private:
         Arena                  &arena_;

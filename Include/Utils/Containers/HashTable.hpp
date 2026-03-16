@@ -10,6 +10,8 @@
 template<typename Key, typename Value, typename Hash = std::hash<Key>, typename KeyEqual = std::equal_to<Key>>
 using HashTable = std::unordered_map<Key, Value, Hash, KeyEqual>;
 
+// ! will not work because we use insertOrAssign in other places, supposedly
+
 #else
 
 #include <algorithm>
@@ -61,7 +63,6 @@ class HashTable
 
                 Iterator() = default;
 
-                // TODO: move all func impl to .cpp
                 auto operator*() const -> value_type
                 {
                     return {slot_->key, slot_->value};
@@ -107,7 +108,6 @@ class HashTable
                 using difference_type   = ptrdiff_t;
 
                 ConstIterator() = default;
-                // TODO: move all func impl to .cpp
                 explicit ConstIterator(Iterator it) : slot_(it.slot_), end_(it.end_) {}
 
                 auto operator*() const -> value_type
@@ -144,7 +144,6 @@ class HashTable
                 const Slot *end_  = nullptr;
         };
 
-        // TODO: move all func impl to .cpp
         HashTable() : HashTable(kMinCapacity) {}
 
         explicit HashTable(size_type initialCapacity)
