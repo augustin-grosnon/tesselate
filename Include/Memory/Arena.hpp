@@ -105,7 +105,6 @@ class Arena final
         };
 
         [[nodiscard]] auto getStats() const -> Stats;
-        void printStats(std::ostream &out) const;
 #endif
 
     private:

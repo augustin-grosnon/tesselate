@@ -1,11 +1,12 @@
-#include "Semantic/TypeChecker.hpp"
 #include "AST/ASTFilters.hpp"
 #include "AST/ASTNode.hpp"
 #include "Semantic/SemanticError.hpp"
 #include "Semantic/SymbolTable.hpp"
+#include "Semantic/TypeChecker.hpp"
 #include "Utils/Ranges/Algorithms.hpp"
 #include "Utils/Str/Str.hpp"
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <format>
 #include <optional>
@@ -31,45 +32,88 @@ void TypeChecker::clearCurrentClassContext()
     currentClassContext_ = {};
 }
 
-// TODO: check if this should use some kind of visitor, not sure at all
 auto TypeChecker::inferType(ASTNode &node) -> std::optional<TypeInfo>
 {
-    switch (node.getType())
+    const auto idx = static_cast<size_t>(std::to_underlying(node.getType()));
+    return (idx < inferTypeDispatchTable_.size())
+        ? inferTypeDispatchTable_[idx](*this, node)
+        : inferTypeUnknown(*this, node);
+}
+
+auto TypeChecker::inferTypeUnknown(TypeChecker &typeChecker, ASTNode &node) -> std::optional<TypeInfo>
+{
+    (void)typeChecker;
+    return inferTypeImpl(node);
+}
+
+auto TypeChecker::inferTypeImpl(ASTNode &node) -> std::optional<TypeInfo>
+{
+    (void)node;
+    return std::nullopt;
+}
+
+auto TypeChecker::inferTypeImpl(IntLitNode &node) -> std::optional<TypeInfo>
+{
+    (void)node;
+    return makeScalarTypeInfo("integer");
+}
+
+auto TypeChecker::inferTypeImpl(FloatLitNode &node) -> std::optional<TypeInfo>
+{
+    (void)node;
+    return makeScalarTypeInfo("float");
+}
+
+auto TypeChecker::inferTypeImpl(IdNode &node) -> std::optional<TypeInfo>
+{
+    return inferIdentifierType(node);
+}
+
+auto TypeChecker::inferTypeImpl(AddOpNode &node) -> std::optional<TypeInfo>
+{
+    return inferArithmeticType(node);
+}
+
+auto TypeChecker::inferTypeImpl(MultOpNode &node) -> std::optional<TypeInfo>
+{
+    return inferArithmeticType(node);
+}
+
+auto TypeChecker::inferTypeImpl(RelExprNode &node) -> std::optional<TypeInfo>
+{
+    (void)node;
+    return makeScalarTypeInfo("integer");
+}
+
+auto TypeChecker::inferTypeImpl(RelOpNode &node) -> std::optional<TypeInfo>
+{
+    (void)node;
+    return makeScalarTypeInfo("integer");
+}
+
+auto TypeChecker::inferTypeImpl(NotNode &node) -> std::optional<TypeInfo>
+{
+    (void)node;
+    return makeScalarTypeInfo("integer");
+}
+
+auto TypeChecker::inferTypeImpl(SignNode &node) -> std::optional<TypeInfo>
+{
+    if (!node.getChildren().empty())
     {
-        case ASTNodeType::IntLit:
-            return makeScalarTypeInfo("integer");
-
-        case ASTNodeType::FloatLit:
-            return makeScalarTypeInfo("float");
-
-        case ASTNodeType::Id:
-            return inferIdentifierType(node);
-
-        case ASTNodeType::AddOp:
-        case ASTNodeType::MultOp:
-            return inferArithmeticType(node);
-
-        case ASTNodeType::RelOp:
-        case ASTNodeType::RelExpr:
-        case ASTNodeType::Not:
-            return makeScalarTypeInfo("integer");
-
-        case ASTNodeType::Sign:
-            if (!node.getChildren().empty())
-            {
-                return inferType(*node.getChildren().front());
-            }
-            return std::nullopt;
-
-        case ASTNodeType::FCall:
-            return inferFunctionCallType(node);
-
-        case ASTNodeType::Dot:
-            return inferMemberAccessType(node);
-
-        default:
-            return std::nullopt;
+        return inferType(*node.getChildren().front());
     }
+    return std::nullopt;
+}
+
+auto TypeChecker::inferTypeImpl(FCallNode &node) -> std::optional<TypeInfo>
+{
+    return inferFunctionCallType(node);
+}
+
+auto TypeChecker::inferTypeImpl(DotNode &node) -> std::optional<TypeInfo>
+{
+    return inferMemberAccessType(node);
 }
 
 auto TypeChecker::inferIdentifierType(ASTNode &node) -> std::optional<TypeInfo>

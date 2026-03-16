@@ -60,7 +60,7 @@ namespace utils::str
         switch (mode)
         {
             case EscapeMode::Newlines:
-                if (c == '\n') { return "\\n"sv;  }
+                if (c == '\n') { return "\\n"sv;   }
                 if (c == '\r') { return ""sv;      }
                 if (c == '\t') { return "\\t"sv;   }
                 if (c == '\\') { return "\\\\"sv;  }
