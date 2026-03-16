@@ -95,11 +95,11 @@ class ASTNode
 {
     public:
         ASTNode(ASTNodeType type, Arena &arena);
-        virtual ~ASTNode() = default;
-        ASTNode(const ASTNode&) = delete;
+        virtual ~ASTNode()                          = default;
+        ASTNode(const ASTNode&)                     = delete;
         auto operator=(const ASTNode&) -> ASTNode & = delete;
-        ASTNode(ASTNode&&) = delete;
-        auto operator=(ASTNode&&) -> ASTNode & = delete;
+        ASTNode(ASTNode&&)                          = delete;
+        auto operator=(ASTNode&&) -> ASTNode &      = delete;
 
         [[nodiscard]] auto getType() const -> ASTNodeType { return type_; }
         [[nodiscard]] auto getChildren() const noexcept -> std::span<ASTNode* const> { return children_; }
@@ -133,6 +133,8 @@ class ASTNode
         size_t column_ = 0;
 };
 
+static_assert(std::is_abstract_v<ASTNode>, "ASTNode must be an abstract class");
+
 template<typename... Args>
 auto ASTNode::addChildren(Args *...children) -> ASTNode *
 {
@@ -153,8 +155,7 @@ class ASTNodeBase : public ASTNode
 
         void accept(ASTVisitor &visitor) override
         {
-            // visitor.visit(static_cast<Derived &>(*this));
-            visitor.visit(*this);
+            visitor.visit(static_cast<Derived &>(*this));
         }
 
     private:

@@ -48,12 +48,11 @@ class TypeChecker
 {
     public:
         TypeChecker(SymbolTable &symbolTable, SemanticErrorCollector &errors);
-        ~TypeChecker() = default;
-
-        TypeChecker(const TypeChecker &) = delete;
+        ~TypeChecker()                                       = default;
+        TypeChecker(const TypeChecker &)                     = delete;
         auto operator=(const TypeChecker &) -> TypeChecker & = delete;
-        TypeChecker(TypeChecker &&) = delete;
-        auto operator=(TypeChecker &&) -> TypeChecker & = delete;
+        TypeChecker(TypeChecker &&)                          = delete;
+        auto operator=(TypeChecker &&) -> TypeChecker &      = delete;
 
         void setCurrentClassContext(std::string_view className);
         void clearCurrentClassContext();

@@ -134,8 +134,7 @@ class SymbolTable
 {
     public:
         explicit SymbolTable(Arena &arena);
-        ~SymbolTable() = default;
-
+        ~SymbolTable()                                       = default;
         SymbolTable(const SymbolTable &)                     = delete;
         auto operator=(const SymbolTable &) -> SymbolTable & = delete;
         SymbolTable(SymbolTable &&)                          = delete;

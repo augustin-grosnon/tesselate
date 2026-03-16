@@ -12,7 +12,7 @@ class MappedFile
         MappedFile();
         MappedFile(char *data, size_t size);
         ~MappedFile();
-        MappedFile(const MappedFile &) = delete;
+        MappedFile(const MappedFile &)                     = delete;
         auto operator=(const MappedFile &) -> MappedFile & = delete;
         MappedFile(MappedFile &&other) noexcept;
         auto operator=(MappedFile &&other) noexcept -> MappedFile &;

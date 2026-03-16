@@ -115,12 +115,12 @@ namespace utils::functional
     {
         explicit ScopeGuard(F fn) : fn_(std::move(fn)) {}
 
-        ScopeGuard(const ScopeGuard &) = delete;
+        ScopeGuard(const ScopeGuard &)                     = delete;
         auto operator=(const ScopeGuard &) -> ScopeGuard & = delete;
         ScopeGuard(ScopeGuard &&other) noexcept
             : fn_(std::move(other.fn_)), active_(std::exchange(other.active_, false))
         {}
-        auto operator=(ScopeGuard &&) -> ScopeGuard & = delete;
+        auto operator=(ScopeGuard &&) -> ScopeGuard &       = delete;
 
         ~ScopeGuard() noexcept(std::is_nothrow_invocable_v<F>)
         {

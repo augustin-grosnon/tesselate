@@ -10,8 +10,7 @@ class StringInterner final
 {
     public:
         explicit StringInterner(Arena &arena);
-        ~StringInterner() = default;
-
+        ~StringInterner()                                          = default;
         StringInterner(const StringInterner &)                     = delete;
         auto operator=(const StringInterner &) -> StringInterner & = delete;
         StringInterner(StringInterner &&)                          = delete;

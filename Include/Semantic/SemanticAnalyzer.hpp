@@ -2,6 +2,7 @@
 #define COMPILER_SEMANTIC_SEMANTICANALYZER_HPP_
 
 #include "AST/ASTNode.hpp"
+#include "AST/ASTVisitor.hpp"
 #include "Memory/Arena.hpp"
 #include "Memory/StringInterner.hpp"
 #include "Semantic/SemanticError.hpp"
@@ -14,15 +15,12 @@
 #include <unordered_set>
 #include <utility>
 
-// TODO: should we use an ASTVisitor? currently recoding a second kind of visitor also for the AST
-
-class SemanticAnalyzer
+class SemanticAnalyzer : public ASTVisitor
 {
     public:
         explicit SemanticAnalyzer(ASTNode *root, Arena &arena);
-        ~SemanticAnalyzer() = default;
-
-        SemanticAnalyzer(const SemanticAnalyzer &)                     = delete; // TODO: align all of these delete x4 in other files too
+        ~SemanticAnalyzer() override                                   = default;
+        SemanticAnalyzer(const SemanticAnalyzer &)                     = delete;
         auto operator=(const SemanticAnalyzer &) -> SemanticAnalyzer & = delete;
         SemanticAnalyzer(SemanticAnalyzer &&)                          = delete;
         auto operator=(SemanticAnalyzer &&) -> SemanticAnalyzer &      = delete;
@@ -47,26 +45,27 @@ class SemanticAnalyzer
 
         void analyze(ASTNode *root);
 
-        void visitNode(ASTNode &node);
+        void visit(ASTNode         &node) override;
+        void visit(ProgNode        &node) override;
+        void visit(ClassDeclNode   &node) override;
+        void visit(FuncDefListNode &node) override;
+        void visit(FuncDefNode     &node) override;
+        void visit(FuncDeclNode    &node) override;
+        void visit(VarDeclNode     &node) override;
+        void visit(StatBlockNode   &node) override;
+        void visit(IdNode          &node) override;
+        void visit(AssignStatNode  &node) override;
+        void visit(IfStatNode      &node) override;
+        void visit(WhileStatNode   &node) override;
+        void visit(GetStatNode     &node) override;
+        void visit(PutStatNode     &node) override;
+        void visit(ReturnStatNode  &node) override;
+        void visit(FCallNode       &node) override;
+        void visit(DotNode         &node) override;
 
-        void visitProgram(ASTNode &node);
         void visitMainBody(ASTNode &node);
-        void visitClass(ASTNode &node);
-        void visitFunctionDef(ASTNode &node);
-        void visitMemberFuncDecl(ASTNode &node);
-        void visitVarDecl(ASTNode &node);
-        void visitStatBlock(ASTNode &node);
-        void visitFuncDefList(ASTNode &node);
-        void visitIdentifier(ASTNode &node);
-        void visitChildren(ASTNode &node);
         void visitFunctionBody(ASTNode &node);
-        void visitAssignment(ASTNode &node);
-        void visitIfStatement(ASTNode &node);
-        void visitWhileStatement(ASTNode &node);
-        void visitReturnStatement(ASTNode &node);
         void visitIOStatement(ASTNode &node);
-        void visitFunctionCall(ASTNode &node);
-        void visitMemberAccess(ASTNode &node);
 
         void preRegisterClass(ASTNode &node);
         void validateClassInheritance(ClassEntry &classInfo, size_t classLine, size_t classCol);

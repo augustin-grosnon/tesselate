@@ -45,14 +45,10 @@ class Parser
         [[nodiscard]] auto makeWithData(std::string_view data) -> NodeType *;
 
         template<std::derived_from<ASTNode> T>
-        [[nodiscard]] auto setLocationFromToken(Token *token) -> T * // TODO: move to bottom of file like other templated methods or move templated methods to inside the class and do the same for every file (check which is better)
-        {
-            if (token == nullptr) { return nullptr; }
-            T *node = makeWithData<T>(token->lexeme);
-            if (node == nullptr) { return nullptr; }
-            node->setLocation(token->line, token->column);
-            return node;
-        }
+        [[nodiscard]] auto setLocationFromToken(Token *token) -> T *;
+
+        template<std::derived_from<ASTNode> NodeType>
+        [[nodiscard]] static auto setLocationFromToken(NodeType *node, const Token *token) -> NodeType *;
 
         [[nodiscard]] auto lookahead() -> Token *;
         void skipErrors(const std::initializer_list<TokenType> &syncSet);
@@ -256,10 +252,7 @@ class Parser
         static const std::initializer_list<TokenType> FOLLOW_LOCALVARS;
 
         static void addChildrenFrom(ASTNode *target, ASTNode *source);
-        static auto attachToContext(ASTNode *context, ASTNode *node)                               -> ASTNode *;
-
-        template<std::derived_from<ASTNode> NodeType>
-        [[nodiscard]] static auto setLocationFromToken(NodeType *node, const Token *token) -> NodeType *;
+        static auto attachToContext(ASTNode *context, ASTNode *node) -> ASTNode *;
 };
 
 template<std::derived_from<ASTNode> NodeType>
@@ -281,6 +274,16 @@ auto Parser::makeWithData(std::string_view data) -> NodeType *
 {
     auto *node = makeNode<NodeType>();
     node->setData(data);
+    return node;
+}
+
+template<std::derived_from<ASTNode> T>
+auto Parser::setLocationFromToken(Token *token) -> T *
+{
+    if (token == nullptr) { return nullptr; }
+    T *node = makeWithData<T>(token->lexeme);
+    if (node == nullptr) { return nullptr; }
+    node->setLocation(token->line, token->column);
     return node;
 }
 

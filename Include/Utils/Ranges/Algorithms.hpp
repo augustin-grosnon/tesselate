@@ -98,7 +98,7 @@ namespace utils::ranges
     }
 
     template<std::ranges::input_range R, typename Pred>
-    [[nodiscard]] auto partition(R &&r, Pred &&pred) // TODO: fix forwarded ref issue
+    [[nodiscard]] auto partition(R &&r, Pred &&pred)
         -> std::pair<
             std::vector<std::ranges::range_value_t<std::remove_cvref_t<R>>>,
             std::vector<std::ranges::range_value_t<std::remove_cvref_t<R>>>>
@@ -108,8 +108,14 @@ namespace utils::ranges
         std::vector<value_t> no;
         for (auto &&elem : std::forward<R>(r))
         {
-            if (std::invoke(pred, elem)) { yes.push_back(elem); }
-            else                          { no.push_back(elem);  }
+            if (std::invoke(std::forward<Pred>(pred), elem))
+            {
+                yes.push_back(elem);
+            }
+            else
+            {
+                no.push_back(elem);
+            }
         }
         return {std::move(yes), std::move(no)};
     }

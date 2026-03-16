@@ -14,8 +14,7 @@ class SymbolTableWriter
 {
     public:
         explicit SymbolTableWriter(const std::filesystem::path &path);
-        ~SymbolTableWriter() = default;
-
+        ~SymbolTableWriter()                                             = default;
         SymbolTableWriter(const SymbolTableWriter &)                     = delete;
         auto operator=(const SymbolTableWriter &) -> SymbolTableWriter & = delete;
         SymbolTableWriter(SymbolTableWriter &&)                          = delete;

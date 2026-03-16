@@ -44,10 +44,10 @@ class Arena final
 
         explicit Arena(size_t blockSize = defaultBlockSize_);
         ~Arena();
-        Arena(const Arena &) = delete;
+        Arena(const Arena &)                     = delete;
         auto operator=(const Arena &) -> Arena & = delete;
-        Arena(Arena &&) = delete;
-        auto operator=(Arena &&) -> Arena & = delete;
+        Arena(Arena &&)                          = delete;
+        auto operator=(Arena &&) -> Arena &      = delete;
 
         [[nodiscard]] auto allocate(size_t size, size_t alignment = alignof(std::max_align_t)) -> void *;
 
