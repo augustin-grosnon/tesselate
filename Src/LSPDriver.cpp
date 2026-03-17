@@ -471,7 +471,6 @@ static void outputJSON(const std::string &source, const DriverOptions &options)
     SemanticAnalyzer analyzer(ast, arena);
 
     std::cout << "{";
-    std::cout << "\"schemaVersion\":2,"; // TODO: define that somewhere to be clearer (or remove)
     outputTokensArray(tokens);
     std::cout << ",";
     outputLexingErrorsArray(tokens);

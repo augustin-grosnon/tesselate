@@ -10,8 +10,6 @@
 #include <span>
 #include <string_view>
 
-// TODO: add more filters in other places if useful
-
 namespace ast
 {
     [[nodiscard]] inline auto ofNodeType(ASTNodeType t)

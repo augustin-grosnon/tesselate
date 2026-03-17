@@ -3,14 +3,11 @@
 
 #ifdef HASHTABLE_USE_STD
 
-#include <unordered_map>
-#include <string_view>
 #include <functional>
+#include <unordered_map>
 
 template<typename Key, typename Value, typename Hash = std::hash<Key>, typename KeyEqual = std::equal_to<Key>>
 using HashTable = std::unordered_map<Key, Value, Hash, KeyEqual>;
-
-// ! will not work because we use insertOrAssign in other places, supposedly
 
 #else
 
@@ -21,6 +18,7 @@ using HashTable = std::unordered_map<Key, Value, Hash, KeyEqual>;
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <type_traits>
 #include <utility>
 
@@ -38,14 +36,19 @@ class HashTable
     static_assert(kMaxLoadFactor > 0.0F && kMaxLoadFactor < 1.0F, "HashTable load factor must stay within (0, 1)");
     static_assert(std::has_single_bit(kMinCapacity), "HashTable minimum capacity must be a power of two");
 
-    struct Slot
+    struct Entry
     {
-        Key   key   {};
-        Value value {};
-        bool  occupied = false;
+        Key   key;
+        Value value;
     };
 
-    static_assert(std::is_trivially_destructible_v<Slot>, "Slot must be trivially destructible");
+    struct Slot
+    {
+        size_t               hash  = 0;
+        std::optional<Entry> entry = std::nullopt;
+
+        [[nodiscard]] auto occupied() const noexcept -> bool { return entry.has_value(); }
+    };
 
     public:
         using key_type        = Key;
@@ -68,7 +71,7 @@ class HashTable
 
                 auto operator*() const -> value_type
                 {
-                    return {slot_->key, slot_->value};
+                    return {slot_->entry->key, slot_->entry->value};
                 }
 
                 auto operator->() const -> value_type * = delete;
@@ -95,7 +98,7 @@ class HashTable
 
                 void advance() noexcept
                 {
-                    while (slot_ != end_ && !slot_->occupied) { ++slot_; }
+                    while (slot_ != end_ && !slot_->occupied()) { ++slot_; }
                 }
 
                 Slot *slot_ = nullptr;
@@ -115,7 +118,7 @@ class HashTable
 
                 auto operator*() const -> value_type
                 {
-                    return {slot_->key, slot_->value};
+                    return {slot_->entry->key, slot_->entry->value};
                 }
 
                 auto operator++() -> ConstIterator &
@@ -140,7 +143,7 @@ class HashTable
 
                 void advance() noexcept
                 {
-                    while (slot_ != end_ && !slot_->occupied) { ++slot_; }
+                    while (slot_ != end_ && !slot_->occupied()) { ++slot_; }
                 }
 
                 const Slot *slot_ = nullptr;
@@ -161,6 +164,8 @@ class HashTable
             : capacity_(other.capacity_)
             , size_(other.size_)
             , slots_(std::make_unique<Slot[]>(other.capacity_))
+            , hash_(other.hash_)
+            , keyEqual_(other.keyEqual_)
         {
             std::copy_n(other.slots_.get(), capacity_, slots_.get());
         }
@@ -172,6 +177,8 @@ class HashTable
                 capacity_ = other.capacity_;
                 size_     = other.size_;
                 slots_    = std::make_unique<Slot[]>(capacity_);
+                hash_     = other.hash_;
+                keyEqual_ = other.keyEqual_;
                 std::copy_n(other.slots_.get(), capacity_, slots_.get());
             }
             return *this;
@@ -188,7 +195,11 @@ class HashTable
         void clear() noexcept
         {
             assert(slots_ != nullptr && "HashTable storage must be allocated before clear");
-            for (size_type i = 0; i < capacity_; ++i) { slots_[i].occupied = false; }
+            for (size_type i = 0; i < capacity_; ++i)
+            {
+                slots_[i].entry.reset();
+                slots_[i].hash = 0;
+            }
             size_ = 0;
         }
 
@@ -217,8 +228,9 @@ class HashTable
 
         [[nodiscard]] auto find(const Key &key) -> Iterator
         {
-            const size_type idx = probe(key);
-            if (idx < capacity_ && slots_[idx].occupied)
+            const size_type hashValue = hash_(key);
+            const size_type idx = probe(key, hashValue);
+            if (idx != capacity_)
             {
                 return Iterator(slots_.get() + idx, slots_.get() + capacity_);
             }
@@ -227,8 +239,9 @@ class HashTable
 
         [[nodiscard]] auto find(const Key &key) const -> ConstIterator
         {
-            const size_type idx = probe(key);
-            if (idx < capacity_ && slots_[idx].occupied)
+            const size_type hashValue = hash_(key);
+            const size_type idx = probe(key, hashValue);
+            if (idx != capacity_)
             {
                 return ConstIterator(slots_.get() + idx, slots_.get() + capacity_);
             }
@@ -237,100 +250,57 @@ class HashTable
 
         [[nodiscard]] auto contains(const Key &key) const -> bool
         {
-            const size_type idx = probe(key);
-            return idx < capacity_ && slots_[idx].occupied;
+            const size_type hashValue = hash_(key);
+            return probe(key, hashValue) != capacity_;
         }
 
         auto operator[](const Key &key) -> Value &
         {
-            const size_type idx = insertSlot(key);
-            return slots_[idx].value;
+            const auto [idx, _] = emplaceImpl(key, Value{});
+            return slots_[idx].entry->value;
         }
 
         auto operator[](Key &&key) -> Value &
         {
-            const size_type idx = insertSlot(std::move(key));
-            return slots_[idx].value;
+            const auto [idx, _] = emplaceImpl(std::move(key), Value{});
+            return slots_[idx].entry->value;
         }
 
         template<typename K, typename V>
         auto insertOrAssign(K &&key, V &&val) -> std::pair<Iterator, bool>
         {
-            growIfNeeded();
-            const size_type hash_val = Hash{}(key);
-            size_type idx = hash_val & mask();
-
-            for (size_type i = 0; i < capacity_; ++i, idx = (idx + 1) & mask())
-            {
-                if (!slots_[idx].occupied)
-                {
-                    slots_[idx].key      = std::forward<K>(key);
-                    slots_[idx].value    = std::forward<V>(val);
-                    slots_[idx].occupied = true;
-                    ++size_;
-                    return {Iterator(slots_.get() + idx, slots_.get() + capacity_), true};
-                }
-                if (KeyEqual{}(slots_[idx].key, key))
-                {
-                    slots_[idx].value = std::forward<V>(val);
-                    return {Iterator(slots_.get() + idx, slots_.get() + capacity_), false};
-                }
-            }
-
-            assert(false && "HashTable: insert_or_assign failed (table full after grow?)");
-            return {end(), false};
+            auto [idx, inserted] = insertOrAssignImpl(std::forward<K>(key), std::forward<V>(val));
+            return {Iterator(slots_.get() + idx, slots_.get() + capacity_), inserted};
         }
 
         template<typename K, typename... Args>
         auto emplace(K &&key, Args&&... args) -> std::pair<Iterator, bool>
         {
-            growIfNeeded();
-            const size_type hash_val = Hash{}(key);
-            size_type idx = hash_val & mask();
-
-            for (size_type i = 0; i < capacity_; ++i, idx = (idx + 1) & mask())
-            {
-                if (!slots_[idx].occupied)
-                {
-                    slots_[idx].key      = std::forward<K>(key);
-                    slots_[idx].value    = Value(std::forward<Args>(args)...);
-                    slots_[idx].occupied = true;
-                    ++size_;
-                    return {Iterator(slots_.get() + idx, slots_.get() + capacity_), true};
-                }
-                if (KeyEqual{}(slots_[idx].key, key))
-                {
-                    return {Iterator(slots_.get() + idx, slots_.get() + capacity_), false};
-                }
-            }
-
-            assert(false && "HashTable: emplace failed");
-            return {end(), false};
+            auto [idx, inserted] = emplaceImpl(std::forward<K>(key), Value(std::forward<Args>(args)...));
+            return {Iterator(slots_.get() + idx, slots_.get() + capacity_), inserted};
         }
 
         auto erase(const Key &key) -> size_type
         {
-            size_type idx = probe(key);
-            if (idx >= capacity_ || !slots_[idx].occupied) { return 0; }
+            const size_type hashValue = hash_(key);
+            size_type idx = probe(key, hashValue);
+            if (idx == capacity_) { return 0; }
 
-            slots_[idx].occupied = false;
-            --size_;
-
-            size_type current = (idx + 1) & mask();
-            while (slots_[current].occupied)
-            {
-                const size_type home = Hash{}(slots_[current].key) & mask();
-                const bool displaced = ((current - home) & mask()) > ((current - idx) & mask());
-                if (displaced)
-                {
-                    slots_[idx]           = std::move(slots_[current]);
-                    slots_[current].occupied = false;
-                    idx = current;
-                }
-                current = (current + 1) & mask();
-            }
-
+            eraseAt(idx);
             return 1;
+        }
+
+        void reserve(size_type desiredSize)
+        {
+            size_type newCapacity = capacity_;
+            while (static_cast<float>(desiredSize) > static_cast<float>(newCapacity) * kMaxLoadFactor)
+            {
+                newCapacity *= 2;
+            }
+            if (newCapacity != capacity_)
+            {
+                rehash(newCapacity);
+            }
         }
 
         [[nodiscard]] auto maxLoadFactor() const noexcept -> float { return kMaxLoadFactor; }
@@ -339,6 +309,8 @@ class HashTable
         size_type               capacity_ = kMinCapacity;
         size_type               size_     = 0;
         std::unique_ptr<Slot[]> slots_    {};
+        hasher                  hash_     {};
+        key_equal               keyEqual_ {};
 
         [[nodiscard]] auto mask() const noexcept -> size_type
         {
@@ -347,15 +319,36 @@ class HashTable
             return capacity_ - 1;
         }
 
-        [[nodiscard]] auto probe(const Key &key) const -> size_type
+        [[nodiscard]] auto home(size_type hashValue) const noexcept -> size_type
         {
-            const size_type hash_val = Hash{}(key);
-            size_type idx = hash_val & mask();
+            return hashValue & mask();
+        }
 
-            for (size_type i = 0; i < capacity_; ++i, idx = (idx + 1) & mask())
+        [[nodiscard]] auto probeDistance(size_type hashValue, size_type index) const noexcept -> size_type
+        {
+            return (index + capacity_ - home(hashValue)) & mask();
+        }
+
+        [[nodiscard]] auto probe(const Key &key, size_type hashValue) const -> size_type
+        {
+            size_type idx      = home(hashValue);
+            size_type distance = 0;
+
+            for (size_type i = 0; i < capacity_; ++i)
             {
-                if (!slots_[idx].occupied)            { return capacity_; }
-                if (KeyEqual{}(slots_[idx].key, key)) { return idx;       }
+                const Slot &slot = slots_[idx];
+                if (!slot.occupied()) { return capacity_; }
+
+                const size_type residentDistance = probeDistance(slot.hash, idx);
+                if (distance > residentDistance) { return capacity_; }
+
+                if (slot.hash == hashValue && keyEqual_(slot.entry->key, key))
+                {
+                    return idx;
+                }
+
+                idx = (idx + 1) & mask();
+                ++distance;
             }
 
             return capacity_;
@@ -384,57 +377,157 @@ class HashTable
 
             for (size_type i = 0; i < oldCapacity; ++i)
             {
-                if (oldSlots[i].occupied)
+                if (oldSlots[i].occupied())
                 {
-                    insertOrAssign(std::move(oldSlots[i].key), std::move(oldSlots[i].value));
+                    reinsert(std::move(oldSlots[i].entry->key), std::move(oldSlots[i].entry->value), oldSlots[i].hash);
                 }
             }
         }
 
-        auto insertSlot(const Key &key) -> size_type
+        auto eraseAt(size_type eraseIdx) -> void
         {
-            growIfNeeded();
+            slots_[eraseIdx].entry.reset();
+            slots_[eraseIdx].hash = 0;
+            --size_;
 
-            const size_type hash_val = Hash{}(key);
-            size_type idx = hash_val & mask();
-
-            for (size_type i = 0; i < capacity_; ++i, idx = (idx + 1) & mask())
+            size_type current = (eraseIdx + 1) & mask();
+            while (slots_[current].occupied())
             {
-                if (!slots_[idx].occupied)
-                {
-                    slots_[idx].key      = key;
-                    slots_[idx].occupied = true;
-                    ++size_;
-                    return idx;
-                }
-                if (KeyEqual{}(slots_[idx].key, key)) { return idx; }
-            }
+                const size_type currentDistance = probeDistance(slots_[current].hash, current);
+                if (currentDistance == 0) { break; }
 
-            assert(false && "HashTable: insert_slot failed");
-            return capacity_;
+                slots_[eraseIdx].hash  = slots_[current].hash;
+                slots_[eraseIdx].entry = std::move(slots_[current].entry);
+                slots_[current].entry.reset();
+                slots_[current].hash = 0;
+
+                eraseIdx = current;
+                current = (current + 1) & mask();
+            }
         }
 
-        auto insertSlot(Key &&key) -> size_type
+        template<typename K, typename V>
+        auto insertOrAssignImpl(K &&key, V &&value) -> std::pair<size_type, bool>
         {
             growIfNeeded();
 
-            const size_type hash_val = Hash{}(key);
-            size_type idx = hash_val & mask();
+            Key      currentKey   = std::forward<K>(key);
+            Value    currentValue = std::forward<V>(value);
+            size_type currentHash = hash_(currentKey);
+            size_type idx         = home(currentHash);
+            size_type distance    = 0;
 
-            for (size_type i = 0; i < capacity_; ++i, idx = (idx + 1) & mask())
+            for (size_type i = 0; i < capacity_; ++i)
             {
-                if (!slots_[idx].occupied)
+                Slot &slot = slots_[idx];
+                if (!slot.occupied())
                 {
-                    slots_[idx].key      = std::move(key);
-                    slots_[idx].occupied = true;
+                    slot.hash = currentHash;
+                    slot.entry.emplace(Entry{std::move(currentKey), std::move(currentValue)});
                     ++size_;
-                    return idx;
+                    return {idx, true};
                 }
-                if (KeyEqual{}(slots_[idx].key, key)) { return idx; }
+
+                if (slot.hash == currentHash && keyEqual_(slot.entry->key, currentKey))
+                {
+                    slot.entry->value = std::move(currentValue);
+                    return {idx, false};
+                }
+
+                const size_type residentDistance = probeDistance(slot.hash, idx);
+                if (residentDistance < distance)
+                {
+                    std::swap(currentHash, slot.hash);
+                    std::swap(currentKey, slot.entry->key);
+                    std::swap(currentValue, slot.entry->value);
+                    distance = residentDistance;
+                }
+
+                idx = (idx + 1) & mask();
+                ++distance;
             }
 
-            assert(false && "HashTable: insert_slot failed");
-            return capacity_;
+            assert(false && "HashTable: insertOrAssignImpl failed");
+            return {capacity_, false};
+        }
+
+        template<typename K, typename V>
+        auto emplaceImpl(K &&key, V &&value) -> std::pair<size_type, bool>
+        {
+            growIfNeeded();
+
+            Key      currentKey   = std::forward<K>(key);
+            Value    currentValue = std::forward<V>(value);
+            size_type currentHash = hash_(currentKey);
+            size_type idx         = home(currentHash);
+            size_type distance    = 0;
+
+            for (size_type i = 0; i < capacity_; ++i)
+            {
+                Slot &slot = slots_[idx];
+                if (!slot.occupied())
+                {
+                    slot.hash = currentHash;
+                    slot.entry.emplace(Entry{std::move(currentKey), std::move(currentValue)});
+                    ++size_;
+                    return {idx, true};
+                }
+
+                if (slot.hash == currentHash && keyEqual_(slot.entry->key, currentKey))
+                {
+                    return {idx, false};
+                }
+
+                const size_type residentDistance = probeDistance(slot.hash, idx);
+                if (residentDistance < distance)
+                {
+                    std::swap(currentHash, slot.hash);
+                    std::swap(currentKey, slot.entry->key);
+                    std::swap(currentValue, slot.entry->value);
+                    distance = residentDistance;
+                }
+
+                idx = (idx + 1) & mask();
+                ++distance;
+            }
+
+            assert(false && "HashTable: emplaceImpl failed");
+            return {capacity_, false};
+        }
+
+        void reinsert(Key &&key, Value &&value, size_type hashValue)
+        {
+            size_type idx      = home(hashValue);
+            size_type distance = 0;
+            Key currentKey = std::move(key);
+            Value currentValue = std::move(value);
+            size_type currentHash = hashValue;
+
+            for (size_type i = 0; i < capacity_; ++i)
+            {
+                Slot &slot = slots_[idx];
+                if (!slot.occupied())
+                {
+                    slot.hash = currentHash;
+                    slot.entry.emplace(Entry{std::move(currentKey), std::move(currentValue)});
+                    ++size_;
+                    return;
+                }
+
+                const size_type residentDistance = probeDistance(slot.hash, idx);
+                if (residentDistance < distance)
+                {
+                    std::swap(currentHash, slot.hash);
+                    std::swap(currentKey, slot.entry->key);
+                    std::swap(currentValue, slot.entry->value);
+                    distance = residentDistance;
+                }
+
+                idx = (idx + 1) & mask();
+                ++distance;
+            }
+
+            assert(false && "HashTable: reinsert failed");
         }
 };
 
@@ -443,7 +536,5 @@ static_assert(std::is_move_constructible_v<HashTable<int, int>>,     "HashTable 
 static_assert(std::is_copy_constructible_v<HashTable<int, int>>,       "HashTable must be copy-constructible");
 
 #endif /* HASHTABLE_USE_STD */
-
-// TODO: improve hashtable performance with smarter technique
 
 #endif /* COMPILER_UTILS_CONTAINERS_HASHTABLE_HPP_ */

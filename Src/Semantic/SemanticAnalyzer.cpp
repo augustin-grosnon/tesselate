@@ -139,7 +139,6 @@ void SemanticAnalyzer::visit(ProgNode &node)
 {
     validatedClassDecls_.clear();
 
-    // TODO: try to improve (e.g. merge loops) using pipelines
     for (ASTNode *classList : ast::childrenOfType(node, ASTNodeType::ClassList))
     {
         for (ASTNode *classNode : ast::childrenOfType(*classList, ASTNodeType::ClassDecl))
@@ -148,7 +147,6 @@ void SemanticAnalyzer::visit(ProgNode &node)
         }
     }
 
-    // TODO: try to improve using pipelines
     for (ASTNode *child : ast::childrenOf(node))
     {
         if (child->getType() == ASTNodeType::StatBlock)
@@ -276,14 +274,11 @@ void SemanticAnalyzer::visit(FuncDeclNode &node)
     ClassEntry *classInfo = symbolTable_.lookupClass(currentClass_);
     if (classInfo == nullptr) { return; }
 
-    if (!classInfo->methods.contains(sig->name))
-    {
 #ifndef HASHTABLE_USE_STD
-        classInfo->methods.insertOrAssign(sig->name, sig);
+    auto _ = classInfo->methods.emplace(sig->name, sig);
 #else
-        classInfo->methods[sig->name] = sig;
+    auto [_, inserted] = classInfo->methods.emplace(sig->name, sig);
 #endif /* HASHTABLE_USE_STD */
-    }
 }
 
 void SemanticAnalyzer::visit(VarDeclNode &node)
@@ -623,14 +618,14 @@ void SemanticAnalyzer::processMemberMethodDecl(ASTNode &memberNode, Visibility v
         return;
     }
 
-    if (!classInfo.methods.contains(method->name))
-    {
 #ifndef HASHTABLE_USE_STD
-        classInfo.methods.insertOrAssign(method->name, method);
+    auto [_, inserted] = classInfo.methods.emplace(method->name, method);
 #else
-        classInfo.methods[method->name] = method;
+    auto [_, inserted] = classInfo.methods.emplace(method->name, method);
 #endif /* HASHTABLE_USE_STD */
 
+    if (inserted)
+    {
         std::unordered_set<std::string_view> visited;
         if (const std::string_view inheritedFrom = findInheritedMethodOwner(classInfo, method->name, visited);
             !inheritedFrom.empty())

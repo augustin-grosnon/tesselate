@@ -43,4 +43,4 @@ class FileWriter
 
 #endif /* COMPILER_UTILS_IO_FILEWRITER_HPP_ */
 
-// TODO: use new operators from filewriter accross the codebase
+// TODO: use new operators from filewriter instead of append in most cases

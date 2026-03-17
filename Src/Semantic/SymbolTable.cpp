@@ -48,11 +48,12 @@ auto SymbolTable::addSymbol(SymbolEntry *entry) -> bool
     assert(currentScope_ != nullptr && "SymbolTable must have a current scope before adding symbols");
     assert(entry != nullptr && "SymbolTable::addSymbol requires a valid symbol entry");
     assert((!entry->isArray || !entry->dimensions.empty()) && "Array symbols must carry at least one dimension");
-    if (currentScope_->symbols.contains(entry->name)) { return false; }
 #ifndef HASHTABLE_USE_STD
-    currentScope_->symbols.insertOrAssign(entry->name, entry);
+    auto [_, inserted] = currentScope_->symbols.emplace(entry->name, entry);
+    return inserted;
 #else
-    currentScope_->symbols[entry->name] = entry;
+    auto [_, inserted] = currentScope_->symbols.emplace(entry->name, entry);
+    if (!inserted) { return false; }
 #endif /* HASHTABLE_USE_STD */
     return true;
 }
@@ -74,15 +75,20 @@ void SymbolTable::addFunction(FunctionEntry *entry)
     assert(entry != nullptr && "SymbolTable::addFunction requires a valid function entry");
     assert(!entry->name.empty() && "SymbolTable functions must have a non-empty name");
     functions_.push_back(entry);
-    if (functionIndex_.contains(entry->name))
+#ifndef HASHTABLE_USE_STD
+    auto [_, inserted] = functionIndex_.emplace(entry->name, entry);
+    if (!inserted)
     {
         overloadedFunctions_.push_back(entry);
         return;
     }
-#ifndef HASHTABLE_USE_STD
-    functionIndex_.insertOrAssign(entry->name, entry);
 #else
-    functionIndex_[entry->name] = entry;
+    auto [_, inserted] = functionIndex_.emplace(entry->name, entry);
+    if (!inserted)
+    {
+        overloadedFunctions_.push_back(entry);
+        return;
+    }
 #endif /* HASHTABLE_USE_STD */
 }
 
@@ -165,7 +171,7 @@ auto SymbolTable::getScopeAtLine(size_t line) const -> Scope *
     Scope *result  = globalScope_;
     Scope *current = globalScope_;
 
-    for (;;) // TODO: replace by while(true)? check usage accross codebase, be consistent
+    while(true)
     {
         assert(current != nullptr && "SymbolTable scope walk must not encounter a null scope");
         Scope *next = nullptr;

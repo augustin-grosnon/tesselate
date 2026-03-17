@@ -26,7 +26,6 @@ export interface SyntaxError
 
 export interface LSPDriverOutput
 {
-    schemaVersion?: number;
     tokens: Token[];
     lexingErrors: LexerError[];
     syntaxErrors?: SyntaxError[];
