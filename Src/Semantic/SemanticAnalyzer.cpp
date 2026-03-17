@@ -68,7 +68,7 @@ auto SemanticAnalyzer::functionSignaturesMatch(const FunctionEntry &lhs, const F
                                [](const auto &zipped) -> bool
                                {
                                    const auto &[lp, rp] = zipped;
-                                   return lp.type == rp.type && lp.dimensions.size() == rp.dimensions.size();
+                                   return lp.type == rp.type && std::ranges::equal(lp.dimensions, rp.dimensions);
                                });
 }
 
@@ -234,6 +234,7 @@ void SemanticAnalyzer::visit(FuncDefNode &node)
     }
 
     currentFunction_    = sig->name;
+    currentFunctionSignature_ = sig;
     hasReturnStatement_ = false;
 
     symbolTable_.addFunction(sig);
@@ -257,6 +258,7 @@ void SemanticAnalyzer::visit(FuncDefNode &node)
     typeChecker_.clearCurrentClassContext();
     symbolTable_.exitScope(node.getLine());
     currentFunction_ = {};
+    currentFunctionSignature_ = nullptr;
 }
 
 void SemanticAnalyzer::visit(FuncDeclNode &node)
@@ -380,9 +382,9 @@ void SemanticAnalyzer::visit(ReturnStatNode &node)
 {
     hasReturnStatement_ = true;
 
-    if (currentFunction_.empty()) { return; }
+    if (currentFunctionSignature_ == nullptr) { return; }
 
-    FunctionEntry *funcSig = symbolTable_.lookupFunction(currentFunction_);
+    const FunctionEntry *funcSig = currentFunctionSignature_;
     if (funcSig == nullptr) { return; }
 
     ASTNode *returnExpr = utils::ranges::firstOrNull(ast::childrenOf(node)).value_or(nullptr);
@@ -465,9 +467,11 @@ void SemanticAnalyzer::visitMainBody(ASTNode &node)
     symbolTable_.enterScope("main", ScopeKind::Function, node.getLine());
 
     currentFunction_ = "main";
+    currentFunctionSignature_ = mainEntry;
     node.accept(*this);
     symbolTable_.exitScope(node.getLine());
     currentFunction_ = {};
+    currentFunctionSignature_ = nullptr;
 }
 
 void SemanticAnalyzer::preRegisterClass(ASTNode &node)

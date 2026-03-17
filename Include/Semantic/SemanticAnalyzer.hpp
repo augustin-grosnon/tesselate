@@ -39,6 +39,7 @@ class SemanticAnalyzer : public ASTVisitor
 
         std::string_view        currentClass_;
         std::string_view        currentFunction_;
+        const FunctionEntry    *currentFunctionSignature_ = nullptr;
         bool                    hasReturnStatement_ = false;
         bool                    processingDuplicateClassDecl_ = false;
 

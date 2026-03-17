@@ -319,6 +319,21 @@ auto TypeChecker::resolveOverloadedFunctionCandidate(std::span<const FunctionEnt
     return nullptr;
 }
 
+auto TypeChecker::functionSignaturesMatch(const FunctionEntry &lhs,
+                                          const FunctionEntry &rhs) noexcept
+    -> bool
+{
+    if (lhs.returnType != rhs.returnType) { return false; }
+    if (lhs.parameters.size() != rhs.parameters.size()) { return false; }
+
+    return std::ranges::all_of(std::views::zip(lhs.parameters, rhs.parameters),
+                               [](const auto &zipped) -> bool
+                               {
+                                   const auto &[lp, rp] = zipped;
+                                   return lp.type == rp.type && std::ranges::equal(lp.dimensions, rp.dimensions);
+                               });
+}
+
 auto TypeChecker::inferMemberAccessType(ASTNode &node) -> std::optional<TypeInfo>
 {
     const auto children = node.getChildren();
@@ -581,23 +596,29 @@ void TypeChecker::collectMethodCandidates(const ClassEntry                     &
     if (visited.contains(classInfo.name)) { return; }
     visited.insert(classInfo.name);
 
+    const auto tryAddEntry = [&](const FunctionEntry *entry)
+    -> void {
+        if (entry == nullptr) { return; }
+        const bool alreadyOverridden = std::ranges::any_of(entries,
+            [&](const FunctionEntry *existing) -> bool
+            {
+                return existing != nullptr && functionSignaturesMatch(*existing, *entry);
+            });
+        if (alreadyOverridden) { return; }
+
+        entries.push_back(entry);
+        owners.push_back(classInfo.name);
+    };
+
     if (const FunctionEntry *entry = lookupClassMethod(classInfo, methodName); entry != nullptr)
     {
-        if (std::ranges::find(entries, entry) == entries.end())
-        {
-            entries.push_back(entry);
-            owners.push_back(classInfo.name);
-        }
+        tryAddEntry(entry);
     }
 
     for (const FunctionEntry *entry : classInfo.overloadedMethods)
     {
         if (entry == nullptr || entry->name != methodName) { continue; }
-        if (std::ranges::find(entries, entry) == entries.end())
-        {
-            entries.push_back(entry);
-            owners.push_back(classInfo.name);
-        }
+        tryAddEntry(entry);
     }
 
     for (const std::string_view parentName : classInfo.inherits)
