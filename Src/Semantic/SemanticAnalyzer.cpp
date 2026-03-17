@@ -170,15 +170,18 @@ void SemanticAnalyzer::visit(ClassDeclNode &node)
     ClassEntry *classInfo = symbolTable_.lookupClass(className);
     if (classInfo == nullptr) { return; }
 
-    if (validatedClassDecls_.contains(className))
+    const bool isDuplicateDecl = validatedClassDecls_.contains(className);
+    if (isDuplicateDecl)
     {
         const auto [line, column] = resolvePosition(&node);
         errorCollector_.duplicateDeclaration(className, line, column, classInfo->line);
-        return;
     }
 
     const auto classPos = resolvePosition(&node);
-    validateClassInheritance(*classInfo, classPos.first, classPos.second);
+    if (!isDuplicateDecl)
+    {
+        validateClassInheritance(*classInfo, classPos.first, classPos.second);
+    }
 
     symbolTable_.enterScope(className, ScopeKind::Class, node.getLine());
 
@@ -186,7 +189,10 @@ void SemanticAnalyzer::visit(ClassDeclNode &node)
     if (membList != nullptr) { processClassMemberList(*membList, *classInfo); }
 
     symbolTable_.exitScope(node.getLine());
-    validatedClassDecls_.insert(classInfo->name);
+    if (!isDuplicateDecl)
+    {
+        validatedClassDecls_.insert(classInfo->name);
+    }
 }
 
 void SemanticAnalyzer::visit(FuncDefListNode &node)
@@ -490,10 +496,7 @@ void SemanticAnalyzer::validateClassInheritance(ClassEntry &classInfo, size_t cl
     {
         incrementClassReference(parent);
         const ClassEntry *parentEntry = symbolTable_.lookupClass(parent);
-        const bool declaredBefore = validatedClassDecls_.contains(parent) ||
-            (parentEntry != nullptr && parentEntry->line < classLine);
-
-        if (parentEntry == nullptr || !declaredBefore)
+        if (parentEntry == nullptr)
         {
             errorCollector_.undeclaredClass(parent, classLine, classCol);
         }

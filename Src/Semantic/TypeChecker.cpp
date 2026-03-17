@@ -278,7 +278,9 @@ auto TypeChecker::checkAssignment(const TypeInfo &left, const TypeInfo &right,
 
     if (left.isArray != right.isArray)
     {
-        errors_.add(SemanticErrorKind::TypeMismatch, "Array type mismatch", line, column, length);
+        errors_.arrayDimensionMismatch(left.isArray ? left.dimensions.size() : 0,
+                                       right.isArray ? right.dimensions.size() : 0,
+                                       line, column, length);
         return false;
     }
 
@@ -719,31 +721,42 @@ auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
                                          std::string_view  ownerTypeName)
     -> std::optional<TypeInfo>
 {
+    auto [memberLine, memberCol] = resolveNodePosition(memberNode);
+    if (callNode != nullptr)
+    {
+        if (const ASTNode *idNode = callNode->findFirstChild(ASTNodeType::Id);
+            idNode != nullptr && idNode->getLine() > 0)
+        {
+            memberLine = idNode->getLine();
+            memberCol  = idNode->getColumn() > 0 ? idNode->getColumn() : 1;
+        }
+    }
+
     if (callNode != nullptr)
     {
         std::string_view methodOwner;
         bool hasMethodDiagnostic = false;
         const FunctionEntry *methodEntry = resolveMethodInHierarchy(classInfo, memberName,
-                                                                    memberNode.getLine(), memberNode.getColumn(),
+                                                                    memberLine, memberCol,
                                                                     methodOwner,
                                                                     hasMethodDiagnostic);
         if (methodEntry == nullptr)
         {
             bool hasMemberDiagnostic = false;
             const SymbolEntry *memberSym = resolveMemberInHierarchy(classInfo, memberName,
-                                                                    memberNode.getLine(), memberNode.getColumn(),
+                                                                    memberLine, memberCol,
                                                                     methodOwner,
                                                                     hasMemberDiagnostic);
             if (memberSym != nullptr)
             {
                 errors_.add(SemanticErrorKind::InvalidMethodCall,
                             std::format("'{}' is not a method in class '{}'", memberName, ownerTypeName),
-                            memberNode.getLine(), memberNode.getColumn(), memberName.size());
+                            memberLine, memberCol, memberName.size());
             }
             else if (!hasMethodDiagnostic && !hasMemberDiagnostic)
             {
                 errors_.undefinedMember(memberName, ownerTypeName,
-                                        memberNode.getLine(), memberNode.getColumn());
+                                        memberLine, memberCol);
             }
             return std::nullopt;
         }
@@ -752,14 +765,14 @@ auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
 
         const auto *argList = callNode->findFirstChild(ASTNodeType::AParams);
         validateArgumentList(methodEntry->parameters, argList,
-                             memberNode.getLine(), memberNode.getColumn(), memberName.size());
+                             memberLine, memberCol, memberName.size());
         return makeFuncTypeInfo(methodEntry->returnType);
     }
 
     std::string_view memberOwner;
     bool hasMemberDiagnostic = false;
     if (const SymbolEntry *memberSym = resolveMemberInHierarchy(classInfo, memberName,
-                                                                 memberNode.getLine(), memberNode.getColumn(),
+                                                                 memberLine, memberCol,
                                                                  memberOwner,
                                                                  hasMemberDiagnostic);
         memberSym != nullptr)
@@ -783,7 +796,7 @@ auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
     std::string_view methodOwner;
     bool hasMethodDiagnostic = false;
     if (const FunctionEntry *methodEntry = resolveMethodInHierarchy(classInfo, memberName,
-                                                                     memberNode.getLine(), memberNode.getColumn(),
+                                                                     memberLine, memberCol,
                                                                      methodOwner,
                                                                      hasMethodDiagnostic);
         methodEntry != nullptr)
@@ -795,7 +808,7 @@ auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
     if (!hasMemberDiagnostic && !hasMethodDiagnostic)
     {
         errors_.undefinedMember(memberName, ownerTypeName,
-                                memberNode.getLine(), memberNode.getColumn());
+                                memberLine, memberCol);
     }
     return std::nullopt;
 
