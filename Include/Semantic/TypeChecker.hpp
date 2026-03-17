@@ -11,6 +11,7 @@
 #include <string_view>
 #include <type_traits>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 class ASTNode;
@@ -25,6 +26,7 @@ class NotNode;
 class SignNode;
 class FCallNode;
 class DotNode;
+class DataMemberNode;
 
 struct TypeInfo
 {
@@ -113,6 +115,7 @@ class TypeChecker
         [[nodiscard]] auto        inferTypeImpl(SignNode &node)        -> std::optional<TypeInfo>;
         [[nodiscard]] auto        inferTypeImpl(FCallNode &node)       -> std::optional<TypeInfo>;
         [[nodiscard]] auto        inferTypeImpl(DotNode &node)         -> std::optional<TypeInfo>;
+        [[nodiscard]] auto        inferTypeImpl(DataMemberNode &node)  -> std::optional<TypeInfo>;
         [[nodiscard]] auto        inferIdentifierType(ASTNode &node)   -> std::optional<TypeInfo>;
         [[nodiscard]] auto        inferArithmeticType(ASTNode &node)   -> std::optional<TypeInfo>;
         [[nodiscard]] auto        inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo>;
@@ -123,17 +126,18 @@ class TypeChecker
             std::array<InferTypeDispatchFn, static_cast<size_t>(ASTNodeType::Unknown) + 1> table{};
             table.fill(&TypeChecker::inferTypeUnknown);
 
-            table[static_cast<size_t>(ASTNodeType::IntLit)]   = &TypeChecker::inferTypeAs<IntLitNode>;
-            table[static_cast<size_t>(ASTNodeType::FloatLit)] = &TypeChecker::inferTypeAs<FloatLitNode>;
-            table[static_cast<size_t>(ASTNodeType::Id)]       = &TypeChecker::inferTypeAs<IdNode>;
-            table[static_cast<size_t>(ASTNodeType::AddOp)]    = &TypeChecker::inferTypeAs<AddOpNode>;
-            table[static_cast<size_t>(ASTNodeType::MultOp)]   = &TypeChecker::inferTypeAs<MultOpNode>;
-            table[static_cast<size_t>(ASTNodeType::RelExpr)]  = &TypeChecker::inferTypeAs<RelExprNode>;
-            table[static_cast<size_t>(ASTNodeType::RelOp)]    = &TypeChecker::inferTypeAs<RelOpNode>;
-            table[static_cast<size_t>(ASTNodeType::Not)]      = &TypeChecker::inferTypeAs<NotNode>;
-            table[static_cast<size_t>(ASTNodeType::Sign)]     = &TypeChecker::inferTypeAs<SignNode>;
-            table[static_cast<size_t>(ASTNodeType::FCall)]    = &TypeChecker::inferTypeAs<FCallNode>;
-            table[static_cast<size_t>(ASTNodeType::Dot)]      = &TypeChecker::inferTypeAs<DotNode>;
+            table[static_cast<size_t>(ASTNodeType::IntLit)]     = &TypeChecker::inferTypeAs<IntLitNode>;
+            table[static_cast<size_t>(ASTNodeType::FloatLit)]   = &TypeChecker::inferTypeAs<FloatLitNode>;
+            table[static_cast<size_t>(ASTNodeType::Id)]         = &TypeChecker::inferTypeAs<IdNode>;
+            table[static_cast<size_t>(ASTNodeType::AddOp)]      = &TypeChecker::inferTypeAs<AddOpNode>;
+            table[static_cast<size_t>(ASTNodeType::MultOp)]     = &TypeChecker::inferTypeAs<MultOpNode>;
+            table[static_cast<size_t>(ASTNodeType::RelExpr)]    = &TypeChecker::inferTypeAs<RelExprNode>;
+            table[static_cast<size_t>(ASTNodeType::RelOp)]      = &TypeChecker::inferTypeAs<RelOpNode>;
+            table[static_cast<size_t>(ASTNodeType::Not)]        = &TypeChecker::inferTypeAs<NotNode>;
+            table[static_cast<size_t>(ASTNodeType::Sign)]       = &TypeChecker::inferTypeAs<SignNode>;
+            table[static_cast<size_t>(ASTNodeType::FCall)]      = &TypeChecker::inferTypeAs<FCallNode>;
+            table[static_cast<size_t>(ASTNodeType::Dot)]        = &TypeChecker::inferTypeAs<DotNode>;
+            table[static_cast<size_t>(ASTNodeType::DataMember)] = &TypeChecker::inferTypeAs<DataMemberNode>;
 
             return table;
         }();
@@ -187,8 +191,11 @@ class TypeChecker
         [[nodiscard]] static auto extractMemberName(ASTNode  &memberNode,
                                                     ASTNode *&callNode) noexcept
                                                     -> std::string_view;
+        [[nodiscard]] static auto resolveNodePosition(const ASTNode &node) noexcept -> std::pair<size_t, size_t>;
+        void validateArrayIndices(ASTNode *indexListNode,
+                                  size_t fallbackLine, size_t fallbackColumn, size_t fallbackLength);
         [[nodiscard]] auto resolveClassMemberType(ClassEntry       &classInfo,
-                                                  const ASTNode    &memberNode,
+                                                  ASTNode          &memberNode,
                                                   std::string_view  memberName,
                                                   ASTNode          *callNode,
                                                   std::string_view  ownerTypeName)

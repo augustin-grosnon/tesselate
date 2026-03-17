@@ -23,8 +23,13 @@ export enum SemanticErrorKind
     InvalidMemberAccess = 'InvalidMemberAccess',
     PrivateMemberAccess = 'PrivateMemberAccess',
     OrphanMethodDefinition = 'OrphanMethodDefinition',
+    UndefinedMethodDeclaration = 'UndefinedMethodDeclaration',
     SignatureMismatch = 'SignatureMismatch',
     CircularInheritance = 'CircularInheritance',
+    ShadowedInheritedMember = 'ShadowedInheritedMember',
+    OverloadedFunction = 'OverloadedFunction',
+    OverriddenInheritedMethod = 'OverriddenInheritedMethod',
+    InvalidArrayIndexType = 'InvalidArrayIndexType',
 
     UnreachableCode = 'UnreachableCode',
     MissingReturnStatement = 'MissingReturnStatement',

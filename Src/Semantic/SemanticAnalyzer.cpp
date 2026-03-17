@@ -55,7 +55,21 @@ SemanticAnalyzer::SemanticAnalyzer(ASTNode *root, Arena &arena)
 void SemanticAnalyzer::analyze(ASTNode *root)
 {
     root->accept(*this);
+    checkUndefinedMemberMethodDeclarations();
     checkCircularInheritance();
+}
+
+auto SemanticAnalyzer::functionSignaturesMatch(const FunctionEntry &lhs, const FunctionEntry &rhs) noexcept -> bool
+{
+    if (lhs.returnType != rhs.returnType) { return false; }
+    if (lhs.parameters.size() != rhs.parameters.size()) { return false; }
+
+    return std::ranges::all_of(std::views::zip(lhs.parameters, rhs.parameters),
+                               [](const auto &zipped) -> bool
+                               {
+                                   const auto &[lp, rp] = zipped;
+                                   return lp.type == rp.type && lp.dimensions.size() == rp.dimensions.size();
+                               });
 }
 
 void SemanticAnalyzer::visit(ASTNode &node)
@@ -133,6 +147,22 @@ void SemanticAnalyzer::visit(FuncDefNode &node)
 {
     FunctionEntry *sig = extractFunctionSignature(node);
     if (sig == nullptr) { return; }
+
+    if (FunctionEntry *existing = symbolTable_.lookupFunction(sig->name); existing != nullptr)
+    {
+        if (functionSignaturesMatch(*sig, *existing))
+        {
+            errorCollector_.duplicateDeclaration(sig->name, sig->line, sig->column, existing->line);
+        }
+        else
+        {
+            const auto parts = utils::str::splitQualified(sig->name);
+            errorCollector_.overloadedFunction(parts ? parts->second : sig->name,
+                                               parts ? parts->first : std::string_view{},
+                                               sig->line, sig->column);
+        }
+        return;
+    }
 
     validateFunctionSignatureTypes(*sig, node);
 
@@ -393,8 +423,10 @@ void SemanticAnalyzer::preRegisterClass(ASTNode &node)
     auto *entry = arena_.create<ClassEntry>();
     entry->name     = interner_.intern(className);
     entry->inherits = extractInheritance(node, arena_);
-    entry->line     = node.getLine();
-    entry->column   = node.getColumn();
+    const ASTNode *idNode = node.findFirstChild(ASTNodeType::Id);
+    const auto [line, col] = resolvePosition(idNode, &node);
+    entry->line     = line;
+    entry->column   = col;
     symbolTable_.addClass(entry);
 }
 
@@ -439,6 +471,21 @@ void SemanticAnalyzer::processMemberVarDecl(ASTNode &memberNode, Visibility vis,
 {
     SymbolEntry *sym = processVarDecl(memberNode, SymbolKind::Property);
     if (sym == nullptr) { return; }
+
+    for (const std::string_view parentName : classInfo.inherits)
+    {
+        ClassEntry *parent = symbolTable_.lookupClass(parentName);
+        if (parent == nullptr) { continue; }
+
+        auto inheritedIt = parent->members.find(sym->name);
+        if (inheritedIt != parent->members.end())
+        {
+            errorCollector_.shadowedInheritedMember(sym->name, classInfo.name, parent->name,
+                                                    sym->line, sym->column);
+            break;
+        }
+    }
+
     sym->visibility = vis;
     sym->classOwner = classInfo.name;
     auto *symCopy = arena_.create<SymbolEntry>(*sym);
@@ -458,7 +505,14 @@ void SemanticAnalyzer::processMemberMethodDecl(ASTNode &memberNode, Visibility v
     {
         const auto [line, col] = resolvePosition(&memberNode);
         const FunctionEntry *existing = (*classInfo.methods.find(method->name)).second;
-        errorCollector_.duplicateDeclaration(method->name, line, col, existing->line);
+        if (functionSignaturesMatch(*method, *existing))
+        {
+            errorCollector_.duplicateDeclaration(method->name, line, col, existing->line);
+        }
+        else
+        {
+            errorCollector_.overloadedFunction(method->name, classInfo.name, line, col);
+        }
     }
     else
     {
@@ -467,6 +521,20 @@ void SemanticAnalyzer::processMemberMethodDecl(ASTNode &memberNode, Visibility v
 #else
         classInfo.methods[method->name] = method;
 #endif /* HASHTABLE_USE_STD */
+
+        for (const std::string_view parentName : classInfo.inherits)
+        {
+            ClassEntry *parent = symbolTable_.lookupClass(parentName);
+            if (parent == nullptr) { continue; }
+
+            auto parentIt = parent->methods.find(method->name);
+            if (parentIt != parent->methods.end())
+            {
+                errorCollector_.overriddenInheritedMethod(method->name, classInfo.name, parent->name,
+                                                          method->line, method->column);
+                break;
+            }
+        }
     }
 }
 
@@ -803,6 +871,24 @@ void SemanticAnalyzer::checkCircularInheritance()
         if (hasCircularInheritance(entry.name, visited))
         {
             errorCollector_.circularInheritance(entry.name, entry.line, entry.column);
+        }
+    }
+}
+
+void SemanticAnalyzer::checkUndefinedMemberMethodDeclarations()
+{
+    for (ClassEntry *cls : symbolTable_.allClasses() | utils::ranges::nonNull)
+    {
+        for (const auto [methodName, declaredMethod] : cls->methods)
+        {
+            if (declaredMethod == nullptr) { continue; }
+
+            const std::string_view qualified = interner_.intern(utils::str::qualifiedName(cls->name, methodName));
+            if (symbolTable_.lookupFunction(qualified) == nullptr)
+            {
+                errorCollector_.undefinedMethodDeclaration(methodName, cls->name,
+                                                           declaredMethod->line, declaredMethod->column);
+            }
         }
     }
 }

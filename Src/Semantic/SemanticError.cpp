@@ -114,6 +114,14 @@ void SemanticErrorCollector::orphanMethodDefinition(std::string_view method, std
         line, column, method.size());
 }
 
+    void SemanticErrorCollector::undefinedMethodDeclaration(std::string_view method, std::string_view className,
+                                                            size_t line, size_t column)
+    {
+        add(SemanticErrorKind::UndefinedMethodDeclaration,
+        std::format("'{}::{}' is declared but not defined", className, method),
+        line, column, method.size());
+    }
+
 void SemanticErrorCollector::signatureMismatch(std::string_view method, std::string_view className,
                                                std::string_view reason, size_t line, size_t column)
 {
@@ -121,6 +129,48 @@ void SemanticErrorCollector::signatureMismatch(std::string_view method, std::str
         std::format("Definition of '{}::{}' does not match its declaration: {}",
                     className, method, reason),
         line, column, method.size());
+}
+
+void SemanticErrorCollector::shadowedInheritedMember(std::string_view member, std::string_view className,
+                                                     std::string_view inheritedFrom,
+                                                     size_t line, size_t column)
+{
+    add(SemanticErrorKind::ShadowedInheritedMember,
+        std::format("Data member '{}::{}' shadows inherited member from '{}'", className, member, inheritedFrom),
+        line, column, member.size());
+}
+
+void SemanticErrorCollector::overloadedFunction(std::string_view functionName, std::string_view ownerName,
+                                                size_t line, size_t column)
+{
+    if (!ownerName.empty())
+    {
+        add(SemanticErrorKind::OverloadedFunction,
+            std::format("Overloaded member function '{}::{}' is not allowed", ownerName, functionName),
+            line, column, functionName.size());
+        return;
+    }
+
+    add(SemanticErrorKind::OverloadedFunction,
+        std::format("Overloaded free function '{}' is not allowed", functionName),
+        line, column, functionName.size());
+}
+
+void SemanticErrorCollector::overriddenInheritedMethod(std::string_view method, std::string_view className,
+                                                       std::string_view inheritedFrom,
+                                                       size_t line, size_t column)
+{
+    add(SemanticErrorKind::OverriddenInheritedMethod,
+        std::format("Method '{}::{}' overrides inherited method from '{}'", className, method, inheritedFrom),
+        line, column, method.size());
+}
+
+void SemanticErrorCollector::invalidArrayIndexType(std::string_view actualType,
+                                                   size_t line, size_t column, size_t length)
+{
+    add(SemanticErrorKind::InvalidArrayIndexType,
+        std::format("Array index must be integer, got '{}'", actualType),
+        line, column, length);
 }
 
 void SemanticErrorCollector::arrayDimensionMismatch(size_t expected, size_t actual,

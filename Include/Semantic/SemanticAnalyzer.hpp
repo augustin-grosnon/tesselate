@@ -85,6 +85,7 @@ class SemanticAnalyzer : public ASTVisitor
         [[nodiscard]] auto resolveMethodOwnerClass(std::string_view funcName) const -> std::string_view;
 
         void checkCircularInheritance();
+        void checkUndefinedMemberMethodDeclarations();
         [[nodiscard]] auto hasCircularInheritance(std::string_view className,
                                                   std::unordered_set<std::string_view> &visited)
                                                   const -> bool;
@@ -104,6 +105,7 @@ class SemanticAnalyzer : public ASTVisitor
         [[nodiscard]] static auto isValueTypeNode(const ASTNode &node) noexcept -> bool;
 
         [[nodiscard]] static auto normalizeMemberCallExpr(ASTNode &node) -> ASTNode &;
+        [[nodiscard]] static auto functionSignaturesMatch(const FunctionEntry &lhs, const FunctionEntry &rhs) noexcept -> bool;
 };
 
 static_assert(!std::is_copy_constructible_v<SemanticAnalyzer>, "SemanticAnalyzer must not be copy-constructible");

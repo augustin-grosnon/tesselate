@@ -119,6 +119,24 @@ auto TypeChecker::inferTypeImpl(DotNode &node) -> std::optional<TypeInfo>
     return inferMemberAccessType(node);
 }
 
+auto TypeChecker::inferTypeImpl(DataMemberNode &node) -> std::optional<TypeInfo>
+{
+    const auto children = node.getChildren();
+    if (children.empty() || children[0] == nullptr) { return std::nullopt; }
+
+    auto baseType = inferType(*children[0]);
+    if (!baseType) { return std::nullopt; }
+
+    ASTNode *indexListNode = (children.size() > 1) ? children[1] : nullptr;
+    const auto [line, column] = resolveNodePosition(node);
+    validateArrayIndices(indexListNode, line, column,
+                         children[0]->getData().empty() ? size_t{1} : children[0]->getData().size());
+
+    const size_t indexCount = (indexListNode != nullptr) ? indexListNode->getChildren().size() : 0;
+    return checkArrayAccess(*baseType, indexCount, line, column,
+                            children[0]->getData().empty() ? size_t{1} : children[0]->getData().size());
+}
+
 auto TypeChecker::inferIdentifierType(ASTNode &node) -> std::optional<TypeInfo>
 {
     const std::string_view name = node.getData();
@@ -146,6 +164,8 @@ auto TypeChecker::inferArithmeticType(ASTNode &node) -> std::optional<TypeInfo>
 
     if (!leftType || !rightType) { return std::nullopt; }
 
+    const auto [line, column] = resolveNodePosition(node);
+
     if (!isNumericType(leftType->baseType) || !isNumericType(rightType->baseType))
     {
         const std::string_view badType = !isNumericType(leftType->baseType) ? leftType->baseType : rightType->baseType;
@@ -160,12 +180,17 @@ auto TypeChecker::inferArithmeticType(ASTNode &node) -> std::optional<TypeInfo>
             op = enumName(node.getMultOp());
             if (op.empty()) { op = "*"; }
         }
-        errors_.invalidOperandType(op, badType, node.getLine(), node.getColumn());
+        errors_.invalidOperandType(op, badType, line, column);
         return std::nullopt;
     }
 
-    const bool isFloat = (leftType->baseType == "float" || rightType->baseType == "float");
-    return makeScalarTypeInfo(isFloat ? "float" : "integer");
+    if (leftType->baseType != rightType->baseType)
+    {
+        errors_.typeMismatch(leftType->baseType, rightType->baseType, line, column, 1);
+        return std::nullopt;
+    }
+
+    return makeScalarTypeInfo(leftType->baseType);
 }
 
 auto TypeChecker::inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo>
@@ -221,11 +246,14 @@ auto TypeChecker::inferMemberAccessType(ASTNode &node) -> std::optional<TypeInfo
     if (!objectType) { return std::nullopt; }
 
     ClassEntry *classInfo = symbolTable_.lookupClass(objectType->baseType);
+    const auto receiverPos = resolveNodePosition(*children[0]);
+
     if (classInfo == nullptr)
     {
         errors_.add(SemanticErrorKind::InvalidMemberAccess,
                     std::format("Type '{}' has no members", objectType->baseType),
-                    node.getLine(), node.getColumn(), objectType->baseType.size());
+                    receiverPos.first, receiverPos.second,
+                    children[0]->getData().empty() ? objectType->baseType.size() : children[0]->getData().size());
         return std::nullopt;
     }
 
@@ -324,9 +352,7 @@ auto TypeChecker::checkArrayAccess(const TypeInfo &arrayType, size_t indexCount,
 
 auto TypeChecker::isTypeCompatible(std::string_view expected, std::string_view actual) noexcept -> bool
 {
-    if (expected == actual) { return true; }
-    if (expected == "float" && actual == "integer") { return true; }
-    return false;
+    return expected == actual;
 }
 
 auto TypeChecker::isNumericType(std::string_view type) noexcept -> bool
@@ -366,6 +392,26 @@ void TypeChecker::validateArgumentList(std::span<const ParameterEntry> expectedP
     {
         auto argType = inferType(*argNode);
         if (!argType) { continue; }
+
+        if (!param.dimensions.empty())
+        {
+            if (!argType->isArray)
+            {
+                errors_.arrayDimensionMismatch(param.dimensions.size(), 0,
+                                               argNode->getLine(), argNode->getColumn(),
+                                               std::max(argNode->getData().size(), size_t{1}));
+                continue;
+            }
+
+            if (argType->dimensions.size() != param.dimensions.size())
+            {
+                errors_.arrayDimensionMismatch(param.dimensions.size(), argType->dimensions.size(),
+                                               argNode->getLine(), argNode->getColumn(),
+                                               std::max(argNode->getData().size(), size_t{1}));
+                continue;
+            }
+        }
+
         if (!isTypeCompatible(param.type, argType->baseType))
         {
             errors_.argumentTypeMismatch(
@@ -590,6 +636,16 @@ auto TypeChecker::resolveMemberInHierarchy(const ClassEntry &classInfo,
 auto TypeChecker::extractMemberName(ASTNode &memberNode, ASTNode *&callNode) noexcept
     -> std::string_view
 {
+    if (memberNode.getType() == ASTNodeType::DataMember)
+    {
+        const auto children = memberNode.getChildren();
+        if (!children.empty() && children[0] != nullptr && children[0]->getType() == ASTNodeType::Id)
+        {
+            return children[0]->getData();
+        }
+        return {};
+    }
+
     if (memberNode.getType() == ASTNodeType::Id)
     {
         return memberNode.getData();
@@ -608,8 +664,56 @@ auto TypeChecker::extractMemberName(ASTNode &memberNode, ASTNode *&callNode) noe
     return {};
 }
 
+auto TypeChecker::resolveNodePosition(const ASTNode &node) noexcept -> std::pair<size_t, size_t>
+{
+    if (node.getLine() > 0)
+    {
+        return {node.getLine(), node.getColumn() > 0 ? node.getColumn() : 1};
+    }
+
+    for (const ASTNode *child : node.getChildren())
+    {
+        if (child != nullptr && child->getLine() > 0)
+        {
+            return {child->getLine(), child->getColumn() > 0 ? child->getColumn() : 1};
+        }
+    }
+
+    return {1, 1};
+}
+
+void TypeChecker::validateArrayIndices(ASTNode *indexListNode,
+                                       size_t fallbackLine,
+                                       size_t fallbackColumn,
+                                       size_t fallbackLength)
+{
+    if (indexListNode == nullptr) { return; }
+
+    for (ASTNode *idxNode : indexListNode->getChildren())
+    {
+        if (idxNode == nullptr) { continue; }
+
+        ASTNode *expr = idxNode;
+        const auto idxChildren = idxNode->getChildren();
+        if (!idxChildren.empty() && idxChildren[0] != nullptr)
+        {
+            expr = idxChildren[0];
+        }
+
+        auto idxType = inferType(*expr);
+        if (!idxType) { continue; }
+        if (idxType->baseType == "integer" && !idxType->isArray) { continue; }
+
+        const auto [line, column] = resolveNodePosition(*expr);
+        errors_.invalidArrayIndexType(idxType->baseType,
+                                      line > 0 ? line : fallbackLine,
+                                      column > 0 ? column : fallbackColumn,
+                                      std::max(expr->getData().size(), fallbackLength));
+    }
+}
+
 auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
-                                         const ASTNode    &memberNode,
+                                         ASTNode          &memberNode,
                                          std::string_view  memberName,
                                          ASTNode          *callNode,
                                          std::string_view  ownerTypeName)
@@ -661,6 +765,18 @@ auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
         memberSym != nullptr)
     {
         checkMemberVisibility(memberSym, nullptr, memberName, memberOwner, memberNode);
+        if (memberNode.getType() == ASTNodeType::DataMember)
+        {
+            const auto memberChildren = memberNode.getChildren();
+            ASTNode *indexList = (memberChildren.size() > 1) ? memberChildren[1] : nullptr;
+            const auto [line, column] = resolveNodePosition(memberNode);
+            validateArrayIndices(indexList, line, column, memberName.size());
+
+            const size_t idxCount = (indexList != nullptr) ? indexList->getChildren().size() : 0;
+            auto indexedType = checkArrayAccess(makeTypeInfo(*memberSym), idxCount, line, column, memberName.size());
+            if (!indexedType) { return std::nullopt; }
+            return indexedType;
+        }
         return makeTypeInfo(*memberSym);
     }
 
