@@ -1,4 +1,4 @@
-import { ClassInfo, FunctionSignature, ParameterInfo, LSPDriverOutput, ClassRaw, FunctionRaw, SymbolRaw } from '../types';
+import { ClassInfo, FunctionSignature, ParameterInfo, LSPDriverOutput, ClassRaw, FunctionRaw, ScopeRaw, SymbolRaw, ParameterRaw } from '../types';
 import { SymbolTable, Symbol, Scope } from './symbolTable';
 import { SemanticErrorBuilder, SemanticError, SemanticErrorKind, SemanticErrorSeverity } from './semanticErrors';
 import { Logger } from '../utils';
@@ -31,7 +31,7 @@ export class SemanticAnalyzer
             this.registerFunction(func);
         }
 
-        this.buildScopeTree(output.symbols ?? []);
+        this.buildScopeTreeFromRaw(output.scopes ?? [], output.symbols ?? []);
 
         for (const err of output.semanticErrors ?? [])
         {
@@ -62,9 +62,11 @@ export class SemanticAnalyzer
                     name: m.name,
                     type: m.type,
                     kind: 'property' as const,
-                    line: 0,
-                    column: 0,
-                    length: m.name.length,
+                    line: m.line,
+                    column: m.column,
+                    length: m.length,
+                    isArray: m.isArray,
+                    dimensions: m.dimensions,
                     visibility: m.visibility as 'public' | 'private'
                 }
             ])),
@@ -74,16 +76,16 @@ export class SemanticAnalyzer
                 {
                     name: m.name,
                     returnType: m.returnType,
-                    parameters: m.params.map((p): ParameterInfo => ({ name: p.name, type: p.type })),
-                    line: 0,
-                    column: 0,
-                    referenceCount: 0,
+                    parameters: m.params.map((p): ParameterInfo => this.toParameterInfo(p)),
+                    line: m.line,
+                    column: m.column,
+                    referenceCount: m.referenceCount,
                     visibility: m.visibility as 'public' | 'private'
                 }
             ])),
             line: cls.line,
             column: cls.column,
-            referenceCount: 0
+            referenceCount: cls.referenceCount
         };
 
         this.symbolTable.addClass(cls.name, classInfo);
@@ -95,55 +97,97 @@ export class SemanticAnalyzer
         {
             name: func.name,
             returnType: func.returnType,
-            parameters: func.params.map((p): ParameterInfo => ({ name: p.name, type: p.type })),
+            parameters: func.params.map((p): ParameterInfo => this.toParameterInfo(p)),
             line: func.line,
             column: func.column,
-            referenceCount: 0
+            referenceCount: func.referenceCount,
+            visibility: func.visibility as 'public' | 'private'
         };
 
         this.symbolTable.addFunction(func.name, sig);
     }
 
-    private buildScopeTree(rawSymbols: SymbolRaw[]): void
+    private toParameterInfo(param: ParameterRaw): ParameterInfo
     {
-        const scopeNames = new Set(rawSymbols.map(s => s.scope));
-        const scopeLineMap = new Map<string, { min: number; max: number }>();
+        return {
+            name: param.name,
+            type: param.type,
+            dimensions: param.dimensions,
+            line: param.line,
+            column: param.column
+        };
+    }
+
+    private mapScopeType(kind: string | undefined): Scope['type']
+    {
+        if (kind === 'global' || kind === 'class' || kind === 'function' || kind === 'block')
+        {
+            return kind;
+        }
+        return 'block';
+    }
+
+    private buildScopeTreeFromRaw(rawScopes: ScopeRaw[], rawSymbols: SymbolRaw[]): void
+    {
+        const globalScope = this.symbolTable.getGlobalScope();
+        globalScope.startLine = 0;
+        globalScope.endLine = 0;
+
+        const scopeById = new Map<number, Scope>([[0, globalScope]]);
+        const childrenByParent = new Map<number, ScopeRaw[]>();
+
+        for (const rawScope of rawScopes)
+        {
+            if (rawScope.id === 0)
+            {
+                globalScope.name = rawScope.name;
+                globalScope.type = this.mapScopeType(rawScope.kind);
+                globalScope.startLine = rawScope.startLine;
+                globalScope.endLine = rawScope.endLine;
+                continue;
+            }
+
+            if (!childrenByParent.has(rawScope.parentId))
+            {
+                childrenByParent.set(rawScope.parentId, []);
+            }
+            childrenByParent.get(rawScope.parentId)?.push(rawScope);
+        }
+
+        const buildChildren = (parentId: number): void =>
+        {
+            const children = childrenByParent.get(parentId) ?? [];
+            children.sort((a, b) => a.startLine - b.startLine || a.id - b.id);
+
+            const parentScope = scopeById.get(parentId) ?? globalScope;
+            this.symbolTable.setCurrentScope(parentScope);
+
+            for (const rawScope of children)
+            {
+                const scope = this.symbolTable.enterScope(
+                    rawScope.name,
+                    this.mapScopeType(rawScope.kind),
+                    rawScope.startLine
+                );
+
+                scope.endLine = rawScope.endLine;
+                scopeById.set(rawScope.id, scope);
+                buildChildren(rawScope.id);
+
+                this.symbolTable.setCurrentScope(scope);
+                this.symbolTable.exitScope(rawScope.endLine);
+            }
+        };
+
+        buildChildren(0);
 
         for (const sym of rawSymbols)
         {
-            const existing = scopeLineMap.get(sym.scope);
-            if (!existing)
-            {
-                scopeLineMap.set(sym.scope, { min: sym.line, max: sym.line });
-            }
-            else
-            {
-                existing.min = Math.min(existing.min, sym.line);
-                existing.max = Math.max(existing.max, sym.line);
-            }
-        }
+            const targetScope = (sym.scopeId !== undefined)
+                ? scopeById.get(sym.scopeId)
+                : undefined;
 
-        const scopeObjects = new Map<string, Scope>();
-
-        this.symbolTable.enterScope('global', 'global', 0);
-        scopeObjects.set('global', this.symbolTable.getCurrentScope());
-
-        for (const scopeName of scopeNames)
-        {
-            if (scopeName === 'global') { continue; }
-
-            const lines = scopeLineMap.get(scopeName) ?? { min: 0, max: 0 };
-            const scopeType = this.inferScopeType(scopeName);
-            this.symbolTable.enterScope(scopeName, scopeType, lines.min);
-            const scope = this.symbolTable.getCurrentScope();
-            scope.endLine = lines.max;
-            scopeObjects.set(scopeName, scope);
-        }
-
-        for (const sym of rawSymbols)
-        {
-            const targetScope = scopeObjects.get(sym.scope);
-            if (!targetScope) { continue; }
+            const scope = targetScope ?? scopeById.get(0)!;
 
             const symbol: Symbol =
             {
@@ -152,25 +196,25 @@ export class SemanticAnalyzer
                 kind: sym.kind as Symbol['kind'],
                 line: sym.line,
                 column: sym.column,
-                length: sym.name.length,
-                scope: targetScope,
-                isArray: sym.type.includes('['),
-                dimensions: [],
+                length: sym.length,
+                scope,
+                isArray: sym.isArray ?? false,
+                dimensions: sym.dimensions,
+                returnType: sym.returnType,
+                parameters: sym.params?.map((p): ParameterInfo => this.toParameterInfo(p)),
+                classParent: sym.classOwner,
                 visibility: sym.visibility as 'public' | 'private',
-                references: []
+                references: (sym.references ?? []).map(ref => ({
+                    line: ref.line,
+                    column: ref.column,
+                    length: ref.length,
+                    kind: ref.kind
+                }))
             };
 
-            targetScope.symbols.set(sym.name, symbol);
-            this.logger?.log(`[SemanticAnalyzer] Registered '${sym.name}' in scope '${sym.scope}'`);
+            this.symbolTable.addSymbol(symbol, scope);
+            this.logger?.log(`[SemanticAnalyzer] Registered '${sym.name}' in scope '${scope.name}'`);
         }
-    }
-
-    private inferScopeType(scopeName: string): Scope['type']
-    {
-        if (scopeName.includes('::'))        { return 'function'; }
-        if (this.symbolTable.getClass(scopeName)) { return 'class'; }
-        if (this.symbolTable.getFunction(scopeName)) { return 'function'; }
-        return 'block';
     }
 
     getSymbolTable(): SymbolTable

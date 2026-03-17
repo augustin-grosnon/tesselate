@@ -51,6 +51,19 @@ static_assert(sizeof(ScopeKind) == 1, "ScopeKind must fit in 1 byte");
 static_assert(std::is_same_v<std::underlying_type_t<ScopeKind>, uint8_t>, "ScopeKind underlying type must be uint8_t");
 static_assert(static_cast<uint8_t>(ScopeKind::Global) == 0, "ScopeKind must start at 0");
 
+[[nodiscard]] constexpr auto enumName(ScopeKind kind) noexcept -> std::string_view
+{
+    using std::literals::string_view_literals::operator""sv;
+    switch (kind)
+    {
+        case ScopeKind::Global:   return "global"sv;
+        case ScopeKind::Class:    return "class"sv;
+        case ScopeKind::Function: return "function"sv;
+        case ScopeKind::Block:    return "block"sv;
+    }
+    return "block"sv;
+}
+
 enum class Visibility : uint8_t
 {
     Public  = 0,
@@ -85,6 +98,19 @@ struct ReferenceEntry
 
     enum class Kind : uint8_t { Read, Write, Call, Declaration } kind = Kind::Read;
 };
+
+[[nodiscard]] constexpr auto enumName(ReferenceEntry::Kind kind) noexcept -> std::string_view
+{
+    using std::literals::string_view_literals::operator""sv;
+    switch (kind)
+    {
+        case ReferenceEntry::Kind::Read:        return "read"sv;
+        case ReferenceEntry::Kind::Write:       return "write"sv;
+        case ReferenceEntry::Kind::Call:        return "call"sv;
+        case ReferenceEntry::Kind::Declaration: return "declaration"sv;
+    }
+    return "read"sv;
+}
 
 struct SymbolEntry
 {

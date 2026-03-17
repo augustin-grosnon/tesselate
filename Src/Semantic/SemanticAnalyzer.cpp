@@ -418,7 +418,7 @@ void SemanticAnalyzer::processClassMemberList(const ASTNode &membList, ClassEntr
 {
     for (const ASTNode *membDeclNode : ast::childrenOfType(membList, ASTNodeType::MembDecl) | ast::withNonEmptyChildren)
     {
-        const Visibility vis = (membDeclNode->getData() == "private")
+        const Visibility vis = (membDeclNode->getVisibility() == VisibilityKind::Private)
             ? Visibility::Private : Visibility::Public;
 
         for (ASTNode *memberNode : ast::childrenOf(*membDeclNode))
@@ -912,5 +912,5 @@ auto SemanticAnalyzer::isTypeNode(const ASTNode &node) noexcept -> bool
 
 auto SemanticAnalyzer::isValueTypeNode(const ASTNode &node) noexcept -> bool
 {
-    return isTypeNode(node) && node.getData() != "void";
+    return isTypeNode(node) && node.getTypeKind() != BuiltinTypeKind::Void;
 }

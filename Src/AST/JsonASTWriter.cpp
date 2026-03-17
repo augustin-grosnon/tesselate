@@ -123,9 +123,51 @@ void JsonASTWriter::visitChildren(ASTNode &node)
     output_ << ']';
 }
 
+void JsonASTWriter::writeNodeMetadata(const ASTNode &node)
+{
+    auto writeStringField = [&](std::string_view key, std::string_view value)
+    {
+        if (value.empty())
+        {
+            return;
+        }
+
+        output_ << ",\n";
+        writeIndent();
+        output_ << '"' << key << R"(": ")";
+        appendJsonEscaped(value);
+        output_ << '"';
+    };
+
+    switch (node.getType())
+    {
+        case ASTNodeType::AddOp:
+            writeStringField("addOpKind", enumName(node.getAddOp()));
+            break;
+        case ASTNodeType::MultOp:
+            writeStringField("multOpKind", enumName(node.getMultOp()));
+            break;
+        case ASTNodeType::RelOp:
+            writeStringField("relOpKind", enumName(node.getRelOp()));
+            break;
+        case ASTNodeType::Sign:
+            writeStringField("signKind", enumName(node.getSign()));
+            break;
+        case ASTNodeType::Type:
+            writeStringField("typeKind", enumName(node.getTypeKind()));
+            break;
+        case ASTNodeType::MembDecl:
+            writeStringField("visibilityKind", enumName(node.getVisibility()));
+            break;
+        default:
+            break;
+    }
+}
+
 void JsonASTWriter::visit(ASTNode &node)
 {
     writeNodeStart(node.getName(), node.getData(), node.getLine(), node.getColumn());
+    writeNodeMetadata(node);
     visitChildren(node);
     writeNodeEnd();
 }

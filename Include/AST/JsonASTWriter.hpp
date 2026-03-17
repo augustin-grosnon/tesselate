@@ -33,6 +33,7 @@ class JsonASTWriter : public ASTVisitor
         void writeNodeEnd();
         void visitChildren(ASTNode &node);
         void appendJsonEscaped(std::string_view str);
+        void writeNodeMetadata(const ASTNode &node);
 };
 
 #endif /* COMPILER_AST_JSONASTWRITER_HPP_ */

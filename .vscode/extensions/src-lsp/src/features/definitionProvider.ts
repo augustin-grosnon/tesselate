@@ -43,13 +43,11 @@ export class DefinitionProvider
                 if (classInfo)
                 {
                     this.logger?.log(`[DefinitionProvider] Qualified class hit: ${qualifiedMatch.className}`);
-                    return this.toLocationWithFallback(
+                    return this.toLocation(
                         params.textDocument.uri,
                         classInfo.line,
                         classInfo.column,
-                        qualifiedMatch.className.length,
-                        lines,
-                        this.findClassDeclarationByName(lines, qualifiedMatch.className)
+                        qualifiedMatch.className.length
                     );
                 }
             }
@@ -68,7 +66,7 @@ export class DefinitionProvider
         const memberAccess = this.getMemberAccessAtPosition(lineText, character);
         if (memberAccess)
         {
-            const receiverSymbol = this.semanticAnalyzer.getSymbol(memberAccess.receiver, line + 1) || this.resolveSymbolFallback(memberAccess.receiver, line + 1);
+            const receiverSymbol = this.semanticAnalyzer.getSymbol(memberAccess.receiver, line + 1);
             const receiverType = receiverSymbol?.type;
             if (receiverType)
             {
@@ -122,18 +120,16 @@ export class DefinitionProvider
             if (classInfo)
             {
                 this.logger?.log(`[DefinitionProvider] Class type context hit: ${word}`);
-                return this.toLocationWithFallback(
+                return this.toLocation(
                     params.textDocument.uri,
                     classInfo.line,
                     classInfo.column,
-                    word.length,
-                    lines,
-                    this.findClassDeclarationByName(lines, word)
+                    word.length
                 );
             }
         }
 
-        const symbolInfo = this.semanticAnalyzer.getSymbol(word, line + 1) || this.resolveSymbolFallback(word, line + 1);
+        const symbolInfo = this.semanticAnalyzer.getSymbol(word, line + 1);
         if (symbolInfo)
         {
             this.logger?.log(`[DefinitionProvider] Symbol hit: ${symbolInfo.name} (${symbolInfo.kind}) at L${symbolInfo.line}`);
@@ -144,13 +140,11 @@ export class DefinitionProvider
         if (classInfo)
         {
             this.logger?.log(`[DefinitionProvider] Class fallback hit: ${word}`);
-            return this.toLocationWithFallback(
+            return this.toLocation(
                 params.textDocument.uri,
                 classInfo.line,
                 classInfo.column,
-                word.length,
-                lines,
-                this.findClassDeclarationByName(lines, word)
+                word.length
             );
         }
 
@@ -161,27 +155,8 @@ export class DefinitionProvider
             return this.toLocation(params.textDocument.uri, funcInfo.line, funcInfo.column, word.length);
         }
 
-        const fallbackMethod = this.findAnyMethodByName(word);
-        if (fallbackMethod)
-        {
-            this.logger?.log(`[DefinitionProvider] Method fallback hit: ${fallbackMethod.name}`);
-            return this.toLocation(params.textDocument.uri, fallbackMethod.line, fallbackMethod.column, word.length);
-        }
-
         this.logger?.log(`[DefinitionProvider] No definition match for '${word}' at L${line + 1}`);
 
-        return null;
-    }
-
-    private findAnyMethodByName(methodName: string)
-    {
-        for (const funcInfo of this.semanticAnalyzer.getAllFunctions().values())
-        {
-            if (funcInfo.name === methodName || funcInfo.name.endsWith(`::${methodName}`))
-            {
-                return funcInfo;
-            }
-        }
         return null;
     }
 
@@ -357,26 +332,6 @@ export class DefinitionProvider
         return classStack.length > 0 ? classStack[classStack.length - 1] : null;
     }
 
-    private resolveSymbolFallback(name: string, line: number)
-    {
-        const candidates = this.semanticAnalyzer.getAllSymbols().filter(symbol => symbol.name === name);
-        if (candidates.length === 0)
-        {
-            return null;
-        }
-
-        let best = candidates[0];
-        for (const candidate of candidates)
-        {
-            if (candidate.line <= line && candidate.line >= best.line)
-            {
-                best = candidate;
-            }
-        }
-
-        return best;
-    }
-
     private toLocation(uri: string, line: number, column: number, length: number): Location
     {
         return {
@@ -387,39 +342,6 @@ export class DefinitionProvider
                 end: { line: line - 1, character: column - 1 + length }
             }
         };
-    }
-
-    private toLocationWithFallback(uri: string, line: number, column: number, length: number, lines: string[], fallback: { line: number; column: number } | null): Location
-    {
-        if (line > 0 && column > 0)
-        {
-            return this.toLocation(uri, line, column, length);
-        }
-
-        if (fallback)
-        {
-            this.logger?.log(`[DefinitionProvider] Using source fallback location L${fallback.line}:${fallback.column}`);
-            return this.toLocation(uri, fallback.line, fallback.column, length);
-        }
-
-        const safeLine = Math.max(1, Math.min(lines.length, line || 1));
-        const safeColumn = Math.max(1, column || 1);
-        this.logger?.log(`[DefinitionProvider] Using safe fallback location L${safeLine}:${safeColumn}`);
-        return this.toLocation(uri, safeLine, safeColumn, length);
-    }
-
-    private findClassDeclarationByName(lines: string[], className: string): { line: number; column: number } | null
-    {
-        const classRegex = new RegExp(`\\bclass\\s+${className}\\b`);
-        for (let i = 0; i < lines.length; i++)
-        {
-            const matchIndex = lines[i].search(classRegex);
-            if (matchIndex >= 0)
-            {
-                return { line: i + 1, column: matchIndex + 'class '.length + 1 };
-            }
-        }
-        return null;
     }
 
     private getWordRangeAtPosition(line: string, character: number): WordRange | null

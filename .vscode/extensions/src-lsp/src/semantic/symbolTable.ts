@@ -102,16 +102,18 @@ export class SymbolTable
         return parent;
     }
 
-    addSymbol(symbol: Symbol): boolean
+    addSymbol(symbol: Symbol, scope?: Scope): boolean
     {
-        if (this.currentScope.symbols.has(symbol.name))
+        const targetScope = scope ?? this.currentScope;
+
+        if (targetScope.symbols.has(symbol.name))
         {
-            this.logger?.log(`[SymbolTable] Symbol '${symbol.name}' already exists in scope '${this.currentScope.name}'`);
+            this.logger?.log(`[SymbolTable] Symbol '${symbol.name}' already exists in scope '${targetScope.name}'`);
             return false;
         }
 
-        symbol.scope = this.currentScope;
-        this.currentScope.symbols.set(symbol.name, symbol);
+        symbol.scope = targetScope;
+        targetScope.symbols.set(symbol.name, symbol);
 
         if (!this.symbolsByName.has(symbol.name))
         {
@@ -119,7 +121,7 @@ export class SymbolTable
             this.logger?.log(`[SymbolTable] Adding new symbol '${symbol.name}' to symbol table`);
         }
         this.symbolsByName.get(symbol.name)?.push(symbol);
-        this.logger?.log(`[SymbolTable] Added symbol '${symbol.name}' of type '${symbol.type}' to scope '${this.currentScope.name}'`);
+        this.logger?.log(`[SymbolTable] Added symbol '${symbol.name}' of type '${symbol.type}' to scope '${targetScope.name}'`);
 
         return true;
     }
@@ -258,6 +260,16 @@ export class SymbolTable
     getCurrentScope(): Scope
     {
         return this.currentScope;
+    }
+
+    setCurrentScope(scope: Scope): void
+    {
+        this.currentScope = scope;
+    }
+
+    getAllScopes(): Scope[]
+    {
+        return this.allScopes;
     }
 
     reset(): void

@@ -26,14 +26,26 @@ export interface SyntaxError
 
 export interface LSPDriverOutput
 {
+    schemaVersion?: number;
     tokens: Token[];
     lexingErrors: LexerError[];
     syntaxErrors?: SyntaxError[];
     ast?: unknown;
     semanticErrors?: SemanticErrorRaw[];
+    scopes?: ScopeRaw[];
     symbols?: SymbolRaw[];
     classes?: ClassRaw[];
     functions?: FunctionRaw[];
+}
+
+export interface ScopeRaw
+{
+    id: number;
+    name: string;
+    kind: 'global' | 'class' | 'function' | 'block';
+    startLine: number;
+    endLine: number;
+    parentId: number;
 }
 
 export interface SymbolInfo
@@ -102,6 +114,17 @@ export interface ParameterRaw
 {
     name: string;
     type: string;
+    line?: number;
+    column?: number;
+    dimensions?: number[];
+}
+
+export interface ReferenceRaw
+{
+    line: number;
+    column: number;
+    length: number;
+    kind: 'read' | 'write' | 'call' | 'declaration';
 }
 
 export interface ClassMemberRaw
@@ -109,6 +132,11 @@ export interface ClassMemberRaw
     name: string;
     type: string;
     visibility: string;
+    line: number;
+    column: number;
+    length: number;
+    isArray: boolean;
+    dimensions: number[];
 }
 
 export interface ClassMethodRaw
@@ -116,6 +144,9 @@ export interface ClassMethodRaw
     name: string;
     returnType: string;
     visibility: string;
+    line: number;
+    column: number;
+    referenceCount: number;
     params: ParameterRaw[];
 }
 
@@ -124,6 +155,7 @@ export interface ClassRaw
     name: string;
     line: number;
     column: number;
+    referenceCount: number;
     inherits: string[];
     members: ClassMemberRaw[];
     methods: ClassMethodRaw[];
@@ -135,6 +167,8 @@ export interface FunctionRaw
     returnType: string;
     line: number;
     column: number;
+    visibility: string;
+    referenceCount: number;
     params: ParameterRaw[];
 }
 
@@ -146,5 +180,16 @@ export interface SymbolRaw
     visibility: string;
     line: number;
     column: number;
+    length: number;
     scope: string;
+    scopeId?: number;
+    scopeKind?: 'global' | 'class' | 'function' | 'block';
+    scopeStartLine?: number;
+    scopeEndLine?: number;
+    isArray?: boolean;
+    dimensions?: number[];
+    returnType?: string;
+    params?: ParameterRaw[];
+    classOwner?: string;
+    references?: ReferenceRaw[];
 }

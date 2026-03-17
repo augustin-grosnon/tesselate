@@ -37,7 +37,7 @@ export class HoverProvider
             return this.createFunctionHover(methodInfo, 'method');
         }
 
-        const symbolInfo = this.semanticAnalyzer.getSymbol(word, line + 1) || this.resolveSymbolFallback(word, line + 1);
+        const symbolInfo = this.semanticAnalyzer.getSymbol(word, line + 1);
         if (symbolInfo)
         {
             this.logger?.log(`[HoverProvider] Symbol hover resolved: ${symbolInfo.name} (${symbolInfo.kind})`);
@@ -56,13 +56,6 @@ export class HoverProvider
         {
             this.logger?.log(`[HoverProvider] Function hover resolved: ${funcInfo.name}`);
             return this.createFunctionHover(funcInfo, 'function');
-        }
-
-        const fallbackMethod = this.findAnyMethodByName(word);
-        if (fallbackMethod)
-        {
-            this.logger?.log(`[HoverProvider] Method fallback hover resolved: ${fallbackMethod.name}`);
-            return this.createFunctionHover(fallbackMethod, 'method');
         }
 
         this.logger?.log(`[HoverProvider] No hover match for '${word}' at line ${line + 1}`);
@@ -252,36 +245,4 @@ export class HoverProvider
         return null;
     }
 
-    private findAnyMethodByName(methodName: string)
-    {
-        for (const funcInfo of this.semanticAnalyzer.getAllFunctions().values())
-        {
-            if (funcInfo.name === methodName || funcInfo.name.endsWith(`::${methodName}`))
-            {
-                return funcInfo;
-            }
-        }
-        return null;
-    }
-
-    private resolveSymbolFallback(name: string, line: number)
-    {
-        const allSymbols = this.semanticAnalyzer.getAllSymbols().filter(s => s.name === name);
-        if (allSymbols.length === 0)
-        {
-            return null;
-        }
-
-        let best = allSymbols[0];
-        for (const symbol of allSymbols)
-        {
-            if (symbol.line <= line && symbol.line >= best.line)
-            {
-                best = symbol;
-            }
-        }
-
-        this.logger?.log(`[HoverProvider] Fallback symbol match: ${best.name} (${best.kind}) declared at L${best.line}`);
-        return best;
-    }
 }

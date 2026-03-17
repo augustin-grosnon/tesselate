@@ -25,6 +25,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <unordered_map>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -93,6 +94,17 @@ static void outputCommaIfNeeded(bool &first)
     first = false;
 }
 
+static void outputDimensionsArray(std::span<const int> dimensions)
+{
+    std::cout << "\"dimensions\":[";
+    for (const auto [idx, dim] : std::views::enumerate(dimensions))
+    {
+        if (idx != 0) { std::cout << ","; }
+        std::cout << dim;
+    }
+    std::cout << "]";
+}
+
 static void outputParamsArray(std::span<const ParameterEntry> params)
 {
     std::cout << "\"params\":[";
@@ -100,9 +112,29 @@ static void outputParamsArray(std::span<const ParameterEntry> params)
     for (const ParameterEntry &param : params)
     {
         outputCommaIfNeeded(first);
-        std::cout << std::format(R"({{"name":"{}","type":"{}"}})",
+        std::cout << std::format(R"({{"name":"{}","type":"{}","line":{},"column":{},)",
             utils::str::toEscapedJson(param.name),
-            utils::str::toEscapedJson(utils::str::withDimensions(param.type, param.dimensions)));
+            utils::str::toEscapedJson(param.type),
+            param.line,
+            param.column);
+        outputDimensionsArray(param.dimensions);
+        std::cout << "}";
+    }
+    std::cout << "]";
+}
+
+static void outputReferencesArray(std::span<const ReferenceEntry> refs)
+{
+    std::cout << "\"references\":[";
+    for (const auto [idx, ref] : std::views::enumerate(refs))
+    {
+        if (idx != 0) { std::cout << ","; }
+        std::cout << std::format(
+            R"({{"line":{},"column":{},"length":{},"kind":"{}"}})",
+            ref.line,
+            ref.column,
+            ref.length,
+            utils::str::toEscapedJson(enumName(ref.kind)));
     }
     std::cout << "]";
 }
@@ -201,25 +233,88 @@ static void outputSemanticErrorsArray(const SemanticAnalyzer &analyzer)
     std::cout << "]";
 }
 
+static void outputScopesArray(const SemanticAnalyzer &analyzer)
+{
+    const auto scopes = analyzer.symbolTable().allScopes();
+    std::unordered_map<const Scope *, size_t> scopeIds;
+    scopeIds.reserve(scopes.size());
+
+    for (const auto [idx, scope] : std::views::enumerate(scopes))
+    {
+        if (scope != nullptr)
+        {
+            scopeIds.emplace(scope, idx);
+        }
+    }
+
+    std::cout << "\"scopes\":[";
+    bool first = true;
+    for (const auto [idx, scope] : std::views::enumerate(scopes))
+    {
+        if (scope == nullptr) { continue; }
+
+        outputCommaIfNeeded(first);
+        const size_t parentId = (scope->parent != nullptr && scopeIds.contains(scope->parent))
+            ? scopeIds.at(scope->parent)
+            : idx;
+
+        std::cout << std::format(
+            R"({{"id":{},"name":"{}","kind":"{}","startLine":{},"endLine":{},"parentId":{}}})",
+            idx,
+            utils::str::toEscapedJson(scope->name),
+            utils::str::toEscapedJson(enumName(scope->kind)),
+            scope->startLine,
+            scope->endLine,
+            parentId);
+    }
+    std::cout << "]";
+}
+
 static void outputSymbolsArray(const SemanticAnalyzer &analyzer)
 {
+    const auto scopes = analyzer.symbolTable().allScopes();
     std::cout << "\"symbols\":[";
     bool first = true;
-    for (const Scope *scope : analyzer.symbolTable().allScopes())
+    for (const auto [scopeId, scope] : std::views::enumerate(scopes))
     {
         if (scope == nullptr) { continue; }
         for (const auto [symName, sym] : scope->symbols)
         {
             if (sym == nullptr) { continue; }
             outputCommaIfNeeded(first);
-            std::cout << std::format(
-                R"({{"name":"{}","type":"{}","kind":"{}","visibility":"{}","line":{},"column":{},"scope":"{}"}})",
+            std::cout << std::format(R"({{"name":"{}","type":"{}","kind":"{}","visibility":"{}","line":{},"column":{},"length":{},"scope":"{}","scopeId":{},"scopeKind":"{}","scopeStartLine":{},"scopeEndLine":{},"isArray":{},)",
                 utils::str::toEscapedJson(symName),
-                utils::str::toEscapedJson(utils::str::withDimensions(sym->type, sym->dimensions)),
+                utils::str::toEscapedJson(sym->type),
                 utils::str::toEscapedJson(utils::enums::name(sym->kind)),
                 utils::str::toEscapedJson(utils::enums::name(sym->visibility)),
-                sym->line, sym->column,
-                utils::str::toEscapedJson(scope->name));
+                sym->line,
+                sym->column,
+                sym->length,
+                utils::str::toEscapedJson(scope->name),
+                scopeId,
+                utils::str::toEscapedJson(enumName(scope->kind)),
+                scope->startLine,
+                scope->endLine,
+                sym->isArray ? "true" : "false");
+            outputDimensionsArray(sym->dimensions);
+            std::cout << ",";
+            outputReferencesArray(sym->references);
+
+            if (!sym->returnType.empty())
+            {
+                std::cout << std::format(R"(,"returnType":"{}")", utils::str::toEscapedJson(sym->returnType));
+            }
+            if (!sym->parameters.empty())
+            {
+                std::cout << ",";
+                outputParamsArray(sym->parameters);
+            }
+            if (!sym->classOwner.empty())
+            {
+                std::cout << std::format(R"(,"classOwner":"{}")", utils::str::toEscapedJson(sym->classOwner));
+            }
+
+            std::cout << "}";
         }
     }
     std::cout << "]";
@@ -227,26 +322,35 @@ static void outputSymbolsArray(const SemanticAnalyzer &analyzer)
 
 static void outputClassMemberObject(const SymbolEntry &memberSym, std::string_view memberName)
 {
-    std::cout << std::format(R"({{"name":"{}","type":"{}","visibility":"{}"}})",
+    std::cout << std::format(R"({{"name":"{}","type":"{}","visibility":"{}","line":{},"column":{},"length":{},"isArray":{},)",
         utils::str::toEscapedJson(memberName),
-        utils::str::toEscapedJson(utils::str::withDimensions(memberSym.type, memberSym.dimensions)),
-        utils::str::toEscapedJson(utils::enums::name(memberSym.visibility)));
+        utils::str::toEscapedJson(memberSym.type),
+        utils::str::toEscapedJson(utils::enums::name(memberSym.visibility)),
+        memberSym.line,
+        memberSym.column,
+        memberSym.length,
+        memberSym.isArray ? "true" : "false");
+    outputDimensionsArray(memberSym.dimensions);
+    std::cout << "}";
 }
 
 static void outputClassMethodObject(const FunctionEntry &method, std::string_view methodName)
 {
-    std::cout << std::format(R"({{"name":"{}","returnType":"{}","visibility":"{}",)",
+    std::cout << std::format(R"({{"name":"{}","returnType":"{}","visibility":"{}","line":{},"column":{},"referenceCount":{},)",
         utils::str::toEscapedJson(methodName),
         utils::str::toEscapedJson(method.returnType),
-        utils::str::toEscapedJson(utils::enums::name(method.visibility)));
+        utils::str::toEscapedJson(utils::enums::name(method.visibility)),
+        method.line,
+        method.column,
+        method.referenceCount);
     outputParamsArray(method.parameters);
     std::cout << "}";
 }
 
 static void outputClassObject(const ClassEntry &cls)
 {
-    std::cout << std::format(R"({{"name":"{}","line":{},"column":{},"inherits":[)",
-        utils::str::toEscapedJson(cls.name), cls.line, cls.column);
+    std::cout << std::format(R"({{"name":"{}","line":{},"column":{},"referenceCount":{},"inherits":[)",
+        utils::str::toEscapedJson(cls.name), cls.line, cls.column, cls.referenceCount);
 
     bool first = true;
     for (const std::string_view parent : cls.inherits)
@@ -291,11 +395,12 @@ static void outputClassesArray(const SemanticAnalyzer &analyzer)
 
 static void outputFunctionObject(const FunctionEntry &func)
 {
-    std::cout << std::format(R"({{"name":"{}","returnType":"{}","line":{},"column":{},"visibility":"{}",)",
+    std::cout << std::format(R"({{"name":"{}","returnType":"{}","line":{},"column":{},"visibility":"{}","referenceCount":{},)",
         utils::str::toEscapedJson(func.name),
         utils::str::toEscapedJson(func.returnType),
         func.line, func.column,
-        utils::str::toEscapedJson(utils::enums::name(func.visibility)));
+        utils::str::toEscapedJson(utils::enums::name(func.visibility)),
+        func.referenceCount);
     outputParamsArray(func.parameters);
     std::cout << "}";
 }
@@ -336,6 +441,7 @@ static void outputJSON(const std::string &source)
     SemanticAnalyzer analyzer(ast, arena);
 
     std::cout << "{";
+    std::cout << "\"schemaVersion\":2,"; // TODO: define that somewhere to be clearer (or remove)
     outputTokensArray(tokens);
     std::cout << ",";
     outputLexingErrorsArray(tokens);
@@ -345,6 +451,8 @@ static void outputJSON(const std::string &source)
     outputAstField(ast);
     std::cout << ",";
     outputSemanticErrorsArray(analyzer);
+    std::cout << ",";
+    outputScopesArray(analyzer);
     std::cout << ",";
     outputSymbolsArray(analyzer);
     std::cout << ",";

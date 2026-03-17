@@ -21,7 +21,7 @@ auto ASTNode::addChild(ASTNode *child) -> ASTNode *
 
 auto ASTNode::withData(std::string_view data) -> ASTNode *
 {
-    data_ = data;
+    setData(data);
     return this;
 }
 

@@ -149,8 +149,17 @@ auto TypeChecker::inferArithmeticType(ASTNode &node) -> std::optional<TypeInfo>
     if (!isNumericType(leftType->baseType) || !isNumericType(rightType->baseType))
     {
         const std::string_view badType = !isNumericType(leftType->baseType) ? leftType->baseType : rightType->baseType;
-        std::string_view op = node.getData();
-        if (op.empty()) { op = (node.getType() == ASTNodeType::AddOp) ? "+" : "*"; }
+        std::string_view op;
+        if (node.getType() == ASTNodeType::AddOp)
+        {
+            op = enumName(node.getAddOp());
+            if (op.empty()) { op = "+"; }
+        }
+        else
+        {
+            op = enumName(node.getMultOp());
+            if (op.empty()) { op = "*"; }
+        }
         errors_.invalidOperandType(op, badType, node.getLine(), node.getColumn());
         return std::nullopt;
     }

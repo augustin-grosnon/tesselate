@@ -24,17 +24,9 @@ static auto getOperatorPrecedence(const ASTNode *node) -> int
     switch (node->getType())
     {
         case ASTNodeType::AddOp:
-            if (node->getData() == "or")
-            {
-                return 1;
-            }
-            return 3;
+            return (node->getAddOp() == AddOpKind::Or) ? 1 : 3;
         case ASTNodeType::MultOp:
-            if (node->getData() == "and")
-            {
-                return 2;
-            }
-            return 4;
+            return (node->getMultOp() == MultOpKind::And) ? 2 : 4;
         default:
             return 0;
     }

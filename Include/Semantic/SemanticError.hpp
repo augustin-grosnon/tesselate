@@ -2,7 +2,6 @@
 #define COMPILER_SEMANTIC_SEMANTICERROR_HPP_
 
 #include "Memory/Arena.hpp"
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

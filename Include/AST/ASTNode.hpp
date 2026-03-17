@@ -91,6 +91,135 @@ static_assert(ast_node_literals::NODE_TYPE_NAMES[std::to_underlying(ASTNodeType:
     return (idx < ast_node_literals::NODE_TYPE_NAMES.size()) ? ast_node_literals::NODE_TYPE_NAMES[idx] : "unknown"sv;
 }
 
+enum class AddOpKind       : uint8_t { Plus, Minus, Or, Unknown };
+enum class MultOpKind      : uint8_t { Mult, Div, And, Unknown };
+enum class RelOpKind       : uint8_t { Eq, NotEq, Lt, Gt, Leq, Geq, Unknown };
+enum class SignKind        : uint8_t { Plus, Minus, Unknown };
+enum class BuiltinTypeKind : uint8_t { Integer, Float, Void, UserDefined }; // TODO: rename to something better as UserDefined is technically not builtin
+enum class VisibilityKind  : uint8_t { Public, Private, Unknown };
+
+[[nodiscard]] constexpr auto addOpKindFromString(std::string_view sv) noexcept -> AddOpKind
+{
+    if (sv == "+")  { return AddOpKind::Plus; }
+    if (sv == "-")  { return AddOpKind::Minus; }
+    if (sv == "or") { return AddOpKind::Or; }
+    return AddOpKind::Unknown;
+}
+
+[[nodiscard]] constexpr auto multOpKindFromString(std::string_view sv) noexcept -> MultOpKind
+{
+    if (sv == "*")   { return MultOpKind::Mult; }
+    if (sv == "/")   { return MultOpKind::Div; }
+    if (sv == "and") { return MultOpKind::And; }
+    return MultOpKind::Unknown;
+}
+
+[[nodiscard]] constexpr auto relOpKindFromString(std::string_view sv) noexcept -> RelOpKind
+{
+    if (sv == "==") { return RelOpKind::Eq; }
+    if (sv == "!=") { return RelOpKind::NotEq; }
+    if (sv == "<")  { return RelOpKind::Lt; }
+    if (sv == ">")  { return RelOpKind::Gt; }
+    if (sv == "<=") { return RelOpKind::Leq; }
+    if (sv == ">=") { return RelOpKind::Geq; }
+    return RelOpKind::Unknown;
+}
+
+[[nodiscard]] constexpr auto signKindFromString(std::string_view sv) noexcept -> SignKind
+{
+    if (sv == "+") { return SignKind::Plus; }
+    if (sv == "-") { return SignKind::Minus; }
+    return SignKind::Unknown;
+}
+
+[[nodiscard]] constexpr auto builtinTypeKindFromString(std::string_view sv) noexcept -> BuiltinTypeKind
+{
+    if (sv == "integer") { return BuiltinTypeKind::Integer; }
+    if (sv == "float")   { return BuiltinTypeKind::Float; }
+    if (sv == "void")    { return BuiltinTypeKind::Void; }
+    return BuiltinTypeKind::UserDefined;
+}
+
+[[nodiscard]] constexpr auto visibilityKindFromString(std::string_view sv) noexcept -> VisibilityKind
+{
+    if (sv == "public")  { return VisibilityKind::Public; }
+    if (sv == "private") { return VisibilityKind::Private; }
+    return VisibilityKind::Unknown;
+}
+
+[[nodiscard]] constexpr auto enumName(AddOpKind op) noexcept -> std::string_view
+{
+    switch (op)
+    {
+        case AddOpKind::Plus:    return "+";
+        case AddOpKind::Minus:   return "-";
+        case AddOpKind::Or:      return "or";
+        case AddOpKind::Unknown: return "";
+    }
+    return "";
+}
+
+[[nodiscard]] constexpr auto enumName(MultOpKind op) noexcept -> std::string_view
+{
+    switch (op)
+    {
+        case MultOpKind::Mult:    return "*";
+        case MultOpKind::Div:     return "/";
+        case MultOpKind::And:     return "and";
+        case MultOpKind::Unknown: return "";
+    }
+    return "";
+}
+
+[[nodiscard]] constexpr auto enumName(RelOpKind op) noexcept -> std::string_view
+{
+    switch (op)
+    {
+        case RelOpKind::Eq:      return "==";
+        case RelOpKind::NotEq:   return "!=";
+        case RelOpKind::Lt:      return "<";
+        case RelOpKind::Gt:      return ">";
+        case RelOpKind::Leq:     return "<=";
+        case RelOpKind::Geq:     return ">=";
+        case RelOpKind::Unknown: return "";
+    }
+    return "";
+}
+
+[[nodiscard]] constexpr auto enumName(SignKind sign) noexcept -> std::string_view
+{
+    switch (sign)
+    {
+        case SignKind::Plus:    return "+";
+        case SignKind::Minus:   return "-";
+        case SignKind::Unknown: return "";
+    }
+    return "";
+}
+
+[[nodiscard]] constexpr auto enumName(BuiltinTypeKind typeKind) noexcept -> std::string_view
+{
+    switch (typeKind)
+    {
+        case BuiltinTypeKind::Integer:     return "integer";
+        case BuiltinTypeKind::Float:       return "float";
+        case BuiltinTypeKind::Void:        return "void";
+        case BuiltinTypeKind::UserDefined: return "userDefined";
+    }
+    return "userDefined";
+}
+
+[[nodiscard]] constexpr auto enumName(VisibilityKind vis) noexcept -> std::string_view
+{
+    switch (vis)
+    {
+        case VisibilityKind::Public:   return "public";
+        case VisibilityKind::Private:  return "private";
+        case VisibilityKind::Unknown:  return "";
+    }
+    return "";
+}
+
 class ASTNode
 {
     public:
@@ -108,6 +237,13 @@ class ASTNode
         [[nodiscard]] auto getLine() const -> size_t { return line_; }
         [[nodiscard]] auto getColumn() const -> size_t { return column_; }
 
+        [[nodiscard]] virtual auto getAddOp()      const noexcept -> AddOpKind       { return AddOpKind::Unknown; }
+        [[nodiscard]] virtual auto getMultOp()     const noexcept -> MultOpKind      { return MultOpKind::Unknown; }
+        [[nodiscard]] virtual auto getRelOp()      const noexcept -> RelOpKind       { return RelOpKind::Unknown; }
+        [[nodiscard]] virtual auto getSign()       const noexcept -> SignKind        { return SignKind::Unknown; }
+        [[nodiscard]] virtual auto getTypeKind()   const noexcept -> BuiltinTypeKind { return BuiltinTypeKind::UserDefined; }
+        [[nodiscard]] virtual auto getVisibility() const noexcept -> VisibilityKind  { return VisibilityKind::Unknown; }
+
         [[nodiscard]] virtual auto getName() const noexcept -> std::string_view = 0;
 
         auto addChild(ASTNode *child) -> ASTNode *;
@@ -118,7 +254,7 @@ class ASTNode
 
         auto withData(std::string_view data) -> ASTNode *;
 
-        void setData(std::string_view data);
+        virtual void setData(std::string_view data);
 
         auto setLocation(size_t line, size_t column) -> ASTNode *;
 
@@ -238,6 +374,18 @@ class TypeNode : public ASTNodeBase<TypeNode, ASTNodeType::Type>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
+
+        void setData(std::string_view sv) override
+        {
+            ASTNode::setData(sv);
+            typeKind_ = builtinTypeKindFromString(sv);
+        }
+
+        [[nodiscard]] auto getTypeKind() const noexcept -> BuiltinTypeKind override { return typeKind_; }
+        [[nodiscard]] auto isBuiltin()   const noexcept -> bool { return typeKind_ != BuiltinTypeKind::UserDefined; }
+
+    private:
+        BuiltinTypeKind typeKind_ = BuiltinTypeKind::UserDefined;
 };
 
 class IdNode : public ASTNodeBase<IdNode, ASTNodeType::Id>
@@ -304,12 +452,36 @@ class AddOpNode : public ASTNodeBase<AddOpNode, ASTNodeType::AddOp>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
+
+        void setData(std::string_view sv) override
+        {
+            ASTNode::setData(sv);
+            op_ = addOpKindFromString(sv);
+        }
+
+        [[nodiscard]] auto getOp()     const noexcept -> AddOpKind { return op_; }
+        [[nodiscard]] auto getAddOp()  const noexcept -> AddOpKind override { return op_; }
+
+    private:
+        AddOpKind op_ = AddOpKind::Unknown;
 };
 
 class MultOpNode : public ASTNodeBase<MultOpNode, ASTNodeType::MultOp>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
+
+        void setData(std::string_view sv) override
+        {
+            ASTNode::setData(sv);
+            op_ = multOpKindFromString(sv);
+        }
+
+        [[nodiscard]] auto getOp()     const noexcept -> MultOpKind { return op_; }
+        [[nodiscard]] auto getMultOp() const noexcept -> MultOpKind override { return op_; }
+
+    private:
+        MultOpKind op_ = MultOpKind::Unknown;
 };
 
 class RelExprNode : public ASTNodeBase<RelExprNode, ASTNodeType::RelExpr>
@@ -322,6 +494,18 @@ class RelOpNode : public ASTNodeBase<RelOpNode, ASTNodeType::RelOp>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
+
+        void setData(std::string_view sv) override
+        {
+            ASTNode::setData(sv);
+            op_ = relOpKindFromString(sv);
+        }
+
+        [[nodiscard]] auto getOp()    const noexcept -> RelOpKind { return op_; }
+        [[nodiscard]] auto getRelOp() const noexcept -> RelOpKind override { return op_; }
+
+    private:
+        RelOpKind op_ = RelOpKind::Unknown;
 };
 
 class NotNode : public ASTNodeBase<NotNode, ASTNodeType::Not>
@@ -334,6 +518,17 @@ class SignNode : public ASTNodeBase<SignNode, ASTNodeType::Sign>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
+
+        void setData(std::string_view sv) override
+        {
+            ASTNode::setData(sv);
+            sign_ = signKindFromString(sv);
+        }
+
+        [[nodiscard]] auto getSign() const noexcept -> SignKind override { return sign_; }
+
+    private:
+        SignKind sign_ = SignKind::Unknown;
 };
 
 class IntLitNode : public ASTNodeBase<IntLitNode, ASTNodeType::IntLit>
@@ -370,6 +565,17 @@ class MembDeclNode : public ASTNodeBase<MembDeclNode, ASTNodeType::MembDecl>
 {
     public:
         using ASTNodeBase::ASTNodeBase;
+
+        void setData(std::string_view sv) override
+        {
+            ASTNode::setData(sv);
+            visibility_ = visibilityKindFromString(sv);
+        }
+
+        [[nodiscard]] auto getVisibility() const noexcept -> VisibilityKind override { return visibility_; }
+
+    private:
+        VisibilityKind visibility_ = VisibilityKind::Unknown;
 };
 
 class InherListNode : public ASTNodeBase<InherListNode, ASTNodeType::InherList>
