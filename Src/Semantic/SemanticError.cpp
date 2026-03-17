@@ -140,6 +140,23 @@ void SemanticErrorCollector::shadowedInheritedMember(std::string_view member, st
         line, column, member.size(), SemanticErrorSeverity::Warning);
 }
 
+void SemanticErrorCollector::classVariableShadowsMethod(std::string_view variable,
+                                                        std::string_view className,
+                                                        size_t line, size_t column)
+{
+    add(SemanticErrorKind::ClassVariableShadowsMethod,
+        std::format("Data member '{}::{}' shadows method '{}::{}'", className, variable, className, variable),
+        line, column, variable.size(), SemanticErrorSeverity::Warning);
+}
+
+void SemanticErrorCollector::localVariableShadowsFunction(std::string_view variable,
+                                                          size_t line, size_t column)
+{
+    add(SemanticErrorKind::LocalVariableShadowsFunction,
+        std::format("Local variable '{}' shadows free function '{}'", variable, variable),
+        line, column, variable.size(), SemanticErrorSeverity::Warning);
+}
+
 void SemanticErrorCollector::overloadedFunction(std::string_view functionName, std::string_view ownerName,
                                                 size_t line, size_t column)
 {
@@ -170,6 +187,18 @@ void SemanticErrorCollector::invalidArrayIndexType(std::string_view actualType,
 {
     add(SemanticErrorKind::InvalidArrayIndexType,
         std::format("Array index must be integer, got '{}'", actualType),
+        line, column, length);
+}
+
+void SemanticErrorCollector::arrayIndexOutOfBounds(size_t dimension,
+                                                    int maxIndex,
+                                                    int actualIndex,
+                                                    size_t line,
+                                                    size_t column,
+                                                    size_t length)
+{
+    add(SemanticErrorKind::ArrayIndexOutOfBounds,
+        std::format("Array index out of bounds at dimension {}: maximum valid index is {}, got {}", dimension, maxIndex, actualIndex),
         line, column, length);
 }
 

@@ -87,6 +87,7 @@ export interface ClassInfo
     inherits?: string[];
     members: Map<string, SymbolInfo>;
     methods: Map<string, FunctionSignature>;
+    methodOverloads?: Map<string, FunctionSignature[]>;
     line: number;
     column: number;
     referenceCount?: number;

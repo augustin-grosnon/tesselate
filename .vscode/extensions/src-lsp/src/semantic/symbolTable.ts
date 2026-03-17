@@ -47,6 +47,7 @@ export class SymbolTable
     private symbolsByName: Map<string, Symbol[]>;
     private classes: Map<string, ClassInfo>;
     private functions: Map<string, FunctionSignature>;
+    private functionsByName: Map<string, FunctionSignature[]>;
     private logger?: Logger;
 
     constructor(logger?: Logger)
@@ -64,6 +65,7 @@ export class SymbolTable
         this.symbolsByName = new Map();
         this.classes = new Map();
         this.functions = new Map();
+        this.functionsByName = new Map();
         this.logger = logger;
     }
 
@@ -162,15 +164,6 @@ export class SymbolTable
             return lineBasedResult;
         }
 
-        if (line !== undefined && lineBasedScope !== this.currentScope)
-        {
-            const currentScopeResult = searchFromScope(this.currentScope);
-            if (currentScopeResult)
-            {
-                return currentScopeResult;
-            }
-        }
-
         return null;
     }
 
@@ -224,12 +217,30 @@ export class SymbolTable
     addFunction(name: string, signature: FunctionSignature): void
     {
         this.logger?.log(`[SymbolTable] Adding function '${name}' to symbol table`);
-        this.functions.set(name, signature);
+        const key = this.buildFunctionKey(signature);
+        this.functions.set(key, signature);
+
+        if (!this.functionsByName.has(name))
+        {
+            this.functionsByName.set(name, []);
+        }
+        this.functionsByName.get(name)?.push(signature);
     }
 
     getFunction(name: string): FunctionSignature | undefined
     {
-        return this.functions.get(name);
+        const exact = this.functions.get(name);
+        if (exact)
+        {
+            return exact;
+        }
+
+        return this.functionsByName.get(name)?.[0];
+    }
+
+    getFunctionsByName(name: string): FunctionSignature[]
+    {
+        return this.functionsByName.get(name) ?? [];
     }
 
     getAllFunctions(): Map<string, FunctionSignature>
@@ -287,5 +298,21 @@ export class SymbolTable
         this.symbolsByName.clear();
         this.classes.clear();
         this.functions.clear();
+        this.functionsByName.clear();
+    }
+
+    private buildFunctionKey(signature: FunctionSignature): string
+    {
+        const params = signature.parameters
+            .map(param =>
+            {
+                const dims = param.dimensions && param.dimensions.length > 0
+                    ? `[${param.dimensions.join('][')}]`
+                    : '';
+                return `${param.type}${dims}`;
+            })
+            .join(',');
+
+        return `${signature.name}(${params}):${signature.returnType}@${signature.line}:${signature.column}`;
     }
 }

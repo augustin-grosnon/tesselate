@@ -141,7 +141,7 @@ export class CodeActionProvider
                 {
                     const allMembers = [
                         ...classInfo.members.keys(),
-                        ...classInfo.methods.keys()
+                        ...(classInfo.methodOverloads ? classInfo.methodOverloads.keys() : classInfo.methods.keys())
                     ];
                     const suggestions = allMembers
                         .filter(m => levenshtein(m, memberName) <= 3)

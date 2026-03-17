@@ -212,6 +212,8 @@ void SemanticAnalyzer::visit(FuncDefNode &node)
     FunctionEntry *sig = extractFunctionSignature(node);
     if (sig == nullptr) { return; }
 
+    const bool isQualifiedMethodDefinition = utils::str::splitQualified(sig->name).has_value();
+
     if (FunctionEntry *existing = symbolTable_.lookupFunction(sig->name); existing != nullptr)
     {
         if (functionSignaturesMatch(*sig, *existing))
@@ -220,10 +222,13 @@ void SemanticAnalyzer::visit(FuncDefNode &node)
             return;
         }
 
-        const auto parts = utils::str::splitQualified(sig->name);
-        errorCollector_.overloadedFunction(parts ? parts->second : sig->name,
-                                           parts ? parts->first : std::string_view{},
-                                           sig->line, sig->column);
+        if (!isQualifiedMethodDefinition)
+        {
+            const auto parts = utils::str::splitQualified(sig->name);
+            errorCollector_.overloadedFunction(parts ? parts->second : sig->name,
+                                               parts ? parts->first : std::string_view{},
+                                               sig->line, sig->column);
+        }
     }
 
     validateFunctionSignatureTypes(*sig, node);
@@ -293,7 +298,8 @@ void SemanticAnalyzer::visit(StatBlockNode &node)
     {
         if (foundReturn)
         {
-            errorCollector_.unreachableCode(child->getLine(), child->getColumn(), 1);
+            const auto [line, column] = resolvePosition(child, &node);
+            errorCollector_.unreachableCode(line, column, 1);
         }
 
         child->accept(*this);
@@ -481,8 +487,6 @@ void SemanticAnalyzer::preRegisterClass(ASTNode &node)
 
     if (symbolTable_.lookupClass(className) != nullptr)
     {
-        const auto [line, column] = resolvePosition(&node);
-        errorCollector_.duplicateDeclaration(className, line, column, 0);
         return;
     }
 
@@ -526,6 +530,28 @@ void SemanticAnalyzer::processClassMemberList(const ASTNode &membList, ClassEntr
             {
                 processMemberMethodDecl(*memberNode, vis, classInfo);
             }
+        }
+    }
+
+    for (const auto [memberName, memberSym] : classInfo.members)
+    {
+        if (memberSym == nullptr) { continue; }
+        if (classInfo.methods.contains(memberName))
+        {
+            errorCollector_.classVariableShadowsMethod(memberName, classInfo.name,
+                                                       memberSym->line, memberSym->column);
+            continue;
+        }
+
+        const bool shadowsOverloadedMethod = std::ranges::any_of(classInfo.overloadedMethods,
+            [&](const FunctionEntry *method) -> bool
+            {
+                return method != nullptr && method->name == memberName;
+            });
+        if (shadowsOverloadedMethod)
+        {
+            errorCollector_.classVariableShadowsMethod(memberName, classInfo.name,
+                                                       memberSym->line, memberSym->column);
         }
     }
 }
@@ -743,7 +769,8 @@ void SemanticAnalyzer::visitFunctionBody(ASTNode &node)
 
         if (hasSeenReturn && child->getType() != ASTNodeType::VarDecl)
         {
-            errorCollector_.unreachableCode(child->getLine(), child->getColumn(), 1);
+            const auto [line, column] = resolvePosition(child, &node);
+            errorCollector_.unreachableCode(line, column, 1);
         }
 
         child->accept(*this);
@@ -787,6 +814,16 @@ auto SemanticAnalyzer::processVarDecl(ASTNode &node, SymbolKind kind) -> SymbolE
     {
         errorCollector_.duplicateDeclaration(varName, idPos.first, idPos.second, existing->line);
         return nullptr;
+    }
+
+    if (kind == SymbolKind::Variable)
+    {
+        std::vector<const FunctionEntry *> candidates;
+        symbolTable_.collectFunctionsByName(varName, candidates);
+        if (!candidates.empty())
+        {
+            errorCollector_.localVariableShadowsFunction(varName, idPos.first, idPos.second);
+        }
     }
 
     auto *sym = arena_.create<SymbolEntry>();

@@ -208,7 +208,8 @@ class TypeChecker
                                                     -> std::string_view;
         [[nodiscard]] static auto resolveNodePosition(const ASTNode &node) noexcept -> std::pair<size_t, size_t>;
         void validateArrayIndices(ASTNode *indexListNode,
-                                  size_t fallbackLine, size_t fallbackColumn, size_t fallbackLength);
+                                  size_t fallbackLine, size_t fallbackColumn, size_t fallbackLength,
+                                  std::span<const int> expectedDimensions = {});
         [[nodiscard]] auto resolveClassMemberType(ClassEntry       &classInfo,
                                                   ASTNode          &memberNode,
                                                   std::string_view  memberName,

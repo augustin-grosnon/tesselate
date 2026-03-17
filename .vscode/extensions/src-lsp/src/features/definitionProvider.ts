@@ -237,13 +237,8 @@ export class DefinitionProvider
 
     private resolveClassMethodDeclaration(className: string, methodName: string)
     {
-        const classInfo = this.semanticAnalyzer.getClass(className);
-        if (!classInfo)
-        {
-            return null;
-        }
-
-        return classInfo.methods.get(methodName) || classInfo.methods.get(`${className}::${methodName}`) || null;
+        const overloads = this.semanticAnalyzer.getClassMethods(className, methodName);
+        return overloads.length > 0 ? overloads[0] : null;
     }
 
     private isClassTypeContext(lineText: string, wordRange: WordRange): boolean

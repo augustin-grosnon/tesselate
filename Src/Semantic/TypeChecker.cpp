@@ -8,12 +8,14 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <charconv>
 #include <cstddef>
 #include <format>
 #include <optional>
 #include <ranges>
 #include <span>
 #include <string_view>
+#include <system_error>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -130,7 +132,8 @@ auto TypeChecker::inferTypeImpl(DataMemberNode &node) -> std::optional<TypeInfo>
     ASTNode *indexListNode = (children.size() > 1) ? children[1] : nullptr;
     const auto [line, column] = resolveNodePosition(node);
     validateArrayIndices(indexListNode, line, column,
-                         children[0]->getData().empty() ? size_t{1} : children[0]->getData().size());
+                         children[0]->getData().empty() ? size_t{1} : children[0]->getData().size(),
+                         baseType->dimensions);
 
     const size_t indexCount = (indexListNode != nullptr) ? indexListNode->getChildren().size() : 0;
     return checkArrayAccess(*baseType, indexCount, line, column,
@@ -552,7 +555,22 @@ auto TypeChecker::resolveStandaloneMethodCall(const ASTNode &dotNode,
                                                                 hasDiagnostic);
     if (methodEntry == nullptr)
     {
-        if (!hasDiagnostic)
+        bool hasMemberDiagnostic = false;
+        const SymbolEntry *memberEntry = resolveMemberInHierarchy(*classInfo,
+                                                                   methodName,
+                                                                   errorLine,
+                                                                   errorColumn,
+                                                                   ownerClass,
+                                                                   hasMemberDiagnostic);
+        if (memberEntry != nullptr)
+        {
+            errors_.add(SemanticErrorKind::InvalidMethodCall,
+                        std::format("'{}' is not a method in class '{}'", methodName, receiverType->baseType),
+                        errorLine, errorColumn, methodName.size());
+            return std::nullopt;
+        }
+
+        if (!hasDiagnostic && !hasMemberDiagnostic)
         {
             errors_.undefinedMember(methodName, receiverType->baseType, errorLine, errorColumn);
         }
@@ -800,11 +818,12 @@ auto TypeChecker::resolveNodePosition(const ASTNode &node) noexcept -> std::pair
 void TypeChecker::validateArrayIndices(ASTNode *indexListNode,
                                        size_t fallbackLine,
                                        size_t fallbackColumn,
-                                       size_t fallbackLength)
+                                       size_t fallbackLength,
+                                       std::span<const int> expectedDimensions)
 {
     if (indexListNode == nullptr) { return; }
 
-    for (ASTNode *idxNode : indexListNode->getChildren())
+    for (const auto [dimIdx, idxNode] : std::views::enumerate(indexListNode->getChildren()))
     {
         if (idxNode == nullptr) { continue; }
 
@@ -817,13 +836,34 @@ void TypeChecker::validateArrayIndices(ASTNode *indexListNode,
 
         auto idxType = inferType(*expr);
         if (!idxType) { continue; }
-        if (idxType->baseType == "integer" && !idxType->isArray) { continue; }
 
         const auto [line, column] = resolveNodePosition(*expr);
-        errors_.invalidArrayIndexType(idxType->baseType,
-                                      line > 0 ? line : fallbackLine,
-                                      column > 0 ? column : fallbackColumn,
-                                      std::max(expr->getData().size(), fallbackLength));
+        if (idxType->baseType != "integer" || idxType->isArray)
+        {
+            errors_.invalidArrayIndexType(idxType->baseType,
+                                          line > 0 ? line : fallbackLine,
+                                          column > 0 ? column : fallbackColumn,
+                                          std::max(expr->getData().size(), fallbackLength));
+            continue;
+        }
+
+        const auto dimIndex = static_cast<size_t>(dimIdx);
+        if (!expectedDimensions.empty() && dimIndex < expectedDimensions.size() && expr->getType() == ASTNodeType::IntLit)
+        {
+            int parsedIndex = -1;
+            const std::string_view value = expr->getData();
+            const auto parseResult = std::from_chars(value.data(), value.data() + value.size(), parsedIndex);
+            const int declaredDim = expectedDimensions[dimIndex];
+            if (parseResult.ec == std::errc{} && declaredDim > 0 && parsedIndex >= declaredDim)
+            {
+                errors_.arrayIndexOutOfBounds(static_cast<size_t>(dimIdx + 1),
+                                              declaredDim - 1,
+                                              parsedIndex,
+                                              line > 0 ? line : fallbackLine,
+                                              column > 0 ? column : fallbackColumn,
+                                              std::max(expr->getData().size(), fallbackLength));
+            }
+        }
     }
 }
 
@@ -897,7 +937,7 @@ auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
             const auto memberChildren = memberNode.getChildren();
             ASTNode *indexList = (memberChildren.size() > 1) ? memberChildren[1] : nullptr;
             const auto [line, column] = resolveNodePosition(memberNode);
-            validateArrayIndices(indexList, line, column, memberName.size());
+            validateArrayIndices(indexList, line, column, memberName.size(), memberSym->dimensions);
 
             const size_t idxCount = (indexList != nullptr) ? indexList->getChildren().size() : 0;
             auto indexedType = checkArrayAccess(makeTypeInfo(*memberSym), idxCount, line, column, memberName.size());

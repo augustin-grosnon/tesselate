@@ -40,9 +40,12 @@ enum class SemanticErrorKind : uint8_t
     SignatureMismatch,
     CircularInheritance,
     ShadowedInheritedMember,
+    ClassVariableShadowsMethod,
+    LocalVariableShadowsFunction,
     OverloadedFunction,
     OverriddenInheritedMethod,
     InvalidArrayIndexType,
+    ArrayIndexOutOfBounds,
 
     UnreachableCode,
     MissingReturnStatement,
@@ -84,9 +87,12 @@ namespace semantic_error_literals
         "SignatureMismatch"sv,
         "CircularInheritance"sv,
         "ShadowedInheritedMember"sv,
+        "ClassVariableShadowsMethod"sv,
+        "LocalVariableShadowsFunction"sv,
         "OverloadedFunction"sv,
         "OverriddenInheritedMethod"sv,
         "InvalidArrayIndexType"sv,
+        "ArrayIndexOutOfBounds"sv,
         "UnreachableCode"sv,
         "MissingReturnStatement"sv,
         "InvalidOperation"sv,
@@ -193,11 +199,16 @@ class SemanticErrorCollector
                                std::string_view reason, size_t line, size_t column);
         void shadowedInheritedMember(std::string_view member, std::string_view className,
                                      std::string_view inheritedFrom, size_t line, size_t column);
+        void classVariableShadowsMethod(std::string_view variable, std::string_view className,
+                        size_t line, size_t column);
+        void localVariableShadowsFunction(std::string_view variable, size_t line, size_t column);
         void overloadedFunction(std::string_view functionName, std::string_view ownerName,
                                 size_t line, size_t column);
         void overriddenInheritedMethod(std::string_view method, std::string_view className,
                                        std::string_view inheritedFrom, size_t line, size_t column);
         void invalidArrayIndexType(std::string_view actualType, size_t line, size_t column, size_t length);
+        void arrayIndexOutOfBounds(size_t dimension, int maxIndex, int actualIndex,
+                       size_t line, size_t column, size_t length);
         void arrayDimensionMismatch(size_t expected, size_t actual,
                                     size_t line, size_t column, size_t length);
         void nonArrayIndexed(std::string_view type, size_t line, size_t column, size_t length);

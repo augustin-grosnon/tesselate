@@ -51,6 +51,36 @@ export class SemanticAnalyzer
 
     private registerClass(cls: ClassRaw): void
     {
+        const methodOverloads = new Map<string, FunctionSignature[]>();
+        for (const rawMethod of cls.methods)
+        {
+            const methodSig: FunctionSignature =
+            {
+                name: rawMethod.name,
+                returnType: rawMethod.returnType,
+                parameters: rawMethod.params.map((p): ParameterInfo => this.toParameterInfo(p)),
+                line: rawMethod.line,
+                column: rawMethod.column,
+                referenceCount: rawMethod.referenceCount,
+                visibility: rawMethod.visibility as 'public' | 'private'
+            };
+
+            if (!methodOverloads.has(rawMethod.name))
+            {
+                methodOverloads.set(rawMethod.name, []);
+            }
+            methodOverloads.get(rawMethod.name)?.push(methodSig);
+        }
+
+        const canonicalMethods = new Map<string, FunctionSignature>();
+        for (const [methodName, overloads] of methodOverloads)
+        {
+            if (overloads.length > 0)
+            {
+                canonicalMethods.set(methodName, overloads[0]);
+            }
+        }
+
         const classInfo: ClassInfo =
         {
             name: cls.name,
@@ -70,19 +100,8 @@ export class SemanticAnalyzer
                     visibility: m.visibility as 'public' | 'private'
                 }
             ])),
-            methods: new Map(cls.methods.map(m =>
-            [
-                m.name,
-                {
-                    name: m.name,
-                    returnType: m.returnType,
-                    parameters: m.params.map((p): ParameterInfo => this.toParameterInfo(p)),
-                    line: m.line,
-                    column: m.column,
-                    referenceCount: m.referenceCount,
-                    visibility: m.visibility as 'public' | 'private'
-                }
-            ])),
+            methods: canonicalMethods,
+            methodOverloads,
             line: cls.line,
             column: cls.column,
             referenceCount: cls.referenceCount
@@ -245,6 +264,29 @@ export class SemanticAnalyzer
     getFunction(name: string): FunctionSignature | undefined
     {
         return this.symbolTable.getFunction(name);
+    }
+
+    getFunctions(name: string): FunctionSignature[]
+    {
+        return this.symbolTable.getFunctionsByName(name);
+    }
+
+    getClassMethods(className: string, methodName: string): FunctionSignature[]
+    {
+        const classInfo = this.symbolTable.getClass(className);
+        if (!classInfo)
+        {
+            return [];
+        }
+
+        const overloads = classInfo.methodOverloads?.get(methodName);
+        if (overloads && overloads.length > 0)
+        {
+            return overloads;
+        }
+
+        const method = classInfo.methods.get(methodName);
+        return method ? [method] : [];
     }
 
     getAllSymbols(): Symbol[]

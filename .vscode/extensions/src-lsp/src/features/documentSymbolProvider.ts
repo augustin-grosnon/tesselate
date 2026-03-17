@@ -15,9 +15,9 @@ export class DocumentSymbolProvider
             symbols.push(this.createClassSymbol(cls));
         }
 
-        for (const [name, func] of this.semanticAnalyzer.getAllFunctions())
+        for (const [, func] of this.semanticAnalyzer.getAllFunctions())
         {
-            if (name.includes('::')) { continue; }
+            if (func.name.includes('::')) { continue; }
             symbols.push(this.createFunctionSymbol(func));
         }
 
@@ -50,18 +50,21 @@ export class DocumentSymbolProvider
             });
         }
 
-        for (const [name, method] of cls.methods)
+        for (const overloads of cls.methodOverloads?.values() ?? [])
         {
-            const params = method.parameters.map(p => `${p.name}: ${p.type}`).join(', ');
-            const methodPos = this.safePosition(method.line, method.column);
-            const endChar = methodPos.character + name.length;
+            for (const method of overloads)
+            {
+                const params = method.parameters.map(p => `${p.name}: ${p.type}`).join(', ');
+                const methodPos = this.safePosition(method.line, method.column);
+                const endChar = methodPos.character + method.name.length;
 
-            symbol.children!.push({
-                name: `${name}(${params}): ${method.returnType}`,
-                kind: SymbolKind.Method,
-                range: { start: methodPos, end: { line: methodPos.line, character: endChar } },
-                selectionRange: { start: methodPos, end: { line: methodPos.line, character: endChar } }
-            });
+                symbol.children!.push({
+                    name: `${method.name}(${params}): ${method.returnType}`,
+                    kind: SymbolKind.Method,
+                    range: { start: methodPos, end: { line: methodPos.line, character: endChar } },
+                    selectionRange: { start: methodPos, end: { line: methodPos.line, character: endChar } }
+                });
+            }
         }
 
         return symbol;

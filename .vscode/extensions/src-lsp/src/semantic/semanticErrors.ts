@@ -27,9 +27,12 @@ export enum SemanticErrorKind
     SignatureMismatch = 'SignatureMismatch',
     CircularInheritance = 'CircularInheritance',
     ShadowedInheritedMember = 'ShadowedInheritedMember',
+    ClassVariableShadowsMethod = 'ClassVariableShadowsMethod',
+    LocalVariableShadowsFunction = 'LocalVariableShadowsFunction',
     OverloadedFunction = 'OverloadedFunction',
     OverriddenInheritedMethod = 'OverriddenInheritedMethod',
     InvalidArrayIndexType = 'InvalidArrayIndexType',
+    ArrayIndexOutOfBounds = 'ArrayIndexOutOfBounds',
 
     UnreachableCode = 'UnreachableCode',
     MissingReturnStatement = 'MissingReturnStatement',

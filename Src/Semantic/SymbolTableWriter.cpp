@@ -14,6 +14,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -150,7 +151,29 @@ auto SymbolTableWriter::collectSortedMembers(const ClassEntry &classEntry)
 auto SymbolTableWriter::collectSortedMethods(const ClassEntry &classEntry)
     -> std::vector<std::pair<std::string_view, FunctionEntry *>>
 {
-    return utils::ranges::collectSortedPairs(classEntry.methods);
+    auto methods = utils::ranges::collectSortedPairs(classEntry.methods);
+    methods.reserve(methods.size() + classEntry.overloadedMethods.size());
+
+    for (FunctionEntry *method : classEntry.overloadedMethods)
+    {
+        if (method == nullptr) { continue; }
+        methods.emplace_back(method->name, method);
+    }
+
+    std::ranges::sort(methods, [](const auto &lhs, const auto &rhs) -> bool
+    {
+        if (lhs.first != rhs.first) { return lhs.first < rhs.first; }
+        if (lhs.second == nullptr || rhs.second == nullptr) { return lhs.second < rhs.second; }
+
+        const std::string lhsSig = buildFunctionSignature(*lhs.second);
+        const std::string rhsSig = buildFunctionSignature(*rhs.second);
+        if (lhsSig != rhsSig) { return lhsSig < rhsSig; }
+
+        if (lhs.second->line != rhs.second->line) { return lhs.second->line < rhs.second->line; }
+        return lhs.second->column < rhs.second->column;
+    });
+
+    return methods;
 }
 
 auto SymbolTableWriter::collectSortedParams(const Scope &scope)
@@ -279,11 +302,17 @@ void SymbolTableWriter::writeClassMethods(const ClassEntry &classEntry,
                                           const ColumnLayout &layout,
                                           const SymbolTable &table, int level2Inner)
 {
+    std::unordered_set<std::string> emittedMethodScopes;
     for (const auto &[name, method] : collectSortedMethods(classEntry))
     {
+        if (method == nullptr) { continue; }
         writeDataRow(kLevel1, layout, "function", name, buildFunctionSignature(*method), utils::enums::name(method->visibility));
 
         const auto fullName = utils::str::qualifiedName(classEntry.name, name);
+        if (!emittedMethodScopes.insert(fullName).second)
+        {
+            continue;
+        }
         const Scope *methodScope = findScopeByName(table.allScopes(), fullName, ScopeKind::Function);
         if (methodScope != nullptr)
         {

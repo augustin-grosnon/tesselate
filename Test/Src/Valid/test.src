@@ -1,5 +1,21 @@
+class TEST {
+  public method() : void;
+};
+
+TEST::method() : void
+  do
+    write(42);
+  end
+
+func() : void
+  do
+    write(42);
+  end
+
 main
   local
+    integer method;
+    integer func;
     integer test[2][4];
   do
     test[0][42] = 1;

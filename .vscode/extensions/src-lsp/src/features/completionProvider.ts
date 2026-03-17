@@ -100,15 +100,15 @@ export class CompletionProvider
         }
 
         const functions = this.semanticAnalyzer.getAllFunctions();
-        for (const [name, funcInfo] of functions)
+        for (const [, funcInfo] of functions)
         {
             const paramsList = funcInfo.parameters.map(p => `${p.name}: ${p.type}`).join(', ');
 
             completions.push({
-                label: name,
+                label: funcInfo.name,
                 kind: CompletionItemKind.Function,
-                detail: `${name}(${paramsList}): ${funcInfo.returnType}`,
-                insertText: `${name}($0)`,
+                detail: `${funcInfo.name}(${paramsList}): ${funcInfo.returnType}`,
+                insertText: `${funcInfo.name}($0)`,
                 insertTextFormat: 2
             });
         }

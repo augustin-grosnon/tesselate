@@ -30,11 +30,11 @@ export class HoverProvider
             return null;
         }
 
-        const methodInfo = this.resolveMethodHover(lineText, character, line + 1);
-        if (methodInfo)
+        const methodInfos = this.resolveMethodHover(lineText, character, line + 1);
+        if (methodInfos.length > 0)
         {
-            this.logger?.log(`[HoverProvider] Method hover resolved: ${methodInfo.name}`);
-            return this.createFunctionHover(methodInfo, 'method');
+            this.logger?.log(`[HoverProvider] Method hover resolved: ${methodInfos[0].name} (${methodInfos.length} overload(s))`);
+            return this.createFunctionHover(methodInfos, 'method');
         }
 
         const symbolInfo = this.semanticAnalyzer.getSymbol(word, line + 1);
@@ -51,11 +51,11 @@ export class HoverProvider
             return this.createClassHover(classInfo);
         }
 
-        const funcInfo = this.semanticAnalyzer.getFunction(word);
-        if (funcInfo)
+        const funcInfos = this.semanticAnalyzer.getFunctions(word);
+        if (funcInfos.length > 0)
         {
-            this.logger?.log(`[HoverProvider] Function hover resolved: ${funcInfo.name}`);
-            return this.createFunctionHover(funcInfo, 'function');
+            this.logger?.log(`[HoverProvider] Function hover resolved: ${word} (${funcInfos.length} overload(s))`);
+            return this.createFunctionHover(funcInfos, 'function');
         }
 
         this.logger?.log(`[HoverProvider] No hover match for '${word}' at line ${line + 1}`);
@@ -166,10 +166,13 @@ export class HoverProvider
         }
 
         hoverText += '\n**Methods:**\n';
-        for (const [name, method] of classInfo.methods)
+        for (const overloads of classInfo.methodOverloads?.values() ?? [])
         {
-            const params = method.parameters.map((p: any) => `${p.name}: ${p.type}`).join(', ');
-            hoverText += `- ${name}(${params}): ${method.returnType} [refs: ${method.referenceCount || 0}]\n`;
+            for (const method of overloads)
+            {
+                const params = method.parameters.map((p: any) => `${p.name}: ${p.type}`).join(', ');
+                hoverText += `- ${method.name}(${params}): ${method.returnType} [refs: ${method.referenceCount || 0}]\n`;
+            }
         }
 
         return {
@@ -181,19 +184,24 @@ export class HoverProvider
         };
     }
 
-    private createFunctionHover(funcInfo: any, kind: 'function' | 'method'): Hover
+    private createFunctionHover(funcInfos: any[], kind: 'function' | 'method'): Hover
     {
-        const params = funcInfo.parameters.map((p: any) =>
+        const renderSignature = (funcInfo: any): string =>
         {
-            let paramStr = `${p.name}: ${p.type}`;
-            if (p.dimensions && p.dimensions.length > 0)
+            const params = funcInfo.parameters.map((p: any) =>
             {
-                paramStr += p.dimensions.map((d: number) => `[${d || ''}]`).join('');
-            }
-            return paramStr;
-        }).join(', ');
+                let paramStr = `${p.name}: ${p.type}`;
+                if (p.dimensions && p.dimensions.length > 0)
+                {
+                    paramStr += p.dimensions.map((d: number) => `[${d || ''}]`).join('');
+                }
+                return paramStr;
+            }).join(', ');
 
-        const hoverText = `(${kind}) ${funcInfo.name}(${params}): ${funcInfo.returnType}\nReferences: ${funcInfo.referenceCount || 0}`;
+            return `(${kind}) ${funcInfo.name}(${params}): ${funcInfo.returnType}\\nReferences: ${funcInfo.referenceCount || 0}`;
+        };
+
+        const hoverText = funcInfos.map(renderSignature).join('\n\n');
 
         return {
             contents:
@@ -204,7 +212,7 @@ export class HoverProvider
         };
     }
 
-    private resolveMethodHover(lineText: string, character: number, line: number)
+    private resolveMethodHover(lineText: string, character: number, line: number): any[]
     {
         const dotPattern = /([a-zA-Z_][a-zA-Z0-9_]*)\s*\.\s*([a-zA-Z_][a-zA-Z0-9_]*)/g;
         let match: RegExpExecArray | null;
@@ -229,20 +237,20 @@ export class HoverProvider
             }
 
             const classInfo = this.semanticAnalyzer.getClass(receiverType);
-            const classMethod = classInfo?.methods.get(methodName) || classInfo?.methods.get(`${receiverType}::${methodName}`);
-            if (classMethod)
+            const classMethods = classInfo ? this.semanticAnalyzer.getClassMethods(receiverType, methodName) : [];
+            if (classMethods.length > 0)
             {
-                return classMethod;
+                return classMethods;
             }
 
-            const definedMethod = this.semanticAnalyzer.getFunction(`${receiverType}::${methodName}`);
-            if (definedMethod)
+            const definedMethods = this.semanticAnalyzer.getFunctions(`${receiverType}::${methodName}`);
+            if (definedMethods.length > 0)
             {
-                return definedMethod;
+                return definedMethods;
             }
         }
 
-        return null;
+        return [];
     }
 
 }

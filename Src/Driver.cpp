@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
+#include <format>
 #include <functional>
 #include <iostream>
 #include <iterator>
@@ -113,7 +114,12 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
         FileWriter semErrors(fs::path(semanticDir) += ".outsemanticerrors");
         for (const SemanticError &err : analyzer.errors())
         {
-            semErrors << err.message << '\n';
+            semErrors << std::format("[{}:{}] {}: {}",
+                                     err.line,
+                                     err.column,
+                                     enumName(err.severity),
+                                     err.message)
+                      << '\n';
         }
     }
 
