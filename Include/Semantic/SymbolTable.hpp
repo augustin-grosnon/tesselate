@@ -149,6 +149,7 @@ struct ClassEntry
     size_t                                       referenceCount = 0;
     HashTable<std::string_view, SymbolEntry *>   members;
     HashTable<std::string_view, FunctionEntry *> methods;
+    std::vector<FunctionEntry *>                 overloadedMethods;
 };
 
 struct Scope
@@ -185,6 +186,7 @@ class SymbolTable
         [[nodiscard]] static auto lookupSymbolInScope(std::string_view name, const Scope *scope) -> SymbolEntry *;
         [[nodiscard]] auto lookupClass(std::string_view name) const -> ClassEntry *;
         [[nodiscard]] auto lookupFunction(std::string_view name) const -> FunctionEntry *;
+        void collectFunctionsByName(std::string_view name, std::vector<const FunctionEntry *> &out) const;
 
         void addReference(std::string_view name, size_t line, size_t column, size_t length,
                           ReferenceEntry::Kind kind) const;
@@ -209,6 +211,7 @@ class SymbolTable
         std::vector<Scope *>                         allScopes_;
         std::vector<ClassEntry *>                    classes_;
         std::vector<FunctionEntry *>                 functions_;
+        std::vector<FunctionEntry *>                 overloadedFunctions_;
         HashTable<std::string_view, ClassEntry *>    classIndex_;
         HashTable<std::string_view, FunctionEntry *> functionIndex_;
 

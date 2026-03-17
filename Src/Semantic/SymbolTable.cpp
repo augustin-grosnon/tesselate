@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <span>
 #include <string_view>
+#include <vector>
 
 SymbolTable::SymbolTable(Arena &arena) : arena_(arena)
 {
@@ -73,6 +74,11 @@ void SymbolTable::addFunction(FunctionEntry *entry)
     assert(entry != nullptr && "SymbolTable::addFunction requires a valid function entry");
     assert(!entry->name.empty() && "SymbolTable functions must have a non-empty name");
     functions_.push_back(entry);
+    if (functionIndex_.contains(entry->name))
+    {
+        overloadedFunctions_.push_back(entry);
+        return;
+    }
 #ifndef HASHTABLE_USE_STD
     functionIndex_.insertOrAssign(entry->name, entry);
 #else
@@ -120,6 +126,22 @@ auto SymbolTable::lookupFunction(std::string_view name) const -> FunctionEntry *
 {
     auto it = functionIndex_.find(name);
     return (it != functionIndex_.end()) ? (*it).second : nullptr;
+}
+
+void SymbolTable::collectFunctionsByName(std::string_view name, std::vector<const FunctionEntry *> &out) const
+{
+    if (FunctionEntry *canonical = lookupFunction(name); canonical != nullptr)
+    {
+        out.push_back(canonical);
+    }
+
+    for (const FunctionEntry *candidate : overloadedFunctions_)
+    {
+        if (candidate != nullptr && candidate->name == name)
+        {
+            out.push_back(candidate);
+        }
+    }
 }
 
 void SymbolTable::addReference(std::string_view name, size_t line, size_t column, size_t length,
@@ -181,6 +203,7 @@ void SymbolTable::reset()
 {
     classes_.clear();
     functions_.clear();
+    overloadedFunctions_.clear();
     classIndex_.clear();
     functionIndex_.clear();
     allScopes_.clear();

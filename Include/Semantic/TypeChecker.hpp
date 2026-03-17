@@ -158,6 +158,17 @@ class TypeChecker
                                    size_t           errorLine,
                                    size_t           errorColumn)
                                    -> std::optional<TypeInfo>;
+        auto resolveOverloadedFunctionCandidate(std::span<const FunctionEntry * const> candidates,
+                                                const ASTNode *argListNode,
+                                                size_t errorLine,
+                                                size_t errorColumn,
+                                                std::string_view callableName,
+                                                bool memberCall,
+                                                std::string_view ownerTypeName)
+                                                -> const FunctionEntry *;
+        auto argumentsMatchParameters(std::span<const ParameterEntry> expectedParams,
+                                      const ASTNode *argListNode)
+                                      -> bool;
         [[nodiscard]] static auto lookupClassMethod(const ClassEntry &classInfo,
                                 std::string_view  methodName)
                                 -> const FunctionEntry *;
@@ -176,6 +187,7 @@ class TypeChecker
                          std::unordered_set<std::string_view>  &visited) const;
         [[nodiscard]] auto resolveMethodInHierarchy(const ClassEntry &classInfo,
                                 std::string_view   methodName,
+                                const ASTNode     *argListNode,
                                 size_t             line,
                                 size_t             column,
                                 std::string_view  &ownerClass,

@@ -183,12 +183,16 @@ void SemanticAnalyzer::visit(ClassDeclNode &node)
         validateClassInheritance(*classInfo, classPos.first, classPos.second);
     }
 
+    const bool previousDuplicateDeclState = processingDuplicateClassDecl_;
+    processingDuplicateClassDecl_ = isDuplicateDecl;
+
     symbolTable_.enterScope(className, ScopeKind::Class, node.getLine());
 
     const ASTNode *membList = node.findFirstChild(ASTNodeType::MembList);
     if (membList != nullptr) { processClassMemberList(*membList, *classInfo); }
 
     symbolTable_.exitScope(node.getLine());
+    processingDuplicateClassDecl_ = previousDuplicateDeclState;
     if (!isDuplicateDecl)
     {
         validatedClassDecls_.insert(classInfo->name);
@@ -213,15 +217,13 @@ void SemanticAnalyzer::visit(FuncDefNode &node)
         if (functionSignaturesMatch(*sig, *existing))
         {
             errorCollector_.duplicateDeclaration(sig->name, sig->line, sig->column, existing->line);
+            return;
         }
-        else
-        {
-            const auto parts = utils::str::splitQualified(sig->name);
-            errorCollector_.overloadedFunction(parts ? parts->second : sig->name,
-                                               parts ? parts->first : std::string_view{},
-                                               sig->line, sig->column);
-        }
-        return;
+
+        const auto parts = utils::str::splitQualified(sig->name);
+        errorCollector_.overloadedFunction(parts ? parts->second : sig->name,
+                                           parts ? parts->first : std::string_view{},
+                                           sig->line, sig->column);
     }
 
     validateFunctionSignatureTypes(*sig, node);
@@ -552,20 +554,46 @@ void SemanticAnalyzer::processMemberMethodDecl(ASTNode &memberNode, Visibility v
     FunctionEntry *method = extractFunctionSignature(memberNode);
     if (method == nullptr) { return; }
     method->visibility = vis;
-    if (classInfo.methods.contains(method->name))
+
+    std::vector<const FunctionEntry *> existingCandidates;
+    if (auto it = classInfo.methods.find(method->name); it != classInfo.methods.end() && (*it).second != nullptr)
     {
-        const auto [line, col] = resolvePosition(&memberNode);
-        const FunctionEntry *existing = (*classInfo.methods.find(method->name)).second;
-        if (functionSignaturesMatch(*method, *existing))
+        existingCandidates.push_back((*it).second);
+    }
+    for (const FunctionEntry *candidate : classInfo.overloadedMethods)
+    {
+        if (candidate != nullptr && candidate->name == method->name)
         {
-            errorCollector_.duplicateDeclaration(method->name, line, col, existing->line);
-        }
-        else
-        {
-            errorCollector_.overloadedFunction(method->name, classInfo.name, line, col);
+            existingCandidates.push_back(candidate);
         }
     }
-    else
+
+    if (!existingCandidates.empty())
+    {
+        const auto [line, col] = resolvePosition(&memberNode);
+        const bool hasExactSignature = std::ranges::any_of(existingCandidates,
+            [&](const FunctionEntry *candidate) -> bool
+            {
+                return candidate != nullptr && functionSignaturesMatch(*method, *candidate);
+            });
+
+        if (hasExactSignature)
+        {
+            if (!processingDuplicateClassDecl_)
+            {
+                const FunctionEntry *existing = existingCandidates.front();
+                errorCollector_.duplicateDeclaration(method->name, line, col,
+                                                     existing != nullptr ? existing->line : line);
+            }
+            return;
+        }
+
+        errorCollector_.overloadedFunction(method->name, classInfo.name, line, col);
+        classInfo.overloadedMethods.push_back(method);
+        return;
+    }
+
+    if (!classInfo.methods.contains(method->name))
     {
 #ifndef HASHTABLE_USE_STD
         classInfo.methods.insertOrAssign(method->name, method);
@@ -598,16 +626,46 @@ void SemanticAnalyzer::validateMethodDefinition(const FunctionEntry &sig, ASTNod
         return;
     }
 
-    auto it = owner->methods.find(shortName);
-    if (it == owner->methods.end()) { it = owner->methods.find(funcName); }
+    std::vector<const FunctionEntry *> declaredCandidates;
+    if (auto it = owner->methods.find(shortName); it != owner->methods.end() && (*it).second != nullptr)
+    {
+        declaredCandidates.push_back((*it).second);
+    }
+    else if (auto qit = owner->methods.find(funcName); qit != owner->methods.end() && (*qit).second != nullptr)
+    {
+        declaredCandidates.push_back((*qit).second);
+    }
 
-    if (it == owner->methods.end())
+    for (const FunctionEntry *candidate : owner->overloadedMethods)
+    {
+        if (candidate != nullptr && candidate->name == shortName)
+        {
+            declaredCandidates.push_back(candidate);
+        }
+    }
+
+    if (declaredCandidates.empty())
     {
         errorCollector_.orphanMethodDefinition(shortName, defClass, sig.line, sig.column);
         return;
     }
 
-    const FunctionEntry *declared = (*it).second;
+    const FunctionEntry *declared = nullptr;
+    for (const FunctionEntry *candidate : declaredCandidates)
+    {
+        if (candidate != nullptr && functionSignaturesMatch(*candidate, sig))
+        {
+            declared = candidate;
+            break;
+        }
+    }
+
+    if (declared == nullptr)
+    {
+        errorCollector_.signatureMismatch(shortName, defClass,
+            "no matching declaration found for this overload", sig.line, sig.column);
+        return;
+    }
 
     if (declared->returnType != sig.returnType)
     {
@@ -924,14 +982,35 @@ void SemanticAnalyzer::checkUndefinedMemberMethodDeclarations()
 {
     for (ClassEntry *cls : symbolTable_.allClasses() | utils::ranges::nonNull)
     {
+        const auto hasDefinitionFor = [&](std::string_view methodName, const FunctionEntry &declaredMethod) -> bool
+        {
+            std::vector<const FunctionEntry *> candidates;
+            const std::string_view qualified = interner_.intern(utils::str::qualifiedName(cls->name, methodName));
+            symbolTable_.collectFunctionsByName(qualified, candidates);
+            return std::ranges::any_of(candidates,
+                [&](const FunctionEntry *candidate) -> bool
+                {
+                    return candidate != nullptr && functionSignaturesMatch(*candidate, declaredMethod);
+                });
+        };
+
         for (const auto [methodName, declaredMethod] : cls->methods)
         {
             if (declaredMethod == nullptr) { continue; }
 
-            const std::string_view qualified = interner_.intern(utils::str::qualifiedName(cls->name, methodName));
-            if (symbolTable_.lookupFunction(qualified) == nullptr)
+            if (!hasDefinitionFor(methodName, *declaredMethod))
             {
                 errorCollector_.undefinedMethodDeclaration(methodName, cls->name,
+                                                           declaredMethod->line, declaredMethod->column);
+            }
+        }
+
+        for (const FunctionEntry *declaredMethod : cls->overloadedMethods)
+        {
+            if (declaredMethod == nullptr) { continue; }
+            if (!hasDefinitionFor(declaredMethod->name, *declaredMethod))
+            {
+                errorCollector_.undefinedMethodDeclaration(declaredMethod->name, cls->name,
                                                            declaredMethod->line, declaredMethod->column);
             }
         }

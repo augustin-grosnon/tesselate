@@ -398,6 +398,12 @@ static void outputClassObject(const ClassEntry &cls)
         outputCommaIfNeeded(first);
         outputClassMethodObject(*method, methodName);
     }
+    for (const FunctionEntry *method : cls.overloadedMethods)
+    {
+        if (method == nullptr) { continue; }
+        outputCommaIfNeeded(first);
+        outputClassMethodObject(*method, method->name);
+    }
 
     std::cout << "]}";
 }

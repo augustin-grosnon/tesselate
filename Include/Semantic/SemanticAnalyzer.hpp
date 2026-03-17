@@ -40,6 +40,7 @@ class SemanticAnalyzer : public ASTVisitor
         std::string_view        currentClass_;
         std::string_view        currentFunction_;
         bool                    hasReturnStatement_ = false;
+        bool                    processingDuplicateClassDecl_ = false;
 
         std::pmr::unordered_set<std::string_view> validatedClassDecls_;
 

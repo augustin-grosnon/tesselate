@@ -94,7 +94,7 @@ ACCUMULATOR::build(integer lim) : ACCUMULATOR
 ACCUMULATOR::add(float val) : void
   do
     total = total + val;
-    val = val + 1;
+    val = val + 1.0;
   end
 
 ACCUMULATOR::average() : float

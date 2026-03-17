@@ -222,12 +222,22 @@ auto TypeChecker::inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo
     }
     else
     {
-        const FunctionEntry *funcEntry = symbolTable_.lookupFunction(funcName);
-        if (funcEntry == nullptr)
+        std::vector<const FunctionEntry *> candidates;
+        symbolTable_.collectFunctionsByName(funcName, candidates);
+        if (candidates.empty())
         {
             errors_.undeclaredFunction(funcName, nameLine, nameColumn);
             return std::nullopt;
         }
+
+        const FunctionEntry *funcEntry = resolveOverloadedFunctionCandidate(candidates,
+                                                                            argListNode,
+                                                                            nameLine,
+                                                                            nameColumn,
+                                                                            funcName,
+                                                                            false,
+                                                                            {});
+        if (funcEntry == nullptr) { return std::nullopt; }
         returnType = funcEntry->returnType;
         parameters = funcEntry->parameters;
     }
@@ -235,6 +245,78 @@ auto TypeChecker::inferFunctionCallType(ASTNode &node) -> std::optional<TypeInfo
     validateArgumentList(parameters, argListNode, nameLine, nameColumn, funcName.size());
 
     return makeScalarTypeInfo(returnType);
+}
+
+auto TypeChecker::argumentsMatchParameters(std::span<const ParameterEntry> expectedParams,
+                                           const ASTNode *argListNode)
+    -> bool
+{
+    const size_t actualCount = (argListNode != nullptr) ? argListNode->getChildren().size() : 0;
+    if (actualCount != expectedParams.size()) { return false; }
+    if (argListNode == nullptr) { return expectedParams.empty(); }
+
+    const auto argChildren = argListNode->getChildren();
+    for (auto &&[param, argNode] : std::views::zip(expectedParams, argChildren))
+    {
+        auto argType = inferType(*argNode);
+        if (!argType) { return false; }
+
+        if (!param.dimensions.empty())
+        {
+            if (!argType->isArray) { return false; }
+            if (argType->dimensions.size() != param.dimensions.size()) { return false; }
+        }
+
+        if (!isTypeCompatible(param.type, argType->baseType)) { return false; }
+    }
+
+    return true;
+}
+
+auto TypeChecker::resolveOverloadedFunctionCandidate(std::span<const FunctionEntry * const> candidates,
+                                                     const ASTNode *argListNode,
+                                                     size_t errorLine,
+                                                     size_t errorColumn,
+                                                     std::string_view callableName,
+                                                     bool memberCall,
+                                                     std::string_view ownerTypeName)
+    -> const FunctionEntry *
+{
+    std::vector<const FunctionEntry *> matches;
+    for (const FunctionEntry *candidate : candidates)
+    {
+        if (candidate != nullptr && argumentsMatchParameters(candidate->parameters, argListNode))
+        {
+            matches.push_back(candidate);
+        }
+    }
+
+    if (matches.size() == 1) { return matches.front(); }
+
+    if (matches.size() > 1)
+    {
+        if (memberCall)
+        {
+            errors_.add(SemanticErrorKind::InvalidMemberAccess,
+                        std::format("Ambiguous member call '{}.{}'", ownerTypeName, callableName),
+                        errorLine, errorColumn, callableName.size());
+        }
+        else
+        {
+            errors_.add(SemanticErrorKind::InvalidMethodCall,
+                        std::format("Ambiguous function call '{}'", callableName),
+                        errorLine, errorColumn, callableName.size());
+        }
+        return nullptr;
+    }
+
+    if (!candidates.empty() && candidates.front() != nullptr)
+    {
+        validateArgumentList(candidates.front()->parameters, argListNode,
+                             errorLine, errorColumn, callableName.size());
+    }
+
+    return nullptr;
 }
 
 auto TypeChecker::inferMemberAccessType(ASTNode &node) -> std::optional<TypeInfo>
@@ -449,6 +531,7 @@ auto TypeChecker::resolveStandaloneMethodCall(const ASTNode &dotNode,
     std::string_view ownerClass;
     bool hasDiagnostic = false;
     const FunctionEntry *methodEntry = resolveMethodInHierarchy(*classInfo, methodName,
+                                                                argListNode,
                                                                 errorLine, errorColumn,
                                                                 ownerClass,
                                                                 hasDiagnostic);
@@ -507,6 +590,16 @@ void TypeChecker::collectMethodCandidates(const ClassEntry                     &
         }
     }
 
+    for (const FunctionEntry *entry : classInfo.overloadedMethods)
+    {
+        if (entry == nullptr || entry->name != methodName) { continue; }
+        if (std::ranges::find(entries, entry) == entries.end())
+        {
+            entries.push_back(entry);
+            owners.push_back(classInfo.name);
+        }
+    }
+
     for (const std::string_view parentName : classInfo.inherits)
     {
         const ClassEntry *parent = symbolTable_.lookupClass(parentName);
@@ -547,6 +640,7 @@ void TypeChecker::collectMemberCandidates(const ClassEntry                     &
 
 auto TypeChecker::resolveMethodInHierarchy(const ClassEntry &classInfo,
                                            std::string_view   methodName,
+                                           const ASTNode     *argListNode,
                                            size_t             line,
                                            size_t             column,
                                            std::string_view  &ownerClass,
@@ -555,39 +649,37 @@ auto TypeChecker::resolveMethodInHierarchy(const ClassEntry &classInfo,
 {
     hasDiagnostic = false;
 
-    if (const FunctionEntry *localEntry = lookupClassMethod(classInfo, methodName); localEntry != nullptr)
-    {
-        ownerClass = classInfo.name;
-        return localEntry;
-    }
-
     std::vector<const FunctionEntry *> candidates;
     std::vector<std::string_view> owners;
     std::unordered_set<std::string_view> visited;
 
-    for (const std::string_view parentName : classInfo.inherits)
-    {
-        const ClassEntry *parent = symbolTable_.lookupClass(parentName);
-        if (parent != nullptr)
-        {
-            collectMethodCandidates(*parent, methodName, candidates, owners, visited);
-        }
-    }
+    collectMethodCandidates(classInfo, methodName, candidates, owners, visited);
 
     if (candidates.empty()) { return nullptr; }
 
-    if (candidates.size() > 1)
+    const FunctionEntry *selected = resolveOverloadedFunctionCandidate(candidates,
+                                                                       argListNode,
+                                                                       line,
+                                                                       column,
+                                                                       methodName,
+                                                                       true,
+                                                                       classInfo.name);
+    if (selected == nullptr)
     {
-        errors_.add(SemanticErrorKind::InvalidMemberAccess,
-                    std::format("Ambiguous member access '{}': inherited from multiple base classes in '{}'",
-                                methodName, classInfo.name),
-                    line, column, methodName.size());
         hasDiagnostic = true;
         return nullptr;
     }
 
-    ownerClass = owners[0];
-    return candidates[0];
+    for (const auto [idx, candidate] : std::views::enumerate(candidates))
+    {
+        if (candidate == selected)
+        {
+            ownerClass = owners[static_cast<size_t>(idx)];
+            break;
+        }
+    }
+
+    return selected;
 }
 
 auto TypeChecker::resolveMemberInHierarchy(const ClassEntry &classInfo,
@@ -734,9 +826,11 @@ auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
 
     if (callNode != nullptr)
     {
+        const ASTNode *argList = callNode->findFirstChild(ASTNodeType::AParams);
         std::string_view methodOwner;
         bool hasMethodDiagnostic = false;
         const FunctionEntry *methodEntry = resolveMethodInHierarchy(classInfo, memberName,
+                                                                    argList,
                                                                     memberLine, memberCol,
                                                                     methodOwner,
                                                                     hasMethodDiagnostic);
@@ -763,7 +857,6 @@ auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
 
         checkMemberVisibility(nullptr, methodEntry, memberName, methodOwner, memberNode);
 
-        const auto *argList = callNode->findFirstChild(ASTNodeType::AParams);
         validateArgumentList(methodEntry->parameters, argList,
                              memberLine, memberCol, memberName.size());
         return makeFuncTypeInfo(methodEntry->returnType);
@@ -796,6 +889,7 @@ auto TypeChecker::resolveClassMemberType(ClassEntry       &classInfo,
     std::string_view methodOwner;
     bool hasMethodDiagnostic = false;
     if (const FunctionEntry *methodEntry = resolveMethodInHierarchy(classInfo, memberName,
+                                                                     nullptr,
                                                                      memberLine, memberCol,
                                                                      methodOwner,
                                                                      hasMethodDiagnostic);
