@@ -30,6 +30,16 @@
         "extensions": [".src"],
         "configuration": "./language-configuration.json"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "SRC Language Server",
+      "properties": {
+        "srcLanguageServer.includeAdvisoryDiagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include advisory diagnostics (shadowed inherited members, overloaded functions, and overridden inherited methods)."
+        }
+      }
+    }
   }
 }

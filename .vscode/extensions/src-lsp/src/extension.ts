@@ -12,6 +12,10 @@ let client: LanguageClient;
 
 export function activate(context: ExtensionContext)
 {
+    const includeAdvisoryDiagnostics = workspace
+        .getConfiguration('srcLanguageServer')
+        .get<boolean>('includeAdvisoryDiagnostics', true);
+
     const serverModule = context.asAbsolutePath(path.join('out', 'server.js'));
 
     const outputChannel = window.createOutputChannel('SRC Language Server');
@@ -34,8 +38,13 @@ export function activate(context: ExtensionContext)
     const clientOptions: LanguageClientOptions =
     {
         documentSelector: [{ scheme: 'file', language: 'src' }],
+        initializationOptions:
+        {
+            includeAdvisoryDiagnostics
+        },
         synchronize:
         {
+            configurationSection: 'srcLanguageServer',
             fileEvents: workspace.createFileSystemWatcher('**/*.src')
         },
         outputChannel

@@ -72,6 +72,60 @@ auto SemanticAnalyzer::functionSignaturesMatch(const FunctionEntry &lhs, const F
                                });
 }
 
+auto SemanticAnalyzer::findInheritedMemberOwner(const ClassEntry &classInfo,
+                                                std::string_view memberName,
+                                                std::unordered_set<std::string_view> &visited) const
+    -> std::string_view
+{
+    if (visited.contains(classInfo.name)) { return {}; }
+    visited.insert(classInfo.name);
+
+    for (const std::string_view parentName : classInfo.inherits)
+    {
+        const ClassEntry *parent = symbolTable_.lookupClass(parentName);
+        if (parent == nullptr) { continue; }
+
+        if (parent->members.contains(memberName))
+        {
+            return parent->name;
+        }
+
+        if (const std::string_view owner = findInheritedMemberOwner(*parent, memberName, visited); !owner.empty())
+        {
+            return owner;
+        }
+    }
+
+    return {};
+}
+
+auto SemanticAnalyzer::findInheritedMethodOwner(const ClassEntry &classInfo,
+                                                std::string_view methodName,
+                                                std::unordered_set<std::string_view> &visited) const
+    -> std::string_view
+{
+    if (visited.contains(classInfo.name)) { return {}; }
+    visited.insert(classInfo.name);
+
+    for (const std::string_view parentName : classInfo.inherits)
+    {
+        const ClassEntry *parent = symbolTable_.lookupClass(parentName);
+        if (parent == nullptr) { continue; }
+
+        if (parent->methods.contains(methodName))
+        {
+            return parent->name;
+        }
+
+        if (const std::string_view owner = findInheritedMethodOwner(*parent, methodName, visited); !owner.empty())
+        {
+            return owner;
+        }
+    }
+
+    return {};
+}
+
 void SemanticAnalyzer::visit(ASTNode &node)
 {
     typeChecker_.inferType(node);
@@ -472,18 +526,12 @@ void SemanticAnalyzer::processMemberVarDecl(ASTNode &memberNode, Visibility vis,
     SymbolEntry *sym = processVarDecl(memberNode, SymbolKind::Property);
     if (sym == nullptr) { return; }
 
-    for (const std::string_view parentName : classInfo.inherits)
+    std::unordered_set<std::string_view> visited;
+    if (const std::string_view inheritedFrom = findInheritedMemberOwner(classInfo, sym->name, visited);
+        !inheritedFrom.empty())
     {
-        ClassEntry *parent = symbolTable_.lookupClass(parentName);
-        if (parent == nullptr) { continue; }
-
-        auto inheritedIt = parent->members.find(sym->name);
-        if (inheritedIt != parent->members.end())
-        {
-            errorCollector_.shadowedInheritedMember(sym->name, classInfo.name, parent->name,
-                                                    sym->line, sym->column);
-            break;
-        }
+        errorCollector_.shadowedInheritedMember(sym->name, classInfo.name, inheritedFrom,
+                                                sym->line, sym->column);
     }
 
     sym->visibility = vis;
@@ -522,18 +570,12 @@ void SemanticAnalyzer::processMemberMethodDecl(ASTNode &memberNode, Visibility v
         classInfo.methods[method->name] = method;
 #endif /* HASHTABLE_USE_STD */
 
-        for (const std::string_view parentName : classInfo.inherits)
+        std::unordered_set<std::string_view> visited;
+        if (const std::string_view inheritedFrom = findInheritedMethodOwner(classInfo, method->name, visited);
+            !inheritedFrom.empty())
         {
-            ClassEntry *parent = symbolTable_.lookupClass(parentName);
-            if (parent == nullptr) { continue; }
-
-            auto parentIt = parent->methods.find(method->name);
-            if (parentIt != parent->methods.end())
-            {
-                errorCollector_.overriddenInheritedMethod(method->name, classInfo.name, parent->name,
-                                                          method->line, method->column);
-                break;
-            }
+            errorCollector_.overriddenInheritedMethod(method->name, classInfo.name, inheritedFrom,
+                                                      method->line, method->column);
         }
     }
 }

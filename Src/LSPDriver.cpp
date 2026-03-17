@@ -30,6 +30,24 @@
 
 namespace fs = std::filesystem;
 
+struct DriverOptions
+{
+    bool includeAdvisoryDiagnostics = true;
+};
+
+[[nodiscard]] static auto isAdvisoryDiagnostic(SemanticErrorKind kind) noexcept -> bool
+{
+    switch (kind)
+    {
+        case SemanticErrorKind::ShadowedInheritedMember:
+        case SemanticErrorKind::OverloadedFunction:
+        case SemanticErrorKind::OverriddenInheritedMethod:
+            return true;
+        default:
+            return false;
+    }
+}
+
 static auto formatLexerErrorMessage(const Token *token) -> std::string
 {
     const auto description = getErrorDescription(token->type);
@@ -218,12 +236,16 @@ static void outputAstField(ASTNode *ast)
     fs::remove(kTempJson, ec);
 }
 
-static void outputSemanticErrorsArray(const SemanticAnalyzer &analyzer)
+static void outputSemanticErrorsArray(const SemanticAnalyzer &analyzer, const DriverOptions &options)
 {
     std::cout << "\"semanticErrors\":[";
     bool first = true;
     for (const SemanticError &err : analyzer.errors())
     {
+        if (!options.includeAdvisoryDiagnostics && isAdvisoryDiagnostic(err.kind))
+        {
+            continue;
+        }
         outputCommaIfNeeded(first);
         std::cout << std::format(R"({{"kind":"{}","severity":"{}","message":"{}","line":{},"column":{},"length":{}}})",
             utils::str::toEscapedJson(utils::enums::name(err.kind)), utils::str::toEscapedJson(utils::enums::name(err.severity)),
@@ -256,7 +278,7 @@ static void outputScopesArray(const SemanticAnalyzer &analyzer)
         outputCommaIfNeeded(first);
         const size_t parentId = (scope->parent != nullptr && scopeIds.contains(scope->parent))
             ? scopeIds.at(scope->parent)
-            : idx;
+            : static_cast<size_t>(idx);
 
         std::cout << std::format(
             R"({{"id":{},"name":"{}","kind":"{}","startLine":{},"endLine":{},"parentId":{}}})",
@@ -418,7 +440,7 @@ static void outputFunctionsArray(const SemanticAnalyzer &analyzer)
     std::cout << "]";
 }
 
-static void outputJSON(const std::string &source)
+static void outputJSON(const std::string &source, const DriverOptions &options)
 {
     Arena arena;
     Lexer lexer(source.c_str(), arena);
@@ -450,7 +472,7 @@ static void outputJSON(const std::string &source)
     std::cout << ",";
     outputAstField(ast);
     std::cout << ",";
-    outputSemanticErrorsArray(analyzer);
+    outputSemanticErrorsArray(analyzer, options);
     std::cout << ",";
     outputScopesArray(analyzer);
     std::cout << ",";
@@ -464,9 +486,23 @@ static void outputJSON(const std::string &source)
 
 auto main(int argc, char **argv) -> int
 {
-    if (argc != 2)
+    if (argc < 2)
     {
-        std::println(stderr, R"({{"error":"Usage: {} <file.src>"}})", argv[0]);
+        std::println(stderr, R"({{"error":"Usage: {} <file.src> [--suppress-advisory-diagnostics]"}})", argv[0]);
+        return 1;
+    }
+
+    DriverOptions options;
+    for (int i = 2; i < argc; ++i)
+    {
+        const std::string_view arg = argv[i];
+        if (arg == "--suppress-advisory-diagnostics")
+        {
+            options.includeAdvisoryDiagnostics = false;
+            continue;
+        }
+
+        std::println(stderr, R"({{"error":"Unknown argument: {}"}})", argv[i]);
         return 1;
     }
 
@@ -478,6 +514,6 @@ auto main(int argc, char **argv) -> int
     }
 
     std::string source((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
-    outputJSON(source);
+    outputJSON(source, options);
     return 0;
 }

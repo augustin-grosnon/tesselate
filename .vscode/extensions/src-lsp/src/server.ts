@@ -28,6 +28,24 @@ const logger = new Logger(connection);
 const lspDriverRunner = new LSPDriverRunner(logger);
 const diagnosticProvider = new DiagnosticProvider();
 const ANALYSIS_DEBOUNCE_MS = 100;
+let includeAdvisoryDiagnostics = true;
+
+function resolveIncludeAdvisoryDiagnostics(settings: unknown): boolean
+{
+    if (typeof settings === 'object' && settings !== null)
+    {
+        const top = settings as { includeAdvisoryDiagnostics?: unknown; srcLanguageServer?: { includeAdvisoryDiagnostics?: unknown } };
+        if (typeof top.includeAdvisoryDiagnostics === 'boolean')
+        {
+            return top.includeAdvisoryDiagnostics;
+        }
+        if (typeof top.srcLanguageServer?.includeAdvisoryDiagnostics === 'boolean')
+        {
+            return top.srcLanguageServer.includeAdvisoryDiagnostics;
+        }
+    }
+    return true;
+}
 
 interface DocumentCache
 {
@@ -123,6 +141,9 @@ connection.onInitialize((params: InitializeParams) =>
         logger.error('LSPDriver binary not found! Run: make');
     }
 
+    includeAdvisoryDiagnostics = resolveIncludeAdvisoryDiagnostics(params.initializationOptions);
+    logger.log(`[CONFIG] includeAdvisoryDiagnostics=${includeAdvisoryDiagnostics}`);
+
     const result: InitializeResult =
     {
         capabilities:
@@ -167,6 +188,24 @@ connection.onInitialize((params: InitializeParams) =>
     };
 
     return result;
+});
+
+connection.onDidChangeConfiguration(async (change) =>
+{
+    const nextValue = resolveIncludeAdvisoryDiagnostics(change.settings);
+    if (nextValue === includeAdvisoryDiagnostics)
+    {
+        return;
+    }
+
+    includeAdvisoryDiagnostics = nextValue;
+    logger.log(`[CONFIG] includeAdvisoryDiagnostics=${includeAdvisoryDiagnostics}`);
+
+    documentCache.clear();
+    for (const document of documents.all())
+    {
+        await analyzeDocument(document.uri, document);
+    }
 });
 
 connection.onInitialized(() =>
@@ -229,7 +268,7 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
     }
 
     logger.log(`[CACHE MISS] Running fresh analysis for ${uri} (v${requestedVersion})`);
-    const lspDriverOutput = await lspDriverRunner.runOnText(document.getText());
+    const lspDriverOutput = await lspDriverRunner.runOnText(document.getText(), includeAdvisoryDiagnostics);
 
     const currentDocument = documents.get(uri);
     const currentVersion = currentDocument?.version;

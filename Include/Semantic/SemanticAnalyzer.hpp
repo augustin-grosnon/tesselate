@@ -93,6 +93,14 @@ class SemanticAnalyzer : public ASTVisitor
         void incrementClassReference(std::string_view className);
         void incrementFunctionReference(std::string_view funcName);
         void incrementMethodReference(ClassEntry &classInfo, std::string_view methodName);
+        [[nodiscard]] auto findInheritedMemberOwner(const ClassEntry &classInfo,
+                                std::string_view memberName,
+                                std::unordered_set<std::string_view> &visited) const
+                                -> std::string_view;
+        [[nodiscard]] auto findInheritedMethodOwner(const ClassEntry &classInfo,
+                                std::string_view methodName,
+                                std::unordered_set<std::string_view> &visited) const
+                                -> std::string_view;
 
         [[nodiscard]] static auto resolvePosition(const ASTNode *node, const ASTNode *fallback = nullptr)
                                                   -> std::pair<size_t, size_t>;

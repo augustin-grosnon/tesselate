@@ -137,7 +137,7 @@ void SemanticErrorCollector::shadowedInheritedMember(std::string_view member, st
 {
     add(SemanticErrorKind::ShadowedInheritedMember,
         std::format("Data member '{}::{}' shadows inherited member from '{}'", className, member, inheritedFrom),
-        line, column, member.size());
+        line, column, member.size(), SemanticErrorSeverity::Warning);
 }
 
 void SemanticErrorCollector::overloadedFunction(std::string_view functionName, std::string_view ownerName,
@@ -147,13 +147,13 @@ void SemanticErrorCollector::overloadedFunction(std::string_view functionName, s
     {
         add(SemanticErrorKind::OverloadedFunction,
             std::format("Overloaded member function '{}::{}' is not allowed", ownerName, functionName),
-            line, column, functionName.size());
+            line, column, functionName.size(), SemanticErrorSeverity::Warning);
         return;
     }
 
     add(SemanticErrorKind::OverloadedFunction,
         std::format("Overloaded free function '{}' is not allowed", functionName),
-        line, column, functionName.size());
+        line, column, functionName.size(), SemanticErrorSeverity::Warning);
 }
 
 void SemanticErrorCollector::overriddenInheritedMethod(std::string_view method, std::string_view className,
@@ -162,7 +162,7 @@ void SemanticErrorCollector::overriddenInheritedMethod(std::string_view method, 
 {
     add(SemanticErrorKind::OverriddenInheritedMethod,
         std::format("Method '{}::{}' overrides inherited method from '{}'", className, method, inheritedFrom),
-        line, column, method.size());
+    line, column, method.size(), SemanticErrorSeverity::Warning);
 }
 
 void SemanticErrorCollector::invalidArrayIndexType(std::string_view actualType,

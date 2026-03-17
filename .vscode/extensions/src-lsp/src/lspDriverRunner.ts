@@ -9,7 +9,7 @@ export class LSPDriverRunner
 {
     constructor(private logger: Logger) {}
 
-    async run(filePath: string): Promise<LSPDriverOutput | null>
+    async run(filePath: string, includeAdvisoryDiagnostics: boolean): Promise<LSPDriverOutput | null>
     {
         const lspDriverPath = findLSPDriverBinary();
         if (!lspDriverPath)
@@ -18,11 +18,17 @@ export class LSPDriverRunner
             return null;
         }
 
-        this.logger.log(`Running LSP driver: ${lspDriverPath} ${filePath}`);
+        const args = [filePath];
+        if (!includeAdvisoryDiagnostics)
+        {
+            args.push('--suppress-advisory-diagnostics');
+        }
+
+        this.logger.log(`Running LSP driver: ${lspDriverPath} ${args.join(' ')}`);
 
         return new Promise((resolve) =>
         {
-            const proc = spawn(lspDriverPath, [filePath]);
+            const proc = spawn(lspDriverPath, args);
             let stdout = '';
             let stderr = '';
 
@@ -74,7 +80,7 @@ export class LSPDriverRunner
         });
     }
 
-    async runOnText(text: string): Promise<LSPDriverOutput | null>
+    async runOnText(text: string, includeAdvisoryDiagnostics: boolean): Promise<LSPDriverOutput | null>
     {
         const tempDirPrefix = path.join(os.tmpdir(), 'lspdriver-');
         const tempDir = fs.mkdtempSync(tempDirPrefix);
@@ -91,7 +97,7 @@ export class LSPDriverRunner
             return null;
         }
 
-        const result = await this.run(tmpFile);
+        const result = await this.run(tmpFile, includeAdvisoryDiagnostics);
 
         try
         {
