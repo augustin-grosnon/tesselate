@@ -90,7 +90,7 @@ class Generator:
 
     def variable(self, scope_vars=None):
         if scope_vars:
-            t,n,ia = random.choice(scope_vars)
+            _,n,ia = random.choice(scope_vars)
             if ia:
                 return f"{n}[{self.int_number()}]"
             return n
@@ -128,7 +128,7 @@ class Generator:
                 if scope_vars:
                     candidates = [(t, n, ia) for (t, n, ia) in scope_vars if t == current_ret_type]
                     if candidates:
-                        t, n, ia = random.choice(candidates)
+                        _, n, ia = random.choice(candidates)
                         if ia:
                             return f"{indent}return ({n}[{self.int_number()}]);"
                         return f"{indent}return ({n});"
@@ -137,10 +137,10 @@ class Generator:
         elif kind == 'call':
             if functions:
                 func = random.choice(functions)
-                fname, fret, fparams, is_method, fclass = func
+                fname, _, fparams, _, _ = func
                 ok = True
                 args = []
-                for (ptype, pname, pia) in (fparams or []):
+                for (ptype, _, _) in (fparams or []):
                     found = None
                     if scope_vars:
                         for (vt, vn, via) in scope_vars:
@@ -266,7 +266,7 @@ class Generator:
             else:
                 candidates = [(t, n, ia) for (t, n, ia) in scope_vars if t == ret_type]
                 if candidates:
-                    t, n, ia = random.choice(candidates)
+                    _, n, ia = random.choice(candidates)
                     if ia:
                         stmts.append(f"  return ({n}[{self.int_number()}]);")
                     else:
@@ -298,9 +298,7 @@ class Generator:
             vis = random.choice(self.VIS)
             mtype = random.choice(self.TYPES + self.class_names[:2])
             mname = self.ident()
-            is_array = False
             if random.random() < 0.2:
-                is_array = True
                 size = random.randint(1, 50)
                 members.append(f"  {vis} {mtype} {mname}[{size}];")
             else:
