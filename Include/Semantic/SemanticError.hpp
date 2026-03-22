@@ -56,7 +56,7 @@ enum class SemanticErrorKind : uint8_t
     MissingReturnStatement,
 
     InvalidOperation,
-    ConstantModification,
+    ConstantModification, // TODO: remove if not used anymore
 
     Unknown
 };
