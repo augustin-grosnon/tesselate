@@ -617,12 +617,27 @@ void TypeChecker::collectMethodCandidates(const ClassEntry                     &
     const auto tryAddEntry = [&](const FunctionEntry *entry)
     -> void {
         if (entry == nullptr) { return; }
-        const bool alreadyOverridden = std::ranges::any_of(entries,
-            [&](const FunctionEntry *existing) -> bool
+
+        for (auto &&[idx, existing] : std::views::enumerate(entries))
+        {
+            if (existing == nullptr || !functionSignaturesMatch(*existing, *entry)) { continue; }
+
+            std::unordered_set<std::string_view> relVisited;
+            const std::string_view existingOwner = owners[static_cast<size_t>(idx)];
+
+            if (classInheritsFrom(classInfo.name, existingOwner, relVisited))
             {
-                return existing != nullptr && functionSignaturesMatch(*existing, *entry);
-            });
-        if (alreadyOverridden) { return; }
+                entries[static_cast<size_t>(idx)] = entry;
+                owners[static_cast<size_t>(idx)]  = classInfo.name;
+                return;
+            }
+
+            relVisited.clear();
+            if (classInheritsFrom(existingOwner, classInfo.name, relVisited))
+            {
+                return;
+            }
+        }
 
         entries.push_back(entry);
         owners.push_back(classInfo.name);
@@ -647,6 +662,26 @@ void TypeChecker::collectMethodCandidates(const ClassEntry                     &
             collectMethodCandidates(*parent, methodName, entries, owners, visited);
         }
     }
+}
+
+auto TypeChecker::classInheritsFrom(std::string_view childClass,
+                                    std::string_view parentClass,
+                                    std::unordered_set<std::string_view> &visited) const
+    -> bool
+{
+    if (childClass.empty() || parentClass.empty()) { return false; }
+    if (childClass == parentClass)                 { return true; }
+    if (visited.contains(childClass))            { return false; }
+
+    visited.insert(childClass);
+    const ClassEntry *entry = symbolTable_.lookupClass(childClass);
+    if (entry == nullptr) { return false; }
+
+    return std::ranges::any_of(entry->inherits,
+                               [&](std::string_view parent) -> bool
+                               {
+                                   return classInheritsFrom(parent, parentClass, visited);
+                               });
 }
 
 void TypeChecker::collectMemberCandidates(const ClassEntry                     &classInfo,

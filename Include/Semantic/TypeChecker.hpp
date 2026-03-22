@@ -172,6 +172,10 @@ class TypeChecker
         [[nodiscard]] static auto functionSignaturesMatch(const FunctionEntry &lhs,
                                                           const FunctionEntry &rhs) noexcept
                                                           -> bool;
+        [[nodiscard]] auto classInheritsFrom(std::string_view childClass,
+                                             std::string_view parentClass,
+                                             std::unordered_set<std::string_view> &visited) const
+                                             -> bool;
         [[nodiscard]] static auto lookupClassMethod(const ClassEntry &classInfo,
                                 std::string_view  methodName)
                                 -> const FunctionEntry *;
