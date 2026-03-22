@@ -39,6 +39,11 @@ enum class SemanticErrorKind : uint8_t
     UndefinedMethodDeclaration,
     SignatureMismatch,
     CircularInheritance,
+    SelfInheritance,
+    DuplicateInheritance,
+    RedundantInheritance,
+    CircularClassDependency,
+    SelfMemberDependency,
     ShadowedInheritedMember,
     ClassVariableShadowsMethod,
     LocalVariableShadowsFunction,
@@ -86,6 +91,11 @@ namespace semantic_error_literals
         "UndefinedMethodDeclaration"sv,
         "SignatureMismatch"sv,
         "CircularInheritance"sv,
+        "SelfInheritance"sv,
+        "DuplicateInheritance"sv,
+        "RedundantInheritance"sv,
+        "CircularClassDependency"sv,
+        "SelfMemberDependency"sv,
         "ShadowedInheritedMember"sv,
         "ClassVariableShadowsMethod"sv,
         "LocalVariableShadowsFunction"sv,
@@ -197,6 +207,16 @@ class SemanticErrorCollector
                                         size_t line, size_t column);
         void signatureMismatch(std::string_view method, std::string_view className,
                                std::string_view reason, size_t line, size_t column);
+        void selfInheritance(std::string_view className, size_t line, size_t column);
+        void duplicateInheritance(std::string_view className, std::string_view parentName,
+                                  size_t line, size_t column);
+        void redundantInheritance(std::string_view className,
+                                  std::string_view directParent,
+                                  std::string_view inheritedParent,
+                                  size_t line, size_t column);
+        void circularClassDependency(std::string_view className, size_t line, size_t column);
+        void selfMemberDependency(std::string_view className, std::string_view memberName,
+                                  size_t line, size_t column);
         void shadowedInheritedMember(std::string_view member, std::string_view className,
                                      std::string_view inheritedFrom, size_t line, size_t column);
         void classVariableShadowsMethod(std::string_view variable, std::string_view className,

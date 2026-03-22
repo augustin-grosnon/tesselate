@@ -87,10 +87,19 @@ class SemanticAnalyzer : public ASTVisitor
         [[nodiscard]] auto resolveMethodOwnerClass(std::string_view funcName) const -> std::string_view;
 
         void checkCircularInheritance();
+        void checkCircularClassDependencies();
         void checkUndefinedMemberMethodDeclarations();
         [[nodiscard]] auto hasCircularInheritance(std::string_view className,
                                                   std::unordered_set<std::string_view> &visited)
                                                   const -> bool;
+        [[nodiscard]] auto hasInheritancePath(std::string_view startClass,
+                                              std::string_view targetClass,
+                                              std::unordered_set<std::string_view> &visited) const
+                                              -> bool;
+        [[nodiscard]] auto hasCircularClassDependency(std::string_view className,
+                                                      std::unordered_set<std::string_view> &visited,
+                                                      std::unordered_set<std::string_view> &onPath) const
+                                                      -> bool;
 
         void incrementClassReference(std::string_view className);
         void incrementFunctionReference(std::string_view funcName);

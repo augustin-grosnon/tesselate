@@ -112,7 +112,18 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
         symWriter.write(analyzer.symbolTable());
 
         FileWriter semErrors(fs::path(semanticDir) += ".outsemanticerrors");
-        for (const SemanticError &err : analyzer.errors())
+        auto sortedErrors = std::vector<SemanticError>(analyzer.errors().begin(), analyzer.errors().end());
+        std::ranges::sort(sortedErrors,
+                          [](const SemanticError &lhs, const SemanticError &rhs) -> bool
+                          {
+                              if (lhs.line     != rhs.line)     { return lhs.line     < rhs.line; }
+                              if (lhs.column   != rhs.column)   { return lhs.column   < rhs.column; }
+                              if (lhs.severity != rhs.severity) { return lhs.severity < rhs.severity; }
+                              if (lhs.kind     != rhs.kind)     { return lhs.kind     < rhs.kind; }
+                              return                                     lhs.message  < rhs.message;
+                          });
+
+        for (const SemanticError &err : sortedErrors)
         {
             semErrors << std::format("[{}:{}] {}: {}",
                                      err.line,

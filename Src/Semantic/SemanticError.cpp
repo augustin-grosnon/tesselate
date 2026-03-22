@@ -131,6 +131,49 @@ void SemanticErrorCollector::signatureMismatch(std::string_view method, std::str
         line, column, method.size());
 }
 
+void SemanticErrorCollector::selfInheritance(std::string_view className, size_t line, size_t column)
+{
+    add(SemanticErrorKind::SelfInheritance,
+        std::format("Class '{}' cannot inherit itself", className),
+        line, column, className.size());
+}
+
+void SemanticErrorCollector::duplicateInheritance(std::string_view className,
+                                                  std::string_view parentName,
+                                                  size_t line, size_t column)
+{
+    add(SemanticErrorKind::DuplicateInheritance,
+        std::format("Class '{}' inherits '{}' more than once", className, parentName),
+        line, column, parentName.size());
+}
+
+void SemanticErrorCollector::redundantInheritance(std::string_view className,
+                                                  std::string_view directParent,
+                                                  std::string_view inheritedParent,
+                                                  size_t line, size_t column)
+{
+    add(SemanticErrorKind::RedundantInheritance,
+        std::format("Class '{}' redundantly inherits '{}' and '{}' where '{}' already inherits '{}'",
+                    className, directParent, inheritedParent, inheritedParent, directParent),
+        line, column, inheritedParent.size(), SemanticErrorSeverity::Warning);
+}
+
+void SemanticErrorCollector::circularClassDependency(std::string_view className, size_t line, size_t column)
+{
+    add(SemanticErrorKind::CircularClassDependency,
+        std::format("Circular class dependency detected through members in class '{}'", className),
+        line, column, className.size());
+}
+
+void SemanticErrorCollector::selfMemberDependency(std::string_view className,
+                                                  std::string_view memberName,
+                                                  size_t line, size_t column)
+{
+    add(SemanticErrorKind::SelfMemberDependency,
+        std::format("Class '{}' cannot contain itself as data member '{}'", className, memberName),
+        line, column, memberName.size());
+}
+
 void SemanticErrorCollector::shadowedInheritedMember(std::string_view member, std::string_view className,
                                                      std::string_view inheritedFrom,
                                                      size_t line, size_t column)
@@ -163,13 +206,13 @@ void SemanticErrorCollector::overloadedFunction(std::string_view functionName, s
     if (!ownerName.empty())
     {
         add(SemanticErrorKind::OverloadedFunction,
-            std::format("Overloaded member function '{}::{}' is not allowed", ownerName, functionName),
+            std::format("Overloading member function '{}::{}'", ownerName, functionName),
             line, column, functionName.size(), SemanticErrorSeverity::Warning);
         return;
     }
 
     add(SemanticErrorKind::OverloadedFunction,
-        std::format("Overloaded free function '{}' is not allowed", functionName),
+        std::format("Overloading free function '{}'", functionName),
         line, column, functionName.size(), SemanticErrorSeverity::Warning);
 }
 

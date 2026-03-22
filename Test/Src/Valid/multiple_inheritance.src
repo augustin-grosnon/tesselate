@@ -19,7 +19,7 @@ CL_BASE_1::eval(float t) : float
   local
     float result;
   do
-    return (result + 1);
+    return (result + 1.0);
   end
 
 CL_BASE_1::only_in_base_1(float x) : float
@@ -40,7 +40,7 @@ CL_BASE_2::eval(float t) : float
   local
     float result;
   do
-    return (result + 2);
+    return (result + 2.0);
   end
 
 CL_BASE_2::only_in_base_2(float x) : float
@@ -54,21 +54,21 @@ CL_BASE_2::in_base_1_and_2(float x) : float
   local
     float result;
   do
-    return (result + x + 1);
+    return (result + x + 1.0);
   end
 
 CL_DERIVED::eval(float t) : float
   local
     float result;
   do
-    return (result + 3);
+    return (result + 3.0);
   end
 
 CL_DERIVED::in_base_1_and_2(float x) : float
   local
     float result;
   do
-    return (result + x + 2);
+    return (result + x + 2.0);
   end
 
 main

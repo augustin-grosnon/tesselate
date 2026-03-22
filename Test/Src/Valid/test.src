@@ -18,5 +18,5 @@ main
     integer func;
     integer test[2][4];
   do
-    test[0][42] = 1;
+    test[0][3] = 1;
   end

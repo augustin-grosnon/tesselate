@@ -2,7 +2,7 @@ class A {
     private integer p;
     private integer m;                                                   // Data member 'A::m' shadows method 'A::m'
     public m(float x) : float;
-    public m(integer x) : integer;                                       // Overloaded member function 'A::m' is not allowed
+    public m(integer x) : integer;                                       // Overloading member function 'A::m'
     public declaredOnly() : void;                                        // 'A::declaredOnly' is declared but not defined
     public declaredSig(float x) : float;                                 // 'A::declaredSig' is declared but not defined
 };
@@ -26,7 +26,7 @@ class D inherits C {                                                     // Circ
 
 f(integer v) : void do end
 f(integer v) : void do end                                               // Duplicate declaration of 'f'
-f(integer v, integer w) : integer do return (0); end                     // Overloaded free function 'f' is not allowed
+f(integer v, integer w) : integer do return (0); end                     // Overloading free function 'f'
 
 g(integer mat[2][4]) : integer do return (0); end
 

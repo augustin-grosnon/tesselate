@@ -81,8 +81,10 @@ namespace ast_node_literals
 
 static_assert(ast_node_literals::NODE_TYPE_NAMES.size() == static_cast<std::size_t>(std::to_underlying(ASTNodeType::Unknown)) + 1,
               "NODE_TYPE_NAMES size mismatch with ASTNodeType enum");
-static_assert(ast_node_literals::NODE_TYPE_NAMES[std::to_underlying(ASTNodeType::Prog)] == std::string_view{"Prog"}, "NODE_TYPE_NAMES[Prog] entry mismatch");
-static_assert(ast_node_literals::NODE_TYPE_NAMES[std::to_underlying(ASTNodeType::Unknown)] == std::string_view{"Unknown"}, "NODE_TYPE_NAMES[Unknown] entry mismatch");
+static_assert(ast_node_literals::NODE_TYPE_NAMES[std::to_underlying(ASTNodeType::Prog)] == std::string_view{"Prog"},
+              "NODE_TYPE_NAMES[Prog] entry mismatch");
+static_assert(ast_node_literals::NODE_TYPE_NAMES[std::to_underlying(ASTNodeType::Unknown)] == std::string_view{"Unknown"},
+              "NODE_TYPE_NAMES[Unknown] entry mismatch");
 
 [[nodiscard]] constexpr auto enumName(ASTNodeType type) noexcept -> std::string_view
 {
@@ -230,12 +232,12 @@ class ASTNode
         ASTNode(ASTNode&&)                          = delete;
         auto operator=(ASTNode&&) -> ASTNode &      = delete;
 
-        [[nodiscard]] auto getType() const -> ASTNodeType { return type_; }
+        [[nodiscard]] auto getType() const -> ASTNodeType                            { return type_; }
         [[nodiscard]] auto getChildren() const noexcept -> std::span<ASTNode* const> { return children_; }
-        [[nodiscard]] auto getChildren() noexcept -> std::pmr::vector<ASTNode*>& { return children_; }
-        [[nodiscard]] auto getData() const -> std::string_view { return data_; }
-        [[nodiscard]] auto getLine() const -> size_t { return line_; }
-        [[nodiscard]] auto getColumn() const -> size_t { return column_; }
+        [[nodiscard]] auto getChildren() noexcept -> std::pmr::vector<ASTNode*> &    { return children_; }
+        [[nodiscard]] auto getData() const -> std::string_view                       { return data_; }
+        [[nodiscard]] auto getLine() const -> size_t                                 { return line_; }
+        [[nodiscard]] auto getColumn() const -> size_t                               { return column_; }
 
         [[nodiscard]] virtual auto getAddOp()      const noexcept -> AddOpKind       { return AddOpKind::Unknown; }
         [[nodiscard]] virtual auto getMultOp()     const noexcept -> MultOpKind      { return MultOpKind::Unknown; }
@@ -261,12 +263,12 @@ class ASTNode
         virtual void accept(ASTVisitor &visitor) = 0;
 
     protected:
-        ASTNodeType              type_;
+        ASTNodeType                type_;
         std::pmr::vector<ASTNode*> children_;
-        std::string_view         data_;
-        Arena                   &arena_;
-        size_t line_ = 0;
-        size_t column_ = 0;
+        std::string_view           data_;
+        Arena                     &arena_;
+        size_t                     line_   = 0;
+        size_t                     column_ = 0;
 };
 
 static_assert(std::is_abstract_v<ASTNode>, "ASTNode must be an abstract class");
@@ -382,7 +384,7 @@ class TypeNode : public ASTNodeBase<TypeNode, ASTNodeType::Type>
         }
 
         [[nodiscard]] auto getTypeKind() const noexcept -> BuiltinTypeKind override { return typeKind_; }
-        [[nodiscard]] auto isBuiltin()   const noexcept -> bool { return typeKind_ != BuiltinTypeKind::UserDefined; }
+        [[nodiscard]] auto isBuiltin()   const noexcept -> bool                     { return typeKind_ != BuiltinTypeKind::UserDefined; }
 
     private:
         BuiltinTypeKind typeKind_ = BuiltinTypeKind::UserDefined;
@@ -459,7 +461,7 @@ class AddOpNode : public ASTNodeBase<AddOpNode, ASTNodeType::AddOp>
             op_ = addOpKindFromString(sv);
         }
 
-        [[nodiscard]] auto getOp()     const noexcept -> AddOpKind { return op_; }
+        [[nodiscard]] auto getOp()     const noexcept -> AddOpKind          { return op_; }
         [[nodiscard]] auto getAddOp()  const noexcept -> AddOpKind override { return op_; }
 
     private:
@@ -477,7 +479,7 @@ class MultOpNode : public ASTNodeBase<MultOpNode, ASTNodeType::MultOp>
             op_ = multOpKindFromString(sv);
         }
 
-        [[nodiscard]] auto getOp()     const noexcept -> MultOpKind { return op_; }
+        [[nodiscard]] auto getOp()     const noexcept -> MultOpKind          { return op_; }
         [[nodiscard]] auto getMultOp() const noexcept -> MultOpKind override { return op_; }
 
     private:
@@ -501,7 +503,7 @@ class RelOpNode : public ASTNodeBase<RelOpNode, ASTNodeType::RelOp>
             op_ = relOpKindFromString(sv);
         }
 
-        [[nodiscard]] auto getOp()    const noexcept -> RelOpKind { return op_; }
+        [[nodiscard]] auto getOp()    const noexcept -> RelOpKind          { return op_; }
         [[nodiscard]] auto getRelOp() const noexcept -> RelOpKind override { return op_; }
 
     private:

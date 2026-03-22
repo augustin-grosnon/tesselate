@@ -57,6 +57,7 @@ void SemanticAnalyzer::analyze(ASTNode *root)
     root->accept(*this);
     checkUndefinedMemberMethodDeclarations();
     checkCircularInheritance();
+    checkCircularClassDependencies();
 }
 
 auto SemanticAnalyzer::functionSignaturesMatch(const FunctionEntry &lhs, const FunctionEntry &rhs) noexcept -> bool
@@ -497,8 +498,40 @@ void SemanticAnalyzer::preRegisterClass(ASTNode &node)
 
 void SemanticAnalyzer::validateClassInheritance(ClassEntry &classInfo, size_t classLine, size_t classCol)
 {
+    std::unordered_set<std::string_view> seenParents;
+
     for (const std::string_view parent : classInfo.inherits)
     {
+        if (parent == classInfo.name)
+        {
+            errorCollector_.selfInheritance(classInfo.name, classLine, classCol);
+            continue;
+        }
+
+        if (seenParents.contains(parent))
+        {
+            errorCollector_.duplicateInheritance(classInfo.name, parent, classLine, classCol);
+            continue;
+        }
+
+        for (const std::string_view previousParent : seenParents)
+        {
+            std::unordered_set<std::string_view> visited;
+            if (hasInheritancePath(parent, previousParent, visited))
+            {
+                errorCollector_.redundantInheritance(classInfo.name, previousParent, parent, classLine, classCol);
+                break;
+            }
+
+            visited.clear();
+            if (hasInheritancePath(previousParent, parent, visited))
+            {
+                errorCollector_.redundantInheritance(classInfo.name, parent, previousParent, classLine, classCol);
+                break;
+            }
+        }
+
+        seenParents.insert(parent);
         incrementClassReference(parent);
         const ClassEntry *parentEntry = symbolTable_.lookupClass(parent);
         if (parentEntry == nullptr)
@@ -1014,6 +1047,28 @@ void SemanticAnalyzer::checkCircularInheritance()
     }
 }
 
+void SemanticAnalyzer::checkCircularClassDependencies()
+{
+    for (const ClassEntry &entry : symbolTable_.allClasses() | utils::ranges::nonNull | utils::ranges::deref)
+    {
+        for (const auto [_, memberSym] : entry.members)
+        {
+            if (memberSym != nullptr && memberSym->type == entry.name)
+            {
+                errorCollector_.selfMemberDependency(entry.name, memberSym->name,
+                                                     memberSym->line, memberSym->column);
+            }
+        }
+
+        std::unordered_set<std::string_view> visited;
+        std::unordered_set<std::string_view> onPath;
+        if (hasCircularClassDependency(entry.name, visited, onPath))
+        {
+            errorCollector_.circularClassDependency(entry.name, entry.line, entry.column);
+        }
+    }
+}
+
 void SemanticAnalyzer::checkUndefinedMemberMethodDeclarations()
 {
     for (ClassEntry *cls : symbolTable_.allClasses() | utils::ranges::nonNull)
@@ -1067,6 +1122,62 @@ auto SemanticAnalyzer::hasCircularInheritance(std::string_view className,
     });
     visited.erase(className);
     return circular;
+}
+
+auto SemanticAnalyzer::hasInheritancePath(std::string_view startClass,
+                                          std::string_view targetClass,
+                                          std::unordered_set<std::string_view> &visited) const
+    -> bool
+{
+    if (startClass.empty() || targetClass.empty()) { return false; }
+    if (startClass == targetClass)                 { return true; }
+    if (visited.contains(startClass))           { return false; }
+    visited.insert(startClass);
+
+    const ClassEntry *entry = symbolTable_.lookupClass(startClass);
+    if (entry == nullptr) { return false; }
+
+    return std::ranges::any_of(entry->inherits,
+                               [&](std::string_view parent) -> bool
+                               {
+                                   return hasInheritancePath(parent, targetClass, visited);
+                               });
+}
+
+auto SemanticAnalyzer::hasCircularClassDependency(std::string_view className,
+                                                  std::unordered_set<std::string_view> &visited,
+                                                  std::unordered_set<std::string_view> &onPath) const
+    -> bool
+{
+    if (onPath.contains(className))  { return true; }
+    if (visited.contains(className)) { return false; }
+
+    visited.insert(className);
+    onPath.insert(className);
+
+    const ClassEntry *entry = symbolTable_.lookupClass(className);
+    if (entry == nullptr)
+    {
+        onPath.erase(className);
+        return false;
+    }
+
+    for (const auto [_, memberSym] : entry->members)
+    {
+        if (memberSym == nullptr || memberSym->type.empty())           { continue; }
+        if (memberSym->type == className)                              { continue; }
+        if (TypeChecker::isBuiltInType(memberSym->type))          { continue; }
+        if (symbolTable_.lookupClass(memberSym->type) == nullptr) { continue; }
+
+        if (hasCircularClassDependency(memberSym->type, visited, onPath))
+        {
+            onPath.erase(className);
+            return true;
+        }
+    }
+
+    onPath.erase(className);
+    return false;
 }
 
 auto SemanticAnalyzer::normalizeMemberCallExpr(ASTNode &node) -> ASTNode &
