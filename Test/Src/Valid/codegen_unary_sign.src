@@ -1,0 +1,15 @@
+// Expected output:
+// -2
+// 7
+
+main
+  local
+    integer x;
+    integer y;
+  do
+    x = -5;
+    y = 3;
+    write(x + y);
+    x = -(-7);
+    write(x);
+  end

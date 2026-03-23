@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import pathlib
+import re
+import subprocess
+import sys
+from typing import Sequence
+
+
+@dataclasses.dataclass(slots=True)
+class ExpectedOutput:
+    lines: list[str]
+    asserted: bool
+    reason: str = ""
+
+
+@dataclasses.dataclass(slots=True)
+class MoonExecution:
+    returncode: int
+    stdout: str
+    stderr: str
+    timed_out: bool
+
+
+@dataclasses.dataclass(slots=True)
+class ParsedMoonOutput:
+    lines: list[str]
+    cycles: int | None
+    errors: list[str]
+
+
+@dataclasses.dataclass(slots=True)
+class TestCase:
+    name: str
+    moon_file: pathlib.Path
+    src_file: pathlib.Path | None
+    expected: ExpectedOutput
+
+
+@dataclasses.dataclass(slots=True)
+class TestResult:
+    case: TestCase
+    passed: bool
+    parsed: ParsedMoonOutput
+    execution: MoonExecution
+    message: str
+
+
+class ExpectedOutputParser:
+    def parse(self, src_file: pathlib.Path | None) -> ExpectedOutput:
+        if src_file is None or not src_file.exists():
+            return ExpectedOutput(lines=[], asserted=False, reason="source file not found")
+
+        raw_lines = src_file.read_text(encoding="utf-8").splitlines()
+        header_index = -1
+        for i, line in enumerate(raw_lines):
+            if line.strip() == "// Expected output:":
+                header_index = i
+                break
+
+        if header_index < 0:
+            return ExpectedOutput(lines=[], asserted=False, reason="expected header missing")
+
+        expected: list[str] = []
+        for line in raw_lines[header_index + 1:]:
+            stripped = line.strip()
+            if not stripped:
+                break
+            if not stripped.startswith("//"):
+                break
+            content = stripped[2:].strip()
+            if not content:
+                continue
+            expected.append(content)
+
+        if any("not asserted" in x.lower() for x in expected):
+            return ExpectedOutput(lines=[], asserted=False, reason="explicitly non-asserted")
+
+        if len(expected) == 1 and expected[0].lower() == "(no output)":
+            return ExpectedOutput(lines=[], asserted=True)
+
+        return ExpectedOutput(lines=expected, asserted=True)
+
+
+class MoonOutputParser:
+    def __init__(self) -> None:
+        self._cycles_re = re.compile(r"^\s*(\d+)\s+cycles\.?\s*$", re.IGNORECASE)
+
+    def parse(self, stdout: str, stderr: str) -> ParsedMoonOutput:
+        combined = []
+        if stdout:
+            combined.extend(stdout.splitlines())
+        if stderr:
+            combined.extend(stderr.splitlines())
+
+        lines: list[str] = []
+        errors: list[str] = []
+        cycles: int | None = None
+
+        for raw in combined:
+            s = raw.strip()
+            if not s:
+                continue
+
+            lower = s.lower()
+            if lower.startswith("loading "):
+                continue
+
+            cycle_match = self._cycles_re.match(s)
+            if cycle_match is not None:
+                cycles = int(cycle_match.group(1))
+                continue
+
+            if "run-time error" in lower or "loader errors" in lower or "undefined symbol" in lower or "error at `" in lower:
+                errors.append(s)
+                continue
+
+            lines.append(s)
+
+        return ParsedMoonOutput(lines=lines, cycles=cycles, errors=errors)
+
+
+class MoonRunner:
+    def __init__(self, moon_binary: pathlib.Path, timeout_seconds: float) -> None:
+        self._moon_binary = moon_binary
+        self._timeout_seconds = timeout_seconds
+
+    def run(self, moon_file: pathlib.Path) -> MoonExecution:
+        try:
+            completed = subprocess.run(
+                [str(self._moon_binary), str(moon_file)],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=self._timeout_seconds,
+            )
+            return MoonExecution(
+                returncode=completed.returncode,
+                stdout=completed.stdout,
+                stderr=completed.stderr,
+                timed_out=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            out = exc.stdout if isinstance(exc.stdout, str) else ""
+            err = exc.stderr if isinstance(exc.stderr, str) else ""
+            return MoonExecution(returncode=124, stdout=out, stderr=err, timed_out=True)
+
+
+class MoonTestSuite:
+    def __init__(
+        self,
+        moon_binary: pathlib.Path,
+        output_dir: pathlib.Path,
+        src_dir: pathlib.Path,
+        timeout_seconds: float,
+        strict_expected: bool,
+    ) -> None:
+        self._moon_binary = moon_binary
+        self._output_dir = output_dir
+        self._src_dir = src_dir
+        self._strict_expected = strict_expected
+        self._runner = MoonRunner(moon_binary, timeout_seconds)
+        self._expected_parser = ExpectedOutputParser()
+        self._moon_parser = MoonOutputParser()
+
+    def discover(self, pattern: str) -> list[TestCase]:
+        moon_files = sorted(self._output_dir.glob(pattern))
+        cases: list[TestCase] = []
+        for moon_file in moon_files:
+            stem = moon_file.stem
+            src_file = self._src_dir / f"{stem}.src"
+            expected = self._expected_parser.parse(src_file if src_file.exists() else None)
+            cases.append(TestCase(name=stem, moon_file=moon_file, src_file=src_file if src_file.exists() else None, expected=expected))
+        return cases
+
+    def run_case(self, case: TestCase) -> TestResult:
+        execution = self._runner.run(case.moon_file)
+        parsed = self._moon_parser.parse(execution.stdout, execution.stderr)
+
+        if execution.timed_out:
+            return TestResult(case, False, parsed, execution, "timed out")
+
+        if parsed.errors:
+            return TestResult(case, False, parsed, execution, "moon reported errors")
+
+        if self._strict_expected and not case.expected.asserted:
+            return TestResult(case, False, parsed, execution, f"missing asserted expected output ({case.expected.reason})")
+
+        if case.expected.asserted:
+            if parsed.lines != case.expected.lines:
+                return TestResult(case, False, parsed, execution, "output mismatch")
+
+        return TestResult(case, True, parsed, execution, "ok")
+
+
+class ConsoleReporter:
+    def __init__(self, verbose_passes: bool) -> None:
+        self._verbose_passes = verbose_passes
+
+    def print_plan(self, moon_binary: pathlib.Path, count: int) -> None:
+        print(f"Moon binary: {moon_binary}")
+        print(f"Discovered tests: {count}")
+        print()
+
+    def print_result(self, result: TestResult) -> None:
+        status = "PASS" if result.passed else "FAIL"
+        cycles = f" cycles={result.parsed.cycles}" if result.parsed.cycles is not None else ""
+        if result.passed and not self._verbose_passes:
+            print(f"[{status}] {result.case.name}{cycles}")
+            return
+
+        print(f"[{status}] {result.case.name}{cycles} :: {result.message}")
+        if not result.passed:
+            if result.case.expected.asserted:
+                print(f"  expected: {result.case.expected.lines}")
+            else:
+                print(f"  expected: <not asserted> ({result.case.expected.reason})")
+            print(f"  actual:   {result.parsed.lines}")
+            if result.parsed.errors:
+                print("  moon-errors:")
+                for err in result.parsed.errors:
+                    print(f"    - {err}")
+
+    def print_summary(self, results: Sequence[TestResult]) -> None:
+        passed = sum(1 for r in results if r.passed)
+        failed = len(results) - passed
+        print()
+        print("Summary")
+        print(f"  passed: {passed}")
+        print(f"  failed: {failed}")
+
+
+def parse_args(argv: Sequence[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--moon", default="./Documents/moon/source/moon")
+    parser.add_argument("--output-dir", default="./Test/Output/Codegen/Valid")
+    parser.add_argument("--src-dir", default="./Test/Src/Valid")
+    parser.add_argument("--pattern", default="*.moon")
+    parser.add_argument("--timeout", type=float, default=10.0)
+    parser.add_argument("--fail-fast", action="store_true")
+    parser.add_argument("--non-strict-expected", action="store_true")
+    parser.add_argument("--verbose-passes", action="store_true")
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str]) -> int:
+    args = parse_args(argv)
+    moon_binary = pathlib.Path(args.moon)
+    output_dir = pathlib.Path(args.output_dir)
+    src_dir = pathlib.Path(args.src_dir)
+
+    if not moon_binary.exists():
+        print(f"error: moon binary not found at {moon_binary}", file=sys.stderr)
+        return 2
+
+    if not output_dir.exists():
+        print(f"error: output dir not found at {output_dir}", file=sys.stderr)
+        return 2
+
+    if not src_dir.exists():
+        print(f"error: src dir not found at {src_dir}", file=sys.stderr)
+        return 2
+
+    suite = MoonTestSuite(
+        moon_binary=moon_binary,
+        output_dir=output_dir,
+        src_dir=src_dir,
+        timeout_seconds=args.timeout,
+        strict_expected=not args.non_strict_expected,
+    )
+
+    cases = suite.discover(args.pattern)
+    reporter = ConsoleReporter(verbose_passes=args.verbose_passes)
+    reporter.print_plan(moon_binary, len(cases))
+
+    if not cases:
+        print("No tests discovered.")
+        return 1
+
+    results: list[TestResult] = []
+    for case in cases:
+        result = suite.run_case(case)
+        reporter.print_result(result)
+        results.append(result)
+        if args.fail_fast and not result.passed:
+            break
+
+    reporter.print_summary(results)
+
+    failures = sum(1 for r in results if not r.passed)
+    return 0 if failures == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

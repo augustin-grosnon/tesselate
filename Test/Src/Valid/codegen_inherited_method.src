@@ -1,0 +1,23 @@
+// Expected output:
+// 9
+
+class BASE {
+  public id(integer x) : integer;
+};
+
+class DERIVED inherits BASE {
+};
+
+BASE::id(integer x) : integer
+  do
+    return (x);
+  end
+
+main
+  local
+    DERIVED d;
+    integer y;
+  do
+    y = d.id(9);
+    write(y);
+  end

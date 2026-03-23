@@ -1,0 +1,20 @@
+// Expected output:
+// 1
+// 1
+// 1
+// 1
+// 1
+
+main
+  local
+    integer a;
+    integer b;
+  do
+    a = 5;
+    b = 3;
+    write(a > b);
+    write(a >= 5);
+    write(b < 4);
+    write(a == 5);
+    write((a + b) == 8);
+  end

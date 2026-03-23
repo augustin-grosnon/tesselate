@@ -16,8 +16,9 @@ log.json
 CodeGenerationDriver-arena
 CodeGenerationDriver-sysalloc
 moon
+.pylintrc
+pyrightconfig.json
 
-# perf
 perf.data
 perf.data.old
 out.folded
