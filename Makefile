@@ -1,49 +1,81 @@
-CXX         = clang++
-CXXFLAGS    = -std=c++23 -O3 -flto -march=native -funroll-loops -finline-functions -DNDEBUG
-# CXXFLAGS    = -std=c++23 -O3 -flto -Wall -Wextra -march=native -funroll-loops -finline-functions -ffast-math -DNDEBUG -fno-omit-frame-pointer -g
-DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address,undefined
-# DEBUG_FLAGS = -std=c++23 -O0 -Wall -Wextra -g -fsanitize=address,undefined -fanalyzer
+CXX      = clang++
+
+BUILD ?= release
+
+STD = -std=c++23
 
 ARENA_FLAGS ?=
 
-CXXFLAGS	+= -Wall -Wextra -Wpedantic \
-				-Wshadow \
-				-Wconversion -Wsign-conversion \
-				-Wno-null-dereference \
-				-Wdouble-promotion \
-				-Wformat=2 \
-				-Wimplicit-fallthrough \
-				-Wcast-align \
-				-Wcast-qual \
-				-Wundef \
-				-Wnon-virtual-dtor \
-				-Woverloaded-virtual \
-				-Wold-style-cast \
-				-Wmisleading-indentation \
-				-Wstrict-aliasing=2 \
-				-Wredundant-decls \
-				-Wdisabled-optimization \
-				-Wno-c++98-compat \
-				-Wno-c++98-compat-pedantic \
-# 				-Weverything
+WARN += -Wall -Wextra -Wpedantic \
+		-Wshadow \
+		-Wconversion -Wsign-conversion \
+		-Wno-null-dereference \
+		-Wdouble-promotion \
+		-Wformat=2 \
+		-Wimplicit-fallthrough \
+		-Wcast-align \
+		-Wcast-qual \
+		-Wundef \
+		-Wnon-virtual-dtor \
+		-Woverloaded-virtual \
+		-Wold-style-cast \
+		-Wmisleading-indentation \
+		-Wstrict-aliasing=2 \
+		-Wredundant-decls \
+		-Wdisabled-optimization \
+		-Wno-c++98-compat \
+		-Wno-c++98-compat-pedantic \
+# 		-Weverything
 
-CXXFLAGS    += -g3 -fno-omit-frame-pointer
-CXXFLAGS    += $(ARENA_FLAGS)
-LDFLAGS     += -pthread
+OPT = -O3 -flto -march=native -DNDEBUG
+OPT += -funroll-loops -finline-functions
+
+DBG = -O0 -g3 -fsanitize=address,undefined -fno-omit-frame-pointer
+# DBG += -fanalyzer
+
+COMMON = $(STD) $(WARN) -pthread
+
+ifeq ($(BUILD),debug)
+CXXFLAGS = $(COMMON) $(DBG) $(ARENA_FLAGS)
+BUILD_STR = DEBUG
+BUILD_DIR = build/debug
+else
+CXXFLAGS = $(COMMON) $(OPT) $(ARENA_FLAGS)
+BUILD_STR = RELEASE
+BUILD_DIR = build/release
+endif
+
+LDFLAGS = -flto -pthread
 
 INCLUDE_DIRS := Include
-SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory Src/Utils Src/Utils/IO Src/Utils/Concurrency Src/Utils/Diagnostics Src/AST Src/Semantic Src/Codegen
-BUILDDIR     = build
+SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory Src/Utils Src/Utils/IO \
+                Src/Utils/Concurrency Src/Utils/Diagnostics Src/AST \
+                Src/Semantic Src/Codegen
 
-INCLUDES := $(addprefix -I,$(INCLUDE_DIRS))
-SOURCES  := $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.cpp))
-OBJECTS  := $(patsubst %.cpp,$(BUILDDIR)/%.o,$(SOURCES))
+BUILDDIR = build
 
-PARSER_SOURCES := $(filter-out Src/Driver.cpp Src/LSPDriver.cpp,$(SOURCES))
-PARSER_OBJECTS := $(patsubst %.cpp,$(BUILDDIR)/%.o,$(PARSER_SOURCES))
+INCLUDES = $(addprefix -I,$(INCLUDE_DIRS))
 
-NAME = CodeGenerationDriver
-LSP_DRIVER_NAME = LSPDriver
+SOURCES = $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.cpp))
+OBJECTS = $(patsubst %.cpp,$(BUILDDIR)/%.o,$(SOURCES))
+
+NONDRIVER_SOURCES = $(filter-out Src/Driver.cpp Src/LSPDriver.cpp,$(SOURCES))
+NONDRIVER_OBJECTS = $(patsubst %.cpp,$(BUILDDIR)/%.o,$(NONDRIVER_SOURCES))
+
+DEPFILES = $(OBJECTS:.o=.d)
+
+DRIVERS = Driver LSPDriver
+ARENA_VARIANTS = arena sysalloc
+HASHTABLE_VARIANTS = hashtable-custom hashtable-std
+
+BINARIES = $(addprefix $(BUILDDIR)/,$(DRIVERS)) \
+           $(addprefix $(BUILDDIR)/,$(foreach v,$(ARENA_VARIANTS),CodeGenerationDriver-$(v))) \
+           $(addprefix $(BUILDDIR)/,$(foreach v,$(HASHTABLE_VARIANTS),CodeGenerationDriver-$(v))) \
+           $(addprefix $(BUILDDIR)/,$(foreach v,$(HASHTABLE_VARIANTS),LSPDriver-$(v)))
+
+DRIVERS = CodeGenerationDriver LSPDriver
+ARENA_VARIANTS = arena sysalloc
+HASHTABLE_VARIANTS = hashtable-custom hashtable-std
 
 GREEN  = \033[0;32m
 BLUE   = \033[0;34m
@@ -51,24 +83,30 @@ YELLOW = \033[1;33m
 RED    = \033[0;31m
 RESET  = \033[0m
 
-all: dirs $(NAME) $(LSP_DRIVER_NAME)
+all: dirs $(addprefix $(BUILDDIR)/,$(DRIVERS))
 
 dirs:
 	@echo -e "$(BLUE)[DIRS]$(RESET) Creating build directories..."
 	@mkdir -p $(BUILDDIR)
-	@for dir in $(SRC_DIRS); do mkdir -p $(BUILDDIR)/$$dir; done
+	@$(foreach dir,$(SRC_DIRS),mkdir -p $(BUILDDIR)/$(dir);)
 
 $(BUILDDIR)/%.o: %.cpp
 	@echo -e "$(YELLOW)[CXX]$(RESET) Compiling $<"
-	@$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+	@$(CXX) $(CXXFLAGS) $(INCLUDES) -MMD -MP -c $< -o $@
 
-$(NAME): $(BUILDDIR)/Src/Driver.o $(PARSER_OBJECTS)
-	@echo -e "$(GREEN)[LINK]$(RESET) Linking $(NAME)"
+$(BUILDDIR)/CodeGenerationDriver: $(BUILDDIR)/Src/Driver.o $(NONDRIVER_OBJECTS)
+	@echo -e "$(GREEN)[LINK]$(RESET) Linking CodeGenerationDriver"
 	@$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
 
-$(LSP_DRIVER_NAME): $(BUILDDIR)/Src/LSPDriver.o $(PARSER_OBJECTS)
-	@echo -e "$(GREEN)[LINK]$(RESET) Linking $(LSP_DRIVER_NAME)"
+$(BUILDDIR)/LSPDriver: $(BUILDDIR)/Src/LSPDriver.o $(NONDRIVER_OBJECTS)
+	@echo -e "$(GREEN)[LINK]$(RESET) Linking LSPDriver"
 	@$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
+
+bench/%: dirs $(NONDRIVER_OBJECTS) $(BUILDDIR)/Src/Driver.o
+	@echo -e "$(GREEN)[LINK]$(RESET) Linking $@"
+	@$(CXX) $(CXXFLAGS) $(filter %.o,$^) $(filter %.o,$^) $(LDFLAGS) -o $@
+
+-include $(DEPFILES)
 
 clean:
 	@echo -e "$(RED)[CLEAN]$(RESET) Removing build directories"
@@ -76,46 +114,33 @@ clean:
 
 fclean: clean
 	@echo -e "$(RED)[FCLEAN]$(RESET) Removing binaries"
-	@rm -f $(NAME) $(LSP_DRIVER_NAME) CodeGenerationDriver-arena SRCdriver-arena CodeGenerationDriver-sysalloc SRCdriver-sysalloc CodeGenerationDriver-hashtable-custom SRCdriver-hashtable-custom LSPDriver-hashtable-custom CodeGenerationDriver-hashtable-std SRCdriver-hashtable-std LSPDriver-hashtable-std
+	@rm -f $(addprefix $(BUILDDIR)/,$(DRIVERS))
 
 re: fclean all
 
 debug: fclean
 	@echo -e "$(YELLOW)[DEBUG]$(RESET) Building in debug mode"
-	@$(MAKE) CXXFLAGS="$(DEBUG_FLAGS)" -s
+	@$(MAKE) BUILD=debug all
 
 arena-stats: fclean
-	@echo -e "$(YELLOW)[ARENA]$(RESET) Building with ARENA_STATS"
-	@$(MAKE) ARENA_FLAGS="-DARENA_STATS" -s
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS" all
 
 arena-log: fclean
-	@echo -e "$(YELLOW)[ARENA]$(RESET) Building with ARENA_STATS + ARENA_LOG"
-	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_LOG" -s
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_LOG" all
 
 arena-sysalloc: fclean
-	@echo -e "$(YELLOW)[ARENA]$(RESET) Building with ARENA_STATS + ARENA_USE_SYSTEM_ALLOC"
-	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_USE_SYSTEM_ALLOC" -s
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_USE_SYSTEM_ALLOC" all
 
 arena-bench: fclean
-	@echo -e "$(YELLOW)[BENCH]$(RESET) Building arena variant..."
-	@$(MAKE) ARENA_FLAGS="-DARENA_STATS" NAME="CodeGenerationDriver-arena" ADDITIONAL_NAME="SRCdriver-arena" -s
-	@$(MAKE) clean -s
-	@echo -e "$(YELLOW)[BENCH]$(RESET) Building system-alloc variant..."
-	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_USE_SYSTEM_ALLOC" NAME="CodeGenerationDriver-sysalloc" ADDITIONAL_NAME="SRCdriver-sysalloc" -s
-	@echo -e "$(GREEN)[BENCH]$(RESET) === Arena allocator ==="
-	@./CodeGenerationDriver-arena
-	@echo -e "$(GREEN)[BENCH]$(RESET) === System allocator ==="
-	@./CodeGenerationDriver-sysalloc
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS" $(BUILDDIR)/bench/CodeGenerationDriver-arena
+	@./$(BUILDDIR)/bench/CodeGenerationDriver-arena
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_USE_SYSTEM_ALLOC" $(BUILDDIR)/bench/CodeGenerationDriver-sysalloc
+	@./$(BUILDDIR)/bench/CodeGenerationDriver-sysalloc
 
 hashtable-bench: fclean
-	@echo -e "$(YELLOW)[BENCH]$(RESET) Building custom hash table variant..."
-	@$(MAKE) NAME="CodeGenerationDriver-hashtable-custom" ADDITIONAL_NAME="SRCdriver-hashtable-custom" LSP_DRIVER_NAME="LSPDriver-hashtable-custom" -s
-	@$(MAKE) clean -s
-	@echo -e "$(YELLOW)[BENCH]$(RESET) Building std::unordered_map variant..."
-	@$(MAKE) CXXFLAGS+="-DHASHTABLE_USE_STD" NAME="CodeGenerationDriver-hashtable-std" ADDITIONAL_NAME="SRCdriver-hashtable-std" LSP_DRIVER_NAME="LSPDriver-hashtable-std" -s
-	@echo -e "$(GREEN)[BENCH]$(RESET) === Custom hash table ==="
-	@./CodeGenerationDriver-hashtable-custom Test/Src/Valid/semantic_coverage.src
-	@echo -e "$(GREEN)[BENCH]$(RESET) === std::unordered_map ==="
-	@./CodeGenerationDriver-hashtable-std Test/Src/Valid/semantic_coverage.src
+	@$(MAKE) $(BUILDDIR)/bench/CodeGenerationDriver-hashtable-custom
+	@./$(BUILDDIR)/bench/CodeGenerationDriver-hashtable-custom Test/Src/Valid/semantic_coverage.src
+	@$(MAKE) CXXFLAGS+="-DHASHTABLE_USE_STD" $(BUILDDIR)/bench/CodeGenerationDriver-hashtable-std
+	@./$(BUILDDIR)/bench/CodeGenerationDriver-hashtable-std Test/Src/Valid/semantic_coverage.src
 
 .PHONY: all clean fclean re dirs debug arena-stats arena-log arena-sysalloc arena-bench hashtable-bench
