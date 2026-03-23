@@ -1,4 +1,5 @@
-#pragma once
+#ifndef COMPILER_CODEGEN_CODEGENVISITOR_HPP_
+#define COMPILER_CODEGEN_CODEGENVISITOR_HPP_
 
 #include "AST/ASTNode.hpp"
 
@@ -24,3 +25,5 @@ class CodeGenVisitor
     private:
         CodeGenerator &codeGen_;
 };
+
+#endif /* COMPILER_CODEGEN_CODEGENVISITOR_HPP_ */

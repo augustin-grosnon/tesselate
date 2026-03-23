@@ -2,6 +2,7 @@
 #define COMPILER_CODEGEN_CODEGENERATOR_HPP_
 
 #include "AST/ASTNode.hpp"
+#include "Codegen/BuiltinFunctionEmitter.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include <cstddef>
 #include <filesystem>
@@ -38,8 +39,8 @@ class CodeGenerator
             std::string      label;
             std::string      type;
             std::vector<int> dimensions;
-            size_t           elementSize = 4;
-            bool             isParameter = false;
+            size_t           elementSize      = 4;
+            bool             isParameter      = false;
             bool             isArrayReference = false;
         };
 
@@ -53,6 +54,7 @@ class CodeGenerator
 
         ASTNode                        *root_;
         const SymbolTable              &symbolTable_;
+        BuiltinFunctionEmitter          builtinEmitter_;
         std::vector<std::string>        text_;
         std::vector<std::string>        data_;
         std::unordered_set<std::string> dataLabels_;

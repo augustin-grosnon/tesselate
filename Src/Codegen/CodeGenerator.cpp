@@ -1,6 +1,7 @@
 #include "Codegen/CodeGenerator.hpp"
-#include "Codegen/CodeGenVisitor.hpp"
 #include "AST/ASTFilters.hpp"
+#include "Codegen/BuiltinFunctionEmitter.hpp"
+#include "Codegen/CodeGenVisitor.hpp"
 #include "Utils/IO/FileWriter.hpp"
 #include <algorithm>
 #include <cctype>
@@ -12,6 +13,7 @@
 #include <unordered_set>
 #include <string_view>
 
+// TODO: move to somewhere more appropriate
 constexpr int CALL_FRAME_SIZE = 256;
 constexpr int FLOAT_SCALE = 1000;
 
@@ -100,6 +102,9 @@ void CodeGenerator::emitData(std::string line)
     data_.push_back(std::move(line));
 }
 
+// TODO: split helper generation in separate, clean parts
+// TODO: check if we need a getfloat or if we only handle getint
+// TODO: integrate every single function we use (ONLY THE ONES WE USE) into the codegen output
 void CodeGenerator::generateProgram()
 {
     emitText("          entry");
@@ -133,64 +138,7 @@ void CodeGenerator::generateProgram()
         generateMain(*mainBody);
     }
 
-    emitText("");
-    emitText("putstr    lw   r1,-8(r14)");
-    emitText("putstr1   lb   r2,0(r1)");
-    emitText("          ceqi r3,r2,0");
-    emitText("          bnz  r3,putstr2");
-    emitText("          putc r2");
-    emitText("          addi r1,r1,1");
-    emitText("          j    putstr1");
-    emitText("putstr2   jr   r15");
-    emitText("");
-    emitText("intstr    lw   r13,-12(r14)");
-    emitText("          addi r13,r13,11");
-    emitText("          sb   0(r13),r0");
-    emitText("          lw   r1,-8(r14)");
-    emitText("          addi r2,r0,0");
-    emitText("          cgei r3,r1,0");
-    emitText("          bnz  r3,intstr1");
-    emitText("          addi r2,r2,1");
-    emitText("          sub  r1,r0,r1");
-    emitText("intstr1   addi r3,r1,0");
-    emitText("          modi r3,r3,10");
-    emitText("          addi r3,r3,48");
-    emitText("          subi r13,r13,1");
-    emitText("          sb   0(r13),r3");
-    emitText("          divi r1,r1,10");
-    emitText("          cnei r3,r1,0");
-    emitText("          bnz  r3,intstr1");
-    emitText("          ceqi r3,r2,0");
-    emitText("          bnz  r3,intstr2");
-    emitText("          subi r13,r13,1");
-    emitText("          addi r3,r0,45");
-    emitText("          sb   0(r13),r3");
-    emitText("intstr2   jr   r15");
-    emitText("");
-    emitText("getint    addi r1,r0,0");
-    emitText("          addi r2,r0,0");
-    emitText("getint1   getc r3");
-    emitText("          ceqi r4,r3,45");
-    emitText("          bnz  r4,getint_neg");
-    emitText("          ceqi r4,r3,10");
-    emitText("          bnz  r4,getint_done");
-    emitText("          ceqi r4,r3,13");
-    emitText("          bnz  r4,getint_done");
-    emitText("          clti r4,r3,48");
-    emitText("          bnz  r4,getint1");
-    emitText("          cgti r4,r3,57");
-    emitText("          bnz  r4,getint1");
-    emitText("          subi r3,r3,48");
-    emitText("          muli r1,r1,10");
-    emitText("          add  r1,r1,r3");
-    emitText("          j    getint1");
-    emitText("getint_neg addi r2,r0,1");
-    emitText("          j    getint1");
-    emitText("getint_done ceqi r4,r2,0");
-    emitText("          bnz  r4,getint2");
-    emitText("          sub  r1,r0,r1");
-    emitText("getint2   add  r13,r1,r0");
-    emitText("          jr   r15");
+    builtinEmitter_.emitUsed(*this);
 
     emitData("cg_out_buf res 12");
     emitData("cg_newline db 13,10,0");
@@ -503,6 +451,8 @@ void CodeGenerator::generateRead(ASTNode &node)
     emitText("          jl   r15,getint");
     emitText("          add  r1,r13,r0");
     emitStoreToLValue(*target, "r1");
+
+    builtinEmitter_.markUsed(BuiltinType::GetInt);
 }
 
 void CodeGenerator::generateWrite(ASTNode &node)
@@ -545,6 +495,9 @@ void CodeGenerator::generateWrite(ASTNode &node)
     emitText("          addi r1,r0,cg_newline");
     emitText("          sw   -8(r14),r1");
     emitText("          jl   r15,putstr");
+
+    builtinEmitter_.markUsed(BuiltinType::PutStr);
+    builtinEmitter_.markUsed(BuiltinType::IntStr);
 }
 
 void CodeGenerator::generateReturn(ASTNode &node)
