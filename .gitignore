@@ -1,6 +1,7 @@
 .github
 
 build
+bench
 CodeGenerationDriver
 LSPDriver
 Test/Output
