@@ -83,6 +83,7 @@ class CodeGenerator
         auto elementSizeOfType(std::string_view typeName) const -> size_t;
         auto classSize(std::string_view className, std::unordered_set<std::string_view> &visited) const -> size_t;
         auto memberOffset(std::string_view className, std::string_view memberName) const -> std::optional<size_t>;
+        auto methodOwner(std::string_view className, std::string_view methodName) const -> std::optional<std::string>;
 
         auto arrayElementCount(const std::vector<int> &dimensions) const -> size_t;
         auto linearizedArrayIndex(ASTNode &indexList, const std::vector<int> &dimensions, std::string_view targetReg) -> bool;

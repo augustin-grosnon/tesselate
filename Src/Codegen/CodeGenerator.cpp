@@ -101,6 +101,8 @@ void CodeGenerator::generateProgram()
 {
     emitText("          entry");
     emitText("          addi r14,r0,topaddr");
+    emitText("          addi r11,r0,cg_expr_stack");
+    emitText("          addi r11,r11,4096");
     emitText("          jl   r15,main");
     emitText("          hlt");
 
@@ -164,6 +166,8 @@ void CodeGenerator::generateProgram()
 
     emitData("cg_out_buf res 12");
     emitData("cg_newline db 13,10,0");
+    emitData("align");
+    emitData("cg_expr_stack res 4096");
 }
 
 void CodeGenerator::generateMain(ASTNode &node)
@@ -274,6 +278,7 @@ void CodeGenerator::collectParameters(ASTNode *paramList, FunctionContext &ctx)
         info.isParameter = true;
 
         ASTNode *dimList = param->findFirstChild(ASTNodeType::DimList);
+        const bool hasArraySyntax = (dimList != nullptr);
         if (dimList != nullptr)
         {
             for (ASTNode *dim : ast::childrenOfType(*dimList, ASTNodeType::Dim))
@@ -291,7 +296,7 @@ void CodeGenerator::collectParameters(ASTNode *paramList, FunctionContext &ctx)
 
         const std::string paramName = std::string(idNode->getData());
         info.label = std::format("-{}(r14)", paramOffset);
-        info.isArrayReference = !info.dimensions.empty();
+    info.isArrayReference = hasArraySyntax;
         ctx.parameters.emplace(paramName, info);
 
         const size_t totalSize = info.elementSize * arrayElementCount(info.dimensions);
@@ -547,7 +552,14 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
             const VariableInfo *receiver = tryResolveVariable(dotChildren[0]->getData());
             if (receiver != nullptr && !receiver->type.empty())
             {
-                label = sanitizeLabel(std::format("{}_{}", receiver->type, dotChildren[1]->getData()));
+                if (auto owner = methodOwner(receiver->type, dotChildren[1]->getData()); owner.has_value())
+                {
+                    label = sanitizeLabel(std::format("{}_{}", *owner, dotChildren[1]->getData()));
+                }
+                else
+                {
+                    label = sanitizeLabel(std::format("{}_{}", receiver->type, dotChildren[1]->getData()));
+                }
             }
             else
             {
@@ -886,13 +898,99 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
             ASTNode *objNode = children[0];
             ASTNode *memberNode = children[1];
 
-            if (objNode->getType() != ASTNodeType::Id || memberNode->getType() != ASTNodeType::Id)
+            if (objNode->getType() != ASTNodeType::Id)
             {
                 break;
             }
 
             const VariableInfo *objVar = tryResolveVariable(objNode->getData());
             if (objVar == nullptr)
+            {
+                break;
+            }
+
+            if (memberNode->getType() == ASTNodeType::FCall)
+            {
+                ASTNode *methodId = nullptr;
+                ASTNode *argList = nullptr;
+                for (ASTNode *callChild : ast::childrenOf(*memberNode))
+                {
+                    if (callChild->getType() == ASTNodeType::Id)
+                    {
+                        methodId = callChild;
+                    }
+                    else if (callChild->getType() == ASTNodeType::AParams)
+                    {
+                        argList = callChild;
+                    }
+                }
+
+                if (methodId == nullptr)
+                {
+                    break;
+                }
+
+                std::vector<std::string> argTemps;
+                if (argList != nullptr)
+                {
+                    for (ASTNode *arg : ast::childrenOf(*argList))
+                    {
+                        if (arg == nullptr)
+                        {
+                            continue;
+                        }
+
+                        bool handled = false;
+                        if (arg->getType() == ASTNodeType::Id)
+                        {
+                            if (const VariableInfo *var = tryResolveVariable(arg->getData()); var != nullptr && !var->dimensions.empty())
+                            {
+                                if (var->isArrayReference)
+                                {
+                                    emitLoadSymbol("r1", var->label);
+                                }
+                                else
+                                {
+                                    emitAddressOf("r1", var->label);
+                                }
+                                handled = true;
+                            }
+                        }
+
+                        if (!handled)
+                        {
+                            emitEvalExpr(*arg, "r1");
+                        }
+
+                        std::string argTmp = allocTemp();
+                        emitText(std::format("          sw   {}(r0),r1", argTmp));
+                        argTemps.push_back(std::move(argTmp));
+                    }
+                }
+
+                std::string label;
+                if (auto owner = methodOwner(objVar->type, methodId->getData()); owner.has_value())
+                {
+                    label = sanitizeLabel(std::format("{}_{}", *owner, methodId->getData()));
+                }
+                else
+                {
+                    label = sanitizeLabel(std::format("{}_{}", objVar->type, methodId->getData()));
+                }
+
+                emitText(std::format("          subi r14,r14,{}", CALL_FRAME_SIZE));
+                for (size_t i = 0; i < argTemps.size(); ++i)
+                {
+                    emitText(std::format("          lw   r1,{}(r0)", argTemps[i]));
+                    emitText(std::format("          sw   -{}(r14),r1", 8 + (i * 4)));
+                }
+                emitText(std::format("          jl   r15,{}", label));
+                emitText(std::format("          addi r14,r14,{}", CALL_FRAME_SIZE));
+                emitText(std::format("          add  {},r13,r0", targetReg));
+                return;
+            }
+
+            if (memberNode->getType() != ASTNodeType::Id)
             {
                 break;
             }
@@ -931,11 +1029,12 @@ void CodeGenerator::emitEvalBinary(ASTNode &node, std::string_view targetReg, st
         return;
     }
 
-    const std::string leftTmp = allocTemp();
     emitEvalExpr(*children[0], "r1");
-    emitText(std::format("          sw   {}(r0),r1", leftTmp));
+    emitText("          subi r11,r11,4");
+    emitText("          sw   0(r11),r1");
     emitEvalExpr(*children[1], "r2");
-    emitText(std::format("          lw   r1,{}(r0)", leftTmp));
+    emitText("          lw   r1,0(r11)");
+    emitText("          addi r11,r11,4");
     emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
 }
 
@@ -948,11 +1047,12 @@ void CodeGenerator::emitEvalRel(ASTNode &node, std::string_view targetReg, std::
         return;
     }
 
-    const std::string leftTmp = allocTemp();
     emitEvalExpr(*children[0], "r1");
-    emitText(std::format("          sw   {}(r0),r1", leftTmp));
+    emitText("          subi r11,r11,4");
+    emitText("          sw   0(r11),r1");
     emitEvalExpr(*children[1], "r2");
-    emitText(std::format("          lw   r1,{}(r0)", leftTmp));
+    emitText("          lw   r1,0(r11)");
+    emitText("          addi r11,r11,4");
     emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
 }
 
@@ -1154,6 +1254,39 @@ auto CodeGenerator::memberOffset(std::string_view className, std::string_view me
     };
 
     return findMemberOffset(classInfo);
+}
+
+auto CodeGenerator::methodOwner(std::string_view className, std::string_view methodName) const -> std::optional<std::string>
+{
+    std::unordered_set<std::string_view> visited;
+
+    std::function<std::optional<std::string>(const ClassEntry *)> findOwner = [&](const ClassEntry *cls) -> std::optional<std::string>
+    {
+        if (cls == nullptr || visited.contains(cls->name))
+        {
+            return std::nullopt;
+        }
+        visited.insert(cls->name);
+
+        if (cls->methods.find(methodName) != cls->methods.end())
+        {
+            return std::string(cls->name);
+        }
+
+        for (std::string_view parentName : cls->inherits)
+        {
+            const ClassEntry *parent = symbolTable_.lookupClass(parentName);
+            if (auto owner = findOwner(parent); owner.has_value())
+            {
+                return owner;
+            }
+        }
+
+        return std::nullopt;
+    };
+
+    const ClassEntry *start = symbolTable_.lookupClass(className);
+    return findOwner(start);
 }
 
 auto CodeGenerator::linearizedArrayIndex(ASTNode &indexList, const std::vector<int> &dimensions, std::string_view targetReg) -> bool
