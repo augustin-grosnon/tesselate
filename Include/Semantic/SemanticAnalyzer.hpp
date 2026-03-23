@@ -81,6 +81,7 @@ class SemanticAnalyzer : public ASTVisitor
         void registerFunctionParameters(const FunctionEntry &sig);
         void setupMethodContext(const FunctionEntry &sig, std::string_view ownerClass);
         void addClassMembersToCurrentScope(std::string_view className);
+        void addClassMembersRecursive(const ClassEntry *classInfo, Scope *currentScope, std::pmr::unordered_set<std::string_view> &visited);
         void validateFunctionSignatureTypes(const FunctionEntry &sig, ASTNode &node);
 
         auto processVarDecl(ASTNode &node, SymbolKind kind) -> SymbolEntry *;
@@ -91,6 +92,7 @@ class SemanticAnalyzer : public ASTVisitor
 
         void checkCircularInheritance();
         void checkCircularClassDependencies();
+        void validateMemberShadowing();
         void checkUndefinedMemberMethodDeclarations();
         [[nodiscard]] auto hasCircularInheritance(std::string_view className,
                                                   std::unordered_set<std::string_view> &visited)
@@ -112,7 +114,7 @@ class SemanticAnalyzer : public ASTVisitor
                                 std::unordered_set<std::string_view> &visited) const
                                 -> std::string_view;
         [[nodiscard]] auto findInheritedMethodOwner(const ClassEntry &classInfo,
-                                std::string_view methodName,
+                                const FunctionEntry &methodSig,
                                 std::unordered_set<std::string_view> &visited) const
                                 -> std::string_view;
 

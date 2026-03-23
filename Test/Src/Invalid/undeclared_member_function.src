@@ -1,0 +1,25 @@
+class C1 inherits C1_PARENT {
+  // public method() : void;
+};
+
+class C1_PARENT inherits C1_PARENT_2 {
+  // private method() : void;
+};
+
+class C1_PARENT_2 {
+  // public method() : void;
+};
+
+C1::method() : void do end
+
+C1_PARENT::method() : void do end
+
+C1_PARENT_2::method() : void do end
+
+main
+  local
+    C1 c1;
+    integer result;
+  do
+    c1.method();
+  end
