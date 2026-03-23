@@ -124,6 +124,7 @@ void CodeGenVisitor::visitReturn(ASTNode &node)
         codeGen_.emitEvalExpr(*children[0], "r1");
         codeGen_.emitText("          add  r13,r1,r0");
     }
+    codeGen_.emitText("          lw   r15,-4(r14)");
     codeGen_.emitText("          jr   r15");
 }
 

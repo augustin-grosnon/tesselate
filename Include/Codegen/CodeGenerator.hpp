@@ -37,6 +37,8 @@ class CodeGenerator
             std::string      type;
             std::vector<int> dimensions;
             size_t           elementSize = 4;
+            bool             isParameter = false;
+            bool             isArrayReference = false;
         };
 
         struct FunctionContext

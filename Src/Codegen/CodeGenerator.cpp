@@ -10,6 +10,8 @@
 #include <unordered_set>
 #include <string_view>
 
+constexpr int CALL_FRAME_SIZE = 256;
+
 [[nodiscard]] static auto endsWithReturn(ASTNode &node) -> bool // TODO: add to class instead?
 {
     const auto children = node.getChildren();
@@ -173,7 +175,9 @@ void CodeGenerator::generateMain(ASTNode &node)
 
     functionStack_.push_back(ctx);
     emitText("main      nop");
+    emitText("          sw   -4(r14),r15");
     generateStatBlock(node);
+    emitText("          lw   r15,-4(r14)");
     emitText("          jr   r15");
     functionStack_.pop_back();
 }
@@ -228,9 +232,11 @@ void CodeGenerator::generateFunction(ASTNode &node)
 
     functionStack_.push_back(ctx);
     emitText(std::format("{:<10} nop", label));
+    emitText("          sw   -4(r14),r15");
     generateStatBlock(*body);
     if (!endsWithReturn(*body))
     {
+        emitText("          lw   r15,-4(r14)");
         emitText("          jr   r15");
     }
     functionStack_.pop_back();
@@ -265,6 +271,7 @@ void CodeGenerator::collectParameters(ASTNode *paramList, FunctionContext &ctx)
         VariableInfo info{};
         info.type = std::string(typeNode->getData());
         info.elementSize = elementSizeOfType(info.type);
+        info.isParameter = true;
 
         ASTNode *dimList = param->findFirstChild(ASTNodeType::DimList);
         if (dimList != nullptr)
@@ -284,6 +291,7 @@ void CodeGenerator::collectParameters(ASTNode *paramList, FunctionContext &ctx)
 
         const std::string paramName = std::string(idNode->getData());
         info.label = std::format("-{}(r14)", paramOffset);
+        info.isArrayReference = !info.dimensions.empty();
         ctx.parameters.emplace(paramName, info);
 
         const size_t totalSize = info.elementSize * arrayElementCount(info.dimensions);
@@ -489,24 +497,48 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         }
     }
 
+    std::vector<std::string> argTemps;
+
     if (argList != nullptr)
     {
-        size_t argOffset = 8;
         for (ASTNode *arg : ast::childrenOf(*argList))
         {
-            emitEvalExpr(*arg, "r1");
-            emitText(std::format("          sw   -{}(r14),r1", argOffset));
-            argOffset += 4;
+            if (arg == nullptr)
+            {
+                continue;
+            }
+
+            bool handled = false;
+            if (arg->getType() == ASTNodeType::Id)
+            {
+                if (const VariableInfo *var = tryResolveVariable(arg->getData()); var != nullptr && !var->dimensions.empty())
+                {
+                    if (var->isArrayReference)
+                    {
+                        emitLoadSymbol("r1", var->label);
+                    }
+                    else
+                    {
+                        emitAddressOf("r1", var->label);
+                    }
+                    handled = true;
+                }
+            }
+
+            if (!handled)
+            {
+                emitEvalExpr(*arg, "r1");
+            }
+
+            std::string argTmp = allocTemp();
+            emitText(std::format("          sw   {}(r0),r1", argTmp));
+            argTemps.push_back(std::move(argTmp));
         }
     }
 
     std::string label;
 
-    if (idNode != nullptr)
-    {
-        label = sanitizeLabel(idNode->getData());
-    }
-    else if (dotNode != nullptr)
+    if (dotNode != nullptr)
     {
         const auto dotChildren = dotNode->getChildren();
         if (dotChildren.size() >= 2 && dotChildren[0] != nullptr && dotChildren[1] != nullptr
@@ -523,6 +555,10 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
             }
         }
     }
+    else if (idNode != nullptr)
+    {
+        label = sanitizeLabel(idNode->getData());
+    }
 
     if (label.empty())
     {
@@ -530,7 +566,14 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         return;
     }
 
+    emitText(std::format("          subi r14,r14,{}", CALL_FRAME_SIZE));
+    for (size_t i = 0; i < argTemps.size(); ++i)
+    {
+        emitText(std::format("          lw   r1,{}(r0)", argTemps[i]));
+        emitText(std::format("          sw   -{}(r14),r1", 8 + (i * 4)));
+    }
     emitText(std::format("          jl   r15,{}", label));
+    emitText(std::format("          addi r14,r14,{}", CALL_FRAME_SIZE));
     emitText(std::format("          add  {},r13,r0", targetReg));
 }
 
@@ -621,7 +664,14 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
     }
 
     emitText(std::format("          muli r2,r2,{}", var->elementSize));
-    emitAddressOf("r3", var->label);
+    if (var->isArrayReference)
+    {
+        emitLoadSymbol("r3", var->label);
+    }
+    else
+    {
+        emitAddressOf("r3", var->label);
+    }
     emitText("          add  r3,r3,r2");
     emitText("          sw   0(r3),r4");
 }
@@ -677,7 +727,14 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
             }
 
             emitText(std::format("          muli r2,r2,{}", var->elementSize));
-            emitAddressOf("r3", var->label);
+            if (var->isArrayReference)
+            {
+                emitLoadSymbol("r3", var->label);
+            }
+            else
+            {
+                emitAddressOf("r3", var->label);
+            }
             emitText("          add  r3,r3,r2");
             emitText(std::format("          lw   {},0(r3)", targetReg));
             return;
