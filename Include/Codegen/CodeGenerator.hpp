@@ -27,6 +27,7 @@ class CodeGenerator
         void generateFunction(ASTNode &node);
         void generateStatBlock(ASTNode &node);
         void generateFunctionCall(ASTNode &node, std::string_view targetReg);
+        void generateWrite(ASTNode &node);
         auto allocLabel(std::string_view prefix) -> std::string;
         static auto sanitizeLabel(std::string_view raw) -> std::string;
 
@@ -69,11 +70,11 @@ class CodeGenerator
         void generateAssignment(ASTNode &node);
         void generateIf(ASTNode &node);
         void generateWhile(ASTNode &node);
-        void generateWrite(ASTNode &node);
         void generateReturn(ASTNode &node);
 
         void emitLoadFromExpr(ASTNode &node, std::string_view targetReg);
         void emitEvalBinary(ASTNode &node, std::string_view targetReg, std::string_view opInstr);
+        void emitEvalBinaryFloat(ASTNode &node, std::string_view targetReg, std::string_view opInstr);
         void emitEvalRel(ASTNode &node, std::string_view targetReg, std::string_view opInstr);
         void emitLoadSymbol(std::string_view targetReg, std::string_view label);
         void emitStoreSymbol(std::string_view label, std::string_view sourceReg);
@@ -87,11 +88,13 @@ class CodeGenerator
 
         auto arrayElementCount(const std::vector<int> &dimensions) const -> size_t;
         auto linearizedArrayIndex(ASTNode &indexList, const std::vector<int> &dimensions, std::string_view targetReg) -> bool;
+        auto isFloatExpr(ASTNode &node) const -> bool;
 
         auto allocTemp() -> std::string;
 
         static auto isAddressExpr(std::string_view label) -> bool;
         static auto readIntLiteral(std::string_view sv) -> std::optional<long long>;
+        static auto readFloatLiteral(std::string_view sv) -> std::optional<double>;
 };
 
 // TODO: reorder members?

@@ -85,31 +85,7 @@ void CodeGenVisitor::visitWhileStat(ASTNode &node)
 
 void CodeGenVisitor::visitWrite(ASTNode &node)
 {
-    ASTNode *expr = node.findFirstChild(ASTNodeType::Id);
-    if (expr == nullptr)
-    {
-        const auto children = node.getChildren();
-        if (!children.empty())
-        {
-            expr = children[0];
-        }
-    }
-
-    if (expr == nullptr)
-    {
-        return;
-    }
-
-    codeGen_.emitEvalExpr(*expr, "r1");
-    codeGen_.emitText("          sw   -8(r14),r1");
-    codeGen_.emitText("          addi r2,r0,cg_out_buf");
-    codeGen_.emitText("          sw   -12(r14),r2");
-    codeGen_.emitText("          jl   r15,intstr");
-    codeGen_.emitText("          sw   -8(r14),r13");
-    codeGen_.emitText("          jl   r15,putstr");
-    codeGen_.emitText("          addi r1,r0,cg_newline");
-    codeGen_.emitText("          sw   -8(r14),r1");
-    codeGen_.emitText("          jl   r15,putstr");
+    codeGen_.generateWrite(node);
 }
 
 void CodeGenVisitor::visitReturn(ASTNode &node)

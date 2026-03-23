@@ -1,0 +1,25 @@
+// Expected output:
+// 4
+// 4
+
+sumf(float a, float b) : float
+  local
+    float c;
+  do
+    c = a + b;
+    return (c);
+  end
+
+main
+  local
+    float x;
+    float y;
+    float z;
+  do
+    x = 1.5;
+    y = 2.5;
+    z = sumf(x, y);
+    write(z);
+    z = x * y;
+    write(z);
+  end

@@ -5,12 +5,15 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cmath>
+#include <cstdlib>
 #include <format>
 #include <functional>
 #include <unordered_set>
 #include <string_view>
 
 constexpr int CALL_FRAME_SIZE = 256;
+constexpr int FLOAT_SCALE = 1000;
 
 [[nodiscard]] static auto endsWithReturn(ASTNode &node) -> bool // TODO: add to class instead?
 {
@@ -455,6 +458,19 @@ void CodeGenerator::generateWrite(ASTNode &node)
     }
 
     emitEvalExpr(*expr, "r1");
+    if (isFloatExpr(*expr))
+    {
+        emitText("          cgei r2,r1,0");
+        const long long halfScale = FLOAT_SCALE / 2;
+        emitText(std::format("          bnz  r2,cg_float_round_pos_{}", labelCounter_));
+        emitText(std::format("          subi r1,r1,{}", halfScale));
+        emitText(std::format("          j    cg_float_round_end_{}", labelCounter_));
+        emitText(std::format("cg_float_round_pos_{} nop", labelCounter_));
+        emitText(std::format("          addi r1,r1,{}", halfScale));
+        emitText(std::format("cg_float_round_end_{} nop", labelCounter_));
+        ++labelCounter_;
+        emitText(std::format("          divi r1,r1,{}", FLOAT_SCALE));
+    }
     emitText("          sw   -8(r14),r1");
     emitText("          addi r2,r0,cg_out_buf");
     emitText("          sw   -12(r14),r2");
@@ -715,6 +731,12 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
 
     if (node.getType() == ASTNodeType::FloatLit)
     {
+        if (auto value = readFloatLiteral(node.getData()); value.has_value())
+        {
+            const long long scaled = static_cast<long long>(std::llround(*value * static_cast<double>(FLOAT_SCALE)));
+            emitText(std::format("          addi {},r0,{}", targetReg, scaled));
+            return;
+        }
         emitText(std::format("          addi {},r0,0", targetReg));
         return;
     }
@@ -777,17 +799,32 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
         case ASTNodeType::AddOp:
             if (node.getAddOp() == AddOpKind::Plus)
             {
-                emitEvalBinary(node, targetReg, "add");
+                if (isFloatExpr(node))
+                {
+                    emitEvalBinaryFloat(node, targetReg, "add");
+                }
+                else
+                {
+                    emitEvalBinary(node, targetReg, "add");
+                }
                 return;
             }
             if (node.getAddOp() == AddOpKind::Minus)
             {
-                emitEvalBinary(node, targetReg, "sub");
+                if (isFloatExpr(node))
+                {
+                    emitEvalBinaryFloat(node, targetReg, "sub");
+                }
+                else
+                {
+                    emitEvalBinary(node, targetReg, "sub");
+                }
                 return;
             }
             if (node.getAddOp() == AddOpKind::Or)
             {
-                emitEvalBinary(node, targetReg, "or");
+                emitEvalBinary(node, targetReg, "add");
+                emitText(std::format("          cnei {},{},0", targetReg, targetReg));
                 return;
             }
             break;
@@ -795,17 +832,32 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
         case ASTNodeType::MultOp:
             if (node.getMultOp() == MultOpKind::Mult)
             {
-                emitEvalBinary(node, targetReg, "mul");
+                if (isFloatExpr(node))
+                {
+                    emitEvalBinaryFloat(node, targetReg, "mul");
+                }
+                else
+                {
+                    emitEvalBinary(node, targetReg, "mul");
+                }
                 return;
             }
             if (node.getMultOp() == MultOpKind::Div)
             {
-                emitEvalBinary(node, targetReg, "div");
+                if (isFloatExpr(node))
+                {
+                    emitEvalBinaryFloat(node, targetReg, "div");
+                }
+                else
+                {
+                    emitEvalBinary(node, targetReg, "div");
+                }
                 return;
             }
             if (node.getMultOp() == MultOpKind::And)
             {
-                emitEvalBinary(node, targetReg, "and");
+                emitEvalBinary(node, targetReg, "mul");
+                emitText(std::format("          cnei {},{},0", targetReg, targetReg));
                 return;
             }
             break;
@@ -846,16 +898,51 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
         case ASTNodeType::RelExpr:
         {
             const auto children = node.getChildren();
-            if (children.size() == 3 && children[0] != nullptr && children[1] != nullptr && children[2] != nullptr
-                && children[1]->getType() == ASTNodeType::RelOp)
+            if (children.size() == 3 && children[0] != nullptr && children[1] != nullptr && children[2] != nullptr)
             {
-                ASTNode &op = *children[1];
-                auto &opChildren = op.getChildren();
-                opChildren.clear();
-                opChildren.push_back(children[0]);
-                opChildren.push_back(children[2]);
-                emitEvalExpr(op, targetReg);
-                return;
+                ASTNode *lhs = nullptr;
+                ASTNode *rhs = nullptr;
+                ASTNode *opNode = nullptr;
+
+                if (children[1]->getType() == ASTNodeType::RelOp)
+                {
+                    lhs = children[0];
+                    rhs = children[2];
+                    opNode = children[1];
+                }
+                else if (children[2]->getType() == ASTNodeType::RelOp)
+                {
+                    lhs = children[0];
+                    rhs = children[1];
+                    opNode = children[2];
+                }
+
+                if (lhs != nullptr && rhs != nullptr && opNode != nullptr)
+                {
+                    std::string instr;
+                    switch (opNode->getRelOp())
+                    {
+                        case RelOpKind::Eq: instr = "ceq"; break;
+                        case RelOpKind::NotEq: instr = "cne"; break;
+                        case RelOpKind::Lt: instr = "clt"; break;
+                        case RelOpKind::Gt: instr = "cgt"; break;
+                        case RelOpKind::Leq: instr = "cle"; break;
+                        case RelOpKind::Geq: instr = "cge"; break;
+                        default: instr.clear(); break;
+                    }
+
+                    if (!instr.empty())
+                    {
+                        emitEvalExpr(*lhs, "r1");
+                        emitText("          subi r11,r11,4");
+                        emitText("          sw   0(r11),r1");
+                        emitEvalExpr(*rhs, "r2");
+                        emitText("          lw   r1,0(r11)");
+                        emitText("          addi r11,r11,4");
+                        emitText(std::format("          {}  {},r1,r2", instr, targetReg));
+                        return;
+                    }
+                }
             }
             break;
         }
@@ -1038,7 +1125,7 @@ void CodeGenerator::emitEvalBinary(ASTNode &node, std::string_view targetReg, st
     emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
 }
 
-void CodeGenerator::emitEvalRel(ASTNode &node, std::string_view targetReg, std::string_view opInstr)
+void CodeGenerator::emitEvalBinaryFloat(ASTNode &node, std::string_view targetReg, std::string_view opInstr)
 {
     const auto children = node.getChildren();
     if (children.size() < 2 || children[0] == nullptr || children[1] == nullptr)
@@ -1051,6 +1138,45 @@ void CodeGenerator::emitEvalRel(ASTNode &node, std::string_view targetReg, std::
     emitText("          subi r11,r11,4");
     emitText("          sw   0(r11),r1");
     emitEvalExpr(*children[1], "r2");
+    emitText("          lw   r1,0(r11)");
+    emitText("          addi r11,r11,4");
+
+    if (opInstr == "add" || opInstr == "sub")
+    {
+        emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
+        return;
+    }
+
+    if (opInstr == "mul")
+    {
+        emitText(std::format("          mul  {},r1,r2", targetReg));
+        emitText(std::format("          divi {},{},{}", targetReg, targetReg, FLOAT_SCALE));
+        return;
+    }
+
+    if (opInstr == "div")
+    {
+        emitText(std::format("          muli {},r1,{}", targetReg, FLOAT_SCALE));
+        emitText(std::format("          div  {},{},r2", targetReg, targetReg));
+        return;
+    }
+
+    emitText(std::format("          addi {},r0,0", targetReg));
+}
+
+void CodeGenerator::emitEvalRel(ASTNode &node, std::string_view targetReg, std::string_view opInstr)
+{
+    const auto children = node.getChildren();
+    if (children.size() < 2 || children[0] == nullptr || children[1] == nullptr)
+    {
+        emitText(std::format("          addi {},r0,0", targetReg));
+        return;
+    }
+
+    emitEvalExpr(*children[1], "r1");
+    emitText("          subi r11,r11,4");
+    emitText("          sw   0(r11),r1");
+    emitEvalExpr(*children[0], "r2");
     emitText("          lw   r1,0(r11)");
     emitText("          addi r11,r11,4");
     emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
@@ -1195,6 +1321,99 @@ auto CodeGenerator::arrayElementCount(const std::vector<int> &dimensions) const 
         }
     }
     return std::max<size_t>(1, count);
+}
+
+auto CodeGenerator::isFloatExpr(ASTNode &node) const -> bool
+{
+    switch (node.getType())
+    {
+        case ASTNodeType::FloatLit:
+            return true;
+
+        case ASTNodeType::Id:
+        {
+            const VariableInfo *var = tryResolveVariable(node.getData());
+            return var != nullptr && var->type == "float";
+        }
+
+        case ASTNodeType::DataMember:
+        {
+            const auto children = node.getChildren();
+            if (children.empty() || children[0] == nullptr || children[0]->getType() != ASTNodeType::Id)
+            {
+                return false;
+            }
+            const VariableInfo *var = tryResolveVariable(children[0]->getData());
+            return var != nullptr && var->type == "float";
+        }
+
+        case ASTNodeType::FCall:
+        {
+            ASTNode *idNode = nullptr;
+            ASTNode *dotNode = nullptr;
+            for (ASTNode *child : ast::childrenOf(node))
+            {
+                if (child->getType() == ASTNodeType::Id)
+                {
+                    idNode = child;
+                }
+                else if (child->getType() == ASTNodeType::Dot)
+                {
+                    dotNode = child;
+                }
+            }
+
+            if (dotNode != nullptr)
+            {
+                const auto dotChildren = dotNode->getChildren();
+                if (dotChildren.size() >= 2 && dotChildren[0] != nullptr && dotChildren[1] != nullptr
+                    && dotChildren[0]->getType() == ASTNodeType::Id && dotChildren[1]->getType() == ASTNodeType::Id)
+                {
+                    const VariableInfo *receiver = tryResolveVariable(dotChildren[0]->getData());
+                    if (receiver != nullptr)
+                    {
+                        if (auto owner = methodOwner(receiver->type, dotChildren[1]->getData()); owner.has_value())
+                        {
+                            if (FunctionEntry *fn = symbolTable_.lookupFunction(std::format("{}::{}", *owner, dotChildren[1]->getData())); fn != nullptr)
+                            {
+                                return fn->returnType == "float";
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (idNode != nullptr)
+            {
+                if (FunctionEntry *fn = symbolTable_.lookupFunction(idNode->getData()); fn != nullptr)
+                {
+                    return fn->returnType == "float";
+                }
+            }
+
+            return false;
+        }
+
+        case ASTNodeType::AddOp:
+        case ASTNodeType::MultOp:
+        case ASTNodeType::RelOp:
+        case ASTNodeType::RelExpr:
+        case ASTNodeType::Sign:
+        case ASTNodeType::Not:
+        {
+            for (ASTNode *child : node.getChildren())
+            {
+                if (child != nullptr && isFloatExpr(*child))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        default:
+            return false;
+    }
 }
 
 auto CodeGenerator::memberOffset(std::string_view className, std::string_view memberName) const -> std::optional<size_t>
@@ -1415,6 +1634,18 @@ auto CodeGenerator::readIntLiteral(std::string_view sv) -> std::optional<long lo
     const auto *last = sv.data() + sv.size();
     const auto [ptr, ec] = std::from_chars(first, last, value);
     if (ec != std::errc{} || ptr != last)
+    {
+        return std::nullopt;
+    }
+    return value;
+}
+
+auto CodeGenerator::readFloatLiteral(std::string_view sv) -> std::optional<double>
+{
+    std::string s(sv);
+    char *end = nullptr;
+    const double value = std::strtod(s.c_str(), &end);
+    if (end == nullptr || *end != '\0')
     {
         return std::nullopt;
     }
