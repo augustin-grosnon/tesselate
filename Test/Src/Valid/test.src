@@ -47,4 +47,20 @@ do
   write(42);
 end
 
-main do end
+f3() : integer
+  do
+    while (1 < 1)
+    do
+      return(42);
+      write(42);
+    end;
+  write(42);
+  return(42);
+  end
+
+main
+  do
+  f1();
+  f2();
+  f3();
+  end

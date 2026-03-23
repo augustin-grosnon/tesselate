@@ -222,7 +222,7 @@ class SemanticErrorCollector
         void shadowedInheritedMember(std::string_view member, std::string_view className,
                                      std::string_view inheritedFrom, size_t line, size_t column);
         void classVariableShadowsMethod(std::string_view variable, std::string_view className,
-                        size_t line, size_t column);
+                                        size_t line, size_t column);
         void localVariableShadowsFunction(std::string_view variable, size_t line, size_t column);
         void localVariableShadowsClassMember(std::string_view variable, std::string_view className,
                                              size_t line, size_t column);
@@ -232,7 +232,7 @@ class SemanticErrorCollector
                                        std::string_view inheritedFrom, size_t line, size_t column);
         void invalidArrayIndexType(std::string_view actualType, size_t line, size_t column, size_t length);
         void arrayIndexOutOfBounds(size_t dimension, int maxIndex, int actualIndex,
-                       size_t line, size_t column, size_t length);
+                                   size_t line, size_t column, size_t length);
         void arrayDimensionMismatch(size_t expected, size_t actual,
                                     size_t line, size_t column, size_t length);
         void nonArrayIndexed(std::string_view type, size_t line, size_t column, size_t length);
