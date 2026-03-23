@@ -1,7 +1,7 @@
-#include "Codegen/BuiltinFunctionEmitter.hpp"
+#include "Codegen/BuiltinEmitter.hpp"
 #include "Codegen/CodeGenerator.hpp"
 
-BuiltinFunctionEmitter::BuiltinFunctionEmitter()
+BuiltinEmitter::BuiltinEmitter()
 {
     functions_.emplace(BuiltinType::PutStr, BuiltinFunction{.type=BuiltinType::PutStr, .emitFunc=emitPutStr});
     functions_.emplace(BuiltinType::IntStr, BuiltinFunction{.type=BuiltinType::IntStr, .emitFunc=emitIntStr});
@@ -13,7 +13,7 @@ BuiltinFunctionEmitter::BuiltinFunctionEmitter()
     // functions_.emplace(BuiltinType::WriteFloat, BuiltinFunction{.type=BuiltinType::WriteFloat, .emitFunc=emitWriteFloat});
 }
 
-void BuiltinFunctionEmitter::markUsed(BuiltinType type)
+void BuiltinEmitter::markUsed(BuiltinType type)
 {
     auto it = functions_.find(type);
     if (it != functions_.end())
@@ -22,7 +22,7 @@ void BuiltinFunctionEmitter::markUsed(BuiltinType type)
     }
 }
 
-void BuiltinFunctionEmitter::emitUsed(CodeGenerator &codeGen)
+void BuiltinEmitter::emitUsed(CodeGenerator &codeGen)
 {
     for (auto &[_, func] : functions_)
     {
@@ -33,24 +33,27 @@ void BuiltinFunctionEmitter::emitUsed(CodeGenerator &codeGen)
     }
 }
 
-void BuiltinFunctionEmitter::emitPutStr(CodeGenerator &codeGen)
+void BuiltinEmitter::emitPutStr(CodeGenerator &codeGen)
 {
     codeGen.emitText("");
-    codeGen.emitText("putstr    lw   r1,-8(r14)");
-    codeGen.emitText("putstr1   lb   r2,0(r1)");
+    codeGen.emitText("putstr");
+    codeGen.emitText("          lw   r1,-8(r14)");
+    codeGen.emitText("putstr1");
+    codeGen.emitText("          lb   r2,0(r1)");
     codeGen.emitText("          ceqi r3,r2,0");
     codeGen.emitText("          bnz  r3,putstr2");
     codeGen.emitText("          putc r2");
     codeGen.emitText("          addi r1,r1,1");
     codeGen.emitText("          j    putstr1");
-    codeGen.emitText("putstr2   jr   r15");
-    codeGen.emitText("");
+    codeGen.emitText("putstr2");
+    codeGen.emitText("          jr   r15");
 }
 
-void BuiltinFunctionEmitter::emitIntStr(CodeGenerator &codeGen)
+void BuiltinEmitter::emitIntStr(CodeGenerator &codeGen)
 {
     codeGen.emitText("");
-    codeGen.emitText("intstr    lw   r13,-12(r14)");
+    codeGen.emitText("intstr");
+    codeGen.emitText("          lw   r13,-12(r14)");
     codeGen.emitText("          addi r13,r13,11");
     codeGen.emitText("          sb   0(r13),r0");
     codeGen.emitText("          lw   r1,-8(r14)");
@@ -59,7 +62,8 @@ void BuiltinFunctionEmitter::emitIntStr(CodeGenerator &codeGen)
     codeGen.emitText("          bnz  r3,intstr1");
     codeGen.emitText("          addi r2,r2,1");
     codeGen.emitText("          sub  r1,r0,r1");
-    codeGen.emitText("intstr1   addi r3,r1,0");
+    codeGen.emitText("intstr1");
+    codeGen.emitText("          addi r3,r1,0");
     codeGen.emitText("          modi r3,r3,10");
     codeGen.emitText("          addi r3,r3,48");
     codeGen.emitText("          subi r13,r13,1");
@@ -72,16 +76,18 @@ void BuiltinFunctionEmitter::emitIntStr(CodeGenerator &codeGen)
     codeGen.emitText("          subi r13,r13,1");
     codeGen.emitText("          addi r3,r0,45");
     codeGen.emitText("          sb   0(r13),r3");
-    codeGen.emitText("intstr2   jr   r15");
-    codeGen.emitText("");
+    codeGen.emitText("intstr2");
+    codeGen.emitText("          jr   r15");
 }
 
-void BuiltinFunctionEmitter::emitGetInt(CodeGenerator &codeGen)
+void BuiltinEmitter::emitGetInt(CodeGenerator &codeGen)
 {
     codeGen.emitText("");
-    codeGen.emitText("getint    addi r1,r0,0");
+    codeGen.emitText("getint");
+    codeGen.emitText("          addi r1,r0,0");
     codeGen.emitText("          addi r2,r0,0");
-    codeGen.emitText("getint1   getc r3");
+    codeGen.emitText("getint1");
+    codeGen.emitText("          getc r3");
     codeGen.emitText("          ceqi r4,r3,45");
     codeGen.emitText("          bnz  r4,getint_neg");
     codeGen.emitText("          ceqi r4,r3,10");
@@ -96,32 +102,34 @@ void BuiltinFunctionEmitter::emitGetInt(CodeGenerator &codeGen)
     codeGen.emitText("          muli r1,r1,10");
     codeGen.emitText("          add  r1,r1,r3");
     codeGen.emitText("          j    getint1");
-    codeGen.emitText("getint_neg addi r2,r0,1");
+    codeGen.emitText("getint_neg");
+    codeGen.emitText("          addi r2,r0,1");
     codeGen.emitText("          j    getint1");
-    codeGen.emitText("getint_done ceqi r4,r2,0");
+    codeGen.emitText("getint_done");
+    codeGen.emitText("          ceqi r4,r2,0");
     codeGen.emitText("          bnz  r4,getint2");
     codeGen.emitText("          sub  r1,r0,r1");
-    codeGen.emitText("getint2   add  r13,r1,r0");
+    codeGen.emitText("getint2");
+    codeGen.emitText("          add  r13,r1,r0");
     codeGen.emitText("          jr   r15");
-    codeGen.emitText("");
 }
 
-// void BuiltinFunctionEmitter::emitReadInt(CodeGenerator &codeGen)
+// void BuiltinEmitter::emitReadInt(CodeGenerator &codeGen)
 // {
 
 // }
 
-// void BuiltinFunctionEmitter::emitReadFloat(CodeGenerator &codeGen)
+// void BuiltinEmitter::emitReadFloat(CodeGenerator &codeGen)
 // {
 
 // }
 
-// void BuiltinFunctionEmitter::emitWriteInt(CodeGenerator &codeGen)
+// void BuiltinEmitter::emitWriteInt(CodeGenerator &codeGen)
 // {
 
 // }
 
-// void BuiltinFunctionEmitter::emitWriteFloat(CodeGenerator &codeGen)
+// void BuiltinEmitter::emitWriteFloat(CodeGenerator &codeGen)
 // {
 
 // }

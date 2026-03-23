@@ -1,7 +1,5 @@
-#ifndef COMPILER_CODEGEN_BUILTINFUNCTIONEMITTER_HPP_
-#define COMPILER_CODEGEN_BUILTINFUNCTIONEMITTER_HPP_
-
-// TODO: find a better name -> e.g. BUILTINEMITTER
+#ifndef COMPILER_CODEGEN_BUILTINEMITTER_HPP_
+#define COMPILER_CODEGEN_BUILTINEMITTER_HPP_
 
 #include <unordered_map>
 
@@ -16,19 +14,19 @@ enum class BuiltinType // TODO: rename to "kind" or something clearer?
     // ReadFloat,
     // WriteInt,
     // WriteFloat
-}; // TODO: move into the BuiltinFunctionEmitter class
+}; // TODO: move into the BuiltinEmitter class
 
-struct BuiltinFunction // TODO: move into the BuiltinFunctionEmitter class
+struct BuiltinFunction // TODO: move into the BuiltinEmitter class
 {
     BuiltinType type;
     bool used = false;
     void (*emitFunc)(CodeGenerator &codeGen);
 };
 
-class BuiltinFunctionEmitter
+class BuiltinEmitter
 {
     public:
-        BuiltinFunctionEmitter();
+        BuiltinEmitter();
 
         void markUsed(BuiltinType type);
         void emitUsed(CodeGenerator &codeGen);
@@ -46,4 +44,4 @@ class BuiltinFunctionEmitter
         // static void emitWriteFloat(CodeGenerator &codeGen);
 };
 
-#endif /* COMPILER_CODEGEN_BUILTINFUNCTIONEMITTER_HPP_ */
+#endif /* COMPILER_CODEGEN_BUILTINEMITTER_HPP_ */

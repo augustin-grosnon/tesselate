@@ -2,7 +2,7 @@
 #define COMPILER_CODEGEN_CODEGENERATOR_HPP_
 
 #include "AST/ASTNode.hpp"
-#include "Codegen/BuiltinFunctionEmitter.hpp"
+#include "Codegen/BuiltinEmitter.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include <cstddef>
 #include <filesystem>
@@ -54,7 +54,7 @@ class CodeGenerator
 
         ASTNode                        *root_;
         const SymbolTable              &symbolTable_;
-        BuiltinFunctionEmitter          builtinEmitter_;
+        BuiltinEmitter                  builtinEmitter_;
         std::vector<std::string>        text_;
         std::vector<std::string>        data_;
         std::unordered_set<std::string> dataLabels_;

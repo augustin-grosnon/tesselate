@@ -144,6 +144,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
             moonPath += ".moon";
             generator.writeToFile(moonPath);
         }
+        // TODO: add timing for codegen, stop semantic timing before starting codegen timing
     }
 
     const auto semanticEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};

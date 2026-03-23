@@ -1,6 +1,6 @@
 #include "Codegen/CodeGenerator.hpp"
 #include "AST/ASTFilters.hpp"
-#include "Codegen/BuiltinFunctionEmitter.hpp"
+#include "Codegen/BuiltinEmitter.hpp"
 #include "Codegen/CodeGenVisitor.hpp"
 #include "Utils/IO/FileWriter.hpp"
 #include <algorithm>
@@ -154,7 +154,7 @@ void CodeGenerator::generateMain(ASTNode &node)
     collectLocals(node, ctx);
 
     functionStack_.push_back(ctx);
-    emitText("main      nop");
+    emitText("main");
     emitText("          sw   -4(r14),r15");
     generateStatBlock(node);
     emitText("          lw   r15,-4(r14)");
@@ -211,7 +211,7 @@ void CodeGenerator::generateFunction(ASTNode &node)
     collectLocals(*body, ctx);
 
     functionStack_.push_back(ctx);
-    emitText(std::format("{:<10} nop", label));
+    emitText(std::format("{:<10}", label));
     emitText("          sw   -4(r14),r15");
     generateStatBlock(*body);
     if (!endsWithReturn(*body))
@@ -380,14 +380,14 @@ void CodeGenerator::generateIf(ASTNode &node)
     }
 
     emitText(std::format("          j    {}", endLabel));
-    emitText(std::format("{:<10} nop", elseLabel));
+    emitText(std::format("{:<10}", elseLabel));
 
     if (children.size() > 2 && children[2] != nullptr)
     {
         generateStatement(*children[2]);
     }
 
-    emitText(std::format("{:<10} nop", endLabel));
+    emitText(std::format("{:<10}", endLabel));
 }
 
 void CodeGenerator::generateWhile(ASTNode &node)
@@ -401,7 +401,7 @@ void CodeGenerator::generateWhile(ASTNode &node)
     const std::string startLabel = allocLabel("while_start");
     const std::string endLabel = allocLabel("while_end");
 
-    emitText(std::format("{:<10} nop", startLabel));
+    emitText(std::format("{:<10}", startLabel));
     emitEvalExpr(*children[0], "r1");
     emitText(std::format("          bz   r1,{}", endLabel));
 
@@ -411,7 +411,7 @@ void CodeGenerator::generateWhile(ASTNode &node)
     }
 
     emitText(std::format("          j    {}", startLabel));
-    emitText(std::format("{:<10} nop", endLabel));
+    emitText(std::format("{:<10}", endLabel));
 }
 
 void CodeGenerator::generateRead(ASTNode &node)
@@ -480,9 +480,9 @@ void CodeGenerator::generateWrite(ASTNode &node)
         emitText(std::format("          bnz  r2,cg_float_round_pos_{}", labelCounter_));
         emitText(std::format("          subi r1,r1,{}", halfScale));
         emitText(std::format("          j    cg_float_round_end_{}", labelCounter_));
-        emitText(std::format("cg_float_round_pos_{} nop", labelCounter_));
+        emitText(std::format("cg_float_round_pos_{}", labelCounter_));
         emitText(std::format("          addi r1,r1,{}", halfScale));
-        emitText(std::format("cg_float_round_end_{} nop", labelCounter_));
+        emitText(std::format("cg_float_round_end_{}", labelCounter_));
         ++labelCounter_;
         emitText(std::format("          divi r1,r1,{}", FLOAT_SCALE));
     }
@@ -1928,7 +1928,7 @@ auto CodeGenerator::sanitizeLabel(std::string_view raw) -> std::string
         out.push_back(normalize(static_cast<unsigned char>(c)));
     }
 
-    static const std::unordered_set<std::string_view> reserved{
+    static const std::unordered_set<std::string_view> reserved{ // TODO: setup table somewhere else as constexpr?
         "entry", "align", "org", "dw", "db", "res",
         "lw", "lb", "sw", "sb",
         "add", "sub", "mul", "div", "mod", "and", "or", "not",
