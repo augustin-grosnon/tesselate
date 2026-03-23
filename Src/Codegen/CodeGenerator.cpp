@@ -7,6 +7,28 @@
 #include <format>
 #include <string_view>
 
+[[nodiscard]] static auto endsWithReturn(ASTNode &node) -> bool // TODO: add to class instead?
+{
+    const auto children = node.getChildren();
+    if (children.empty() || children.back() == nullptr)
+    {
+        return false;
+    }
+
+    ASTNode *last = children.back();
+    if (last->getType() == ASTNodeType::ReturnStat)
+    {
+        return true;
+    }
+
+    if (last->getType() == ASTNodeType::StatBlock)
+    {
+        return endsWithReturn(*last);
+    }
+
+    return false;
+}
+
 CodeGenerator::CodeGenerator(ASTNode *root, const SymbolTable &symbolTable)
     : root_(root)
     , symbolTable_(symbolTable)
@@ -150,6 +172,7 @@ void CodeGenerator::generateMain(ASTNode &node)
     emitText("main      nop");
     generateStatBlock(node);
     emitText("          jr   r15");
+    emitText("          leave");
     functionStack_.pop_back();
 }
 
@@ -204,7 +227,10 @@ void CodeGenerator::generateFunction(ASTNode &node)
     functionStack_.push_back(ctx);
     emitText(std::format("{:<10} nop", label));
     generateStatBlock(*body);
-    emitText("          jr   r15");
+    if (!endsWithReturn(*body))
+    {
+        emitText("          jr   r15");
+    }
     functionStack_.pop_back();
 }
 
@@ -511,6 +537,8 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
         return;
     }
 
+    emitText(std::format("          add  r4,{},r0", valueReg));
+
     if (!linearizedArrayIndex(*indexList, var->dimensions, "r2"))
     {
         return;
@@ -519,7 +547,7 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
     emitText(std::format("          muli r2,r2,{}", var->elementSize));
     emitText(std::format("          addi r3,r0,{}", var->label));
     emitText("          add  r3,r3,r2");
-    emitText(std::format("          sw   0(r3),{}", valueReg));
+    emitText("          sw   0(r3),r4");
 }
 
 void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
