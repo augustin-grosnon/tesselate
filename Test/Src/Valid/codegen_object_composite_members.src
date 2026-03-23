@@ -25,9 +25,10 @@ main
     write(out);
   end
 
+
 // Assignment 5 coverage:
 // 1.1: |  X  |     |
-// 1.2: |     |  X  |
+// 1.2: |  X  |     |
 // 1.3: |  X  |     |
 // 1.4: |     |  X  |
 // 2.1: |     |  X  |
