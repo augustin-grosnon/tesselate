@@ -13,32 +13,6 @@
 #include <unordered_set>
 #include <string_view>
 
-// TODO: move to somewhere more appropriate
-constexpr int CALL_FRAME_SIZE = 256;
-constexpr int FLOAT_SCALE = 1000;
-
-[[nodiscard]] static auto endsWithReturn(ASTNode &node) -> bool // TODO: add to class instead?
-{
-    const auto children = node.getChildren();
-    if (children.empty() || children.back() == nullptr)
-    {
-        return false;
-    }
-
-    ASTNode *last = children.back();
-    if (last->getType() == ASTNodeType::ReturnStat)
-    {
-        return true;
-    }
-
-    if (last->getType() == ASTNodeType::StatBlock)
-    {
-        return endsWithReturn(*last);
-    }
-
-    return false;
-}
-
 CodeGenerator::CodeGenerator(ASTNode *root, const SymbolTable &symbolTable)
     : root_(root)
     , symbolTable_(symbolTable)
@@ -1979,4 +1953,26 @@ auto CodeGenerator::readFloatLiteral(std::string_view sv) -> std::optional<doubl
         return std::nullopt;
     }
     return value;
+}
+
+[[nodiscard]] auto CodeGenerator::endsWithReturn(ASTNode &node) -> bool
+{
+    const auto children = node.getChildren();
+    if (children.empty() || children.back() == nullptr)
+    {
+        return false;
+    }
+
+    ASTNode *last = children.back();
+    if (last->getType() == ASTNodeType::ReturnStat)
+    {
+        return true;
+    }
+
+    if (last->getType() == ASTNodeType::StatBlock)
+    {
+        return endsWithReturn(*last);
+    }
+
+    return false;
 }

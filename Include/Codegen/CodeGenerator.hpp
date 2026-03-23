@@ -62,6 +62,9 @@ class CodeGenerator
         size_t                          tempCounter_  = 0;
         size_t                          labelCounter_ = 0;
 
+        static constexpr int CALL_FRAME_SIZE = 256;
+        static constexpr int FLOAT_SCALE = 1000;
+
         void emitData(std::string line);
 
         void collectLocals(ASTNode &body, FunctionContext &ctx);
@@ -101,6 +104,8 @@ class CodeGenerator
         static auto isAddressExpr(std::string_view label) -> bool;
         static auto readIntLiteral(std::string_view sv) -> std::optional<long long>;
         static auto readFloatLiteral(std::string_view sv) -> std::optional<double>;
+
+        [[nodiscard]] static auto endsWithReturn(ASTNode &node) -> bool;
 };
 
 // TODO: reorder members?
