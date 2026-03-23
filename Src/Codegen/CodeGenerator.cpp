@@ -1208,7 +1208,7 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
                     break;
                 }
 
-                if (!addressOfObjectExpr(*objNode, targetReg, objectType))
+                if (!addressOfObjectExpr(*objNode, "r6", objectType))
                 {
                     break;
                 }
@@ -1222,7 +1222,7 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
 
                 if (baseOffset.value() > 0)
                 {
-                    emitText(std::format("          addi {},{},{}", targetReg, targetReg, baseOffset.value()));
+                    emitText(std::format("          addi r6,r6,{}", baseOffset.value()));
                 }
 
                 std::vector<int> dims;
@@ -1237,8 +1237,8 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
 
                 const size_t elemSize = elementSizeOfType(member->type);
                 emitText(std::format("          muli r2,r2,{}", elemSize));
-                emitText(std::format("          add  {},{},r2", targetReg, targetReg));
-                emitText(std::format("          lw   {},0({})", targetReg, targetReg));
+                emitText("          add  r6,r6,r2");
+                emitText(std::format("          lw   {},0(r6)", targetReg));
                 return;
             }
             break;

@@ -6,8 +6,10 @@ import argparse
 import dataclasses
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from typing import Sequence
 
 
@@ -203,14 +205,18 @@ class MoonRunner:
 
     def run(self, moon_file: pathlib.Path, stdin_text: str) -> MoonExecution:
         try:
-            completed = subprocess.run(
-                [str(self._moon_binary), str(moon_file)],
-                check=False,
-                capture_output=True,
-                text=True,
-                input=stdin_text,
-                timeout=self._timeout_seconds,
-            )
+            with tempfile.TemporaryDirectory(prefix="moonrun_") as tmp_dir:
+                tmp_moon = pathlib.Path(tmp_dir) / "test.moon"
+                shutil.copy2(moon_file, tmp_moon)
+
+                completed = subprocess.run(
+                    [str(self._moon_binary), str(tmp_moon)],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    input=stdin_text,
+                    timeout=self._timeout_seconds,
+                )
             return MoonExecution(
                 returncode=completed.returncode,
                 stdout=completed.stdout,
