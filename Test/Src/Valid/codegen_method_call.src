@@ -1,0 +1,20 @@
+// Expected output:
+// 42
+
+class TESTER {
+  public ping(integer x) : integer;
+};
+
+TESTER::ping(integer x) : integer
+  do
+    return (x + 1);
+  end
+
+main
+  local
+    TESTER t;
+    integer y;
+  do
+    y = t.ping(41);
+    write(y);
+  end

@@ -1,10 +1,13 @@
 #include "Codegen/CodeGenerator.hpp"
+#include "Codegen/CodeGenVisitor.hpp"
 #include "AST/ASTFilters.hpp"
 #include "Utils/IO/FileWriter.hpp"
 #include <algorithm>
 #include <cctype>
 #include <charconv>
 #include <format>
+#include <functional>
+#include <unordered_set>
 #include <string_view>
 
 [[nodiscard]] static auto endsWithReturn(ASTNode &node) -> bool // TODO: add to class instead?
@@ -172,7 +175,6 @@ void CodeGenerator::generateMain(ASTNode &node)
     emitText("main      nop");
     generateStatBlock(node);
     emitText("          jr   r15");
-    emitText("          leave");
     functionStack_.pop_back();
 }
 
@@ -249,6 +251,8 @@ void CodeGenerator::collectParameters(ASTNode *paramList, FunctionContext &ctx)
         return;
     }
 
+    int paramOffset = 8;
+
     for (ASTNode *param : ast::childrenOfType(*paramList, ASTNodeType::FParam))
     {
         ASTNode *typeNode = param->findFirstChild(ASTNodeType::Type);
@@ -279,11 +283,11 @@ void CodeGenerator::collectParameters(ASTNode *paramList, FunctionContext &ctx)
         }
 
         const std::string paramName = std::string(idNode->getData());
-        info.label = sanitizeLabel(std::format("{}_param_{}", ctx.label, paramName));
+        info.label = std::format("-{}(r14)", paramOffset);
         ctx.parameters.emplace(paramName, info);
 
-        const size_t size = info.elementSize * arrayElementCount(info.dimensions);
-        emitData(std::format("{:<24} res {}", info.label, size));
+        const size_t totalSize = info.elementSize * arrayElementCount(info.dimensions);
+        paramOffset += static_cast<int>(totalSize);
     }
 }
 
@@ -339,15 +343,17 @@ void CodeGenerator::generateStatBlock(ASTNode &node)
 
 void CodeGenerator::generateStatement(ASTNode &node)
 {
+    CodeGenVisitor visitor(*this);
+
     switch (node.getType())
     {
-        case ASTNodeType::AssignStat: generateAssignment(node); return;
-        case ASTNodeType::IfStat:     generateIf(node);         return;
-        case ASTNodeType::WhileStat:  generateWhile(node);      return;
-        case ASTNodeType::PutStat:    generateWrite(node);      return;
-        case ASTNodeType::ReturnStat: generateReturn(node);     return;
-        case ASTNodeType::FCall:      generateFunctionCall(node, "r1"); return;
-        case ASTNodeType::StatBlock:  generateStatBlock(node);  return;
+        case ASTNodeType::AssignStat: visitor.visitAssignment(node);      return;
+        case ASTNodeType::IfStat:     visitor.visitIfStat(node);          return;
+        case ASTNodeType::WhileStat:  visitor.visitWhileStat(node);       return;
+        case ASTNodeType::PutStat:    visitor.visitWrite(node);           return;
+        case ASTNodeType::ReturnStat: visitor.visitReturn(node);          return;
+        case ASTNodeType::FCall:      visitor.visitFuncCall(node);        return;
+        case ASTNodeType::StatBlock:  visitor.visitStatBlock(node);       return;
         default: emitEvalExpr(node, "r1");           return;
     }
 }
@@ -464,6 +470,7 @@ void CodeGenerator::generateReturn(ASTNode &node)
 void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetReg)
 {
     ASTNode *idNode = nullptr;
+    ASTNode *dotNode = nullptr;
     ASTNode *argList = nullptr;
 
     for (ASTNode *child : ast::childrenOf(node))
@@ -471,6 +478,10 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         if (child->getType() == ASTNodeType::Id)
         {
             idNode = child;
+        }
+        else if (child->getType() == ASTNodeType::Dot)
+        {
+            dotNode = child;
         }
         else if (child->getType() == ASTNodeType::AParams)
         {
@@ -489,13 +500,36 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         }
     }
 
-    if (idNode == nullptr)
+    std::string label;
+
+    if (idNode != nullptr)
+    {
+        label = sanitizeLabel(idNode->getData());
+    }
+    else if (dotNode != nullptr)
+    {
+        const auto dotChildren = dotNode->getChildren();
+        if (dotChildren.size() >= 2 && dotChildren[0] != nullptr && dotChildren[1] != nullptr
+            && dotChildren[0]->getType() == ASTNodeType::Id && dotChildren[1]->getType() == ASTNodeType::Id)
+        {
+            const VariableInfo *receiver = tryResolveVariable(dotChildren[0]->getData());
+            if (receiver != nullptr && !receiver->type.empty())
+            {
+                label = sanitizeLabel(std::format("{}_{}", receiver->type, dotChildren[1]->getData()));
+            }
+            else
+            {
+                label = sanitizeLabel(dotChildren[1]->getData());
+            }
+        }
+    }
+
+    if (label.empty())
     {
         emitText(std::format("          addi {},r0,0", targetReg));
         return;
     }
 
-    const std::string label = sanitizeLabel(idNode->getData());
     emitText(std::format("          jl   r15,{}", label));
     emitText(std::format("          add  {},r13,r0", targetReg));
 }
@@ -509,7 +543,49 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
         {
             return;
         }
-        emitText(std::format("          sw   {}(r0),{}", var->label, valueReg));
+        emitStoreSymbol(var->label, valueReg);
+        return;
+    }
+
+    if (node.getType() == ASTNodeType::Dot)
+    {
+        const auto children = node.getChildren();
+        if (children.size() < 2)
+        {
+            return;
+        }
+
+        ASTNode *objNode = children[0];
+        ASTNode *memberNode = children[1];
+
+        if (objNode == nullptr || memberNode == nullptr || memberNode->getType() != ASTNodeType::Id)
+        {
+            return;
+        }
+
+        if (objNode->getType() == ASTNodeType::Id)
+        {
+            const VariableInfo *objVar = tryResolveVariable(objNode->getData());
+            if (objVar == nullptr)
+            {
+                return;
+            }
+
+            emitAddressOf("r3", objVar->label);
+
+            auto offset = memberOffset(objVar->type, memberNode->getData());
+            if (!offset.has_value())
+            {
+                return;
+            }
+
+            if (offset.value() > 0)
+            {
+                emitText(std::format("          addi r3,r3,{}", offset.value()));
+            }
+
+            emitText(std::format("          sw   0(r3),{}", valueReg));
+        }
         return;
     }
 
@@ -545,7 +621,7 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
     }
 
     emitText(std::format("          muli r2,r2,{}", var->elementSize));
-    emitText(std::format("          addi r3,r0,{}", var->label));
+    emitAddressOf("r3", var->label);
     emitText("          add  r3,r3,r2");
     emitText("          sw   0(r3),r4");
 }
@@ -560,7 +636,7 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
             emitText(std::format("          addi {},r0,0", targetReg));
             return;
         }
-        emitText(std::format("          lw   {},{}(r0)", targetReg, var->label));
+        emitLoadSymbol(targetReg, var->label);
         return;
     }
 
@@ -601,7 +677,7 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
             }
 
             emitText(std::format("          muli r2,r2,{}", var->elementSize));
-            emitText(std::format("          addi r3,r0,{}", var->label));
+            emitAddressOf("r3", var->label);
             emitText("          add  r3,r3,r2");
             emitText(std::format("          lw   {},0(r3)", targetReg));
             return;
@@ -745,12 +821,41 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
         case ASTNodeType::Dot:
         {
             const auto children = node.getChildren();
-            if (children.size() >= 2 && children[1] != nullptr)
+            if (children.size() < 2 || children[0] == nullptr || children[1] == nullptr)
             {
-                emitEvalExpr(*children[1], targetReg);
-                return;
+                break;
             }
-            break;
+
+            ASTNode *objNode = children[0];
+            ASTNode *memberNode = children[1];
+
+            if (objNode->getType() != ASTNodeType::Id || memberNode->getType() != ASTNodeType::Id)
+            {
+                break;
+            }
+
+            const VariableInfo *objVar = tryResolveVariable(objNode->getData());
+            if (objVar == nullptr)
+            {
+                break;
+            }
+
+            auto offset = memberOffset(objVar->type, memberNode->getData());
+            if (!offset.has_value())
+            {
+                break;
+            }
+
+            emitAddressOf(targetReg, objVar->label);
+
+            if (offset.value() > 0)
+            {
+                const std::string offsetStr = std::to_string(offset.value());
+                emitText("          addi " + std::string(targetReg) + "," + std::string(targetReg) + "," + offsetStr);
+            }
+
+            emitText(std::format("          lw   {},0({})", targetReg, targetReg));
+            return;
         }
 
         default:
@@ -792,6 +897,54 @@ void CodeGenerator::emitEvalRel(ASTNode &node, std::string_view targetReg, std::
     emitEvalExpr(*children[1], "r2");
     emitText(std::format("          lw   r1,{}(r0)", leftTmp));
     emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
+}
+
+auto CodeGenerator::isAddressExpr(std::string_view label) -> bool
+{
+    return label.find('(') != std::string_view::npos && label.find(')') != std::string_view::npos;
+}
+
+void CodeGenerator::emitLoadSymbol(std::string_view targetReg, std::string_view label)
+{
+    if (isAddressExpr(label))
+    {
+        emitText(std::format("          lw   {},{}", targetReg, label));
+        return;
+    }
+
+    emitText(std::format("          lw   {},{}(r0)", targetReg, label));
+}
+
+void CodeGenerator::emitStoreSymbol(std::string_view label, std::string_view sourceReg)
+{
+    if (isAddressExpr(label))
+    {
+        emitText(std::format("          sw   {},{}", label, sourceReg));
+        return;
+    }
+
+    emitText(std::format("          sw   {}(r0),{}", label, sourceReg));
+}
+
+void CodeGenerator::emitAddressOf(std::string_view targetReg, std::string_view label)
+{
+    if (!isAddressExpr(label))
+    {
+        emitText(std::format("          addi {},r0,{}", targetReg, label));
+        return;
+    }
+
+    const size_t open = label.find('(');
+    const size_t close = label.find(')', open + 1);
+    if (open == std::string_view::npos || close == std::string_view::npos || close <= open + 1)
+    {
+        emitText(std::format("          addi {},r0,0", targetReg));
+        return;
+    }
+
+    const std::string_view offset = label.substr(0, open);
+    const std::string_view base = label.substr(open + 1, close - open - 1);
+    emitText(std::format("          addi {},{},{}", targetReg, base, offset));
 }
 
 auto CodeGenerator::tryResolveVariable(std::string_view name) const -> const VariableInfo *
@@ -887,6 +1040,65 @@ auto CodeGenerator::arrayElementCount(const std::vector<int> &dimensions) const 
     return std::max<size_t>(1, count);
 }
 
+auto CodeGenerator::memberOffset(std::string_view className, std::string_view memberName) const -> std::optional<size_t>
+{
+    const ClassEntry *classInfo = symbolTable_.lookupClass(className);
+    if (classInfo == nullptr)
+    {
+        return std::nullopt;
+    }
+
+    std::unordered_set<std::string_view> visited;
+    size_t offset = 0;
+
+    std::function<std::optional<size_t>(const ClassEntry *)> findMemberOffset = [&](const ClassEntry *cls) -> std::optional<size_t>
+    {
+        if (cls == nullptr || visited.contains(cls->name))
+        {
+            return std::nullopt;
+        }
+        visited.insert(cls->name);
+
+        for (std::string_view parentName : cls->inherits)
+        {
+            const ClassEntry *parent = symbolTable_.lookupClass(parentName);
+            if (auto result = findMemberOffset(parent); result.has_value())
+            {
+                offset += result.value();
+            }
+        }
+
+        for (const auto &[memberNameIter, member] : cls->members)
+        {
+            if (memberNameIter == memberName)
+            {
+                return offset;
+            }
+
+            if (member != nullptr)
+            {
+                const size_t elemSize = elementSizeOfType(member->type);
+                size_t elems = 1;
+                if (member->isArray)
+                {
+                    for (int dim : member->dimensions)
+                    {
+                        if (dim > 0)
+                        {
+                            elems *= static_cast<size_t>(dim);
+                        }
+                    }
+                }
+                offset += elemSize * elems;
+            }
+        }
+
+        return std::nullopt;
+    };
+
+    return findMemberOffset(classInfo);
+}
+
 auto CodeGenerator::linearizedArrayIndex(ASTNode &indexList, const std::vector<int> &dimensions, std::string_view targetReg) -> bool
 {
     const auto indices = indexList.getChildren();
@@ -976,6 +1188,31 @@ auto CodeGenerator::sanitizeLabel(std::string_view raw) -> std::string
     for (char c : raw)
     {
         out.push_back(normalize(static_cast<unsigned char>(c)));
+    }
+
+    static const std::unordered_set<std::string_view> reserved{
+        "entry", "align", "org", "dw", "db", "res",
+        "lw", "lb", "sw", "sb",
+        "add", "sub", "mul", "div", "mod", "and", "or", "not",
+        "ceq", "cne", "clt", "cle", "cgt", "cge",
+        "addi", "subi", "muli", "divi", "modi", "andi", "ori",
+        "ceqi", "cnei", "clti", "clei", "cgti", "cgei",
+        "sl", "sr", "getc", "putc", "bz", "bnz", "j", "jr", "jl", "jlr", "nop", "hlt"
+    };
+
+    std::string lowered = out;
+    for (char &ch : lowered)
+    {
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    }
+
+    const bool registerLike = lowered.size() >= 2 && lowered[0] == 'r' &&
+                              std::all_of(lowered.begin() + 1, lowered.end(),
+                                          [](unsigned char c) { return std::isdigit(c) != 0; });
+
+    if (reserved.contains(lowered) || registerLike)
+    {
+        out = "L_" + out;
     }
 
     return out;

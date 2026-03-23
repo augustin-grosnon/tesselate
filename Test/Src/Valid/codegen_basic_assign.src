@@ -1,3 +1,9 @@
+// Expected output:
+// 5
+// 11
+// 11
+// 15
+
 main
   local
     integer a;

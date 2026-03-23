@@ -1,0 +1,20 @@
+// Expected output:
+// 120
+
+factorial(integer n) : integer
+  do
+    if (n <= 1)
+      then
+        return (1);
+      else
+        return (n * factorial(n - 1));
+      ;
+  end
+
+main
+  local
+    integer result;
+  do
+    result = factorial(5);
+    write(result);
+  end

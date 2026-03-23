@@ -12,14 +12,23 @@
 #include <unordered_set>
 #include <vector>
 
-// TODO: use ASTVisitor pattern
-
 class CodeGenerator
 {
     public:
         CodeGenerator(ASTNode *root, const SymbolTable &symbolTable);
 
         auto writeToFile(const std::filesystem::path &path) -> bool;
+
+        void emitText(std::string line);
+        void emitEvalExpr(ASTNode &node, std::string_view targetReg);
+        void emitStoreToLValue(ASTNode &node, std::string_view valueReg);
+        void generateStatement(ASTNode &node);
+        void generateProgram();
+        void generateFunction(ASTNode &node);
+        void generateStatBlock(ASTNode &node);
+        void generateFunctionCall(ASTNode &node, std::string_view targetReg);
+        auto allocLabel(std::string_view prefix) -> std::string;
+        static auto sanitizeLabel(std::string_view raw) -> std::string;
 
     private:
         struct VariableInfo
@@ -47,44 +56,41 @@ class CodeGenerator
         size_t                          tempCounter_  = 0;
         size_t                          labelCounter_ = 0;
 
-        void emitText(std::string line);
         void emitData(std::string line);
-
-        void generateProgram();
-        void generateMain(ASTNode &node);
-        void generateFunction(ASTNode &node);
 
         void collectLocals(ASTNode &body, FunctionContext &ctx);
         void collectParameters(ASTNode *paramList, FunctionContext &ctx);
         void registerVarDecl(ASTNode &varDecl, FunctionContext &ctx);
 
-        void generateStatBlock(ASTNode &node);
-        void generateStatement(ASTNode &node);
+        void generateMain(ASTNode &node);
+
         void generateAssignment(ASTNode &node);
         void generateIf(ASTNode &node);
         void generateWhile(ASTNode &node);
         void generateWrite(ASTNode &node);
         void generateReturn(ASTNode &node);
-        void generateFunctionCall(ASTNode &node, std::string_view targetReg);
 
-        void emitStoreToLValue(ASTNode &node, std::string_view valueReg);
         void emitLoadFromExpr(ASTNode &node, std::string_view targetReg);
-        void emitEvalExpr(ASTNode &node, std::string_view targetReg);
         void emitEvalBinary(ASTNode &node, std::string_view targetReg, std::string_view opInstr);
         void emitEvalRel(ASTNode &node, std::string_view targetReg, std::string_view opInstr);
+        void emitLoadSymbol(std::string_view targetReg, std::string_view label);
+        void emitStoreSymbol(std::string_view label, std::string_view sourceReg);
+        void emitAddressOf(std::string_view targetReg, std::string_view label);
 
         auto tryResolveVariable(std::string_view name) const -> const VariableInfo *;
         auto elementSizeOfType(std::string_view typeName) const -> size_t;
         auto classSize(std::string_view className, std::unordered_set<std::string_view> &visited) const -> size_t;
+        auto memberOffset(std::string_view className, std::string_view memberName) const -> std::optional<size_t>;
 
         auto arrayElementCount(const std::vector<int> &dimensions) const -> size_t;
         auto linearizedArrayIndex(ASTNode &indexList, const std::vector<int> &dimensions, std::string_view targetReg) -> bool;
 
         auto allocTemp() -> std::string;
-        auto allocLabel(std::string_view prefix) -> std::string;
 
-        static auto sanitizeLabel(std::string_view raw) -> std::string;
+        static auto isAddressExpr(std::string_view label) -> bool;
         static auto readIntLiteral(std::string_view sv) -> std::optional<long long>;
 };
+
+// TODO: reorder members?
 
 #endif /* COMPILER_CODEGEN_CODEGENERATOR_HPP_ */

@@ -1,0 +1,19 @@
+// Expected output:
+// 7
+
+sum_ints(integer a, integer b) : integer
+  do
+    return (a + b);
+  end
+
+main
+  local
+    integer x;
+    integer y;
+    integer result;
+  do
+    x = 3;
+    y = 4;
+    result = sum_ints(x, y);
+    write(result);
+  end

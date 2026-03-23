@@ -1,3 +1,6 @@
+// Expected output:
+// 23
+
 compute() : integer
   local
     integer x;

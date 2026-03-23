@@ -1,0 +1,20 @@
+// Expected output:
+// 13
+
+square(integer x) : integer
+  do
+    return (x * x);
+  end
+
+get_sum(integer a, integer b) : integer
+  do
+    return (a + b);
+  end
+
+main
+  local
+    integer result;
+  do
+    result = get_sum(square(2), square(3));
+    write(result);
+  end
