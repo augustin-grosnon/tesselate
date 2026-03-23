@@ -1,47 +1,53 @@
 #ifndef COMPILER_CODEGEN_BUILTINEMITTER_HPP_
 #define COMPILER_CODEGEN_BUILTINEMITTER_HPP_
 
-#include <unordered_map>
+#include <cstdint>
+#include <array>
+#include <utility>
 
 class CodeGenerator;
 
-enum class BuiltinType // TODO: rename to "kind" or something clearer?
+enum class BuiltinKind : uint8_t
 {
     PutStr,
     IntStr,
     GetInt,
-    // ReadInt,
-    // ReadFloat,
-    // WriteInt,
-    // WriteFloat
-}; // TODO: move into the BuiltinEmitter class
-
-struct BuiltinFunction // TODO: move into the BuiltinEmitter class
-{
-    BuiltinType type;
-    bool used = false;
-    void (*emitFunc)(CodeGenerator &codeGen);
+    BuiltinCount
 };
+
+template <BuiltinKind K>
+concept ValidBuiltin = (K != BuiltinKind::BuiltinCount);
 
 class BuiltinEmitter
 {
     public:
-        BuiltinEmitter();
+        struct Entry
+        {
+            BuiltinKind type;
+            bool used = false;
+            void (*emitFunc)(CodeGenerator &codeGen);
+        };
 
-        void markUsed(BuiltinType type);
+        template <BuiltinKind K> requires ValidBuiltin<K>
+        void markUsed()
+        {
+            builtins_[std::to_underlying(K)].used = true;
+        }
+
         void emitUsed(CodeGenerator &codeGen);
 
     private:
-        std::unordered_map<BuiltinType, BuiltinFunction> functions_;
-
         static void emitPutStr(CodeGenerator &codeGen);
         static void emitIntStr(CodeGenerator &codeGen);
         static void emitGetInt(CodeGenerator &codeGen);
 
-        // static void emitReadInt(CodeGenerator &codeGen);
-        // static void emitReadFloat(CodeGenerator &codeGen);
-        // static void emitWriteInt(CodeGenerator &codeGen);
-        // static void emitWriteFloat(CodeGenerator &codeGen);
+        static constexpr uint8_t builtinsSize_ = std::to_underlying(BuiltinKind::BuiltinCount);
+        static inline std::array<Entry, builtinsSize_> builtins_ =
+        {{
+            {BuiltinKind::PutStr, false, emitPutStr},
+            {BuiltinKind::IntStr, false, emitIntStr},
+            {BuiltinKind::GetInt, false, emitGetInt},
+        }};
 };
 
 #endif /* COMPILER_CODEGEN_BUILTINEMITTER_HPP_ */

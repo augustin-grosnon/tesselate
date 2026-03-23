@@ -452,7 +452,7 @@ void CodeGenerator::generateRead(ASTNode &node)
     emitText("          add  r1,r13,r0");
     emitStoreToLValue(*target, "r1");
 
-    builtinEmitter_.markUsed(BuiltinType::GetInt);
+    builtinEmitter_.markUsed<BuiltinKind::GetInt>();
 }
 
 void CodeGenerator::generateWrite(ASTNode &node)
@@ -496,8 +496,8 @@ void CodeGenerator::generateWrite(ASTNode &node)
     emitText("          sw   -8(r14),r1");
     emitText("          jl   r15,putstr");
 
-    builtinEmitter_.markUsed(BuiltinType::PutStr);
-    builtinEmitter_.markUsed(BuiltinType::IntStr);
+    builtinEmitter_.markUsed<BuiltinKind::PutStr>();
+    builtinEmitter_.markUsed<BuiltinKind::IntStr>();
 }
 
 void CodeGenerator::generateReturn(ASTNode &node)

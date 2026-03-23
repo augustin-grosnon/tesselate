@@ -1,30 +1,9 @@
 #include "Codegen/BuiltinEmitter.hpp"
 #include "Codegen/CodeGenerator.hpp"
 
-BuiltinEmitter::BuiltinEmitter()
-{
-    functions_.emplace(BuiltinType::PutStr, BuiltinFunction{.type=BuiltinType::PutStr, .emitFunc=emitPutStr});
-    functions_.emplace(BuiltinType::IntStr, BuiltinFunction{.type=BuiltinType::IntStr, .emitFunc=emitIntStr});
-    functions_.emplace(BuiltinType::GetInt, BuiltinFunction{.type=BuiltinType::GetInt, .emitFunc=emitGetInt});
-    // TODO: do this at compile time instead
-    // functions_.emplace(BuiltinType::ReadInt, BuiltinFunction{.type=BuiltinType::ReadInt, .emitFunc=emitReadInt});
-    // functions_.emplace(BuiltinType::ReadFloat, BuiltinFunction{.type=BuiltinType::ReadFloat, .emitFunc=emitReadFloat});
-    // functions_.emplace(BuiltinType::WriteInt, BuiltinFunction{.type=BuiltinType::WriteInt, .emitFunc=emitWriteInt});
-    // functions_.emplace(BuiltinType::WriteFloat, BuiltinFunction{.type=BuiltinType::WriteFloat, .emitFunc=emitWriteFloat});
-}
-
-void BuiltinEmitter::markUsed(BuiltinType type)
-{
-    auto it = functions_.find(type);
-    if (it != functions_.end())
-    {
-        it->second.used = true;
-    }
-}
-
 void BuiltinEmitter::emitUsed(CodeGenerator &codeGen)
 {
-    for (auto &[_, func] : functions_)
+    for (auto &func : builtins_)
     {
         if (func.used)
         {
@@ -80,6 +59,7 @@ void BuiltinEmitter::emitIntStr(CodeGenerator &codeGen)
     codeGen.emitText("          jr   r15");
 }
 
+// TODO: emitGetNumber instead?
 void BuiltinEmitter::emitGetInt(CodeGenerator &codeGen)
 {
     codeGen.emitText("");
@@ -114,22 +94,4 @@ void BuiltinEmitter::emitGetInt(CodeGenerator &codeGen)
     codeGen.emitText("          jr   r15");
 }
 
-// void BuiltinEmitter::emitReadInt(CodeGenerator &codeGen)
-// {
-
-// }
-
-// void BuiltinEmitter::emitReadFloat(CodeGenerator &codeGen)
-// {
-
-// }
-
-// void BuiltinEmitter::emitWriteInt(CodeGenerator &codeGen)
-// {
-
-// }
-
-// void BuiltinEmitter::emitWriteFloat(CodeGenerator &codeGen)
-// {
-
-// }
+// TODO: add more builtins
