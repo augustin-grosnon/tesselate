@@ -47,6 +47,7 @@ enum class SemanticErrorKind : uint8_t
     ShadowedInheritedMember,
     ClassVariableShadowsMethod,
     LocalVariableShadowsFunction,
+    LocalVariableShadowsClassMember,
     OverloadedFunction,
     OverriddenInheritedMethod,
     InvalidArrayIndexType,
@@ -99,6 +100,7 @@ namespace semantic_error_literals
         "ShadowedInheritedMember"sv,
         "ClassVariableShadowsMethod"sv,
         "LocalVariableShadowsFunction"sv,
+        "LocalVariableShadowsClassMember"sv,
         "OverloadedFunction"sv,
         "OverriddenInheritedMethod"sv,
         "InvalidArrayIndexType"sv,
@@ -222,6 +224,8 @@ class SemanticErrorCollector
         void classVariableShadowsMethod(std::string_view variable, std::string_view className,
                         size_t line, size_t column);
         void localVariableShadowsFunction(std::string_view variable, size_t line, size_t column);
+        void localVariableShadowsClassMember(std::string_view variable, std::string_view className,
+                                             size_t line, size_t column);
         void overloadedFunction(std::string_view functionName, std::string_view ownerName,
                                 size_t line, size_t column);
         void overriddenInheritedMethod(std::string_view method, std::string_view className,

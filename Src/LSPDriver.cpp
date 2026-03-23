@@ -42,6 +42,7 @@ struct DriverOptions
         case SemanticErrorKind::ShadowedInheritedMember:
         case SemanticErrorKind::ClassVariableShadowsMethod:
         case SemanticErrorKind::LocalVariableShadowsFunction:
+        case SemanticErrorKind::LocalVariableShadowsClassMember:
         case SemanticErrorKind::OverloadedFunction:
         case SemanticErrorKind::OverriddenInheritedMethod:
             return true;

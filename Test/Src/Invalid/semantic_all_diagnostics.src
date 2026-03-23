@@ -42,7 +42,25 @@ class IN_F inherits IN_E, IN_E {};                       // Class 'IN_F' inherit
 class IN_G inherits IN_G {};                             // Class 'IN_G' cannot inherit itself
 
 class IN_H {
-    public IN_H in_h;                                    // Class 'IN_H' cannot contain islef as data member 'in_h'
+  public IN_H in_h;                                      // Class 'IN_H' cannot contain itself as data member 'in_h'
+};
+
+class SHADOW_C {
+  private integer p;
+  public test() : void;
+};
+
+class AMB_A {
+  public integer v;
+  public ping(integer x) : integer;
+};
+
+class AMB_B {
+  public integer v;
+  public ping(integer x) : integer;
+};
+
+class AMB_C inherits AMB_A, AMB_B {
 };
 
 f(integer v) : void do end
@@ -84,6 +102,23 @@ B::undef() : integer                                     // 'undef' is not decla
       return (0);
     end
 
+SHADOW_C::test() : void
+    local
+      integer p;                                          // Local variable 'SHADOW_C::p' shadows data member 'SHADOW_C::p'
+    do
+      p = 1;
+    end
+
+AMB_A::ping(integer x) : integer
+    do
+      return (x);
+    end
+
+AMB_B::ping(integer x) : integer
+    do
+      return (x);
+    end
+
 main
   local
     UnknownType u;                                       // Undeclared class 'UnknownType'
@@ -92,6 +127,7 @@ main
     integer arr[2][4];
     integer arr1[1];
     integer f;                                           // Local variable 'f' shadows free function 'f'
+    AMB_C amb;
     A a;
     B b;
   do
@@ -110,6 +146,8 @@ main
     a.unknown = 1;                                       // Class 'A' has no member 'unknown'
     x.unknown = 1;                                       // Type 'integer' has no members
     b.p = 1;                                             // 'p' is private in class 'B'
+    x = amb.v;                                           // Ambiguous member access 'v': inherited from multiple base classes in 'AMB_C'
+    x = amb.ping(1);                                     // Ambiguous member call 'AMB_C.ping'
 
     undefined();                                         // Undeclared function 'undefined'
     f(1, 2, 3);                                          // Expected 1 argument(s), got 3

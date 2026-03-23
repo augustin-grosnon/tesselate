@@ -114,13 +114,13 @@ void SemanticErrorCollector::orphanMethodDefinition(std::string_view method, std
         line, column, method.size());
 }
 
-    void SemanticErrorCollector::undefinedMethodDeclaration(std::string_view method, std::string_view className,
-                                                            size_t line, size_t column)
-    {
-        add(SemanticErrorKind::UndefinedMethodDeclaration,
-        std::format("'{}::{}' is declared but not defined", className, method),
-        line, column, method.size());
-    }
+void SemanticErrorCollector::undefinedMethodDeclaration(std::string_view method, std::string_view className,
+                                                        size_t line, size_t column)
+{
+    add(SemanticErrorKind::UndefinedMethodDeclaration,
+    std::format("'{}::{}' is declared but not defined", className, method),
+    line, column, method.size());
+}
 
 void SemanticErrorCollector::signatureMismatch(std::string_view method, std::string_view className,
                                                std::string_view reason, size_t line, size_t column)
@@ -198,6 +198,15 @@ void SemanticErrorCollector::localVariableShadowsFunction(std::string_view varia
     add(SemanticErrorKind::LocalVariableShadowsFunction,
         std::format("Local variable '{}' shadows free function '{}'", variable, variable),
         line, column, variable.size(), SemanticErrorSeverity::Warning);
+}
+
+void SemanticErrorCollector::localVariableShadowsClassMember(std::string_view variable,
+                                                             std::string_view className,
+                                                             size_t line, size_t column)
+{
+    add(SemanticErrorKind::LocalVariableShadowsClassMember,
+    std::format("Local variable '{}::{}' shadows data member '{}::{}'", className, variable, className, variable),
+    line, column, variable.size(), SemanticErrorSeverity::Warning);
 }
 
 void SemanticErrorCollector::overloadedFunction(std::string_view functionName, std::string_view ownerName,

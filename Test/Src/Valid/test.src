@@ -21,7 +21,21 @@
 //     test[0][3] = 1;
 //   end
 
+class CLASS {
+  public integer var;
+  public method() : void;
+};
+
+CLASS::method() : void
+  local
+    integer var;
+  do
+    write(42);
+  end
+
 f1() : void
+local
+  integer var;
 do
   f2();
   write(42);

@@ -229,13 +229,21 @@ void SemanticAnalyzer::visit(FuncDefNode &node)
     std::vector<const FunctionEntry *> candidates;
     symbolTable_.collectFunctionsByName(sig->name, candidates);
 
+    const auto isEarlier = [&](const FunctionEntry &lhs, const FunctionEntry &rhs) -> bool
+    {
+        if (lhs.line != rhs.line) { return lhs.line < rhs.line; }
+        return lhs.column < rhs.column;
+    };
+
     const FunctionEntry *duplicateMatch = nullptr;
-    bool hasOtherCandidate = false;
+    bool hasEarlierCandidate = false;
     for (const FunctionEntry *candidate : candidates)
     {
         if (candidate == nullptr || candidate == sig) { continue; }
 
-        hasOtherCandidate = true;
+        if (!isEarlier(*candidate, *sig)) { continue; }
+
+        hasEarlierCandidate = true;
         if (functionSignaturesMatch(*sig, *candidate))
         {
             duplicateMatch = candidate;
@@ -249,7 +257,7 @@ void SemanticAnalyzer::visit(FuncDefNode &node)
         return;
     }
 
-    if (hasOtherCandidate && !isQualifiedMethodDefinition)
+    if (hasEarlierCandidate && !isQualifiedMethodDefinition)
     {
         const auto parts = utils::str::splitQualified(sig->name);
         errorCollector_.overloadedFunction(parts ? parts->second : sig->name,
@@ -600,6 +608,8 @@ void SemanticAnalyzer::processClassMemberList(const ASTNode &membList, ClassEntr
         }
     }
 
+    if (processingDuplicateClassDecl_) { return; }
+
     for (const auto [memberName, memberSym] : classInfo.members)
     {
         if (memberSym == nullptr) { continue; }
@@ -876,11 +886,29 @@ auto SemanticAnalyzer::processVarDecl(ASTNode &node, SymbolKind kind) -> SymbolE
     const auto dimensions = extractDimensions(dimListNode, arena_);
     const auto idPos = resolvePosition(idNode, &node);
 
+    std::string_view ownerClass;
+    bool shadowsClassMember = false;
+    if (kind == SymbolKind::Variable)
+    {
+        ownerClass = resolveMethodOwnerClass(currentFunction_);
+    }
+
     SymbolEntry *existing = SymbolTable::lookupSymbolInScope(varName, symbolTable_.getCurrentScope());
     if (existing != nullptr)
     {
-        errorCollector_.duplicateDeclaration(varName, idPos.first, idPos.second, existing->line);
-        return nullptr;
+        if (kind == SymbolKind::Variable
+            && !ownerClass.empty()
+            && existing->kind == SymbolKind::Property)
+        {
+            errorCollector_.localVariableShadowsClassMember(varName, ownerClass,
+                                                            idPos.first, idPos.second);
+            shadowsClassMember = true;
+        }
+        else
+        {
+            errorCollector_.duplicateDeclaration(varName, idPos.first, idPos.second, existing->line);
+            return nullptr;
+        }
     }
 
     if (kind == SymbolKind::Variable)
@@ -890,6 +918,16 @@ auto SemanticAnalyzer::processVarDecl(ASTNode &node, SymbolKind kind) -> SymbolE
         if (!candidates.empty())
         {
             errorCollector_.localVariableShadowsFunction(varName, idPos.first, idPos.second);
+        }
+
+        if (!ownerClass.empty() && !shadowsClassMember)
+        {
+            const ClassEntry *classInfo = symbolTable_.lookupClass(ownerClass);
+            if (classInfo != nullptr && classInfo->members.contains(varName))
+            {
+                errorCollector_.localVariableShadowsClassMember(varName, ownerClass,
+                                                                idPos.first, idPos.second);
+            }
         }
     }
 
@@ -903,7 +941,23 @@ auto SemanticAnalyzer::processVarDecl(ASTNode &node, SymbolKind kind) -> SymbolE
     sym->isArray = !dimensions.empty();
     sym->dimensions = dimensions;
 
-    symbolTable_.addSymbol(sym);
+    if (kind == SymbolKind::Variable)
+    {
+        sym->classOwner = ownerClass;
+    }
+
+    if (shadowsClassMember)
+    {
+#ifndef HASHTABLE_USE_STD
+        symbolTable_.getCurrentScope()->symbols.insertOrAssign(sym->name, sym);
+#else
+        symbolTable_.getCurrentScope()->symbols[sym->name] = sym;
+#endif /* HASHTABLE_USE_STD */
+    }
+    else
+    {
+        symbolTable_.addSymbol(sym);
+    }
     return sym;
 }
 
@@ -1078,6 +1132,8 @@ void SemanticAnalyzer::checkCircularInheritance()
 {
     for (const ClassEntry &entry : symbolTable_.allClasses() | utils::ranges::nonNull | utils::ranges::deref)
     {
+        if (std::ranges::contains(entry.inherits, entry.name)) { continue; }
+
         std::unordered_set<std::string_view> visited;
         if (hasCircularInheritance(entry.name, visited))
         {
