@@ -48,6 +48,7 @@ SemanticAnalyzer::SemanticAnalyzer(ASTNode *root, Arena &arena)
     , errorCollector_(arena)
     , typeChecker_(symbolTable_, errorCollector_)
     , validatedClassDecls_(arena.resource())
+    , preRegisteredFunctionDefs_(arena.resource())
 {
     if (root != nullptr) { analyze(root); }
 }
@@ -139,12 +140,21 @@ void SemanticAnalyzer::visit(ASTNode &node)
 void SemanticAnalyzer::visit(ProgNode &node)
 {
     validatedClassDecls_.clear();
+    preRegisteredFunctionDefs_.clear();
 
     for (ASTNode *classList : ast::childrenOfType(node, ASTNodeType::ClassList))
     {
         for (ASTNode *classNode : ast::childrenOfType(*classList, ASTNodeType::ClassDecl))
         {
             preRegisterClass(*classNode);
+        }
+    }
+
+    for (ASTNode *funcDefList : ast::childrenOfType(node, ASTNodeType::FuncDefList))
+    {
+        for (ASTNode *funcDefNode : ast::childrenOfType(*funcDefList, ASTNodeType::FuncDef))
+        {
+            preRegisterFunctionDefinition(*funcDefNode);
         }
     }
 
@@ -208,26 +218,43 @@ void SemanticAnalyzer::visit(FuncDefListNode &node)
 
 void SemanticAnalyzer::visit(FuncDefNode &node)
 {
-    FunctionEntry *sig = extractFunctionSignature(node);
+    auto itPreRegistered = preRegisteredFunctionDefs_.find(&node);
+    const bool isPreRegistered = itPreRegistered != preRegisteredFunctionDefs_.end() && itPreRegistered->second != nullptr;
+
+    FunctionEntry *sig = isPreRegistered ? itPreRegistered->second : extractFunctionSignature(node);
     if (sig == nullptr) { return; }
 
     const bool isQualifiedMethodDefinition = utils::str::splitQualified(sig->name).has_value();
 
-    if (FunctionEntry *existing = symbolTable_.lookupFunction(sig->name); existing != nullptr)
-    {
-        if (functionSignaturesMatch(*sig, *existing))
-        {
-            errorCollector_.duplicateDeclaration(sig->name, sig->line, sig->column, existing->line);
-            return;
-        }
+    std::vector<const FunctionEntry *> candidates;
+    symbolTable_.collectFunctionsByName(sig->name, candidates);
 
-        if (!isQualifiedMethodDefinition)
+    const FunctionEntry *duplicateMatch = nullptr;
+    bool hasOtherCandidate = false;
+    for (const FunctionEntry *candidate : candidates)
+    {
+        if (candidate == nullptr || candidate == sig) { continue; }
+
+        hasOtherCandidate = true;
+        if (functionSignaturesMatch(*sig, *candidate))
         {
-            const auto parts = utils::str::splitQualified(sig->name);
-            errorCollector_.overloadedFunction(parts ? parts->second : sig->name,
-                                               parts ? parts->first : std::string_view{},
-                                               sig->line, sig->column);
+            duplicateMatch = candidate;
+            break;
         }
+    }
+
+    if (duplicateMatch != nullptr)
+    {
+        errorCollector_.duplicateDeclaration(sig->name, sig->line, sig->column, duplicateMatch->line);
+        return;
+    }
+
+    if (hasOtherCandidate && !isQualifiedMethodDefinition)
+    {
+        const auto parts = utils::str::splitQualified(sig->name);
+        errorCollector_.overloadedFunction(parts ? parts->second : sig->name,
+                                           parts ? parts->first : std::string_view{},
+                                           sig->line, sig->column);
     }
 
     validateFunctionSignatureTypes(*sig, node);
@@ -241,7 +268,10 @@ void SemanticAnalyzer::visit(FuncDefNode &node)
     currentFunctionSignature_ = sig;
     hasReturnStatement_ = false;
 
-    symbolTable_.addFunction(sig);
+    if (!isPreRegistered)
+    {
+        symbolTable_.addFunction(sig);
+    }
     symbolTable_.enterScope(sig->name, ScopeKind::Function, node.getLine());
 
     registerFunctionParameters(*sig);
@@ -494,6 +524,15 @@ void SemanticAnalyzer::preRegisterClass(ASTNode &node)
     entry->line     = line;
     entry->column   = col;
     symbolTable_.addClass(entry);
+}
+
+void SemanticAnalyzer::preRegisterFunctionDefinition(ASTNode &node)
+{
+    FunctionEntry *sig = extractFunctionSignature(node);
+    if (sig == nullptr) { return; }
+
+    preRegisteredFunctionDefs_.insert_or_assign(&node, sig);
+    symbolTable_.addFunction(sig);
 }
 
 void SemanticAnalyzer::validateClassInheritance(ClassEntry &classInfo, size_t classLine, size_t classCol)

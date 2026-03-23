@@ -1,22 +1,36 @@
-class TEST {
-  public method() : void;
-};
+// class TEST {
+//   public method() : void;
+// };
 
-TEST::method() : void
-  do
-    write(42);
-  end
+// TEST::method() : void
+//   do
+//     write(42);
+//   end
 
-func() : void
-  do
-    write(42);
-  end
+// func() : void
+//   do
+//     write(42);
+//   end
 
-main
-  local
-    integer method;
-    integer func;
-    integer test[2][4];
-  do
-    test[0][3] = 1;
-  end
+// main
+//   local
+//     integer method;
+//     integer func;
+//     integer test[2][4];
+//   do
+//     test[0][3] = 1;
+//   end
+
+f1() : void
+do
+  f2();
+  write(42);
+end
+
+f2() : void
+do
+  f1();
+  write(42);
+end
+
+main do end

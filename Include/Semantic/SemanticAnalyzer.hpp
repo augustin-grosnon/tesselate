@@ -12,6 +12,7 @@
 #include <span>
 #include <string_view>
 #include <type_traits>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -44,6 +45,7 @@ class SemanticAnalyzer : public ASTVisitor
         bool                    processingDuplicateClassDecl_ = false;
 
         std::pmr::unordered_set<std::string_view> validatedClassDecls_;
+        std::pmr::unordered_map<const ASTNode *, FunctionEntry *> preRegisteredFunctionDefs_;
 
         void analyze(ASTNode *root);
 
@@ -70,6 +72,7 @@ class SemanticAnalyzer : public ASTVisitor
         void visitIOStatement(ASTNode &node);
 
         void preRegisterClass(ASTNode &node);
+        void preRegisterFunctionDefinition(ASTNode &node);
         void validateClassInheritance(ClassEntry &classInfo, size_t classLine, size_t classCol);
         void processClassMemberList(const ASTNode &membList, ClassEntry &classInfo);
         void processMemberVarDecl(ASTNode &memberNode, Visibility vis, ClassEntry &classInfo);
