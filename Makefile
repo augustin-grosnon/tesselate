@@ -42,7 +42,7 @@ OBJECTS  := $(patsubst %.cpp,$(BUILDDIR)/%.o,$(SOURCES))
 PARSER_SOURCES := $(filter-out Src/Driver.cpp Src/LSPDriver.cpp,$(SOURCES))
 PARSER_OBJECTS := $(patsubst %.cpp,$(BUILDDIR)/%.o,$(PARSER_SOURCES))
 
-NAME = SemanticalAnalyzerDriver
+NAME = CodeGeneratorDriver
 LSP_DRIVER_NAME = LSPDriver
 
 GREEN  = \033[0;32m
@@ -76,7 +76,7 @@ clean:
 
 fclean: clean
 	@echo -e "$(RED)[FCLEAN]$(RESET) Removing binaries"
-	@rm -f $(NAME) $(LSP_DRIVER_NAME) SemanticalAnalyzerDriver-arena SRCdriver-arena SemanticalAnalyzerDriver-sysalloc SRCdriver-sysalloc SemanticalAnalyzerDriver-hashtable-custom SRCdriver-hashtable-custom LSPDriver-hashtable-custom SemanticalAnalyzerDriver-hashtable-std SRCdriver-hashtable-std LSPDriver-hashtable-std
+	@rm -f $(NAME) $(LSP_DRIVER_NAME) CodeGeneratorDriver-arena SRCdriver-arena CodeGeneratorDriver-sysalloc SRCdriver-sysalloc CodeGeneratorDriver-hashtable-custom SRCdriver-hashtable-custom LSPDriver-hashtable-custom CodeGeneratorDriver-hashtable-std SRCdriver-hashtable-std LSPDriver-hashtable-std
 
 re: fclean all
 
@@ -98,24 +98,24 @@ arena-sysalloc: fclean
 
 arena-bench: fclean
 	@echo -e "$(YELLOW)[BENCH]$(RESET) Building arena variant..."
-	@$(MAKE) ARENA_FLAGS="-DARENA_STATS" NAME="SemanticalAnalyzerDriver-arena" ADDITIONAL_NAME="SRCdriver-arena" -s
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS" NAME="CodeGeneratorDriver-arena" ADDITIONAL_NAME="SRCdriver-arena" -s
 	@$(MAKE) clean -s
 	@echo -e "$(YELLOW)[BENCH]$(RESET) Building system-alloc variant..."
-	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_USE_SYSTEM_ALLOC" NAME="SemanticalAnalyzerDriver-sysalloc" ADDITIONAL_NAME="SRCdriver-sysalloc" -s
+	@$(MAKE) ARENA_FLAGS="-DARENA_STATS -DARENA_USE_SYSTEM_ALLOC" NAME="CodeGeneratorDriver-sysalloc" ADDITIONAL_NAME="SRCdriver-sysalloc" -s
 	@echo -e "$(GREEN)[BENCH]$(RESET) === Arena allocator ==="
-	@./SemanticalAnalyzerDriver-arena
+	@./CodeGeneratorDriver-arena
 	@echo -e "$(GREEN)[BENCH]$(RESET) === System allocator ==="
-	@./SemanticalAnalyzerDriver-sysalloc
+	@./CodeGeneratorDriver-sysalloc
 
 hashtable-bench: fclean
 	@echo -e "$(YELLOW)[BENCH]$(RESET) Building custom hash table variant..."
-	@$(MAKE) NAME="SemanticalAnalyzerDriver-hashtable-custom" ADDITIONAL_NAME="SRCdriver-hashtable-custom" LSP_DRIVER_NAME="LSPDriver-hashtable-custom" -s
+	@$(MAKE) NAME="CodeGeneratorDriver-hashtable-custom" ADDITIONAL_NAME="SRCdriver-hashtable-custom" LSP_DRIVER_NAME="LSPDriver-hashtable-custom" -s
 	@$(MAKE) clean -s
 	@echo -e "$(YELLOW)[BENCH]$(RESET) Building std::unordered_map variant..."
-	@$(MAKE) CXXFLAGS+="-DHASHTABLE_USE_STD" NAME="SemanticalAnalyzerDriver-hashtable-std" ADDITIONAL_NAME="SRCdriver-hashtable-std" LSP_DRIVER_NAME="LSPDriver-hashtable-std" -s
+	@$(MAKE) CXXFLAGS+="-DHASHTABLE_USE_STD" NAME="CodeGeneratorDriver-hashtable-std" ADDITIONAL_NAME="SRCdriver-hashtable-std" LSP_DRIVER_NAME="LSPDriver-hashtable-std" -s
 	@echo -e "$(GREEN)[BENCH]$(RESET) === Custom hash table ==="
-	@./SemanticalAnalyzerDriver-hashtable-custom Test/Src/Valid/semantic_coverage.src
+	@./CodeGeneratorDriver-hashtable-custom Test/Src/Valid/semantic_coverage.src
 	@echo -e "$(GREEN)[BENCH]$(RESET) === std::unordered_map ==="
-	@./SemanticalAnalyzerDriver-hashtable-std Test/Src/Valid/semantic_coverage.src
+	@./CodeGeneratorDriver-hashtable-std Test/Src/Valid/semantic_coverage.src
 
 .PHONY: all clean fclean re dirs debug arena-stats arena-log arena-sysalloc arena-bench hashtable-bench

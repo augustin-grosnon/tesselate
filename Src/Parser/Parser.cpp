@@ -1129,29 +1129,15 @@ auto Parser::IDSTATEMENTTAIL(ASTNode *idNode, ASTNode *indices) -> ASTNode *
             auto &children = nextTail->getChildren();
             if (children.size() >= 2)
             {
-                auto prependAccessor = [&](auto &&self, ASTNode *lhsRoot) -> ASTNode *
-                {
-                    if (lhsRoot == nullptr)
-                    {
-                        return make<DotNode>(accessor, nextIdNode);
-                    }
-
-                    if (lhsRoot->getType() == ASTNodeType::Dot)
-                    {
-                        auto dotChildren = lhsRoot->getChildren();
-                        if (dotChildren.size() >= 2)
-                        {
-                            ASTNode *newLeft = self(self, dotChildren[0]);
-                            return make<DotNode>(newLeft, dotChildren[1]);
-                        }
-                    }
-
-                    return make<DotNode>(accessor, lhsRoot);
-                };
-
-                ASTNode *nestedLValue = children[0];
                 auto *rvalue = children[1];
-                auto *dotOp = prependAccessor(prependAccessor, nestedLValue);
+
+                ASTNode *memberAccess = nextIdNode;
+                if (nextIndices != nullptr && nextIndices->getChildren().size() > 0)
+                {
+                    memberAccess = make<DataMemberNode>(nextIdNode, nextIndices);
+                }
+
+                auto *dotOp = make<DotNode>(accessor, memberAccess);
                 children.clear();
                 children.push_back(dotOp);
                 children.push_back(rvalue);

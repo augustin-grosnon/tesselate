@@ -1,8 +1,7 @@
 .github
 
 build
-SemanticalAnalyzerDriver
-LSPDriver
+CodeGenerationDriver
 Test/Output
 Performance
 .mypy_cache
@@ -13,8 +12,9 @@ compile_commands.json
 *.log
 .cache
 log.json
-SemanticalAnalyzerDriver-arena
-SemanticalAnalyzerDriver-sysalloc
+CodeGenerationDriver-arena
+CodeGenerationDriver-sysalloc
+moon
 
 # perf
 perf.data
