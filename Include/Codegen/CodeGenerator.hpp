@@ -27,6 +27,7 @@ class CodeGenerator
         void generateFunction(ASTNode &node);
         void generateStatBlock(ASTNode &node);
         void generateFunctionCall(ASTNode &node, std::string_view targetReg);
+        void generateRead(ASTNode &node);
         void generateWrite(ASTNode &node);
         auto allocLabel(std::string_view prefix) -> std::string;
         static auto sanitizeLabel(std::string_view raw) -> std::string;
@@ -84,7 +85,10 @@ class CodeGenerator
         auto elementSizeOfType(std::string_view typeName) const -> size_t;
         auto classSize(std::string_view className, std::unordered_set<std::string_view> &visited) const -> size_t;
         auto memberOffset(std::string_view className, std::string_view memberName) const -> std::optional<size_t>;
+        auto memberEntry(std::string_view className, std::string_view memberName) const -> const SymbolEntry *;
         auto methodOwner(std::string_view className, std::string_view methodName) const -> std::optional<std::string>;
+        auto addressOfObjectExpr(ASTNode &node, std::string_view targetReg, std::string &outType) -> bool;
+        auto typeOfObjectExpr(ASTNode &node, std::string &outType) const -> bool;
 
         auto arrayElementCount(const std::vector<int> &dimensions) const -> size_t;
         auto linearizedArrayIndex(ASTNode &indexList, const std::vector<int> &dimensions, std::string_view targetReg) -> bool;

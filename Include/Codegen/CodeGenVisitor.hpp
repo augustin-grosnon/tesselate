@@ -16,6 +16,7 @@ class CodeGenVisitor
         void visitAssignment(ASTNode &node);
         void visitIfStat(ASTNode &node);
         void visitWhileStat(ASTNode &node);
+        void visitRead(ASTNode &node);
         void visitWrite(ASTNode &node);
         void visitReturn(ASTNode &node);
         void visitFuncCall(ASTNode &node);

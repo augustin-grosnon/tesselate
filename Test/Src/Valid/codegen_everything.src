@@ -1,0 +1,81 @@
+// Expected output:
+// 11
+// 5
+// Input:
+// 1
+
+class BOX {
+  public integer v;
+  public add(integer x) : integer;
+};
+
+BOX::add(integer x) : integer
+  do
+    return (x + 1);
+  end
+
+fold(integer arr[], integer n) : integer
+  local
+    integer i;
+    integer s;
+  do
+    i = 0;
+    s = 0;
+    while (i < n)
+      do
+        s = s + arr[i];
+        i = i + 1;
+      end;
+    return (s);
+  end
+
+main
+  local
+    integer a[3];
+    BOX boxes[2];
+    BOX b;
+    integer x;
+    integer t;
+  do
+    read(x);
+    a[0] = x;
+    a[1] = 2;
+    a[2] = 3;
+    boxes[0].v = a[0];
+    boxes[1].v = 4;
+    t = fold(a, 3);
+    t = b.add(t);
+    t = t + boxes[1].v;
+    if (t > 0)
+      then
+        while (boxes[0].v < 5)
+          do
+            boxes[0].v = boxes[0].v + 1;
+          end;
+      else
+        t = 0;
+    ;
+    write(t);
+    write(boxes[0].v);
+  end
+
+// Assignment 5 coverage:
+// 1.1: |  X  |     |
+// 1.2: |  X  |     |
+// 1.3: |  X  |     |
+// 1.4: |  X  |     |
+// 2.1: |  X  |     |
+// 2.2: |  X  |     |
+// 2.3: |  X  |     |
+// 2.4: |  X  |     |
+// 3.1: |  X  |     |
+// 3.2: |  X  |     |
+// 3.3: |  X  |     |
+// 3.4: |  X  |     |
+// 4.1: |  X  |     |
+// 4.2: |  X  |     |
+// 4.3: |  X  |     |
+// 4.4: |  X  |     |
+// 5.1: |  X  |     |
+// 5.2: |  X  |     |
+// 5.3: |  X  |     |

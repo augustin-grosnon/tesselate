@@ -15,7 +15,14 @@ from typing import Sequence
 class ExpectedOutput:
     lines: list[str]
     asserted: bool
+    stdin_text: str = ""
     reason: str = ""
+
+
+@dataclasses.dataclass(slots=True)
+class FeatureMatrix:
+    rows: dict[str, bool]
+    present: bool
 
 
 @dataclasses.dataclass(slots=True)
@@ -39,6 +46,7 @@ class TestCase:
     moon_file: pathlib.Path
     src_file: pathlib.Path | None
     expected: ExpectedOutput
+    matrix: FeatureMatrix
 
 
 @dataclasses.dataclass(slots=True)
@@ -51,9 +59,20 @@ class TestResult:
 
 
 class ExpectedOutputParser:
+    _MATRIX_ITEMS: tuple[str, ...] = (
+        "1.1", "1.2", "1.3", "1.4",
+        "2.1", "2.2", "2.3", "2.4",
+        "3.1", "3.2", "3.3", "3.4",
+        "4.1", "4.2", "4.3", "4.4",
+        "5.1", "5.2", "5.3",
+    )
+
+    def __init__(self) -> None:
+        self._matrix_re = re.compile(r"^\s*//\s*(\d\.\d):\s*\|\s*(X?)\s*\|\s*(X?)\s*\|\s*$", re.IGNORECASE)
+
     def parse(self, src_file: pathlib.Path | None) -> ExpectedOutput:
         if src_file is None or not src_file.exists():
-            return ExpectedOutput(lines=[], asserted=False, reason="source file not found")
+            return ExpectedOutput(lines=[], asserted=False, stdin_text="", reason="source file not found")
 
         raw_lines = src_file.read_text(encoding="utf-8").splitlines()
         header_index = -1
@@ -63,7 +82,7 @@ class ExpectedOutputParser:
                 break
 
         if header_index < 0:
-            return ExpectedOutput(lines=[], asserted=False, reason="expected header missing")
+            return ExpectedOutput(lines=[], asserted=False, stdin_text="", reason="expected header missing")
 
         expected: list[str] = []
         for line in raw_lines[header_index + 1:]:
@@ -73,17 +92,70 @@ class ExpectedOutputParser:
             if not stripped.startswith("//"):
                 break
             content = stripped[2:].strip()
+            lowered = content.lower()
+            if lowered.startswith("input:") or lowered.startswith("assignment 5 coverage:"):
+                break
             if not content:
                 continue
             expected.append(content)
 
         if any("not asserted" in x.lower() for x in expected):
-            return ExpectedOutput(lines=[], asserted=False, reason="explicitly non-asserted")
+            return ExpectedOutput(lines=[], asserted=False, stdin_text=self._parse_input(raw_lines), reason="explicitly non-asserted")
 
         if len(expected) == 1 and expected[0].lower() == "(no output)":
-            return ExpectedOutput(lines=[], asserted=True)
+            return ExpectedOutput(lines=[], asserted=True, stdin_text=self._parse_input(raw_lines))
 
-        return ExpectedOutput(lines=expected, asserted=True)
+        return ExpectedOutput(lines=expected, asserted=True, stdin_text=self._parse_input(raw_lines))
+
+    def parse_matrix(self, src_file: pathlib.Path | None) -> FeatureMatrix:
+        if src_file is None or not src_file.exists():
+            return FeatureMatrix(rows={item: False for item in self._MATRIX_ITEMS}, present=False)
+
+        rows = {item: False for item in self._MATRIX_ITEMS}
+        present = False
+
+        for line in src_file.read_text(encoding="utf-8").splitlines():
+            match = self._matrix_re.match(line)
+            if match is None:
+                continue
+
+            item = match.group(1)
+            yes_col = match.group(2).strip().upper() == "X"
+            no_col = match.group(3).strip().upper() == "X"
+            if item in rows:
+                rows[item] = yes_col and not no_col
+                present = True
+
+        return FeatureMatrix(rows=rows, present=present)
+
+    def _parse_input(self, raw_lines: list[str]) -> str:
+        input_index = -1
+        for i, line in enumerate(raw_lines):
+            if line.strip() == "// Input:":
+                input_index = i
+                break
+
+        if input_index < 0:
+            return ""
+
+        parts: list[str] = []
+        for line in raw_lines[input_index + 1:]:
+            stripped = line.strip()
+            if not stripped:
+                break
+            if not stripped.startswith("//"):
+                break
+            content = stripped[2:].strip()
+            if not content:
+                continue
+            if content.lower() == "(none)":
+                return ""
+            parts.append(content)
+
+        if not parts:
+            return ""
+
+        return "\n".join(parts) + "\n"
 
 
 class MoonOutputParser:
@@ -129,13 +201,14 @@ class MoonRunner:
         self._moon_binary = moon_binary
         self._timeout_seconds = timeout_seconds
 
-    def run(self, moon_file: pathlib.Path) -> MoonExecution:
+    def run(self, moon_file: pathlib.Path, stdin_text: str) -> MoonExecution:
         try:
             completed = subprocess.run(
                 [str(self._moon_binary), str(moon_file)],
                 check=False,
                 capture_output=True,
                 text=True,
+                input=stdin_text,
                 timeout=self._timeout_seconds,
             )
             return MoonExecution(
@@ -174,11 +247,12 @@ class MoonTestSuite:
             stem = moon_file.stem
             src_file = self._src_dir / f"{stem}.src"
             expected = self._expected_parser.parse(src_file if src_file.exists() else None)
-            cases.append(TestCase(name=stem, moon_file=moon_file, src_file=src_file if src_file.exists() else None, expected=expected))
+            matrix = self._expected_parser.parse_matrix(src_file if src_file.exists() else None)
+            cases.append(TestCase(name=stem, moon_file=moon_file, src_file=src_file if src_file.exists() else None, expected=expected, matrix=matrix))
         return cases
 
     def run_case(self, case: TestCase) -> TestResult:
-        execution = self._runner.run(case.moon_file)
+        execution = self._runner.run(case.moon_file, case.expected.stdin_text)
         parsed = self._moon_parser.parse(execution.stdout, execution.stderr)
 
         if execution.timed_out:
@@ -189,6 +263,9 @@ class MoonTestSuite:
 
         if self._strict_expected and not case.expected.asserted:
             return TestResult(case, False, parsed, execution, f"missing asserted expected output ({case.expected.reason})")
+
+        if self._strict_expected and case.name.startswith("codegen_") and not case.matrix.present:
+            return TestResult(case, False, parsed, execution, "missing Assignment 5 feature matrix")
 
         if case.expected.asserted:
             if parsed.lines != case.expected.lines:
@@ -232,6 +309,25 @@ class ConsoleReporter:
         print("Summary")
         print(f"  passed: {passed}")
         print(f"  failed: {failed}")
+
+        matrix_items = (
+            "1.1", "1.2", "1.3", "1.4",
+            "2.1", "2.2", "2.3", "2.4",
+            "3.1", "3.2", "3.3", "3.4",
+            "4.1", "4.2", "4.3", "4.4",
+            "5.1", "5.2", "5.3",
+        )
+        aggregate = {item: False for item in matrix_items}
+        for result in results:
+            if not result.passed:
+                continue
+            for item in matrix_items:
+                aggregate[item] = aggregate[item] or result.case.matrix.rows.get(item, False)
+
+        print("\nAssignment 5 Coverage (from passing codegen_* tests)")
+        for item in matrix_items:
+            status = "YES" if aggregate[item] else "NO"
+            print(f"  {item}: {status}")
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:

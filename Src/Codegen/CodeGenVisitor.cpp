@@ -83,6 +83,11 @@ void CodeGenVisitor::visitWhileStat(ASTNode &node)
     codeGen_.emitText(std::format("{:<10} nop", endLabel));
 }
 
+void CodeGenVisitor::visitRead(ASTNode &node)
+{
+    codeGen_.generateRead(node);
+}
+
 void CodeGenVisitor::visitWrite(ASTNode &node)
 {
     codeGen_.generateWrite(node);
