@@ -1,0 +1,12 @@
+main
+  local
+    integer a;
+    integer b;
+    integer arr[4];
+  do
+    a = 5;
+    b = a + 3 * 2;
+    arr[0] = b;
+    arr[1] = arr[0] + 4;
+    write(arr[1]);
+  end

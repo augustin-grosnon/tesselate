@@ -1,7 +1,7 @@
 #!/bin/bash
 
 MOON=./Documents/moon/source/moon
-MOON_FILES=./Test/OutParser/*.moon
+MOON_FILES=./Test/Output/*.moon
 
 if [ ! -f "$MOON" ]; then
     echo "Error: Moon interpreter not found at $MOON"

@@ -1,5 +1,6 @@
 #include "AST/DotASTWriter.hpp"
 #include "AST/TextASTWriter.hpp"
+#include "Codegen/CodeGenerator.hpp"
 #include "Lexer/Lexer.hpp"
 #include "Lexer/Token.hpp"
 #include "Memory/Arena.hpp"
@@ -131,6 +132,17 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
                                      enumName(err.severity),
                                      err.message)
                       << '\n';
+        }
+
+        if (!analyzer.hasErrors())
+        {
+            const fs::path codegenDir = getOutputDirectory(filePath, "Codegen");
+            fs::create_directories(codegenDir.parent_path(), ec);
+
+            CodeGenerator generator(astRoot, analyzer.symbolTable());
+            auto moonPath = fs::path(codegenDir);
+            moonPath += ".moon";
+            generator.writeToFile(moonPath);
         }
     }
 

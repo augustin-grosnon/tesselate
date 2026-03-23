@@ -1,0 +1,19 @@
+main
+  local
+    integer i;
+    integer sum;
+  do
+    i = 0;
+    sum = 0;
+    while (i < 5)
+      do
+        sum = sum + i;
+        i = i + 1;
+      end;
+    if (sum >= 10)
+      then
+        write(sum);
+      else
+        write(0);
+      ;
+  end

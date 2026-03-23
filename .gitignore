@@ -2,6 +2,7 @@
 
 build
 CodeGenerationDriver
+LSPDriver
 Test/Output
 Performance
 .mypy_cache

@@ -1,0 +1,90 @@
+#ifndef COMPILER_CODEGEN_CODEGENERATOR_HPP_
+#define COMPILER_CODEGEN_CODEGENERATOR_HPP_
+
+#include "AST/ASTNode.hpp"
+#include "Semantic/SymbolTable.hpp"
+#include <cstddef>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+// TODO: use ASTVisitor pattern
+
+class CodeGenerator
+{
+    public:
+        CodeGenerator(ASTNode *root, const SymbolTable &symbolTable);
+
+        auto writeToFile(const std::filesystem::path &path) -> bool;
+
+    private:
+        struct VariableInfo
+        {
+            std::string      label;
+            std::string      type;
+            std::vector<int> dimensions;
+            size_t           elementSize = 4;
+        };
+
+        struct FunctionContext
+        {
+            std::string                                   label;
+            std::unordered_map<std::string, VariableInfo> variables;
+            std::unordered_map<std::string, VariableInfo> parameters;
+            bool                                          isMain = false;
+        };
+
+        ASTNode                        *root_;
+        const SymbolTable              &symbolTable_;
+        std::vector<std::string>        text_;
+        std::vector<std::string>        data_;
+        std::unordered_set<std::string> dataLabels_;
+        std::vector<FunctionContext>    functionStack_;
+        size_t                          tempCounter_  = 0;
+        size_t                          labelCounter_ = 0;
+
+        void emitText(std::string line);
+        void emitData(std::string line);
+
+        void generateProgram();
+        void generateMain(ASTNode &node);
+        void generateFunction(ASTNode &node);
+
+        void collectLocals(ASTNode &body, FunctionContext &ctx);
+        void collectParameters(ASTNode *paramList, FunctionContext &ctx);
+        void registerVarDecl(ASTNode &varDecl, FunctionContext &ctx);
+
+        void generateStatBlock(ASTNode &node);
+        void generateStatement(ASTNode &node);
+        void generateAssignment(ASTNode &node);
+        void generateIf(ASTNode &node);
+        void generateWhile(ASTNode &node);
+        void generateWrite(ASTNode &node);
+        void generateReturn(ASTNode &node);
+        void generateFunctionCall(ASTNode &node, std::string_view targetReg);
+
+        void emitStoreToLValue(ASTNode &node, std::string_view valueReg);
+        void emitLoadFromExpr(ASTNode &node, std::string_view targetReg);
+        void emitEvalExpr(ASTNode &node, std::string_view targetReg);
+        void emitEvalBinary(ASTNode &node, std::string_view targetReg, std::string_view opInstr);
+        void emitEvalRel(ASTNode &node, std::string_view targetReg, std::string_view opInstr);
+
+        auto tryResolveVariable(std::string_view name) const -> const VariableInfo *;
+        auto elementSizeOfType(std::string_view typeName) const -> size_t;
+        auto classSize(std::string_view className, std::unordered_set<std::string_view> &visited) const -> size_t;
+
+        auto arrayElementCount(const std::vector<int> &dimensions) const -> size_t;
+        auto linearizedArrayIndex(ASTNode &indexList, const std::vector<int> &dimensions, std::string_view targetReg) -> bool;
+
+        auto allocTemp() -> std::string;
+        auto allocLabel(std::string_view prefix) -> std::string;
+
+        static auto sanitizeLabel(std::string_view raw) -> std::string;
+        static auto readIntLiteral(std::string_view sv) -> std::optional<long long>;
+};
+
+#endif /* COMPILER_CODEGEN_CODEGENERATOR_HPP_ */
