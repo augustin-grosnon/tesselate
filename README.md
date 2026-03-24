@@ -1,4 +1,4 @@
-# Assignment 4 - Semantical Analyzer
+# Assignment 5 - Code Generation
 
 The report can be found in [Documents/Report.pdf](Documents/Report.pdf).
 
