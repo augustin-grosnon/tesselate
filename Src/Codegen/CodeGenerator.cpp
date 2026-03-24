@@ -460,6 +460,7 @@ void CodeGenerator::generateWrite(ASTNode &node)
         ++labelCounter_;
         emitText(std::format("          divi r1,r1,{}", FLOAT_SCALE));
     }
+    emitText("          subi r14,r14,256");
     emitText("          sw   -8(r14),r1");
     emitText("          addi r2,r0,cg_out_buf");
     emitText("          sw   -12(r14),r2");
@@ -469,6 +470,7 @@ void CodeGenerator::generateWrite(ASTNode &node)
     emitText("          addi r1,r0,cg_newline");
     emitText("          sw   -8(r14),r1");
     emitText("          jl   r15,putstr");
+    emitText("          addi r14,r14,256");
 
     builtinEmitter_.markUsed<BuiltinKind::PutStr>();
     builtinEmitter_.markUsed<BuiltinKind::IntStr>();
@@ -1836,6 +1838,9 @@ auto CodeGenerator::linearizedArrayIndex(ASTNode &indexList, const std::vector<i
             return false;
         }
 
+        emitText(std::format("          subi r11,r11,4"));
+        emitText(std::format("          sw   0(r11),{}", targetReg));
+
         emitEvalExpr(*dimChildren[0], "r1");
 
         size_t stride = 1;
@@ -1854,7 +1859,9 @@ auto CodeGenerator::linearizedArrayIndex(ASTNode &indexList, const std::vector<i
         {
             emitText(std::format("          muli r1,r1,{}", stride));
         }
-        emitText(std::format("          add  {},{},r1", targetReg, targetReg));
+        emitText("          lw   r12,0(r11)");
+        emitText("          addi r11,r11,4");
+        emitText(std::format("          add  {},r12,r1", targetReg));
     }
 
     return true;
