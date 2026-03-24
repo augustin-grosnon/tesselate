@@ -972,6 +972,21 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
                         emitEvalExpr(*rhs, "r2");
                         emitText("          lw   r1,0(r11)");
                         emitText("          addi r11,r11,4");
+
+                        const bool lhsIsFloat = isFloatExpr(*lhs);
+                        const bool rhsIsFloat = isFloatExpr(*rhs);
+                        if (lhsIsFloat != rhsIsFloat)
+                        {
+                            if (lhsIsFloat)
+                            {
+                                emitText(std::format("          muli r2,r2,{}", FLOAT_SCALE));
+                            }
+                            else
+                            {
+                                emitText(std::format("          muli r1,r1,{}", FLOAT_SCALE));
+                            }
+                        }
+
                         emitText(std::format("          {}  {},r1,r2", instr, targetReg));
                         return;
                     }
@@ -1252,6 +1267,21 @@ void CodeGenerator::emitEvalRel(ASTNode &node, std::string_view targetReg, std::
     emitEvalExpr(*children[0], "r2");
     emitText("          lw   r1,0(r11)");
     emitText("          addi r11,r11,4");
+
+    const bool rhsIsFloat = isFloatExpr(*children[1]);
+    const bool lhsIsFloat = isFloatExpr(*children[0]);
+    if (rhsIsFloat != lhsIsFloat)
+    {
+        if (rhsIsFloat)
+        {
+            emitText(std::format("          muli r2,r2,{}", FLOAT_SCALE));
+        }
+        else
+        {
+            emitText(std::format("          muli r1,r1,{}", FLOAT_SCALE));
+        }
+    }
+
     emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
 }
 
