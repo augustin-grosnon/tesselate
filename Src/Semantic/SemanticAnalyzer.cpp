@@ -336,7 +336,7 @@ void SemanticAnalyzer::visit(FuncDeclNode &node)
 #ifndef HASHTABLE_USE_STD
     auto _ = classInfo->methods.emplace(sig->name, sig);
 #else
-    auto [_, inserted] = classInfo->methods.emplace(sig->name, sig);
+    auto _ = classInfo->methods.emplace(sig->name, sig);
 #endif /* HASHTABLE_USE_STD */
 }
 
