@@ -86,7 +86,50 @@ auto TypeChecker::inferTypeImpl(MultOpNode &node) -> std::optional<TypeInfo>
 
 auto TypeChecker::inferTypeImpl(RelExprNode &node) -> std::optional<TypeInfo>
 {
-    (void)node;
+    const auto children = node.getChildren();
+    if (children.size() < 3)
+    {
+        return makeScalarTypeInfo("integer");
+    }
+
+    ASTNode *lhs = nullptr;
+    ASTNode *rhs = nullptr;
+
+    if (children[1] != nullptr && children[1]->getType() == ASTNodeType::RelOp)
+    {
+        lhs = children[0];
+        rhs = children[2];
+    }
+    else if (children[2] != nullptr && children[2]->getType() == ASTNodeType::RelOp)
+    {
+        lhs = children[0];
+        rhs = children[1];
+    }
+
+    if (lhs == nullptr || rhs == nullptr)
+    {
+        return makeScalarTypeInfo("integer");
+    }
+
+    auto leftType = inferType(*lhs);
+    auto rightType = inferType(*rhs);
+    if (!leftType || !rightType)
+    {
+        return makeScalarTypeInfo("integer");
+    }
+
+    const auto [line, column] = resolveNodePosition(node);
+    if (leftType->isArray || rightType->isArray)
+    {
+        errors_.typeMismatch(leftType->baseType, rightType->baseType, line, column, 1);
+        return makeScalarTypeInfo("integer");
+    }
+
+    if (leftType->baseType != rightType->baseType)
+    {
+        errors_.typeMismatch(leftType->baseType, rightType->baseType, line, column, 1);
+    }
+
     return makeScalarTypeInfo("integer");
 }
 

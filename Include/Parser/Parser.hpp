@@ -14,6 +14,16 @@
 #include <tuple>
 #include <vector>
 
+struct ParseError
+{
+    size_t      line = 0;
+    size_t      column = 0;
+    size_t      length = 0;
+    std::string message;
+    std::string found;
+    bool        endOfFile = false;
+};
+
 class Parser
 {
     public:
@@ -21,6 +31,7 @@ class Parser
 
         void parse();
         [[nodiscard]] auto getASTRoot() const -> ASTNode * { return astRoot_; }
+        [[nodiscard]] auto parseErrors() const -> const std::vector<ParseError> & { return parseErrors_; }
 
     private:
         Lexer lexer_;
@@ -34,6 +45,7 @@ class Parser
         bool shouldLogDerivation_;
         bool shouldLogErrors_;
         std::vector<std::string> *errorList_;
+        std::vector<ParseError> parseErrors_;
 
         template<std::derived_from<ASTNode> NodeType>
         [[nodiscard]] auto makeNode() -> NodeType *;

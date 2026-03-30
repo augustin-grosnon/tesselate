@@ -109,7 +109,7 @@ class TypeChecker
         [[nodiscard]] auto        inferTypeImpl(IdNode &node)          -> std::optional<TypeInfo>;
         [[nodiscard]] auto        inferTypeImpl(AddOpNode &node)       -> std::optional<TypeInfo>;
         [[nodiscard]] auto        inferTypeImpl(MultOpNode &node)      -> std::optional<TypeInfo>;
-        [[nodiscard]] static auto inferTypeImpl(RelExprNode &node)     -> std::optional<TypeInfo>;
+        [[nodiscard]] auto        inferTypeImpl(RelExprNode &node)     -> std::optional<TypeInfo>;
         [[nodiscard]] static auto inferTypeImpl(RelOpNode &node)       -> std::optional<TypeInfo>;
         [[nodiscard]] static auto inferTypeImpl(NotNode &node)         -> std::optional<TypeInfo>;
         [[nodiscard]] auto        inferTypeImpl(SignNode &node)        -> std::optional<TypeInfo>;

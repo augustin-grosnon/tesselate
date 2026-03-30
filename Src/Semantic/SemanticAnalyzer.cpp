@@ -967,7 +967,15 @@ void SemanticAnalyzer::visitIOStatement(ASTNode &node)
     for (ASTNode *child : node.getChildren() | utils::ranges::nonNull)
     {
         ASTNode &normalized = normalizeMemberCallExpr(*child);
-        typeChecker_.inferType(normalized);
+        auto type = typeChecker_.inferType(normalized);
+        if (node.getType() == ASTNodeType::PutStat && type.has_value())
+        {
+            if (type->isArray || !TypeChecker::isBuiltInType(type->baseType) || type->baseType == "void")
+            {
+                const auto [line, column] = resolvePosition(&normalized, &node);
+                errorCollector_.invalidOperandType("write", type->baseType, line, column);
+            }
+        }
         if (&normalized == child) { child->accept(*this); }
     }
 }

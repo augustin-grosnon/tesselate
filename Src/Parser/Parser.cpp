@@ -299,6 +299,15 @@ void Parser::syntaxError(std::string_view message, bool usePrevious)
 
     if (errorToken != nullptr)
     {
+        parseErrors_.push_back(ParseError{
+            .line = errorToken->line,
+            .column = errorToken->column,
+            .length = errorToken->lexeme.size(),
+            .message = std::string(message),
+            .found = std::string(errorToken->lexeme),
+            .endOfFile = false
+        });
+
         auto errorMessage = std::format("Syntax error at line {}, column {}, size {}: {} (found: \"{}\")",
                                                 errorToken->line, errorToken->column, errorToken->lexeme.size(), message, errorToken->lexeme);
         if (shouldLogErrors_)
@@ -313,6 +322,15 @@ void Parser::syntaxError(std::string_view message, bool usePrevious)
     }
     else
     {
+        parseErrors_.push_back(ParseError{
+            .line = 0,
+            .column = 0,
+            .length = 0,
+            .message = std::string(message),
+            .found = {},
+            .endOfFile = true
+        });
+
         auto errorMessage = std::format("Syntax error at end of file: {}", message);
         if (shouldLogErrors_)
         {

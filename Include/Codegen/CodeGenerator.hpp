@@ -49,6 +49,7 @@ class CodeGenerator
             std::string                                   label;
             std::unordered_map<std::string, VariableInfo> variables;
             std::unordered_map<std::string, VariableInfo> parameters;
+            std::string                                   ownerClass;
             bool                                          isMain = false;
         };
 
@@ -85,8 +86,13 @@ class CodeGenerator
         void emitLoadSymbol(std::string_view targetReg, std::string_view label);
         void emitStoreSymbol(std::string_view label, std::string_view sourceReg);
         void emitAddressOf(std::string_view targetReg, std::string_view label);
+        void emitLoadImmediate(std::string_view targetReg, long long value);
+        void emitWriteString(std::string_view sourceReg);
+        void emitWriteIntReg(std::string_view valueReg);
 
         auto tryResolveVariable(std::string_view name) const -> const VariableInfo *;
+        auto currentOwnerClass() const -> std::string_view;
+        auto tryResolveClassMember(std::string_view className, std::string_view memberName) const -> const SymbolEntry *;
         auto elementSizeOfType(std::string_view typeName) const -> size_t;
         auto classSize(std::string_view className, std::unordered_set<std::string_view> &visited) const -> size_t;
         auto memberOffset(std::string_view className, std::string_view memberName) const -> std::optional<size_t>;
@@ -98,6 +104,9 @@ class CodeGenerator
         auto arrayElementCount(const std::vector<int> &dimensions) const -> size_t;
         auto linearizedArrayIndex(ASTNode &indexList, const std::vector<int> &dimensions, std::string_view targetReg) -> bool;
         auto isFloatExpr(ASTNode &node) const -> bool;
+        void collectClassLayoutMembers(const ClassEntry *classInfo,
+                                       std::unordered_set<std::string_view> &visited,
+                                       std::vector<const SymbolEntry *> &outMembers) const;
 
         auto allocTemp() -> std::string;
 
