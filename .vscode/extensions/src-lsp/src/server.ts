@@ -285,7 +285,7 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
         return null;
     }
 
-    logger.log(`[LEXER] Tokens: ${lspDriverOutput.tokens.length}, Lex errors: ${lspDriverOutput.lexingErrors?.length || 0}, Syntax errors: ${lspDriverOutput.syntaxErrors?.length || 0}`);
+    logger.log(`[LSPDriver] Tokens: ${lspDriverOutput.tokens.length}, Lex errors: ${lspDriverOutput.lexingErrors?.length || 0}, Syntax errors: ${lspDriverOutput.syntaxErrors?.length || 0}`);
     logger.log(`[AST] AST ${lspDriverOutput.ast ? 'PRESENT' : 'NULL'}`);
 
     logger.log('[SEMANTIC] Creating SemanticAnalyzer...');

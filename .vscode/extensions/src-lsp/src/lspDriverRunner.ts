@@ -37,23 +37,23 @@ export class LSPDriverRunner
 
             proc.on('close', (code) =>
             {
-                this.logger.log(`[LEXER] Exited with code: ${code}`);
+                this.logger.log(`[LSPDriver] Exited with code: ${code}`);
 
                 if (code !== 0)
                 {
-                    this.logger.error(`[LEXER] Error (code ${code}): ${stderr}`);
+                    this.logger.error(`[LSPDriver] Error (code ${code}): ${stderr}`);
                     resolve(null);
                     return;
                 }
 
-                if (stderr) this.logger.warn(`[LEXER] stderr: ${stderr}`);
-                this.logger.log(`[LEXER] stdout length: ${stdout.length} bytes`);
+                if (stderr) this.logger.warn(`[LSPDriver] stderr: ${stderr}`);
+                this.logger.log(`[LSPDriver] stdout length: ${stdout.length} bytes`);
 
                 try
                 {
                     const result = JSON.parse(stdout);
                     this.logger.log(
-                        `[LEXER] SUCCESS - Tokens: ${result.tokens?.length || 0}, ` +
+                        `[LSPDriver] SUCCESS - Tokens: ${result.tokens?.length || 0}, ` +
                         `Lex errors: ${result.lexingErrors?.length || 0}, ` +
                         `Syntax errors: ${result.syntaxErrors?.length || 0}, ` +
                         `AST: ${result.ast ? 'PRESENT (type: ' + result.ast.type + ')' : 'NULL'}`
@@ -61,13 +61,13 @@ export class LSPDriverRunner
                     this.logger.log(`AST root type raw: ${result.ast?.type ?? 'null'}`);
                     if (result.ast)
                     {
-                        this.logger.log(`[LEXER] AST root children: ${result.ast.children?.length || 0}`);
+                        this.logger.log(`[LSPDriver] AST root children: ${result.ast.children?.length || 0}`);
                     }
                     resolve(result);
                 }
                 catch (e)
                 {
-                    this.logger.error(`[LEXER] JSON parse error: ${e}\nOutput: ${stdout.substring(0, 500)}`);
+                    this.logger.error(`[LSPDriver] JSON parse error: ${e}\nOutput: ${stdout.substring(0, 500)}`);
                     resolve(null);
                 }
             });
