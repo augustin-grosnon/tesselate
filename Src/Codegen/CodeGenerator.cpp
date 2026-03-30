@@ -76,9 +76,6 @@ void CodeGenerator::emitData(std::string line)
     data_.push_back(std::move(line));
 }
 
-// TODO: split helper generation in separate, clean parts
-// TODO: check if we need a getfloat or if we only handle getint
-// TODO: integrate every single function we use (ONLY THE ONES WE USE) into the codegen output
 void CodeGenerator::generateProgram()
 {
     emitText("          entry");
@@ -148,12 +145,38 @@ void CodeGenerator::generateFunction(ASTNode &node)
     {
         switch (child->getType())
         {
-            case ASTNodeType::Type:      if (returnType == nullptr) { returnType = child; } break;
-            case ASTNodeType::ScopeSpec: if (scopeSpec == nullptr)  { scopeSpec = child; }  break;
-            case ASTNodeType::Id:        if (funcName == nullptr)   { funcName = child; }   break;
-            case ASTNodeType::FParamList:if (paramList == nullptr)  { paramList = child; }  break;
-            case ASTNodeType::StatBlock: if (body == nullptr)       { body = child; }       break;
-            default: break;
+            case ASTNodeType::Type:
+                if (returnType == nullptr)
+                {
+                    returnType = child;
+                }
+                break;
+            case ASTNodeType::ScopeSpec:
+                if (scopeSpec == nullptr)
+                {
+                    scopeSpec = child;
+                }
+                break;
+            case ASTNodeType::Id:
+                if (funcName == nullptr)
+                {
+                    funcName = child;
+                }
+                break;
+            case ASTNodeType::FParamList:
+                if (paramList == nullptr)
+                {
+                    paramList = child;
+                }
+                break;
+            case ASTNodeType::StatBlock:
+                if (body == nullptr)
+                {
+                    body = child;
+                }
+                break;
+            default:
+                break;
         }
     }
 
@@ -319,15 +342,33 @@ void CodeGenerator::generateStatement(ASTNode &node)
 
     switch (node.getType())
     {
-        case ASTNodeType::AssignStat: visitor.visitAssignment(node);      return;
-        case ASTNodeType::IfStat:     visitor.visitIfStat(node);          return;
-        case ASTNodeType::WhileStat:  visitor.visitWhileStat(node);       return;
-        case ASTNodeType::GetStat:    visitor.visitRead(node);            return;
-        case ASTNodeType::PutStat:    visitor.visitWrite(node);           return;
-        case ASTNodeType::ReturnStat: visitor.visitReturn(node);          return;
-        case ASTNodeType::FCall:      visitor.visitFuncCall(node);        return;
-        case ASTNodeType::StatBlock:  visitor.visitStatBlock(node);       return;
-        default: emitEvalExpr(node, "r1");           return;
+        case ASTNodeType::AssignStat:
+            visitor.visitAssignment(node);
+            return;
+        case ASTNodeType::IfStat:
+            visitor.visitIfStat(node);
+            return;
+        case ASTNodeType::WhileStat:
+            visitor.visitWhileStat(node);
+            return;
+        case ASTNodeType::GetStat:
+            visitor.visitRead(node);
+            return;
+        case ASTNodeType::PutStat:
+            visitor.visitWrite(node);
+            return;
+        case ASTNodeType::ReturnStat:
+            visitor.visitReturn(node);
+            return;
+        case ASTNodeType::FCall:
+            visitor.visitFuncCall(node);
+            return;
+        case ASTNodeType::StatBlock:
+            visitor.visitStatBlock(node);
+            return;
+        default:
+            emitEvalExpr(node, "r1");
+            return;
     }
 }
 
@@ -911,7 +952,7 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
     emitEvalExpr(node, targetReg);
 }
 
-void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
+void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // TODO: split in helpers
 {
     switch (node.getType())
     {
@@ -926,31 +967,17 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
         case ASTNodeType::AddOp:
             if (node.getAddOp() == AddOpKind::Plus)
             {
-                if (isFloatExpr(node))
-                {
-                    emitEvalBinaryFloat(node, targetReg, "add");
-                }
-                else
-                {
-                    emitEvalBinary(node, targetReg, "add");
-                }
+                emitEvalBinary(node, targetReg, "add");
                 return;
             }
             if (node.getAddOp() == AddOpKind::Minus)
             {
-                if (isFloatExpr(node))
-                {
-                    emitEvalBinaryFloat(node, targetReg, "sub");
-                }
-                else
-                {
-                    emitEvalBinary(node, targetReg, "sub");
-                }
+                emitEvalBinary(node, targetReg, "sub");
                 return;
             }
             if (node.getAddOp() == AddOpKind::Or)
             {
-                emitEvalBinary(node, targetReg, "add");
+                emitEvalBinary(node, targetReg, "add"); // TODO: check what happens if we have float as result (is it possible?)
                 emitText(std::format("          cnei {},{},0", targetReg, targetReg));
                 return;
             }
@@ -959,37 +986,24 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
         case ASTNodeType::MultOp:
             if (node.getMultOp() == MultOpKind::Mult)
             {
-                if (isFloatExpr(node))
-                {
-                    emitEvalBinaryFloat(node, targetReg, "mul");
-                }
-                else
-                {
-                    emitEvalBinary(node, targetReg, "mul");
-                }
+                emitEvalBinary(node, targetReg, "mul");
                 return;
             }
             if (node.getMultOp() == MultOpKind::Div)
             {
-                if (isFloatExpr(node))
-                {
-                    emitEvalBinaryFloat(node, targetReg, "div");
-                }
-                else
-                {
-                    emitEvalBinary(node, targetReg, "div");
-                }
+                emitEvalBinary(node, targetReg, "div");
                 return;
             }
             if (node.getMultOp() == MultOpKind::And)
             {
-                emitEvalBinary(node, targetReg, "mul");
+                emitEvalBinary(node, targetReg, "mul"); // TODO: check what happens if we have float as result (is it possible?)
                 emitText(std::format("          cnei {},{},0", targetReg, targetReg));
                 return;
             }
             break;
 
         case ASTNodeType::RelOp:
+            // TODO: make that a table
             if (node.getRelOp() == RelOpKind::Eq)
             {
                 emitEvalRel(node, targetReg, "ceq");
@@ -1307,6 +1321,12 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
 
 void CodeGenerator::emitEvalBinary(ASTNode &node, std::string_view targetReg, std::string_view opInstr)
 {
+    if (isFloatExpr(node))
+    {
+        emitEvalBinaryFloat(node, targetReg, opInstr);
+        return;
+    }
+
     const auto children = node.getChildren();
     if (children.size() < 2 || children[0] == nullptr || children[1] == nullptr)
     {
