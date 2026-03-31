@@ -11,6 +11,7 @@
 #include <charconv>
 #include <cstddef>
 #include <format>
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -59,13 +60,39 @@ auto TypeChecker::inferTypeImpl(ASTNode &node) -> std::optional<TypeInfo>
 
 auto TypeChecker::inferTypeImpl(IntLitNode &node) -> std::optional<TypeInfo>
 {
-    (void)node;
+    long long value = 0;
+    const std::string_view s = node.getData();
+    const auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), value);
+    if (ec == std::errc{} && ptr == s.data() + s.size())
+    {
+        if (value < std::numeric_limits<int32_t>::min() || value > std::numeric_limits<int32_t>::max())
+        {
+            errors_.add(SemanticErrorKind::InvalidOperation,
+                        std::format("Integer literal '{}' is out of 32-bit range", s),
+                        node.getLine(), node.getColumn(), std::max<size_t>(1, s.size()));
+        }
+    }
     return makeScalarTypeInfo("integer");
 }
 
 auto TypeChecker::inferTypeImpl(FloatLitNode &node) -> std::optional<TypeInfo>
 {
-    (void)node;
+    const std::string_view s = node.getData();
+    const std::string text(s);
+    char *end = nullptr;
+    const double value = std::strtod(text.c_str(), &end);
+    if (end != nullptr && *end == '\0')
+    {
+        constexpr double scale = 1000.0;
+        constexpr double minValue = static_cast<double>(std::numeric_limits<int32_t>::min()) / scale;
+        constexpr double maxValue = static_cast<double>(std::numeric_limits<int32_t>::max()) / scale;
+        if (value < minValue || value > maxValue)
+        {
+            errors_.add(SemanticErrorKind::InvalidOperation,
+                        std::format("Float literal '{}' is out of fixed-point range [{}, {}]", s, minValue, maxValue),
+                        node.getLine(), node.getColumn(), std::max<size_t>(1, s.size()));
+        }
+    }
     return makeScalarTypeInfo("float");
 }
 

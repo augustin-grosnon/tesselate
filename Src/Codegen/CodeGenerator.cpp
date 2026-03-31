@@ -13,9 +13,10 @@
 #include <unordered_set>
 #include <string_view>
 
-CodeGenerator::CodeGenerator(ASTNode *root, const SymbolTable &symbolTable)
+CodeGenerator::CodeGenerator(ASTNode *root, const SymbolTable &symbolTable, bool emitMoonComments)
     : root_(root)
     , symbolTable_(symbolTable)
+    , emitMoonComments_(emitMoonComments)
 {
 }
 
@@ -61,6 +62,17 @@ void CodeGenerator::emitText(std::string line)
     text_.push_back(std::move(line));
 }
 
+void CodeGenerator::emitIntentComment(std::string_view intent)
+{
+    if (!emitMoonComments_ || intent.empty())
+    {
+        return;
+    }
+
+    text_.push_back("");
+    text_.push_back(std::format("%  {}", intent));
+}
+
 void CodeGenerator::emitData(std::string line)
 {
     const auto labelEnd = line.find_first_of(" \t");
@@ -78,6 +90,7 @@ void CodeGenerator::emitData(std::string line)
 
 void CodeGenerator::generateProgram()
 {
+    emitIntentComment("Program bootstrap");
     emitText("          entry");
     emitText("          addi r14,r0,topaddr");
     emitText("          addi r11,r0,cg_expr_stack");
@@ -111,10 +124,11 @@ void CodeGenerator::generateProgram()
 
     builtinEmitter_.emitUsed(*this);
 
-    emitData("cg_out_buf res 12");
-    emitData("cg_newline db 13,10,0");
     emitData("align");
-    emitData("cg_expr_stack res 4096");
+    emitData(std::format("{:<24} res {}", "cg_out_buf", 12));
+    emitData(std::format("{:<24} db {}", "cg_newline", "13,10,0"));
+    emitData("align");
+    emitData(std::format("{:<24} res {}", "cg_expr_stack", 4096));
 }
 
 void CodeGenerator::generateMain(ASTNode &node)
@@ -125,6 +139,7 @@ void CodeGenerator::generateMain(ASTNode &node)
     collectLocals(node, ctx);
 
     functionStack_.push_back(ctx);
+    emitIntentComment("Main routine");
     emitText("main");
     emitText("          sw   -4(r14),r15");
     generateStatBlock(node);
@@ -216,6 +231,7 @@ void CodeGenerator::generateFunction(ASTNode &node)
     collectLocals(*body, ctx);
 
     functionStack_.push_back(ctx);
+    emitIntentComment(std::format("Function {}", label));
     emitText(std::format("{:<10}", label));
     emitText("          sw   -4(r14),r15");
     generateStatBlock(*body);
@@ -472,23 +488,29 @@ void CodeGenerator::generateRead(ASTNode &node)
         return;
     }
 
-    emitText("          jl   r15,getint");
+    if (isFloatExpr(*target))
+    {
+        emitText("          jl   r15,getfloat");
+        builtinEmitter_.markUsed<BuiltinKind::InvalidInput>();
+        builtinEmitter_.markUsed<BuiltinKind::GetFloat>();
+    }
+    else
+    {
+        emitText("          jl   r15,getint");
+        builtinEmitter_.markUsed<BuiltinKind::InvalidInput>();
+        builtinEmitter_.markUsed<BuiltinKind::GetInt>();
+    }
     emitText("          add  r1,r13,r0");
     emitStoreToLValue(*target, "r1");
-
-    builtinEmitter_.markUsed<BuiltinKind::GetInt>();
 }
 
 void CodeGenerator::generateWrite(ASTNode &node)
 {
-    ASTNode *expr = node.findFirstChild(ASTNodeType::Id);
-    if (expr == nullptr)
+    ASTNode *expr = nullptr;
+    const auto children = node.getChildren();
+    if (!children.empty())
     {
-        const auto children = node.getChildren();
-        if (!children.empty())
-        {
-            expr = children[0];
-        }
+        expr = children[0];
     }
 
     if (expr == nullptr)
@@ -533,9 +555,9 @@ void CodeGenerator::generateWrite(ASTNode &node)
         emitText("          addi r1,r0,cg_newline");
         emitWriteString("r1");
 
-        emitData("cg_float_minus          db 45,0");
-        emitData("cg_float_dot            db 46,0");
-        emitData("cg_float_zero           db 48,0");
+        emitData(std::format("{:<24} db {}", "cg_float_minus", "45,0"));
+        emitData(std::format("{:<24} db {}", "cg_float_dot", "46,0"));
+        emitData(std::format("{:<24} db {}", "cg_float_zero", "48,0"));
         return;
     }
 
@@ -551,6 +573,16 @@ void CodeGenerator::generateReturn(ASTNode &node)
     {
         emitText("          jr   r15");
         return;
+    }
+
+    if (isObjectExpr(*children[0]))
+    {
+        std::string objectType;
+        if (addressOfObjectExpr(*children[0], "r13", objectType))
+        {
+            emitText("          jr   r15");
+            return;
+        }
     }
 
     emitEvalExpr(*children[0], "r1");
@@ -707,6 +739,14 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
         const VariableInfo *var = tryResolveVariable(node.getData());
         if (var != nullptr)
         {
+            if (var->dimensions.empty() && !isScalarType(var->type))
+            {
+                const size_t bytes = elementSizeOfType(var->type);
+                emitAddressOf("r3", var->label);
+                emitCopyWords("r3", valueReg, bytes);
+                return;
+            }
+
             emitStoreSymbol(var->label, valueReg);
             return;
         }
@@ -723,6 +763,14 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
                 {
                     emitText(std::format("          addi r3,r3,{}", offset.value()));
                 }
+
+                if (!member->isArray && !isScalarType(member->type))
+                {
+                    const size_t bytes = elementSizeOfType(member->type);
+                    emitCopyWords("r3", valueReg, bytes);
+                    return;
+                }
+
                 emitText(std::format("          sw   0(r3),{}", valueReg));
             }
         }
@@ -756,6 +804,7 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
         if (memberNode->getType() == ASTNodeType::Id)
         {
             auto offset = memberOffset(objectType, memberNode->getData());
+            const SymbolEntry *member = memberEntry(objectType, memberNode->getData());
             if (!offset.has_value())
             {
                 return;
@@ -764,6 +813,12 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
             if (offset.value() > 0)
             {
                 emitText(std::format("          addi r3,r3,{}", offset.value()));
+            }
+
+            if (member != nullptr && !member->isArray && !isScalarType(member->type))
+            {
+                emitCopyWords("r3", "r5", elementSizeOfType(member->type));
+                return;
             }
 
             emitText("          sw   0(r3),r5");
@@ -804,6 +859,13 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
             const size_t elemSize = elementSizeOfType(member->type);
             emitText(std::format("          muli r2,r2,{}", elemSize));
             emitText("          add  r3,r3,r2");
+
+            if (!isScalarType(member->type))
+            {
+                emitCopyWords("r3", "r5", elemSize);
+                return;
+            }
+
             emitText("          sw   0(r3),r5");
             return;
         }
@@ -851,6 +913,13 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
         emitAddressOf("r3", var->label);
     }
     emitText("          add  r3,r3,r2");
+
+    if (!isScalarType(var->type))
+    {
+        emitCopyWords("r3", "r4", var->elementSize);
+        return;
+    }
+
     emitText("          sw   0(r3),r4");
 }
 
@@ -861,6 +930,12 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
         const VariableInfo *var = tryResolveVariable(node.getData());
         if (var != nullptr)
         {
+            if (var->dimensions.empty() && !isScalarType(var->type))
+            {
+                emitAddressOf(targetReg, var->label);
+                return;
+            }
+
             emitLoadSymbol(targetReg, var->label);
             return;
         }
@@ -877,6 +952,13 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
                 {
                     emitText(std::format("          addi r3,r3,{}", offset.value()));
                 }
+
+                if (!member->isArray && !isScalarType(member->type))
+                {
+                    emitText(std::format("          add  {},r3,r0", targetReg));
+                    return;
+                }
+
                 emitText(std::format("          lw   {},0(r3)", targetReg));
                 return;
             }
@@ -938,6 +1020,13 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
                 emitAddressOf("r3", var->label);
             }
             emitText("          add  r3,r3,r2");
+
+            if (!isScalarType(var->type))
+            {
+                emitText(std::format("          add  {},r3,r0", targetReg));
+                return;
+            }
+
             emitText(std::format("          lw   {},0(r3)", targetReg));
             return;
         }
@@ -1247,6 +1336,7 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
             if (memberNode->getType() == ASTNodeType::Id)
             {
                 auto offset = memberOffset(objectType, memberNode->getData());
+                const SymbolEntry *member = memberEntry(objectType, memberNode->getData());
                 if (!offset.has_value())
                 {
                     break;
@@ -1261,6 +1351,11 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                 {
                     const std::string offsetStr = std::to_string(offset.value());
                     emitText("          addi " + std::string(targetReg) + "," + std::string(targetReg) + "," + offsetStr);
+                }
+
+                if (member != nullptr && !member->isArray && !isScalarType(member->type))
+                {
+                    return;
                 }
 
                 emitText(std::format("          lw   {},0({})", targetReg, targetReg));
@@ -1306,6 +1401,13 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                 const size_t elemSize = elementSizeOfType(member->type);
                 emitText(std::format("          muli r2,r2,{}", elemSize));
                 emitText("          add  r6,r6,r2");
+
+                if (!isScalarType(member->type))
+                {
+                    emitText(std::format("          add  {},r6,r0", targetReg));
+                    return;
+                }
+
                 emitText(std::format("          lw   {},0(r6)", targetReg));
                 return;
             }
@@ -1562,6 +1664,39 @@ auto CodeGenerator::typeOfObjectExpr(ASTNode &node, std::string &outType) const 
                     outType = std::string(member->type);
                     return true;
                 }
+            }
+        }
+
+        if (children[1]->getType() == ASTNodeType::FCall)
+        {
+            ASTNode *methodId = nullptr;
+            for (ASTNode *callChild : ast::childrenOf(*children[1]))
+            {
+                if (callChild->getType() == ASTNodeType::Id)
+                {
+                    methodId = callChild;
+                    break;
+                }
+            }
+
+            if (methodId == nullptr)
+            {
+                return false;
+            }
+
+            if (auto owner = methodOwner(baseType, methodId->getData()); owner.has_value())
+            {
+                if (FunctionEntry *fn = symbolTable_.lookupFunction(std::format("{}::{}", *owner, methodId->getData())); fn != nullptr)
+                {
+                    outType = std::string(fn->returnType);
+                    return true;
+                }
+            }
+
+            if (FunctionEntry *fn = symbolTable_.lookupFunction(methodId->getData()); fn != nullptr)
+            {
+                outType = std::string(fn->returnType);
+                return true;
             }
         }
     }
@@ -1892,6 +2027,17 @@ auto CodeGenerator::isFloatExpr(ASTNode &node) const -> bool
     }
 }
 
+auto CodeGenerator::isObjectExpr(ASTNode &node) const -> bool
+{
+    std::string resolvedType;
+    return typeOfObjectExpr(node, resolvedType) && !isScalarType(resolvedType);
+}
+
+auto CodeGenerator::isScalarType(std::string_view typeName) const -> bool
+{
+    return typeName == "integer" || typeName == "float";
+}
+
 auto CodeGenerator::memberOffset(std::string_view className, std::string_view memberName) const -> std::optional<size_t>
 {
     const ClassEntry *classInfo = symbolTable_.lookupClass(className);
@@ -2199,6 +2345,21 @@ void CodeGenerator::emitWriteIntReg(std::string_view valueReg)
     builtinEmitter_.markUsed<BuiltinKind::PutStr>();
     builtinEmitter_.markUsed<BuiltinKind::IntStr>();
 }
+
+void CodeGenerator::emitCopyWords(std::string_view dstAddrReg, std::string_view srcAddrReg, size_t bytes)
+{
+    if (bytes == 0)
+    {
+        return;
+    }
+
+    for (size_t offset = 0; offset + 4 <= bytes; offset += 4)
+    {
+        emitText(std::format("          lw   r6,{}({})", offset, srcAddrReg));
+        emitText(std::format("          sw   {}({}),r6", offset, dstAddrReg));
+    }
+}
+
 
 [[nodiscard]] auto CodeGenerator::endsWithReturn(ASTNode &node) -> bool
 {

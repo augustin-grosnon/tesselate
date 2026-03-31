@@ -104,8 +104,8 @@ class TypeChecker
         [[nodiscard]] static auto inferTypeUnknown(TypeChecker &typeChecker, ASTNode &node) -> std::optional<TypeInfo>;
 
         [[nodiscard]] static auto inferTypeImpl(ASTNode &node)         -> std::optional<TypeInfo>;
-        [[nodiscard]] static auto inferTypeImpl(IntLitNode &node)      -> std::optional<TypeInfo>;
-        [[nodiscard]] static auto inferTypeImpl(FloatLitNode &node)    -> std::optional<TypeInfo>;
+        [[nodiscard]] auto        inferTypeImpl(IntLitNode &node)      -> std::optional<TypeInfo>;
+        [[nodiscard]] auto        inferTypeImpl(FloatLitNode &node)    -> std::optional<TypeInfo>;
         [[nodiscard]] auto        inferTypeImpl(IdNode &node)          -> std::optional<TypeInfo>;
         [[nodiscard]] auto        inferTypeImpl(AddOpNode &node)       -> std::optional<TypeInfo>;
         [[nodiscard]] auto        inferTypeImpl(MultOpNode &node)      -> std::optional<TypeInfo>;

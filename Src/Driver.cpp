@@ -110,7 +110,7 @@ static void writeCompilerDiagnostics(FileWriter &out,
     }
 }
 
-static void processFile(const fs::path &filePath, std::atomic<size_t> &totalTokens, std::mutex &printMutex, bool enableTiming, StatsAccumulator &stats)
+static void processFile(const fs::path &filePath, std::atomic<size_t> &totalTokens, std::mutex &printMutex, bool enableTiming, bool emitMoonComments, StatsAccumulator &stats)
 {
     Arena arena;
     const auto fileStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
@@ -212,7 +212,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
             const fs::path codegenDir = getOutputDirectory(filePath, "Codegen");
             fs::create_directories(codegenDir.parent_path(), ec);
 
-            CodeGenerator generator(astRoot, analyzer.symbolTable());
+            CodeGenerator generator(astRoot, analyzer.symbolTable(), emitMoonComments);
             auto moonPath = fs::path(codegenDir);
             moonPath += ".moon";
             generator.writeToFile(moonPath);
@@ -307,11 +307,19 @@ auto main(int argc, char *argv[]) -> int
 
     std::vector<fs::path> pathsToProcess;
     bool processingBatch = false;
+    bool emitMoonComments = false;
 
     if (argc > 1)
     {
         for (int i = 1; i < argc; ++i)
         {
+            const std::string_view arg = argv[i];
+            if (arg == "--moon-comments")
+            {
+                emitMoonComments = true;
+                continue;
+            }
+
             fs::path inputPath(argv[i]);
             if (!fs::exists(inputPath))
             {
@@ -319,6 +327,18 @@ auto main(int argc, char *argv[]) -> int
                 return 1;
             }
             pathsToProcess.push_back(inputPath);
+        }
+
+        if (pathsToProcess.empty())
+        {
+            const fs::path testDir = "Test/Src";
+            if (!fs::exists(testDir) || !fs::is_directory(testDir))
+            {
+                std::cerr << "Error: Test directory not found: " << testDir << '\n';
+                return 1;
+            }
+            pathsToProcess.push_back(testDir);
+            processingBatch = true;
         }
     }
     else
@@ -358,14 +378,14 @@ auto main(int argc, char *argv[]) -> int
 
     if (allFiles.size() == 1)
     {
-        processFile(allFiles.front(), totalTokens, printMutex, enableTiming, stats);
+        processFile(allFiles.front(), totalTokens, printMutex, enableTiming, emitMoonComments, stats);
     }
     else
     {
         ThreadPool pool;
         std::ranges::for_each(allFiles, [&](const fs::path &filePath)
         -> void {
-            pool.submit(std::bind_front(processFile, filePath, std::ref(totalTokens), std::ref(printMutex), enableTiming, std::ref(stats)));
+            pool.submit(std::bind_front(processFile, filePath, std::ref(totalTokens), std::ref(printMutex), enableTiming, emitMoonComments, std::ref(stats)));
         });
     }
 

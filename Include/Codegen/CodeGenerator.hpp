@@ -16,11 +16,12 @@
 class CodeGenerator
 {
     public:
-        CodeGenerator(ASTNode *root, const SymbolTable &symbolTable);
+        CodeGenerator(ASTNode *root, const SymbolTable &symbolTable, bool emitMoonComments = false);
 
         auto writeToFile(const std::filesystem::path &path) -> bool;
 
         void emitText(std::string line);
+        void emitIntentComment(std::string_view intent);
         void emitEvalExpr(ASTNode &node, std::string_view targetReg);
         void emitStoreToLValue(ASTNode &node, std::string_view valueReg);
         void generateStatement(ASTNode &node);
@@ -62,6 +63,7 @@ class CodeGenerator
         std::vector<FunctionContext>    functionStack_;
         size_t                          tempCounter_  = 0;
         size_t                          labelCounter_ = 0;
+        bool                            emitMoonComments_ = false;
 
         static constexpr int CALL_FRAME_SIZE = 256;
         static constexpr int FLOAT_SCALE = 1000;
@@ -89,6 +91,7 @@ class CodeGenerator
         void emitLoadImmediate(std::string_view targetReg, long long value);
         void emitWriteString(std::string_view sourceReg);
         void emitWriteIntReg(std::string_view valueReg);
+        void emitCopyWords(std::string_view dstAddrReg, std::string_view srcAddrReg, size_t bytes);
 
         auto tryResolveVariable(std::string_view name) const -> const VariableInfo *;
         auto currentOwnerClass() const -> std::string_view;
@@ -104,6 +107,8 @@ class CodeGenerator
         auto arrayElementCount(const std::vector<int> &dimensions) const -> size_t;
         auto linearizedArrayIndex(ASTNode &indexList, const std::vector<int> &dimensions, std::string_view targetReg) -> bool;
         auto isFloatExpr(ASTNode &node) const -> bool;
+        auto isObjectExpr(ASTNode &node) const -> bool;
+        auto isScalarType(std::string_view typeName) const -> bool;
         void collectClassLayoutMembers(const ClassEntry *classInfo,
                                        std::unordered_set<std::string_view> &visited,
                                        std::vector<const SymbolEntry *> &outMembers) const;

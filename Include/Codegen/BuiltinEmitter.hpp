@@ -11,7 +11,9 @@ enum class BuiltinKind : uint8_t
 {
     PutStr,
     IntStr,
+    InvalidInput,
     GetInt,
+    GetFloat,
     BuiltinCount
 };
 
@@ -39,14 +41,18 @@ class BuiltinEmitter
     private:
         static void emitPutStr(CodeGenerator &codeGen);
         static void emitIntStr(CodeGenerator &codeGen);
+        static void emitInvalidInput(CodeGenerator &codeGen);
         static void emitGetInt(CodeGenerator &codeGen);
+        static void emitGetFloat(CodeGenerator &codeGen);
 
         static constexpr uint8_t builtinsSize_ = std::to_underlying(BuiltinKind::BuiltinCount);
         static inline std::array<Entry, builtinsSize_> builtins_ =
         {{
             {BuiltinKind::PutStr, false, emitPutStr},
             {BuiltinKind::IntStr, false, emitIntStr},
+            {BuiltinKind::InvalidInput, false, emitInvalidInput},
             {BuiltinKind::GetInt, false, emitGetInt},
+            {BuiltinKind::GetFloat, false, emitGetFloat},
         }};
 };
 

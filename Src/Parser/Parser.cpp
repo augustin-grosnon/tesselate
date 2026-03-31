@@ -1285,6 +1285,21 @@ auto Parser::STATBLOCK() -> ASTNode *
             return STATEMENT();
 
         default:
+            if (checkOneOf({TokenType::End, TokenType::Else, TokenType::Semi}))
+            {
+                writeDerivation("STATBLOCK -> EPSILON");
+                return nullptr;
+            }
+
+            syntaxError("Unexpected token in statement block");
+            skipErrorsToFirstOrFollow(FIRST_STATEMENT, FOLLOW_STATBLOCK);
+
+            if (checkOneOf({TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier}))
+            {
+                writeDerivation("STATBLOCK -> STATEMENT");
+                return STATEMENT();
+            }
+
             writeDerivation("STATBLOCK -> EPSILON");
             return nullptr;
     }
@@ -1955,8 +1970,32 @@ auto Parser::STATEMENTLIST() -> ASTNode *
 {
     auto *list = makeNode<StatBlockNode>();
 
-    while (checkOneOf({TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier}))
+    while (true)
     {
+        if (checkOneOf({TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier}))
+        {
+            writeDerivation("STATEMENTLIST -> STATEMENT STATEMENTLIST");
+            auto *stmt = STATEMENT();
+            if (stmt != nullptr)
+            {
+                list->addChild(stmt);
+            }
+            continue;
+        }
+
+        if (checkOneOf({TokenType::End, TokenType::Else, TokenType::EndOfFile}))
+        {
+            break;
+        }
+
+        syntaxError("Unexpected token while parsing statement list");
+        skipErrorsToFirstOrFollow(FIRST_STATEMENT, FOLLOW_STATEMENTLIST);
+
+        if (!checkOneOf({TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier}))
+        {
+            break;
+        }
+
         writeDerivation("STATEMENTLIST -> STATEMENT STATEMENTLIST");
         auto *stmt = STATEMENT();
         if (stmt != nullptr)
@@ -1976,8 +2015,33 @@ auto Parser::STATEMENTLIST() -> ASTNode *
 auto Parser::STATBLOCKLIST() -> ASTNode *
 {
     auto *list = makeNode<StatBlockNode>();
-    while (checkOneOf({TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier}))
+
+    while (true)
     {
+        if (checkOneOf({TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier}))
+        {
+            writeDerivation("STATBLOCKLIST -> STATEMENT STATBLOCKLIST");
+            auto *stmt = STATEMENT();
+            if (stmt != nullptr)
+            {
+                list->addChild(stmt);
+            }
+            continue;
+        }
+
+        if (checkOneOf({TokenType::End, TokenType::Else, TokenType::EndOfFile}))
+        {
+            break;
+        }
+
+        syntaxError("Unexpected token while parsing block statements");
+        skipErrorsToFirstOrFollow(FIRST_STATEMENT, FOLLOW_STATBLOCKLIST);
+
+        if (!checkOneOf({TokenType::If, TokenType::While, TokenType::Read, TokenType::Write, TokenType::Return, TokenType::Identifier}))
+        {
+            break;
+        }
+
         writeDerivation("STATBLOCKLIST -> STATEMENT STATBLOCKLIST");
         auto *stmt = STATEMENT();
         if (stmt != nullptr)
