@@ -36,7 +36,7 @@ namespace fs = std::filesystem;
 {
     fs::path outputDir = "Test/Output";
     fs::path relativePath = fs::relative(filePath.parent_path(), "Test/Src");
-    return outputDir / subdir / relativePath / filePath.stem();
+    return outputDir / subdir / relativePath;
 }
 
 struct CompilerDiagnostic
@@ -128,9 +128,12 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
     std::error_code ec;
     fs::create_directories(lexerDir, ec);
 
-    FileWriter tokensOut(lexerDir / (sourceName + ".outlextokens"));
-    FileWriter errorsOut(lexerDir / (sourceName + ".outlexerrors"));
-    FileWriter flaciOut(lexerDir / (sourceName + ".outlextokensflaci"));
+    const fs::path lexerFileDir = lexerDir / sourceName;
+    fs::create_directories(lexerFileDir, ec);
+
+    FileWriter tokensOut(lexerFileDir / (sourceName + ".outlextokens"));
+    FileWriter errorsOut(lexerFileDir / (sourceName + ".outlexerrors"));
+    FileWriter flaciOut(lexerFileDir / (sourceName + ".outlextokensflaci"));
 
     if (!tokensOut || !errorsOut || !flaciOut) [[unlikely]] { return; }
 
@@ -152,28 +155,35 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
     Lexer parserLexer(source->getData(), arena);
 
     const fs::path parserDir = getOutputDirectory(filePath, "Parser");
-    fs::create_directories(parserDir.parent_path(), ec);
+    fs::create_directories(parserDir, ec);
 
     const auto parseStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
-    Parser parser(parserLexer, arena, parserDir);
+    const fs::path parserFileBase = parserDir / sourceName / sourceName;
+    fs::create_directories(parserFileBase.parent_path(), ec);
+
+    Parser parser(parserLexer, arena, parserFileBase);
     parser.parse();
     const auto parserErrors = parser.parseErrors();
 
     auto *astRoot = parser.getASTRoot();
     if (astRoot != nullptr)
     {
-        TextASTWriter textWriter(fs::path(parserDir) += ".outast");
+        auto parserTextPath = parserFileBase;
+        parserTextPath += ".outast";
+        TextASTWriter textWriter(parserTextPath);
         textWriter.write(astRoot);
 
-        DotASTWriter dotWriter(fs::path(parserDir) += ".dot.outast");
+        auto parserDotPath = parserFileBase;
+        parserDotPath += ".dot.outast";
+        DotASTWriter dotWriter(parserDotPath);
         dotWriter.write(astRoot);
     }
 
     const auto parseEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
 
     const fs::path semanticDir = getOutputDirectory(filePath, "Semantic");
-    fs::create_directories(semanticDir.parent_path(), ec);
+    fs::create_directories(semanticDir, ec);
 
     const auto semanticStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
     std::vector<SemanticError> sortedErrors;
@@ -182,10 +192,17 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
     {
         SemanticAnalyzer analyzer(astRoot, arena);
 
-        SymbolTableWriter symWriter(fs::path(semanticDir) += ".outsymboltables");
+        const fs::path semanticFileBase = semanticDir / sourceName / sourceName;
+        fs::create_directories(semanticFileBase.parent_path(), ec);
+
+        auto semanticSymPath = semanticFileBase;
+        semanticSymPath += ".outsymboltables";
+        SymbolTableWriter symWriter(semanticSymPath);
         symWriter.write(analyzer.symbolTable());
 
-        FileWriter semErrors(fs::path(semanticDir) += ".outsemanticerrors");
+        auto semanticErrorsPath = semanticFileBase;
+        semanticErrorsPath += ".outsemanticerrors";
+        FileWriter semErrors(semanticErrorsPath);
         sortedErrors = std::vector<SemanticError>(analyzer.errors().begin(), analyzer.errors().end());
         std::ranges::sort(sortedErrors,
                           [](const SemanticError &lhs, const SemanticError &rhs) -> bool
@@ -210,19 +227,23 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
         if (!analyzer.hasErrors())
         {
             const fs::path codegenDir = getOutputDirectory(filePath, "Codegen");
-            fs::create_directories(codegenDir.parent_path(), ec);
+            fs::create_directories(codegenDir, ec);
 
             CodeGenerator generator(astRoot, analyzer.symbolTable(), emitMoonComments);
-            auto moonPath = fs::path(codegenDir);
-            moonPath += ".moon";
+            const fs::path moonPath = codegenDir / sourceName / (sourceName + ".moon");
+            fs::create_directories(moonPath.parent_path(), ec);
             generator.writeToFile(moonPath);
         }
         // TODO: add timing for codegen, stop semantic timing before starting codegen timing
     }
 
     const fs::path compilerDir = getOutputDirectory(filePath, "Compiler");
-    fs::create_directories(compilerDir.parent_path(), ec);
-    FileWriter compilerErrors(fs::path(compilerDir) += ".outdiagnostics");
+    fs::create_directories(compilerDir, ec);
+    const fs::path compilerFileBase = compilerDir / sourceName / sourceName;
+    fs::create_directories(compilerFileBase.parent_path(), ec);
+    auto compilerErrorsPath = compilerFileBase;
+    compilerErrorsPath += ".outdiagnostics";
+    FileWriter compilerErrors(compilerErrorsPath);
     if (compilerErrors)
     {
         std::vector<CompilerDiagnostic> diagnostics;

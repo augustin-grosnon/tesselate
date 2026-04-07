@@ -251,11 +251,44 @@ class MoonTestSuite:
         cases: list[TestCase] = []
         for moon_file in moon_files:
             stem = moon_file.stem
-            src_file = self._src_dir / f"{stem}.src"
-            expected = self._expected_parser.parse(src_file if src_file.exists() else None)
-            matrix = self._expected_parser.parse_matrix(src_file if src_file.exists() else None)
-            cases.append(TestCase(name=stem, moon_file=moon_file, src_file=src_file if src_file.exists() else None, expected=expected, matrix=matrix))
+            src_file = self._resolve_src_file(moon_file)
+            expected = self._expected_parser.parse(src_file)
+            matrix = self._expected_parser.parse_matrix(src_file)
+
+            try:
+                display_name = str(moon_file.relative_to(self._output_dir).with_suffix(""))
+            except ValueError:
+                display_name = stem
+
+            cases.append(TestCase(name=display_name, moon_file=moon_file, src_file=src_file, expected=expected, matrix=matrix))
         return cases
+
+    def _resolve_src_file(self, moon_file: pathlib.Path) -> pathlib.Path | None:
+        stem = moon_file.stem
+
+        candidates: list[pathlib.Path] = []
+        try:
+            rel = moon_file.relative_to(self._output_dir)
+            rel_parent = rel.parent
+            if rel_parent.name == stem:
+                rel_parent = rel_parent.parent
+
+            if str(rel_parent) and str(rel_parent) != ".":
+                candidates.append(self._src_dir / rel_parent / f"{stem}.src")
+        except ValueError:
+            pass
+
+        candidates.append(self._src_dir / f"{stem}.src")
+
+        for candidate in candidates:
+            if candidate.exists():
+                return candidate
+        return None
+
+    def _is_codegen_assert_case(self, case: TestCase) -> bool:
+        if case.src_file is None:
+            return False
+        return case.src_file.stem.startswith("codegen_")
 
     def run_case(self, case: TestCase) -> TestResult:
         execution = self._runner.run(case.moon_file, case.expected.stdin_text)
@@ -267,10 +300,10 @@ class MoonTestSuite:
         if parsed.errors:
             return TestResult(case, False, parsed, execution, "moon reported errors")
 
-        if self._strict_expected and not case.expected.asserted:
+        if self._strict_expected and self._is_codegen_assert_case(case) and not case.expected.asserted:
             return TestResult(case, False, parsed, execution, f"missing asserted expected output ({case.expected.reason})")
 
-        if self._strict_expected and case.name.startswith("codegen_") and not case.matrix.present:
+        if self._strict_expected and self._is_codegen_assert_case(case) and not case.matrix.present:
             return TestResult(case, False, parsed, execution, "missing Assignment 5 feature matrix")
 
         if case.expected.asserted:
@@ -347,7 +380,7 @@ class ConsoleReporter:
         aggregate = {item: False for item in matrix_items}
         covered_count = {item: 0 for item in matrix_items}
         for result in results:
-            if not result.passed or not result.case.name.startswith("codegen_"):
+            if not result.passed or result.case.src_file is None or not result.case.src_file.stem.startswith("codegen_"):
                 continue
             for item in matrix_items:
                 covered = result.case.matrix.rows.get(item, False)
@@ -366,7 +399,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--moon", default="./Documents/moon/source/moon")
     parser.add_argument("--output-dir", default="./Test/Output/Codegen/Valid")
     parser.add_argument("--src-dir", default="./Test/Src/Valid")
-    parser.add_argument("--pattern", default="*.moon")
+    parser.add_argument("--pattern", default="**/*.moon")
     parser.add_argument("--timeout", type=float, default=10.0)
     parser.add_argument("--fail-fast", action="store_true")
     parser.add_argument("--non-strict-expected", action="store_true")

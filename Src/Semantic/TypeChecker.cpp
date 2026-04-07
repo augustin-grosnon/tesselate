@@ -21,6 +21,216 @@
 #include <utility>
 #include <vector>
 
+auto TypeChecker::parseInt64Literal(std::string_view text) -> std::optional<long long>
+{
+    long long value = 0;
+    const auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (ec != std::errc{} || ptr != text.data() + text.size())
+    {
+        return std::nullopt;
+    }
+    return value;
+}
+
+auto TypeChecker::parseScaledFixedPoint(std::string_view sv) -> ScaledParseResult
+{
+    constexpr long long scale = 1000;
+    std::string_view t = utils::str::trim(sv);
+    if (t.empty())
+    {
+        return {};
+    }
+
+    bool negative = false;
+    if (t.front() == '+' || t.front() == '-')
+    {
+        negative = (t.front() == '-');
+        t.remove_prefix(1);
+    }
+
+    const size_t dotPos = t.find('.');
+    std::string_view intPart = (dotPos == std::string_view::npos) ? t : t.substr(0, dotPos);
+    std::string_view fracPart = (dotPos == std::string_view::npos) ? std::string_view{} : t.substr(dotPos + 1);
+    if (intPart.empty() && fracPart.empty())
+    {
+        return {};
+    }
+
+    unsigned __int128 intAcc = 0;
+    for (const char c : intPart)
+    {
+        if (c < '0' || c > '9')
+        {
+            return {};
+        }
+        intAcc = (intAcc * 10) + static_cast<unsigned>(c - '0');
+    }
+
+    unsigned long long frac3 = 0;
+    size_t fracDigitsUsed = 0;
+    bool roundUp = false;
+    for (size_t i = 0; i < fracPart.size(); ++i)
+    {
+        const char c = fracPart[i];
+        if (c < '0' || c > '9')
+        {
+            return {};
+        }
+
+        if (i < 3)
+        {
+            frac3 = (frac3 * 10ULL) + static_cast<unsigned long long>(c - '0');
+            ++fracDigitsUsed;
+        }
+        else if (i == 3)
+        {
+            roundUp = (c >= '5');
+        }
+    }
+
+    while (fracDigitsUsed < 3)
+    {
+        frac3 *= 10ULL;
+        ++fracDigitsUsed;
+    }
+
+    unsigned __int128 scaled = intAcc * static_cast<unsigned __int128>(scale) + frac3;
+    if (roundUp)
+    {
+        ++scaled;
+    }
+
+    const unsigned __int128 limit = negative
+                                        ? static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U
+                                        : static_cast<unsigned __int128>(std::numeric_limits<long long>::max());
+    if (scaled > limit)
+    {
+        return {.value=std::nullopt, .overflow=true};
+    }
+
+    if (negative)
+    {
+        if (scaled == static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U)
+        {
+            return {.value=std::numeric_limits<long long>::min(), .overflow=false};
+        }
+        return {.value=-static_cast<long long>(scaled), .overflow=false};
+    }
+
+    return {.value=static_cast<long long>(scaled), .overflow=false};
+}
+
+auto TypeChecker::evalConstIntegerExpr(ASTNode &node) -> std::optional<long long>
+{
+    switch (node.getType())
+    {
+        case ASTNodeType::IntLit:
+            return parseInt64Literal(node.getData());
+        case ASTNodeType::Sign:
+        {
+            const auto children = node.getChildren();
+            if (children.empty() || children[0] == nullptr)
+            {
+                return std::nullopt;
+            }
+            const auto value = evalConstIntegerExpr(*children[0]);
+            if (!value.has_value())
+            {
+                return std::nullopt;
+            }
+            if (node.getSign() == SignKind::Minus)
+            {
+                if (*value == std::numeric_limits<long long>::min())
+                {
+                    return std::nullopt;
+                }
+                return -*value;
+            }
+            if (node.getSign() == SignKind::Plus)
+            {
+                return *value;
+            }
+            return std::nullopt;
+        }
+        case ASTNodeType::AddOp:
+        {
+            const auto children = node.getChildren();
+            if (children.size() < 2 || children[0] == nullptr || children[1] == nullptr)
+            {
+                return std::nullopt;
+            }
+
+            const auto lhs = evalConstIntegerExpr(*children[0]);
+            const auto rhs = evalConstIntegerExpr(*children[1]);
+            if (!lhs.has_value() || !rhs.has_value())
+            {
+                return std::nullopt;
+            }
+
+            if (node.getAddOp() == AddOpKind::Plus)
+            {
+                if ((*rhs > 0 && *lhs > std::numeric_limits<long long>::max() - *rhs)
+                    || (*rhs < 0 && *lhs < std::numeric_limits<long long>::min() - *rhs))
+                {
+                    return std::nullopt;
+                }
+                return *lhs + *rhs;
+            }
+            if (node.getAddOp() == AddOpKind::Minus)
+            {
+                if ((*rhs < 0 && *lhs > std::numeric_limits<long long>::max() + *rhs)
+                    || (*rhs > 0 && *lhs < std::numeric_limits<long long>::min() + *rhs))
+                {
+                    return std::nullopt;
+                }
+                return *lhs - *rhs;
+            }
+            return std::nullopt;
+        }
+        case ASTNodeType::MultOp:
+        {
+            const auto children = node.getChildren();
+            if (children.size() < 2 || children[0] == nullptr || children[1] == nullptr)
+            {
+                return std::nullopt;
+            }
+
+            const auto lhs = evalConstIntegerExpr(*children[0]);
+            const auto rhs = evalConstIntegerExpr(*children[1]);
+            if (!lhs.has_value() || !rhs.has_value())
+            {
+                return std::nullopt;
+            }
+
+            if (node.getMultOp() == MultOpKind::Mult)
+            {
+                const __int128 product = static_cast<__int128>(*lhs) * static_cast<__int128>(*rhs);
+                if (product < static_cast<__int128>(std::numeric_limits<long long>::min())
+                    || product > static_cast<__int128>(std::numeric_limits<long long>::max()))
+                {
+                    return std::nullopt;
+                }
+                return static_cast<long long>(product);
+            }
+            if (node.getMultOp() == MultOpKind::Div)
+            {
+                if (*rhs == 0)
+                {
+                    return std::nullopt;
+                }
+                if (*lhs == std::numeric_limits<long long>::min() && *rhs == -1)
+                {
+                    return std::nullopt;
+                }
+                return *lhs / *rhs;
+            }
+            return std::nullopt;
+        }
+        default:
+            return std::nullopt;
+    }
+}
+
 TypeChecker::TypeChecker(SymbolTable &symbolTable, SemanticErrorCollector &errors)
     : symbolTable_(symbolTable)
     , errors_(errors)
@@ -60,17 +270,20 @@ auto TypeChecker::inferTypeImpl(ASTNode &node) -> std::optional<TypeInfo>
 
 auto TypeChecker::inferTypeImpl(IntLitNode &node) -> std::optional<TypeInfo>
 {
-    long long value = 0;
     const std::string_view s = node.getData();
-    const auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), value);
-    if (ec == std::errc{} && ptr == s.data() + s.size())
+    long long parsed = 0;
+    const auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), parsed);
+    if (ec == std::errc::result_out_of_range)
     {
-        if (value < std::numeric_limits<int32_t>::min() || value > std::numeric_limits<int32_t>::max())
-        {
-            errors_.add(SemanticErrorKind::InvalidOperation,
-                        std::format("Integer literal '{}' is out of 32-bit range", s),
-                        node.getLine(), node.getColumn(), std::max<size_t>(1, s.size()));
-        }
+        errors_.add(SemanticErrorKind::InvalidOperation,
+                    std::format("Integer literal '{}' is out of 64-bit range", s),
+                    node.getLine(), node.getColumn(), std::max<size_t>(1, s.size()));
+    }
+    else if (ec != std::errc{} || ptr != s.data() + s.size())
+    {
+        errors_.add(SemanticErrorKind::InvalidOperation,
+                    std::format("Invalid integer literal '{}'", s),
+                    node.getLine(), node.getColumn(), std::max<size_t>(1, s.size()));
     }
     return makeScalarTypeInfo("integer");
 }
@@ -78,20 +291,18 @@ auto TypeChecker::inferTypeImpl(IntLitNode &node) -> std::optional<TypeInfo>
 auto TypeChecker::inferTypeImpl(FloatLitNode &node) -> std::optional<TypeInfo>
 {
     const std::string_view s = node.getData();
-    const std::string text(s);
-    char *end = nullptr;
-    const double value = std::strtod(text.c_str(), &end);
-    if (end != nullptr && *end == '\0')
+    const auto scaled = parseScaledFixedPoint(s);
+    if (scaled.overflow)
     {
-        constexpr double scale = 1000.0;
-        constexpr double minValue = static_cast<double>(std::numeric_limits<int32_t>::min()) / scale;
-        constexpr double maxValue = static_cast<double>(std::numeric_limits<int32_t>::max()) / scale;
-        if (value < minValue || value > maxValue)
-        {
-            errors_.add(SemanticErrorKind::InvalidOperation,
-                        std::format("Float literal '{}' is out of fixed-point range [{}, {}]", s, minValue, maxValue),
-                        node.getLine(), node.getColumn(), std::max<size_t>(1, s.size()));
-        }
+        errors_.add(SemanticErrorKind::InvalidOperation,
+                    std::format("Float literal '{}' is out of 64-bit fixed-point range", s),
+                    node.getLine(), node.getColumn(), std::max<size_t>(1, s.size()));
+    }
+    else if (!scaled.value.has_value())
+    {
+        errors_.add(SemanticErrorKind::InvalidOperation,
+                    std::format("Invalid float literal '{}'", s),
+                    node.getLine(), node.getColumn(), std::max<size_t>(1, s.size()));
     }
     return makeScalarTypeInfo("float");
 }
@@ -953,17 +1164,18 @@ void TypeChecker::validateArrayIndices(ASTNode *indexListNode,
         }
 
         const auto dimIndex = static_cast<size_t>(dimIdx);
-        if (!expectedDimensions.empty() && dimIndex < expectedDimensions.size() && expr->getType() == ASTNodeType::IntLit)
+        if (!expectedDimensions.empty() && dimIndex < expectedDimensions.size())
         {
-            int parsedIndex = -1;
-            const std::string_view value = expr->getData();
-            const auto parseResult = std::from_chars(value.data(), value.data() + value.size(), parsedIndex);
             const int declaredDim = expectedDimensions[dimIndex];
-            if (parseResult.ec == std::errc{} && declaredDim > 0 && parsedIndex >= declaredDim)
+            const auto parsedIndex = evalConstIntegerExpr(*expr);
+            if (parsedIndex.has_value() && declaredDim > 0 && (*parsedIndex < 0 || *parsedIndex >= declaredDim))
             {
+                const long long clamped = std::clamp(*parsedIndex,
+                                                     static_cast<long long>(std::numeric_limits<int>::min()),
+                                                     static_cast<long long>(std::numeric_limits<int>::max()));
                 errors_.arrayIndexOutOfBounds(static_cast<size_t>(dimIdx + 1),
                                               declaredDim - 1,
-                                              parsedIndex,
+                                              static_cast<int>(clamped),
                                               line > 0 ? line : fallbackLine,
                                               column > 0 ? column : fallbackColumn,
                                               std::max(expr->getData().size(), fallbackLength));

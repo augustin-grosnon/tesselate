@@ -2,7 +2,6 @@
 #include "AST/ASTNode.hpp"
 #include "Utils/Ranges/Filters.hpp"
 #include <algorithm>
-#include <cstddef>
 #include <filesystem>
 #include <ranges>
 #include <string_view>
@@ -29,7 +28,6 @@ void TextASTWriter::writeNode(std::string_view name, std::string_view data)
 {
     writeIndent();
     output_ << name;
-    std::ranges::for_each(std::views::iota(std::ssize(name), static_cast<ptrdiff_t>(indentSize_)), [&](auto) -> auto { output_ << ' '; });
     if (!data.empty())
     {
         output_ << "| " << data;

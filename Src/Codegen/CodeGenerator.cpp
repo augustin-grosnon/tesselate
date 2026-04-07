@@ -2,16 +2,219 @@
 #include "AST/ASTFilters.hpp"
 #include "Codegen/BuiltinEmitter.hpp"
 #include "Codegen/CodeGenVisitor.hpp"
+#include "Codegen/CodegenExprText.hpp"
+#include "Utils/Str/Str.hpp"
 #include "Utils/IO/FileWriter.hpp"
 #include <algorithm>
 #include <cctype>
-#include <charconv>
-#include <cmath>
 #include <cstdlib>
 #include <format>
 #include <functional>
+#include <limits>
+#include <string>
 #include <unordered_set>
 #include <string_view>
+
+auto CodeGenerator::splitOperands(std::string_view sv) -> std::vector<std::string>
+{
+    std::vector<std::string> out;
+    const auto rawParts = utils::str::splitBy(sv, ',');
+    out.reserve(rawParts.size());
+
+    for (const auto part : rawParts)
+    {
+        out.emplace_back(utils::str::trim(part));
+    }
+
+    if (out.size() == 1 && out[0].empty())
+    {
+        out.clear();
+    }
+
+    return out;
+}
+
+auto CodeGenerator::normalizeMoonTextLine(std::string_view raw) -> std::string
+{
+    auto minPad = [](size_t width, size_t used) -> size_t
+    {
+        return (used < width) ? (width - used) : 1U;
+    };
+
+    const std::string trimmed = std::string(utils::str::trim(raw));
+    if (trimmed.empty())
+    {
+        return "";
+    }
+
+    if (trimmed[0] == '%')
+    {
+        return trimmed;
+    }
+
+    const bool hasLeadingSpace = !raw.empty() && std::isspace(static_cast<unsigned char>(raw.front())) != 0;
+    std::string_view cursor = trimmed;
+
+    std::string label;
+    if (!hasLeadingSpace)
+    {
+        const size_t firstSpace = cursor.find_first_of(" \t");
+        if (firstSpace == std::string_view::npos)
+        {
+            return std::string(cursor);
+        }
+
+        label = std::string(cursor.substr(0, firstSpace));
+        cursor = cursor.substr(firstSpace + 1);
+        while (!cursor.empty() && std::isspace(static_cast<unsigned char>(cursor.front())) != 0)
+        {
+            cursor.remove_prefix(1);
+        }
+    }
+
+    if (cursor.empty())
+    {
+        return label;
+    }
+
+    const size_t opEnd = cursor.find_first_of(" \t");
+    const std::string opcode = (opEnd == std::string_view::npos) ? std::string(cursor) : std::string(cursor.substr(0, opEnd));
+    std::string operandsRaw;
+    if (opEnd != std::string_view::npos)
+    {
+        operandsRaw = std::string(utils::str::trim(cursor.substr(opEnd + 1)));
+    }
+
+    const std::vector<std::string> operands = CodeGenerator::splitOperands(operandsRaw);
+
+    std::vector<std::string> renderedOperands;
+    renderedOperands.reserve(operands.size());
+    for (size_t i = 0; i < operands.size(); ++i)
+    {
+        std::string current = operands[i];
+        if (i + 1 < operands.size())
+        {
+            current += ',';
+        }
+        renderedOperands.push_back(std::move(current));
+    }
+
+    std::string out;
+    if (!label.empty())
+    {
+        out += label;
+        out.append(minPad(14U, label.size()), ' ');
+    }
+    else if (hasLeadingSpace)
+    {
+        out.append(10U, ' ');
+    }
+
+    out += opcode;
+    if (!renderedOperands.empty())
+    {
+        out.append(minPad(8U, opcode.size()), ' ');
+        out += renderedOperands[0];
+
+        if (renderedOperands.size() > 1)
+        {
+            out.append(minPad(18U, renderedOperands[0].size()), ' ');
+            out += renderedOperands[1];
+
+            for (size_t i = 2; i < renderedOperands.size(); ++i)
+            {
+                out.append(minPad(18U, renderedOperands[i - 1].size()), ' ');
+                out += renderedOperands[i];
+            }
+        }
+    }
+
+    return out;
+}
+
+auto CodeGenerator::normalizeMoonDataLine(std::string_view raw) -> std::string
+{
+    auto minPad = [](size_t width, size_t used) -> size_t
+    {
+        return (used < width) ? (width - used) : 1U;
+    };
+
+    const std::string trimmed = std::string(utils::str::trim(raw));
+    if (trimmed.empty())
+    {
+        return "";
+    }
+
+    if (trimmed == "align")
+    {
+        return "align";
+    }
+
+    const size_t firstSpace = trimmed.find_first_of(" \t");
+    if (firstSpace == std::string::npos)
+    {
+        return trimmed;
+    }
+
+    const std::string label = trimmed.substr(0, firstSpace);
+    std::string_view rest = std::string_view(trimmed).substr(firstSpace + 1);
+    while (!rest.empty() && std::isspace(static_cast<unsigned char>(rest.front())) != 0)
+    {
+        rest.remove_prefix(1);
+    }
+
+    if (rest.empty())
+    {
+        return label;
+    }
+
+    const size_t directiveEnd = rest.find_first_of(" \t");
+    const std::string directive = (directiveEnd == std::string_view::npos) ? std::string(rest) : std::string(rest.substr(0, directiveEnd));
+    const std::string operand = (directiveEnd == std::string_view::npos)   ? "" : std::string(utils::str::trim(rest.substr(directiveEnd + 1)));
+
+    std::string out = label;
+    out.append(minPad(24U, label.size()), ' ');
+    out += directive;
+
+    if (!operand.empty())
+    {
+        out.append(minPad(8U, directive.size()), ' ');
+        out += operand;
+    }
+
+    return out;
+}
+
+auto CodeGenerator::dataDirectiveOf(std::string_view line) -> std::string
+{
+    const std::string trimmed = std::string(utils::str::trim(line));
+    const size_t firstSpace = trimmed.find_first_of(" \t");
+    if (firstSpace == std::string::npos)
+    {
+        return "";
+    }
+
+    std::string_view rest = std::string_view(trimmed).substr(firstSpace + 1);
+    while (!rest.empty() && std::isspace(static_cast<unsigned char>(rest.front())) != 0)
+    {
+        rest.remove_prefix(1);
+    }
+
+    const size_t secondSpace = rest.find_first_of(" \t");
+    if (secondSpace == std::string_view::npos)
+    {
+        return std::string(rest);
+    }
+
+    return std::string(rest.substr(0, secondSpace));
+}
+
+auto CodeGenerator::isSimpleExprNode(ASTNode &node) -> bool
+{
+    return node.getType() == ASTNodeType::Id ||
+           node.getType() == ASTNodeType::IntLit ||
+           node.getType() == ASTNodeType::FloatLit;
+}
 
 CodeGenerator::CodeGenerator(ASTNode *root, const SymbolTable &symbolTable, bool emitMoonComments)
     : root_(root)
@@ -33,6 +236,7 @@ auto CodeGenerator::writeToFile(const std::filesystem::path &path) -> bool
     functionStack_.clear();
     tempCounter_ = 0;
     labelCounter_ = 0;
+    pendingDataWordAlign_ = false;
 
     generateProgram();
 
@@ -59,7 +263,7 @@ auto CodeGenerator::writeToFile(const std::filesystem::path &path) -> bool
 
 void CodeGenerator::emitText(std::string line)
 {
-    text_.push_back(std::move(line));
+    text_.push_back(normalizeMoonTextLine(line));
 }
 
 void CodeGenerator::emitIntentComment(std::string_view intent)
@@ -75,6 +279,28 @@ void CodeGenerator::emitIntentComment(std::string_view intent)
 
 void CodeGenerator::emitData(std::string line)
 {
+    line = normalizeMoonDataLine(line);
+
+    if (line.empty())
+    {
+        return;
+    }
+
+    const std::string directive = dataDirectiveOf(line);
+    if (directive == "db")
+    {
+        pendingDataWordAlign_ = true;
+    }
+    else if (directive == "res" || directive == "dw")
+    {
+        emitDataDirectiveOnly("align");
+        pendingDataWordAlign_ = false;
+    }
+    else if (directive == "align")
+    {
+        pendingDataWordAlign_ = false;
+    }
+
     const auto labelEnd = line.find_first_of(" \t");
     if (labelEnd != std::string::npos)
     {
@@ -88,9 +314,25 @@ void CodeGenerator::emitData(std::string line)
     data_.push_back(std::move(line));
 }
 
+auto CodeGenerator::emitDataDirectiveOnly(std::string_view directive) -> void
+{
+    if (directive == "align" && !pendingDataWordAlign_)
+    {
+        return;
+    }
+
+    const std::string normalized = normalizeMoonDataLine(directive);
+    if (!data_.empty() && data_.back() == normalized)
+    {
+        return;
+    }
+
+    data_.push_back(normalized);
+}
+
 void CodeGenerator::generateProgram()
 {
-    emitIntentComment("Program bootstrap");
+    emitIntentComment("Initialize runtime and transfer control to main");
     emitText("          entry");
     emitText("          addi r14,r0,topaddr");
     emitText("          addi r11,r0,cg_expr_stack");
@@ -124,11 +366,9 @@ void CodeGenerator::generateProgram()
 
     builtinEmitter_.emitUsed(*this);
 
-    emitData("align");
-    emitData(std::format("{:<24} res {}", "cg_out_buf", 12));
-    emitData(std::format("{:<24} db {}", "cg_newline", "13,10,0"));
-    emitData("align");
-    emitData(std::format("{:<24} res {}", "cg_expr_stack", 4096));
+    emitData(std::format("{} res {}", "cg_out_buf", 24));
+    emitData(std::format("{} db {}", "cg_newline", "13,10,0"));
+    emitData(std::format("{} res {}", "cg_expr_stack", 4096));
 }
 
 void CodeGenerator::generateMain(ASTNode &node)
@@ -139,7 +379,7 @@ void CodeGenerator::generateMain(ASTNode &node)
     collectLocals(node, ctx);
 
     functionStack_.push_back(ctx);
-    emitIntentComment("Main routine");
+    emitIntentComment("Main routine body");
     emitText("main");
     emitText("          sw   -4(r14),r15");
     generateStatBlock(node);
@@ -203,18 +443,21 @@ void CodeGenerator::generateFunction(ASTNode &node)
     }
 
     std::string label;
+    std::string functionDisplayName;
     if (scopeSpec != nullptr)
     {
         ASTNode *owner = scopeSpec->findFirstChild(ASTNodeType::Id);
         if (owner != nullptr && !owner->getData().empty())
         {
             label = sanitizeLabel(std::format("{}_{}", owner->getData(), funcName->getData()));
+            functionDisplayName = std::format("{}::{}", owner->getData(), funcName->getData());
         }
     }
 
     if (label.empty())
     {
         label = sanitizeLabel(funcName->getData());
+        functionDisplayName = std::string(funcName->getData());
     }
 
     FunctionContext ctx{};
@@ -231,8 +474,8 @@ void CodeGenerator::generateFunction(ASTNode &node)
     collectLocals(*body, ctx);
 
     functionStack_.push_back(ctx);
-    emitIntentComment(std::format("Function {}", label));
-    emitText(std::format("{:<10}", label));
+    emitIntentComment(std::format("Function {}", functionDisplayName));
+    emitText(label);
     emitText("          sw   -4(r14),r15");
     generateStatBlock(*body);
     if (!endsWithReturn(*body))
@@ -334,8 +577,7 @@ void CodeGenerator::registerVarDecl(ASTNode &varDecl, FunctionContext &ctx)
     info.label = sanitizeLabel(std::format("{}_{}", ctx.label, varName));
 
     const size_t size = info.elementSize * arrayElementCount(info.dimensions);
-    emitData("align");
-    emitData(std::format("{:<24} res {}", info.label, size));
+    emitData(std::format("{} res {}", info.label, size));
 
     ctx.variables.emplace(varName, std::move(info));
 }
@@ -420,14 +662,14 @@ void CodeGenerator::generateIf(ASTNode &node)
     }
 
     emitText(std::format("          j    {}", endLabel));
-    emitText(std::format("{:<10}", elseLabel));
+    emitText(elseLabel);
 
     if (children.size() > 2 && children[2] != nullptr)
     {
         generateStatement(*children[2]);
     }
 
-    emitText(std::format("{:<10}", endLabel));
+    emitText(endLabel);
 }
 
 void CodeGenerator::generateWhile(ASTNode &node)
@@ -441,7 +683,7 @@ void CodeGenerator::generateWhile(ASTNode &node)
     const std::string startLabel = allocLabel("while_start");
     const std::string endLabel = allocLabel("while_end");
 
-    emitText(std::format("{:<10}", startLabel));
+    emitText(startLabel);
     emitEvalExpr(*children[0], "r1");
     emitText(std::format("          bz   r1,{}", endLabel));
 
@@ -451,7 +693,7 @@ void CodeGenerator::generateWhile(ASTNode &node)
     }
 
     emitText(std::format("          j    {}", startLabel));
-    emitText(std::format("{:<10}", endLabel));
+    emitText(endLabel);
 }
 
 void CodeGenerator::generateRead(ASTNode &node)
@@ -521,6 +763,8 @@ void CodeGenerator::generateWrite(ASTNode &node)
     emitEvalExpr(*expr, "r1");
     if (isFloatExpr(*expr))
     {
+        emitIntentComment("Format floating-point value with three decimal digits and print");
+
         const std::string nonNegLabel = allocLabel("cg_float_nonneg");
         const std::string padTwoLabel = allocLabel("cg_float_pad2");
         const std::string padOneLabel = allocLabel("cg_float_pad1");
@@ -531,7 +775,7 @@ void CodeGenerator::generateWrite(ASTNode &node)
         emitText("          addi r1,r0,cg_float_minus");
         emitWriteString("r1");
         emitText("          sub  r4,r0,r4");
-        emitText(std::format("{:<10}", nonNegLabel));
+        emitText(nonNegLabel);
 
         emitText(std::format("          divi r5,r4,{}", FLOAT_SCALE));
         emitWriteIntReg("r5");
@@ -544,23 +788,24 @@ void CodeGenerator::generateWrite(ASTNode &node)
         emitText(std::format("          bz   r2,{}", padTwoLabel));
         emitText("          addi r1,r0,cg_float_zero");
         emitWriteString("r1");
-        emitText(std::format("{:<10}", padTwoLabel));
+        emitText(padTwoLabel);
         emitText("          clti r2,r6,10");
         emitText(std::format("          bz   r2,{}", padOneLabel));
         emitText("          addi r1,r0,cg_float_zero");
         emitWriteString("r1");
-        emitText(std::format("{:<10}", padOneLabel));
+        emitText(padOneLabel);
         emitText("          add  r1,r6,r0");
         emitWriteIntReg("r1");
         emitText("          addi r1,r0,cg_newline");
         emitWriteString("r1");
 
-        emitData(std::format("{:<24} db {}", "cg_float_minus", "45,0"));
-        emitData(std::format("{:<24} db {}", "cg_float_dot", "46,0"));
-        emitData(std::format("{:<24} db {}", "cg_float_zero", "48,0"));
+        emitData(std::format("{} db {}", "cg_float_minus", "45,0"));
+        emitData(std::format("{} db {}", "cg_float_dot", "46,0"));
+        emitData(std::format("{} db {}", "cg_float_zero", "48,0"));
         return;
     }
 
+    emitIntentComment("Convert integer value to string and print with newline");
     emitWriteIntReg("r1");
     emitText("          addi r1,r0,cg_newline");
     emitWriteString("r1");
@@ -981,10 +1226,9 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
 
     if (node.getType() == ASTNodeType::FloatLit)
     {
-        if (auto value = readFloatLiteral(node.getData()); value.has_value())
+        if (auto scaled = readScaledFloatLiteral(node.getData()); scaled.has_value())
         {
-            const long long scaled = static_cast<long long>(std::llround(*value * static_cast<double>(FLOAT_SCALE)));
-            emitLoadImmediate(targetReg, scaled);
+            emitLoadImmediate(targetReg, *scaled);
             return;
         }
         emitText(std::format("          addi {},r0,0", targetReg));
@@ -993,6 +1237,8 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
 
     if (node.getType() == ASTNodeType::DataMember)
     {
+        emitIntentComment(std::format("Read array element {}", codegen::exprtext::describeExpr(node)));
+
         const auto children = node.getChildren();
         if (children.size() >= 2 && children[0] != nullptr && children[1] != nullptr
             && children[0]->getType() == ASTNodeType::Id && children[1]->getType() == ASTNodeType::IndexList)
@@ -1034,6 +1280,7 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
 
     if (node.getType() == ASTNodeType::FCall)
     {
+        emitIntentComment(std::format("Evaluate call {}", codegen::exprtext::describeExpr(node)));
         generateFunctionCall(node, targetReg);
         return;
     }
@@ -1066,7 +1313,7 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
             }
             if (node.getAddOp() == AddOpKind::Or)
             {
-                emitEvalBinary(node, targetReg, "add"); // TODO: check what happens if we have float as result (is it possible?)
+                emitEvalBinary(node, targetReg, "add");
                 emitText(std::format("          cnei {},{},0", targetReg, targetReg));
                 return;
             }
@@ -1197,6 +1444,7 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
             const auto children = node.getChildren();
             if (!children.empty() && children[0] != nullptr)
             {
+                emitIntentComment(std::format("Evaluate {}", codegen::exprtext::describeExpr(node)));
                 emitEvalExpr(*children[0], targetReg);
                 emitText(std::format("          ceqi {},{},0", targetReg, targetReg));
                 return;
@@ -1209,6 +1457,7 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
             const auto children = node.getChildren();
             if (!children.empty() && children[0] != nullptr)
             {
+                emitIntentComment(std::format("Evaluate {}", codegen::exprtext::describeExpr(node)));
                 emitEvalExpr(*children[0], targetReg);
                 if (node.getSign() == SignKind::Minus)
                 {
@@ -1221,6 +1470,8 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
 
         case ASTNodeType::Dot:
         {
+            emitIntentComment(std::format("Read member value {}", codegen::exprtext::describeExpr(node)));
+
             const auto children = node.getChildren();
             if (children.size() < 2 || children[0] == nullptr || children[1] == nullptr)
             {
@@ -1436,12 +1687,30 @@ void CodeGenerator::emitEvalBinary(ASTNode &node, std::string_view targetReg, st
         return;
     }
 
+    if (!(isSimpleExprNode(*children[0]) && isSimpleExprNode(*children[1])))
+    {
+        emitIntentComment(std::format("Combine {} {} {}",
+                                              codegen::exprtext::describeExpr(*children[0]),
+                                              codegen::exprtext::opInstrToText(opInstr),
+                                              codegen::exprtext::describeExpr(*children[1])));
+    }
+
     emitEvalExpr(*children[0], "r1");
     emitText("          subi r11,r11,4");
     emitText("          sw   0(r11),r1");
     emitEvalExpr(*children[1], "r2");
     emitText("          lw   r1,0(r11)");
     emitText("          addi r11,r11,4");
+
+    if (opInstr == "div")
+    {
+        emitText("          ceqi r3,r2,0");
+        emitText("          bnz  r3,division_by_zero");
+        builtinEmitter_.markUsed<BuiltinKind::DivisionByZero>();
+        emitText(std::format("          div  {},r1,r2", targetReg));
+        return;
+    }
+
     emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
 }
 
@@ -1452,6 +1721,14 @@ void CodeGenerator::emitEvalBinaryFloat(ASTNode &node, std::string_view targetRe
     {
         emitText(std::format("          addi {},r0,0", targetReg));
         return;
+    }
+
+    if (!(isSimpleExprNode(*children[0]) && isSimpleExprNode(*children[1])))
+    {
+        emitIntentComment(std::format("Combine floating-point values {} {} {}",
+                                              codegen::exprtext::describeExpr(*children[0]),
+                                              codegen::exprtext::opInstrToText(opInstr),
+                                              codegen::exprtext::describeExpr(*children[1])));
     }
 
     emitEvalExpr(*children[0], "r1");
@@ -1476,6 +1753,9 @@ void CodeGenerator::emitEvalBinaryFloat(ASTNode &node, std::string_view targetRe
 
     if (opInstr == "div")
     {
+        emitText("          ceqi r3,r2,0");
+        emitText("          bnz  r3,division_by_zero");
+        builtinEmitter_.markUsed<BuiltinKind::DivisionByZero>();
         emitText(std::format("          muli r7,r1,{}", FLOAT_SCALE));
         emitText(std::format("          div  {},r7,r2", targetReg));
         return;
@@ -1491,6 +1771,14 @@ void CodeGenerator::emitEvalRel(ASTNode &node, std::string_view targetReg, std::
     {
         emitText(std::format("          addi {},r0,0", targetReg));
         return;
+    }
+
+    if (!(isSimpleExprNode(*children[0]) && isSimpleExprNode(*children[1])))
+    {
+        emitIntentComment(std::format("Compare {} {} {}",
+                                              codegen::exprtext::describeExpr(*children[1]),
+                                              codegen::exprtext::opInstrToText(opInstr),
+                                              codegen::exprtext::describeExpr(*children[0])));
     }
 
     emitEvalExpr(*children[1], "r1");
@@ -2181,10 +2469,31 @@ auto CodeGenerator::linearizedArrayIndex(ASTNode &indexList, const std::vector<i
             return false;
         }
 
+        emitIntentComment(std::format("Resolve index {}", codegen::exprtext::describeExpr(*dimChildren[0])));
+
         emitText(std::format("          subi r11,r11,4"));
         emitText(std::format("          sw   0(r11),{}", targetReg));
 
         emitEvalExpr(*dimChildren[0], "r7");
+
+        if (i < dimensions.size() && dimensions[i] > 0)
+        {
+            const std::string idxNonNeg = allocLabel("idx_nonneg");
+            const std::string idxInRange = allocLabel("idx_inrange");
+
+            emitText("          clti r2,r7,0");
+            emitText(std::format("          bz   r2,{}", idxNonNeg));
+            emitText("          jl   r15,index_out_of_bounds");
+            emitText(idxNonNeg);
+            emitText("          nop");
+
+            emitText(std::format("          cgei r2,r7,{}", dimensions[i]));
+            emitText(std::format("          bz   r2,{}", idxInRange));
+            emitText("          jl   r15,index_out_of_bounds");
+            emitText(idxInRange);
+            emitText("          nop");
+            builtinEmitter_.markUsed<BuiltinKind::IndexOutOfBounds>();
+        }
 
         size_t stride = 1;
         if (i + 1 < dimensions.size())
@@ -2200,6 +2509,7 @@ auto CodeGenerator::linearizedArrayIndex(ASTNode &indexList, const std::vector<i
 
         if (stride > 1)
         {
+            emitIntentComment(std::format("Scale index by stride {}", stride));
             emitText(std::format("          muli r7,r7,{}", stride));
         }
         emitText("          lw   r12,0(r11)");
@@ -2213,8 +2523,7 @@ auto CodeGenerator::linearizedArrayIndex(ASTNode &indexList, const std::vector<i
 auto CodeGenerator::allocTemp() -> std::string
 {
     const std::string label = std::format("cg_tmp_{}", tempCounter_++);
-    emitData("align");
-    emitData(std::format("{:<24} res 4", label));
+    emitData(std::format("{} res 4", label));
     return label;
 }
 
@@ -2283,27 +2592,140 @@ auto CodeGenerator::sanitizeLabel(std::string_view raw) -> std::string
 
 auto CodeGenerator::readIntLiteral(std::string_view sv) -> std::optional<long long>
 {
-    long long value = 0;
-    const auto *first = sv.data();
-    const auto *last = sv.data() + sv.size();
-    const auto [ptr, ec] = std::from_chars(first, last, value);
-    if (ec != std::errc{} || ptr != last)
+    std::string_view t = utils::str::trim(sv);
+    if (t.empty())
     {
         return std::nullopt;
     }
-    return value;
+
+    bool negative = false;
+    if (t.front() == '+' || t.front() == '-')
+    {
+        negative = (t.front() == '-');
+        t.remove_prefix(1);
+    }
+
+    if (t.empty())
+    {
+        return std::nullopt;
+    }
+
+    unsigned __int128 acc = 0;
+    for (char c : t)
+    {
+        if (c < '0' || c > '9')
+        {
+            return std::nullopt;
+        }
+
+        acc = (acc * 10) + static_cast<unsigned>(c - '0');
+        const unsigned __int128 limit = negative
+                                            ? static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U
+                                            : static_cast<unsigned __int128>(std::numeric_limits<long long>::max());
+        if (acc > limit)
+        {
+            return std::nullopt;
+        }
+    }
+
+    if (negative)
+    {
+        if (acc == static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U)
+        {
+            return std::numeric_limits<long long>::min();
+        }
+        return -static_cast<long long>(acc);
+    }
+
+    return static_cast<long long>(acc);
 }
 
-auto CodeGenerator::readFloatLiteral(std::string_view sv) -> std::optional<double>
+auto CodeGenerator::readScaledFloatLiteral(std::string_view sv) -> std::optional<long long>
 {
-    std::string s(sv);
-    char *end = nullptr;
-    const double value = std::strtod(s.c_str(), &end);
-    if (end == nullptr || *end != '\0')
+    std::string_view t = utils::str::trim(sv);
+    if (t.empty())
     {
         return std::nullopt;
     }
-    return value;
+
+    bool negative = false;
+    if (t.front() == '+' || t.front() == '-')
+    {
+        negative = (t.front() == '-');
+        t.remove_prefix(1);
+    }
+
+    const size_t dotPos = t.find('.');
+    std::string_view intPart = (dotPos == std::string_view::npos) ? t : t.substr(0, dotPos);
+    std::string_view fracPart = (dotPos == std::string_view::npos) ? std::string_view{} : t.substr(dotPos + 1);
+
+    if (intPart.empty() && fracPart.empty())
+    {
+        return std::nullopt;
+    }
+
+    unsigned __int128 intAcc = 0;
+    for (char c : intPart)
+    {
+        if (c < '0' || c > '9')
+        {
+            return std::nullopt;
+        }
+        intAcc = (intAcc * 10) + static_cast<unsigned>(c - '0');
+    }
+
+    unsigned long long frac3 = 0;
+    size_t fracDigitsUsed = 0;
+    bool roundUp = false;
+    for (size_t i = 0; i < fracPart.size(); ++i)
+    {
+        const char c = fracPart[i];
+        if (c < '0' || c > '9')
+        {
+            return std::nullopt;
+        }
+
+        if (i < 3)
+        {
+            frac3 = (frac3 * 10ULL) + static_cast<unsigned long long>(c - '0');
+            ++fracDigitsUsed;
+        }
+        else if (i == 3)
+        {
+            roundUp = (c >= '5');
+        }
+    }
+
+    while (fracDigitsUsed < 3)
+    {
+        frac3 *= 10ULL;
+        ++fracDigitsUsed;
+    }
+
+    unsigned __int128 scaled = intAcc * static_cast<unsigned __int128>(FLOAT_SCALE) + frac3;
+    if (roundUp)
+    {
+        ++scaled;
+    }
+
+    const unsigned __int128 limit = negative
+                                        ? static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U
+                                        : static_cast<unsigned __int128>(std::numeric_limits<long long>::max());
+    if (scaled > limit)
+    {
+        return std::nullopt;
+    }
+
+    if (negative)
+    {
+        if (scaled == static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U)
+        {
+            return std::numeric_limits<long long>::min();
+        }
+        return -static_cast<long long>(scaled);
+    }
+
+    return static_cast<long long>(scaled);
 }
 
 void CodeGenerator::emitLoadImmediate(std::string_view targetReg, long long value)
@@ -2318,8 +2740,7 @@ void CodeGenerator::emitLoadImmediate(std::string_view targetReg, long long valu
     }
 
     const std::string label = std::format("cg_lit_{}", tempCounter_++);
-    emitData("align");
-    emitData(std::format("{:<24} dw {}", label, value));
+    emitData(std::format("{} dw {}", label, value));
     emitText(std::format("          lw   {},{}(r0)", targetReg, label));
 }
 

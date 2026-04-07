@@ -89,6 +89,12 @@ class TypeChecker
         [[nodiscard]] auto typeExists(std::string_view type) const noexcept -> bool;
 
     private:
+        struct ScaledParseResult
+        {
+            std::optional<long long> value;
+            bool overflow = false;
+        };
+
         using InferTypeDispatchFn = auto (*)(TypeChecker &typeChecker, ASTNode &node) -> std::optional<TypeInfo>;
 
         SymbolTable            &symbolTable_;
@@ -211,6 +217,9 @@ class TypeChecker
                                                     ASTNode *&callNode) noexcept
                                                     -> std::string_view;
         [[nodiscard]] static auto resolveNodePosition(const ASTNode &node) noexcept -> std::pair<size_t, size_t>;
+        [[nodiscard]] static auto parseInt64Literal(std::string_view text) -> std::optional<long long>;
+        [[nodiscard]] static auto parseScaledFixedPoint(std::string_view text) -> ScaledParseResult;
+        [[nodiscard]] static auto evalConstIntegerExpr(ASTNode &node) -> std::optional<long long>;
         void validateArrayIndices(ASTNode *indexListNode,
                                   size_t fallbackLine, size_t fallbackColumn, size_t fallbackLength,
                                   std::span<const int> expectedDimensions = {});

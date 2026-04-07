@@ -64,11 +64,13 @@ class CodeGenerator
         size_t                          tempCounter_  = 0;
         size_t                          labelCounter_ = 0;
         bool                            emitMoonComments_ = false;
+        bool                            pendingDataWordAlign_ = false;
 
         static constexpr int CALL_FRAME_SIZE = 256;
         static constexpr int FLOAT_SCALE = 1000;
 
         void emitData(std::string line);
+        auto emitDataDirectiveOnly(std::string_view directive) -> void;
 
         void collectLocals(ASTNode &body, FunctionContext &ctx);
         void collectParameters(ASTNode *paramList, FunctionContext &ctx);
@@ -115,9 +117,15 @@ class CodeGenerator
 
         auto allocTemp() -> std::string;
 
+        static auto splitOperands(std::string_view sv) -> std::vector<std::string>;
+        static auto normalizeMoonTextLine(std::string_view raw) -> std::string;
+        static auto normalizeMoonDataLine(std::string_view raw) -> std::string;
+        static auto dataDirectiveOf(std::string_view line) -> std::string;
+        static auto isSimpleExprNode(ASTNode &node) -> bool;
+
         static auto isAddressExpr(std::string_view label) -> bool;
         static auto readIntLiteral(std::string_view sv) -> std::optional<long long>;
-        static auto readFloatLiteral(std::string_view sv) -> std::optional<double>;
+        static auto readScaledFloatLiteral(std::string_view sv) -> std::optional<long long>;
 
         [[nodiscard]] static auto endsWithReturn(ASTNode &node) -> bool;
 };

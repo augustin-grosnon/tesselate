@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <array>
+#include <string_view>
 #include <utility>
 
 class CodeGenerator;
@@ -12,6 +13,8 @@ enum class BuiltinKind : uint8_t
     PutStr,
     IntStr,
     InvalidInput,
+    IndexOutOfBounds,
+    DivisionByZero,
     GetInt,
     GetFloat,
     BuiltinCount
@@ -41,7 +44,10 @@ class BuiltinEmitter
     private:
         static void emitPutStr(CodeGenerator &codeGen);
         static void emitIntStr(CodeGenerator &codeGen);
+        static void emitErrorLiteral(CodeGenerator &codeGen, std::string_view message);
         static void emitInvalidInput(CodeGenerator &codeGen);
+        static void emitIndexOutOfBounds(CodeGenerator &codeGen);
+        static void emitDivisionByZero(CodeGenerator &codeGen);
         static void emitGetInt(CodeGenerator &codeGen);
         static void emitGetFloat(CodeGenerator &codeGen);
 
@@ -51,6 +57,8 @@ class BuiltinEmitter
             {BuiltinKind::PutStr, false, emitPutStr},
             {BuiltinKind::IntStr, false, emitIntStr},
             {BuiltinKind::InvalidInput, false, emitInvalidInput},
+            {BuiltinKind::IndexOutOfBounds, false, emitIndexOutOfBounds},
+            {BuiltinKind::DivisionByZero, false, emitDivisionByZero},
             {BuiltinKind::GetInt, false, emitGetInt},
             {BuiltinKind::GetFloat, false, emitGetFloat},
         }};
