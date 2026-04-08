@@ -56,6 +56,13 @@ class CodeGenerator
             size_t                                        nextFrameOffset = 8;
         };
 
+        struct ResolvedType
+        {
+            std::string      baseType;
+            std::vector<int> dimensions;
+            bool             valid = false;
+        };
+
         ASTNode                        *root_;
         const SymbolTable              &symbolTable_;
         BuiltinEmitter                  builtinEmitter_;
@@ -107,9 +114,30 @@ class CodeGenerator
         auto memberOffset(std::string_view className, std::string_view memberName) const -> std::optional<size_t>;
         auto memberEntry(std::string_view className, std::string_view memberName) const -> const SymbolEntry *;
         auto methodOwner(std::string_view className, std::string_view methodName) const -> std::optional<std::string>;
+        auto classInheritsFrom(std::string_view candidateClass, std::string_view baseClass) const -> bool;
+        auto isAssignableType(std::string_view expectedType, std::string_view actualType) const -> bool;
+        auto functionSignatureKey(const FunctionEntry &entry) const -> std::string;
+        auto functionLabel(std::string_view ownerClass, const FunctionEntry &entry) const -> std::string;
+        auto functionLabel(std::string_view ownerClass,
+                           std::string_view callableName,
+                           std::span<const ParameterEntry> parameters) const -> std::string;
+        auto inferExprType(ASTNode &node) const -> ResolvedType;
+        auto callArgumentsMatch(std::span<const ParameterEntry> expectedParams, const ASTNode *argListNode) const -> bool;
+        auto resolveFunctionCall(std::string_view callableName,
+                                 const ASTNode *argListNode,
+                                 std::optional<std::string_view> ownerClass = std::nullopt) const -> const FunctionEntry *;
+        auto resolveMethodOwnerBySignature(std::string_view className,
+                                           std::string_view methodName,
+                                           std::string_view signatureKey) const -> std::optional<std::string>;
+        auto resolveFunctionForDefinition(ASTNode &node,
+                                          std::string_view ownerClass,
+                                          std::string_view callableName,
+                                          ASTNode *paramList,
+                                          ASTNode *returnTypeNode) const -> const FunctionEntry *;
         auto classId(std::string_view className) -> int;
         auto emitDynamicMethodCall(std::string_view staticType,
                                    std::string_view methodName,
+                                   const FunctionEntry &selectedMethod,
                                    std::string_view receiverAddrReg,
                                    std::string_view targetReg) -> bool;
         void emitInitObjectLocals(const FunctionContext &ctx);

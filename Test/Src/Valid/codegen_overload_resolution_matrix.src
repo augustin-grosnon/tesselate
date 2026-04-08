@@ -1,0 +1,115 @@
+// Expected output:
+// 1
+// 2
+// 3
+// 2
+// 21
+// 22
+// 23
+
+class TokenA {
+};
+
+class TokenB {
+};
+
+class Parent {
+  public pong() : integer;
+  public pong(TokenA a) : integer;
+  public pong(TokenA a, TokenB b) : integer;
+};
+
+class Child inherits Parent {
+  public pong() : integer;
+  public pong(TokenA a) : integer;
+  public pong(TokenA a, TokenB b) : integer;
+};
+
+pick() : integer
+  do
+    return (1);
+  end
+
+pick(TokenA a) : integer
+  do
+    return (2);
+  end
+
+pick(TokenA a, TokenB b) : integer
+  do
+    return (3);
+  end
+
+Parent::pong() : integer
+  do
+    return (11);
+  end
+
+Parent::pong(TokenA a) : integer
+  do
+    return (12);
+  end
+
+Parent::pong(TokenA a, TokenB b) : integer
+  do
+    return (13);
+  end
+
+Child::pong() : integer
+  do
+    return (21);
+  end
+
+Child::pong(TokenA a) : integer
+  do
+    return (22);
+  end
+
+Child::pong(TokenA a, TokenB b) : integer
+  do
+    return (23);
+  end
+
+relay(TokenA a) : integer
+  do
+    return (pick(a));
+  end
+
+main
+  local
+    TokenA a;
+    TokenB b;
+    Parent p;
+    Child c;
+  do
+    p = c;
+    write(pick());
+    write(pick(a));
+    write(pick(a, b));
+    write(relay(a));
+    write(p.pong());
+    write(p.pong(a));
+    write(p.pong(a, b));
+  end
+
+
+// Assignment 5 coverage:
+// 1.1: |  X  |     |
+// 1.2: |     |  X  |
+// 1.3: |  X  |     |
+// 1.4: |  X  |     |
+// 2.1: |  X  |     |
+// 2.2: |  X  |     |
+// 2.3: |  X  |     |
+// 2.4: |  X  |     |
+// 3.1: |  X  |     |
+// 3.2: |     |  X  |
+// 3.3: |     |  X  |
+// 3.4: |  X  |     |
+// 4.1: |     |  X  |
+// 4.2: |     |  X  |
+// 4.3: |  X  |     |
+// 4.4: |     |  X  |
+// 5.1: |  X  |     |
+// 5.2: |     |  X  |
+// 5.3: |  X  |     |

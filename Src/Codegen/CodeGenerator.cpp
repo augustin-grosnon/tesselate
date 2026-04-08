@@ -448,14 +448,30 @@ void CodeGenerator::generateFunction(ASTNode &node)
 
     std::string label;
     std::string functionDisplayName;
+    std::string ownerClassName;
     if (scopeSpec != nullptr)
     {
         ASTNode *owner = scopeSpec->findFirstChild(ASTNodeType::Id);
         if (owner != nullptr && !owner->getData().empty())
         {
-            label = sanitizeLabel(std::format("{}_{}", owner->getData(), funcName->getData()));
+            ownerClassName = std::string(owner->getData());
             functionDisplayName = std::format("{}::{}", owner->getData(), funcName->getData());
         }
+    }
+
+    const FunctionEntry *entry = resolveFunctionForDefinition(node,
+                                                              ownerClassName,
+                                                              funcName->getData(),
+                                                              paramList,
+                                                              returnType);
+    if (entry != nullptr)
+    {
+        label = functionLabel(ownerClassName, *entry);
+    }
+
+    if (label.empty() && !ownerClassName.empty())
+    {
+        label = sanitizeLabel(std::format("{}_{}", ownerClassName, funcName->getData()));
     }
 
     if (label.empty())
@@ -466,14 +482,7 @@ void CodeGenerator::generateFunction(ASTNode &node)
 
     FunctionContext ctx{};
     ctx.label = label;
-    if (scopeSpec != nullptr)
-    {
-        ASTNode *owner = scopeSpec->findFirstChild(ASTNodeType::Id);
-        if (owner != nullptr)
-        {
-            ctx.ownerClass = std::string(owner->getData());
-        }
-    }
+    ctx.ownerClass = ownerClassName;
     ctx.nextFrameOffset = ctx.ownerClass.empty() ? 8 : 12;
     collectParameters(paramList, ctx);
     collectLocals(*body, ctx);
@@ -930,6 +939,8 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
     }
 
     std::string label;
+    const FunctionEntry *selectedCallee = nullptr;
+    std::string selectedOwner;
 
     if (dotNode != nullptr)
     {
@@ -948,16 +959,19 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
             std::string receiverType;
             if (typeOfObjectExpr(*dotChildren[0], receiverType) && !receiverType.empty())
             {
-                if (auto owner = methodOwner(receiverType, dotChildren[1]->getData()); owner.has_value())
+                selectedCallee = resolveFunctionCall(dotChildren[1]->getData(), argList, receiverType);
+                if (selectedCallee != nullptr)
                 {
-                    label = sanitizeLabel(std::format("{}_{}", *owner, dotChildren[1]->getData()));
-                }
-                else
-                {
-                    label = sanitizeLabel(std::format("{}_{}", receiverType, dotChildren[1]->getData()));
+                    const std::string sig = functionSignatureKey(*selectedCallee);
+                    if (auto owner = resolveMethodOwnerBySignature(receiverType, dotChildren[1]->getData(), sig); owner.has_value())
+                    {
+                        selectedOwner = *owner;
+                        label = functionLabel(selectedOwner, *selectedCallee);
+                    }
                 }
             }
-            else
+
+            if (label.empty())
             {
                 label = sanitizeLabel(dotChildren[1]->getData());
             }
@@ -968,19 +982,33 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         const std::string_view ownerClass = currentOwnerClass();
         if (!ownerClass.empty())
         {
-            if (auto owner = methodOwner(ownerClass, idNode->getData()); owner.has_value())
+            selectedCallee = resolveFunctionCall(idNode->getData(), argList, ownerClass);
+            if (selectedCallee != nullptr)
             {
-                label = sanitizeLabel(std::format("{}_{}", *owner, idNode->getData()));
-                receiverTmp = allocTemp();
-                emitLoadSymbol("r1", "-8(r14)");
-                emitText(std::format("          sw   {}(r0),r1", receiverTmp));
-                haveReceiver = true;
+                const std::string sig = functionSignatureKey(*selectedCallee);
+                if (auto owner = resolveMethodOwnerBySignature(ownerClass, idNode->getData(), sig); owner.has_value())
+                {
+                    selectedOwner = *owner;
+                    label = functionLabel(selectedOwner, *selectedCallee);
+                    receiverTmp = allocTemp();
+                    emitLoadSymbol("r1", "-8(r14)");
+                    emitText(std::format("          sw   {}(r0),r1", receiverTmp));
+                    haveReceiver = true;
+                }
             }
         }
 
         if (label.empty())
         {
-            label = sanitizeLabel(idNode->getData());
+            selectedCallee = resolveFunctionCall(idNode->getData(), argList);
+            if (selectedCallee != nullptr)
+            {
+                label = functionLabel("", *selectedCallee);
+            }
+            else
+            {
+                label = sanitizeLabel(idNode->getData());
+            }
         }
     }
 
@@ -1015,7 +1043,14 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
             if (typeOfObjectExpr(*dotChildren[0], receiverType) && !receiverType.empty())
             {
                 emitText(std::format("          lw   r1,{}(r0)", receiverTmp));
-                handledDynamic = emitDynamicMethodCall(receiverType, dotChildren[1]->getData(), "r1", targetReg);
+                if (selectedCallee != nullptr)
+                {
+                    handledDynamic = emitDynamicMethodCall(receiverType,
+                                                          dotChildren[1]->getData(),
+                                                          *selectedCallee,
+                                                          "r1",
+                                                          targetReg);
+                }
             }
         }
     }
@@ -1645,11 +1680,17 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                 }
 
                 std::string label;
-                if (auto owner = methodOwner(objectType, methodId->getData()); owner.has_value())
+                const FunctionEntry *selectedMethod = resolveFunctionCall(methodId->getData(), argList, objectType);
+                if (selectedMethod != nullptr)
                 {
-                    label = sanitizeLabel(std::format("{}_{}", *owner, methodId->getData()));
+                    const std::string sig = functionSignatureKey(*selectedMethod);
+                    if (auto owner = resolveMethodOwnerBySignature(objectType, methodId->getData(), sig); owner.has_value())
+                    {
+                        label = functionLabel(*owner, *selectedMethod);
+                    }
                 }
-                else
+
+                if (label.empty())
                 {
                     label = sanitizeLabel(std::format("{}_{}", objectType, methodId->getData()));
                 }
@@ -1672,7 +1713,14 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                 if (haveReceiver && !objectType.empty())
                 {
                     emitText(std::format("          lw   r1,{}(r0)", receiverTmp));
-                    handledDynamic = emitDynamicMethodCall(objectType, methodId->getData(), "r1", targetReg);
+                    if (selectedMethod != nullptr)
+                    {
+                        handledDynamic = emitDynamicMethodCall(objectType,
+                                                              methodId->getData(),
+                                                              *selectedMethod,
+                                                              "r1",
+                                                              targetReg);
+                    }
                 }
 
                 if (!handledDynamic)
@@ -2059,12 +2107,16 @@ auto CodeGenerator::typeOfObjectExpr(ASTNode &node, std::string &outType) const 
         if (children[1]->getType() == ASTNodeType::FCall)
         {
             ASTNode *methodId = nullptr;
+            ASTNode *argList = nullptr;
             for (ASTNode *callChild : ast::childrenOf(*children[1]))
             {
                 if (callChild->getType() == ASTNodeType::Id)
                 {
                     methodId = callChild;
-                    break;
+                }
+                else if (callChild->getType() == ASTNodeType::AParams)
+                {
+                    argList = callChild;
                 }
             }
 
@@ -2073,16 +2125,7 @@ auto CodeGenerator::typeOfObjectExpr(ASTNode &node, std::string &outType) const 
                 return false;
             }
 
-            if (auto owner = methodOwner(baseType, methodId->getData()); owner.has_value())
-            {
-                if (FunctionEntry *fn = symbolTable_.lookupFunction(std::format("{}::{}", *owner, methodId->getData())); fn != nullptr)
-                {
-                    outType = std::string(fn->returnType);
-                    return true;
-                }
-            }
-
-            if (FunctionEntry *fn = symbolTable_.lookupFunction(methodId->getData()); fn != nullptr)
+            if (const FunctionEntry *fn = resolveFunctionCall(methodId->getData(), argList, baseType); fn != nullptr)
             {
                 outType = std::string(fn->returnType);
                 return true;
@@ -2094,6 +2137,7 @@ auto CodeGenerator::typeOfObjectExpr(ASTNode &node, std::string &outType) const 
     {
         ASTNode *idNode = nullptr;
         ASTNode *dotNode = nullptr;
+        ASTNode *argList = nullptr;
 
         for (ASTNode *child : ast::childrenOf(node))
         {
@@ -2104,6 +2148,10 @@ auto CodeGenerator::typeOfObjectExpr(ASTNode &node, std::string &outType) const 
             else if (child->getType() == ASTNodeType::Dot)
             {
                 dotNode = child;
+            }
+            else if (child->getType() == ASTNodeType::AParams)
+            {
+                argList = child;
             }
         }
 
@@ -2116,16 +2164,7 @@ auto CodeGenerator::typeOfObjectExpr(ASTNode &node, std::string &outType) const 
                 std::string baseType;
                 if (typeOfObjectExpr(*dotChildren[0], baseType))
                 {
-                    if (auto owner = methodOwner(baseType, dotChildren[1]->getData()); owner.has_value())
-                    {
-                        if (FunctionEntry *fn = symbolTable_.lookupFunction(std::format("{}::{}", *owner, dotChildren[1]->getData())); fn != nullptr)
-                        {
-                            outType = std::string(fn->returnType);
-                            return true;
-                        }
-                    }
-
-                    if (FunctionEntry *fn = symbolTable_.lookupFunction(dotChildren[1]->getData()); fn != nullptr)
+                    if (const FunctionEntry *fn = resolveFunctionCall(dotChildren[1]->getData(), argList, baseType); fn != nullptr)
                     {
                         outType = std::string(fn->returnType);
                         return true;
@@ -2136,7 +2175,17 @@ auto CodeGenerator::typeOfObjectExpr(ASTNode &node, std::string &outType) const 
 
         if (idNode != nullptr)
         {
-            if (FunctionEntry *fn = symbolTable_.lookupFunction(idNode->getData()); fn != nullptr)
+            const std::string_view ownerClass = currentOwnerClass();
+            if (!ownerClass.empty())
+            {
+                if (const FunctionEntry *method = resolveFunctionCall(idNode->getData(), argList, ownerClass); method != nullptr)
+                {
+                    outType = std::string(method->returnType);
+                    return true;
+                }
+            }
+
+            if (const FunctionEntry *fn = resolveFunctionCall(idNode->getData(), argList); fn != nullptr)
             {
                 outType = std::string(fn->returnType);
                 return true;
@@ -2420,6 +2469,7 @@ auto CodeGenerator::isFloatExpr(ASTNode &node) const -> bool
         {
             ASTNode *idNode = nullptr;
             ASTNode *dotNode = nullptr;
+            ASTNode *argList = nullptr;
             for (ASTNode *child : ast::childrenOf(node))
             {
                 if (child->getType() == ASTNodeType::Id)
@@ -2430,23 +2480,24 @@ auto CodeGenerator::isFloatExpr(ASTNode &node) const -> bool
                 {
                     dotNode = child;
                 }
+                else if (child->getType() == ASTNodeType::AParams)
+                {
+                    argList = child;
+                }
             }
 
             if (dotNode != nullptr)
             {
                 const auto dotChildren = dotNode->getChildren();
                 if (dotChildren.size() >= 2 && dotChildren[0] != nullptr && dotChildren[1] != nullptr
-                    && dotChildren[0]->getType() == ASTNodeType::Id && dotChildren[1]->getType() == ASTNodeType::Id)
+                    && dotChildren[1]->getType() == ASTNodeType::Id)
                 {
-                    const VariableInfo *receiver = tryResolveVariable(dotChildren[0]->getData());
-                    if (receiver != nullptr)
+                    std::string receiverType;
+                    if (typeOfObjectExpr(*dotChildren[0], receiverType))
                     {
-                        if (auto owner = methodOwner(receiver->type, dotChildren[1]->getData()); owner.has_value())
+                        if (const FunctionEntry *fn = resolveFunctionCall(dotChildren[1]->getData(), argList, receiverType); fn != nullptr)
                         {
-                            if (FunctionEntry *fn = symbolTable_.lookupFunction(std::format("{}::{}", *owner, dotChildren[1]->getData())); fn != nullptr)
-                            {
-                                return fn->returnType == "float";
-                            }
+                            return fn->returnType == "float";
                         }
                     }
                 }
@@ -2454,7 +2505,16 @@ auto CodeGenerator::isFloatExpr(ASTNode &node) const -> bool
 
             if (idNode != nullptr)
             {
-                if (FunctionEntry *fn = symbolTable_.lookupFunction(idNode->getData()); fn != nullptr)
+                const std::string_view ownerClass = currentOwnerClass();
+                if (!ownerClass.empty())
+                {
+                    if (const FunctionEntry *method = resolveFunctionCall(idNode->getData(), argList, ownerClass); method != nullptr)
+                    {
+                        return method->returnType == "float";
+                    }
+                }
+
+                if (const FunctionEntry *fn = resolveFunctionCall(idNode->getData(), argList); fn != nullptr)
                 {
                     return fn->returnType == "float";
                 }
@@ -2623,6 +2683,605 @@ auto CodeGenerator::methodOwner(std::string_view className, std::string_view met
     return findOwner(start);
 }
 
+auto CodeGenerator::classInheritsFrom(std::string_view candidateClass, std::string_view baseClass) const -> bool
+{
+    if (candidateClass == baseClass)
+    {
+        return true;
+    }
+
+    const ClassEntry *candidateInfo = symbolTable_.lookupClass(candidateClass);
+    if (candidateInfo == nullptr)
+    {
+        return false;
+    }
+
+    for (std::string_view parent : candidateInfo->inherits)
+    {
+        if (parent == baseClass || classInheritsFrom(parent, baseClass))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+auto CodeGenerator::isAssignableType(std::string_view expectedType, std::string_view actualType) const -> bool
+{
+    if (expectedType == actualType)
+    {
+        return true;
+    }
+
+    if (isScalarType(expectedType) || isScalarType(actualType))
+    {
+        return false;
+    }
+
+    return classInheritsFrom(actualType, expectedType);
+}
+
+auto CodeGenerator::functionSignatureKey(const FunctionEntry &entry) const -> std::string
+{
+    auto typeToken = [&](std::string_view typeName) -> std::string
+    {
+        if (typeName == "integer")
+        {
+            return "i";
+        }
+        if (typeName == "float")
+        {
+            return "f";
+        }
+        return std::format("o{}", sanitizeLabel(typeName));
+    };
+
+    std::string sig;
+    for (size_t i = 0; i < entry.parameters.size(); ++i)
+    {
+        if (!sig.empty())
+        {
+            sig += "_";
+        }
+
+        const ParameterEntry &param = entry.parameters[i];
+        sig += typeToken(param.type);
+        if (!param.dimensions.empty())
+        {
+            sig += std::format("a{}", param.dimensions.size());
+        }
+    }
+
+    if (sig.empty())
+    {
+        sig = "v";
+    }
+
+    return sig;
+}
+
+auto CodeGenerator::functionLabel(std::string_view ownerClass, const FunctionEntry &entry) const -> std::string
+{
+    return functionLabel(ownerClass, entry.name, entry.parameters);
+}
+
+auto CodeGenerator::functionLabel(std::string_view ownerClass,
+                                  std::string_view callableName,
+                                  std::span<const ParameterEntry> parameters) const -> std::string
+{
+        std::string_view normalizedName = callableName;
+        if (const size_t sep = callableName.rfind("::"); sep != std::string_view::npos)
+        {
+            normalizedName = callableName.substr(sep + 2);
+        }
+
+    auto typeToken = [&](std::string_view typeName) -> std::string
+    {
+        if (typeName == "integer")
+        {
+            return "i";
+        }
+        if (typeName == "float")
+        {
+            return "f";
+        }
+        return std::format("o{}", sanitizeLabel(typeName));
+    };
+
+    std::string sig;
+    for (const ParameterEntry &param : parameters)
+    {
+        if (!sig.empty())
+        {
+            sig += "_";
+        }
+        sig += typeToken(param.type);
+        if (!param.dimensions.empty())
+        {
+            sig += std::format("a{}", param.dimensions.size());
+        }
+    }
+
+    if (sig.empty())
+    {
+        sig = "v";
+    }
+
+    if (!ownerClass.empty())
+    {
+        return sanitizeLabel(std::format("{}_{}__{}", ownerClass, normalizedName, sig));
+    }
+
+    return sanitizeLabel(std::format("{}__{}", normalizedName, sig));
+}
+
+auto CodeGenerator::inferExprType(ASTNode &node) const -> ResolvedType
+{
+    ResolvedType out{};
+
+    switch (node.getType())
+    {
+        case ASTNodeType::IntLit:
+            out.baseType = "integer";
+            out.valid = true;
+            return out;
+
+        case ASTNodeType::FloatLit:
+            out.baseType = "float";
+            out.valid = true;
+            return out;
+
+        case ASTNodeType::Id:
+        {
+            const VariableInfo *var = tryResolveVariable(node.getData());
+            if (var == nullptr)
+            {
+                return out;
+            }
+            out.baseType = var->type;
+            out.dimensions = var->dimensions;
+            out.valid = true;
+            return out;
+        }
+
+        case ASTNodeType::DataMember:
+        {
+            const auto children = node.getChildren();
+            if (children.size() < 2 || children[0] == nullptr || children[1] == nullptr)
+            {
+                return out;
+            }
+
+            if (children[0]->getType() == ASTNodeType::Id)
+            {
+                if (const VariableInfo *var = tryResolveVariable(children[0]->getData()); var != nullptr)
+                {
+                    out.baseType = var->type;
+                    out.valid = true;
+                    return out;
+                }
+            }
+
+            return out;
+        }
+
+        case ASTNodeType::Dot:
+        {
+            std::string objectType;
+            if (!typeOfObjectExpr(node, objectType) || objectType.empty())
+            {
+                return out;
+            }
+            out.baseType = objectType;
+            out.valid = true;
+            return out;
+        }
+
+        case ASTNodeType::FCall:
+        {
+            ASTNode *idNode = nullptr;
+            ASTNode *dotNode = nullptr;
+            ASTNode *argList = nullptr;
+            for (ASTNode *child : ast::childrenOf(node))
+            {
+                if (child->getType() == ASTNodeType::Id)
+                {
+                    idNode = child;
+                }
+                else if (child->getType() == ASTNodeType::Dot)
+                {
+                    dotNode = child;
+                }
+                else if (child->getType() == ASTNodeType::AParams)
+                {
+                    argList = child;
+                }
+            }
+
+            if (dotNode != nullptr)
+            {
+                const auto dotChildren = dotNode->getChildren();
+                if (dotChildren.size() >= 2 && dotChildren[0] != nullptr && dotChildren[1] != nullptr
+                    && dotChildren[1]->getType() == ASTNodeType::Id)
+                {
+                    std::string receiverType;
+                    if (typeOfObjectExpr(*dotChildren[0], receiverType))
+                    {
+                        if (const FunctionEntry *fn = resolveFunctionCall(dotChildren[1]->getData(), argList, receiverType); fn != nullptr)
+                        {
+                            out.baseType = std::string(fn->returnType);
+                            out.valid = true;
+                            return out;
+                        }
+                    }
+                }
+            }
+
+            if (idNode != nullptr)
+            {
+                const std::string_view ownerClass = currentOwnerClass();
+                if (!ownerClass.empty())
+                {
+                    if (const FunctionEntry *method = resolveFunctionCall(idNode->getData(), argList, ownerClass); method != nullptr)
+                    {
+                        out.baseType = std::string(method->returnType);
+                        out.valid = true;
+                        return out;
+                    }
+                }
+
+                if (const FunctionEntry *fn = resolveFunctionCall(idNode->getData(), argList); fn != nullptr)
+                {
+                    out.baseType = std::string(fn->returnType);
+                    out.valid = true;
+                    return out;
+                }
+            }
+
+            return out;
+        }
+
+        case ASTNodeType::AddOp:
+        case ASTNodeType::MultOp:
+        case ASTNodeType::Sign:
+        {
+            bool hasFloat = false;
+            for (ASTNode *child : node.getChildren())
+            {
+                if (child == nullptr)
+                {
+                    continue;
+                }
+                ResolvedType childType = inferExprType(*child);
+                if (!childType.valid)
+                {
+                    return out;
+                }
+                if (childType.baseType == "float")
+                {
+                    hasFloat = true;
+                }
+            }
+
+            out.baseType = hasFloat ? "float" : "integer";
+            out.valid = true;
+            return out;
+        }
+
+        case ASTNodeType::RelOp:
+        case ASTNodeType::RelExpr:
+        case ASTNodeType::Not:
+            out.baseType = "integer";
+            out.valid = true;
+            return out;
+
+        default:
+            return out;
+    }
+}
+
+auto CodeGenerator::callArgumentsMatch(std::span<const ParameterEntry> expectedParams, const ASTNode *argListNode) const -> bool
+{
+    const size_t actualCount = (argListNode != nullptr) ? argListNode->getChildren().size() : 0;
+    if (actualCount != expectedParams.size())
+    {
+        return false;
+    }
+    if (argListNode == nullptr)
+    {
+        return expectedParams.empty();
+    }
+
+    const auto argChildren = argListNode->getChildren();
+    for (size_t i = 0; i < expectedParams.size(); ++i)
+    {
+        const ParameterEntry &param = expectedParams[i];
+        ASTNode *argNode = argChildren[i];
+        if (argNode == nullptr)
+        {
+            return false;
+        }
+
+        ResolvedType argType = inferExprType(*argNode);
+        if (!argType.valid)
+        {
+            return false;
+        }
+
+        if (!param.dimensions.empty())
+        {
+            if (argType.dimensions.empty())
+            {
+                return false;
+            }
+
+            if (argType.dimensions.size() != param.dimensions.size())
+            {
+                return false;
+            }
+        }
+
+        if (!isAssignableType(param.type, argType.baseType))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+auto CodeGenerator::resolveFunctionCall(std::string_view callableName,
+                                        const ASTNode *argListNode,
+                                        std::optional<std::string_view> ownerClass) const -> const FunctionEntry *
+{
+    std::vector<const FunctionEntry *> candidates;
+    std::vector<std::string_view> owners;
+
+    if (ownerClass.has_value())
+    {
+        const ClassEntry *start = symbolTable_.lookupClass(*ownerClass);
+        if (start == nullptr)
+        {
+            return nullptr;
+        }
+
+        std::unordered_set<std::string_view> visited;
+        std::function<void(const ClassEntry &)> collect = [&](const ClassEntry &cls)
+        {
+            if (visited.contains(cls.name))
+            {
+                return;
+            }
+            visited.insert(cls.name);
+
+            const auto tryAddEntry = [&](const FunctionEntry *entry)
+            {
+                if (entry == nullptr)
+                {
+                    return;
+                }
+
+                const std::string key = functionSignatureKey(*entry);
+                for (size_t i = 0; i < candidates.size(); ++i)
+                {
+                    if (candidates[i] == nullptr || functionSignatureKey(*candidates[i]) != key)
+                    {
+                        continue;
+                    }
+
+                    if (classInheritsFrom(cls.name, owners[i]))
+                    {
+                        candidates[i] = entry;
+                        owners[i] = cls.name;
+                    }
+                    return;
+                }
+
+                candidates.push_back(entry);
+                owners.push_back(cls.name);
+            };
+
+            if (auto it = cls.methods.find(callableName); it != cls.methods.end())
+            {
+                tryAddEntry((*it).second);
+            }
+
+            for (const FunctionEntry *entry : cls.overloadedMethods)
+            {
+                if (entry != nullptr && entry->name == callableName)
+                {
+                    tryAddEntry(entry);
+                }
+            }
+
+            for (std::string_view parentName : cls.inherits)
+            {
+                const ClassEntry *parent = symbolTable_.lookupClass(parentName);
+                if (parent != nullptr)
+                {
+                    collect(*parent);
+                }
+            }
+        };
+
+        collect(*start);
+    }
+    else
+    {
+        symbolTable_.collectFunctionsByName(callableName, candidates);
+    }
+
+    const FunctionEntry *selected = nullptr;
+    for (const FunctionEntry *candidate : candidates)
+    {
+        if (candidate == nullptr)
+        {
+            continue;
+        }
+        if (!callArgumentsMatch(candidate->parameters, argListNode))
+        {
+            continue;
+        }
+
+        if (selected != nullptr)
+        {
+            return nullptr;
+        }
+
+        selected = candidate;
+    }
+
+    return selected;
+}
+
+auto CodeGenerator::resolveMethodOwnerBySignature(std::string_view className,
+                                                  std::string_view methodName,
+                                                  std::string_view signatureKey) const -> std::optional<std::string>
+{
+    std::unordered_set<std::string_view> visited;
+
+    std::function<std::optional<std::string>(const ClassEntry *)> findOwner = [&](const ClassEntry *cls) -> std::optional<std::string>
+    {
+        if (cls == nullptr || visited.contains(cls->name))
+        {
+            return std::nullopt;
+        }
+        visited.insert(cls->name);
+
+        auto checkEntry = [&](const FunctionEntry *entry) -> std::optional<std::string>
+        {
+            if (entry == nullptr)
+            {
+                return std::nullopt;
+            }
+            if (entry->name != methodName)
+            {
+                return std::nullopt;
+            }
+            if (functionSignatureKey(*entry) != signatureKey)
+            {
+                return std::nullopt;
+            }
+            return std::string(cls->name);
+        };
+
+        if (auto it = cls->methods.find(methodName); it != cls->methods.end())
+        {
+            if (auto owner = checkEntry((*it).second); owner.has_value())
+            {
+                return owner;
+            }
+        }
+
+        for (const FunctionEntry *entry : cls->overloadedMethods)
+        {
+            if (auto owner = checkEntry(entry); owner.has_value())
+            {
+                return owner;
+            }
+        }
+
+        for (std::string_view parentName : cls->inherits)
+        {
+            if (auto owner = findOwner(symbolTable_.lookupClass(parentName)); owner.has_value())
+            {
+                return owner;
+            }
+        }
+
+        return std::nullopt;
+    };
+
+    return findOwner(symbolTable_.lookupClass(className));
+}
+
+auto CodeGenerator::resolveFunctionForDefinition(ASTNode &,
+                                                 std::string_view ownerClass,
+                                                 std::string_view callableName,
+                                                 ASTNode *paramList,
+                                                 ASTNode *returnTypeNode) const -> const FunctionEntry *
+{
+    std::vector<std::string_view> paramTypes;
+    std::vector<size_t> paramRanks;
+    if (paramList != nullptr)
+    {
+        for (ASTNode *param : ast::childrenOfType(*paramList, ASTNodeType::FParam))
+        {
+            ASTNode *typeNode = param->findFirstChild(ASTNodeType::Type);
+            if (typeNode == nullptr)
+            {
+                return nullptr;
+            }
+
+            paramTypes.push_back(typeNode->getData());
+            ASTNode *dimList = param->findFirstChild(ASTNodeType::DimList);
+            size_t rank = 0;
+            if (dimList != nullptr)
+            {
+                for (ASTNode *dim : ast::childrenOfType(*dimList, ASTNodeType::Dim))
+                {
+                    if (dim != nullptr)
+                    {
+                        ++rank;
+                    }
+                }
+            }
+            paramRanks.push_back(rank);
+        }
+    }
+
+    std::string_view returnType = "void";
+    if (returnTypeNode != nullptr && !returnTypeNode->getData().empty())
+    {
+        returnType = returnTypeNode->getData();
+    }
+
+    std::vector<const FunctionEntry *> candidates;
+    if (!ownerClass.empty())
+    {
+        symbolTable_.collectFunctionsByName(std::format("{}::{}", ownerClass, callableName), candidates);
+    }
+    else
+    {
+        symbolTable_.collectFunctionsByName(callableName, candidates);
+    }
+
+    for (const FunctionEntry *entry : candidates)
+    {
+        if (entry == nullptr)
+        {
+            continue;
+        }
+        if (entry->returnType != returnType)
+        {
+            continue;
+        }
+        if (entry->parameters.size() != paramTypes.size())
+        {
+            continue;
+        }
+
+        bool match = true;
+        for (size_t i = 0; i < entry->parameters.size(); ++i)
+        {
+            const ParameterEntry &param = entry->parameters[i];
+            if (param.type != paramTypes[i] || param.dimensions.size() != paramRanks[i])
+            {
+                match = false;
+                break;
+            }
+        }
+
+        if (match)
+        {
+            return entry;
+        }
+    }
+
+    return nullptr;
+}
+
 auto CodeGenerator::classId(std::string_view className) -> int
 {
     if (auto it = classIds_.find(std::string(className)); it != classIds_.end())
@@ -2739,59 +3398,36 @@ void CodeGenerator::emitInitObjectStorage(std::string_view objectType, std::stri
 
 auto CodeGenerator::emitDynamicMethodCall(std::string_view staticType,
                                           std::string_view methodName,
+                                          const FunctionEntry &selectedMethod,
                                           std::string_view receiverAddrReg,
                                           std::string_view targetReg) -> bool
 {
-    const auto staticOwner = methodOwner(staticType, methodName);
+    const std::string selectedSig = functionSignatureKey(selectedMethod);
+    const auto staticOwner = resolveMethodOwnerBySignature(staticType, methodName, selectedSig);
     if (!staticOwner.has_value())
     {
         return false;
     }
 
-    const std::string defaultLabel = sanitizeLabel(std::format("{}_{}", *staticOwner, methodName));
+    const std::string defaultLabel = functionLabel(*staticOwner, selectedMethod);
 
     std::vector<std::pair<int, std::string>> dynamicTargets;
     dynamicTargets.reserve(symbolTable_.allClasses().size());
 
-    std::function<bool(std::string_view, std::string_view)> derivesFrom =
-        [&](std::string_view candidate, std::string_view base) -> bool
-    {
-        if (candidate == base)
-        {
-            return true;
-        }
-
-        const ClassEntry *candidateInfo = symbolTable_.lookupClass(candidate);
-        if (candidateInfo == nullptr)
-        {
-            return false;
-        }
-
-        for (std::string_view parent : candidateInfo->inherits)
-        {
-            if (parent == base || derivesFrom(parent, base))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    };
-
     for (const ClassEntry *cls : symbolTable_.allClasses())
     {
-        if (cls == nullptr || !derivesFrom(cls->name, staticType))
+        if (cls == nullptr || !classInheritsFrom(cls->name, staticType))
         {
             continue;
         }
 
-        const auto owner = methodOwner(cls->name, methodName);
+        const auto owner = resolveMethodOwnerBySignature(cls->name, methodName, selectedSig);
         if (!owner.has_value())
         {
             continue;
         }
 
-        const std::string label = sanitizeLabel(std::format("{}_{}", *owner, methodName));
+        const std::string label = functionLabel(*owner, selectedMethod);
         if (label == defaultLabel)
         {
             continue;

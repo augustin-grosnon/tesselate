@@ -1,0 +1,28 @@
+class Base {
+};
+
+class Derived inherits Base {
+};
+
+class Box {
+  public choose(Base x) : integer;
+  public choose(Derived x) : integer;
+};
+
+Box::choose(Base x) : integer
+  do
+    return (1);
+  end
+
+Box::choose(Derived x) : integer
+  do
+    return (2);
+  end
+
+main
+  local
+    Derived d;
+    Box box;
+  do
+    write(box.choose(d));
+  end
