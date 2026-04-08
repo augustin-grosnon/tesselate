@@ -7,6 +7,8 @@
 // 9
 // 8
 // 7
+// 99
+// 66
 // 10
 // 4
 // 28
@@ -56,7 +58,30 @@ main
     ;
     // Output: 12 11 10 9 8 7
 
-    // TODO: add "conditional statements - implementation of branching mechanism, including for imbricated conditional statements"
+    // 3.x: nested conditional statements
+    if (i < 7)
+      then
+        if (i_3 > 20)
+          then
+            write(99);
+          else
+            write(98);
+        ;
+      else
+        write(97);
+    ;
+
+    if (i_2 > 0)
+      then
+        write(77);
+      else
+        if (i_2 < -5)
+          then
+            write(66);
+          else
+            write(55);
+        ;
+    ;
 
     // 3.4 input/output statement
     read(input_value); // User inputs: 5
