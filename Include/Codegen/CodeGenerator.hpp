@@ -104,6 +104,7 @@ class CodeGenerator
         void emitLoadImmediate(std::string_view targetReg, long long value);
         void emitWriteString(std::string_view sourceReg);
         void emitWriteIntReg(std::string_view valueReg);
+        void emitWriteAggregate(ASTNode &node, std::string_view typeName, std::span<const int> dimensions);
         void emitCopyWords(std::string_view dstAddrReg, std::string_view srcAddrReg, size_t bytes);
 
         auto tryResolveVariable(std::string_view name) const -> const VariableInfo *;
@@ -150,6 +151,11 @@ class CodeGenerator
         auto isFloatExpr(ASTNode &node) const -> bool;
         auto isObjectExpr(ASTNode &node) const -> bool;
         auto isScalarType(std::string_view typeName) const -> bool;
+        auto isAggregateType(const ResolvedType &typeInfo) const -> bool;
+        auto makeStringLiteralLabel(std::string_view text) -> std::string;
+        void emitWriteArrayValue(std::string_view elementType, std::span<const int> dimensions, std::string_view addrReg);
+        void emitWriteObjectValue(std::string_view className, std::string_view addrReg);
+        void emitWriteScalarValue(std::string_view typeName, std::string_view valueReg);
         void collectClassLayoutMembers(const ClassEntry *classInfo,
                                        std::unordered_set<std::string_view> &visited,
                                        std::vector<const SymbolEntry *> &outMembers) const;

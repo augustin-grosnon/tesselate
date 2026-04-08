@@ -970,20 +970,10 @@ void SemanticAnalyzer::visitIOStatement(ASTNode &node)
         auto type = typeChecker_.inferType(normalized);
         if (node.getType() == ASTNodeType::PutStat && type.has_value())
         {
-            if (!TypeChecker::isBuiltInType(type->baseType) || type->baseType == "void")
+            if (type->baseType == "void")
             {
                 const auto [line, column] = resolvePosition(&normalized, &node);
                 errorCollector_.invalidOperandType("write", type->baseType, line, column);
-            }
-            else if (type->isArray)
-            {
-                const auto [line, column] = resolvePosition(&normalized, &node);
-                const auto &dims = type->dimensions;
-                const std::string arrayStr = dims.size() > 0 ? utils::str::joinBy(dims, ",", [&](size_t dim) { return std::to_string(dim); }) : "";
-                errorCollector_.invalidOperandType("write",
-                                                //    std::format("{}[{}]", type->baseType, dims.empty() ? "" : utils::str::join(dims, ",")),
-                                                   std::format("{}[{}]", type->baseType, arrayStr),
-                                                   line, column);
             }
         }
         if (&normalized == child) { child->accept(*this); }

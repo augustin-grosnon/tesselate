@@ -777,48 +777,38 @@ void CodeGenerator::generateWrite(ASTNode &node)
         return;
     }
 
+    ResolvedType exprType = inferExprType(*expr);
+    if (exprType.valid && isAggregateType(exprType))
+    {
+        emitIntentComment("Pretty-print aggregate value");
+
+        std::string storageType = exprType.baseType;
+        if (!addressOfObjectExpr(*expr, "r1", storageType))
+        {
+            emitEvalExpr(*expr, "r1");
+        }
+
+        if (exprType.dimensions.empty())
+        {
+            emitWriteObjectValue(exprType.baseType, "r1");
+        }
+        else
+        {
+            emitWriteArrayValue(exprType.baseType, std::span<const int>(exprType.dimensions.data(), exprType.dimensions.size()), "r1");
+        }
+
+        emitText("          addi r1,r0,cg_newline");
+        emitWriteString("r1");
+        return;
+    }
+
     emitEvalExpr(*expr, "r1");
     if (isFloatExpr(*expr))
     {
         emitIntentComment("Format floating-point value with three decimal digits and print");
-
-        const std::string nonNegLabel = allocLabel("cg_float_nonneg");
-        const std::string padTwoLabel = allocLabel("cg_float_pad2");
-        const std::string padOneLabel = allocLabel("cg_float_pad1");
-
-        emitText("          add  r4,r1,r0");
-        emitText("          cgei r2,r4,0");
-        emitText(std::format("          bnz  r2,{}", nonNegLabel));
-        emitText("          addi r1,r0,cg_float_minus");
-        emitWriteString("r1");
-        emitText("          sub  r4,r0,r4");
-        emitText(nonNegLabel);
-
-        emitText(std::format("          divi r5,r4,{}", FLOAT_SCALE));
-        emitWriteIntReg("r5");
-
-        emitText("          addi r1,r0,cg_float_dot");
-        emitWriteString("r1");
-
-        emitText(std::format("          modi r6,r4,{}", FLOAT_SCALE));
-        emitText("          clti r2,r6,100");
-        emitText(std::format("          bz   r2,{}", padTwoLabel));
-        emitText("          addi r1,r0,cg_float_zero");
-        emitWriteString("r1");
-        emitText(padTwoLabel);
-        emitText("          clti r2,r6,10");
-        emitText(std::format("          bz   r2,{}", padOneLabel));
-        emitText("          addi r1,r0,cg_float_zero");
-        emitWriteString("r1");
-        emitText(padOneLabel);
-        emitText("          add  r1,r6,r0");
-        emitWriteIntReg("r1");
+        emitWriteScalarValue("float", "r1");
         emitText("          addi r1,r0,cg_newline");
         emitWriteString("r1");
-
-        emitData(std::format("{} db {}", "cg_float_minus", "45,0"));
-        emitData(std::format("{} db {}", "cg_float_dot", "46,0"));
-        emitData(std::format("{} db {}", "cg_float_zero", "48,0"));
         return;
     }
 
@@ -2868,11 +2858,70 @@ auto CodeGenerator::inferExprType(ASTNode &node) const -> ResolvedType
 
         case ASTNodeType::Dot:
         {
-            std::string objectType;
-            if (!typeOfObjectExpr(node, objectType) || objectType.empty())
+            const auto children = node.getChildren();
+            if (children.size() < 2 || children[0] == nullptr || children[1] == nullptr)
             {
                 return out;
             }
+
+            std::string objectType;
+            if (!typeOfObjectExpr(*children[0], objectType) || objectType.empty())
+            {
+                return out;
+            }
+
+            if (children[1]->getType() == ASTNodeType::Id)
+            {
+                if (const SymbolEntry *member = memberEntry(objectType, children[1]->getData()); member != nullptr)
+                {
+                    out.baseType = std::string(member->type);
+                    out.dimensions = std::vector<int>(member->dimensions.begin(), member->dimensions.end());
+                    out.valid = true;
+                    return out;
+                }
+            }
+
+            if (children[1]->getType() == ASTNodeType::DataMember)
+            {
+                const auto dmChildren = children[1]->getChildren();
+                if (dmChildren.size() >= 1 && dmChildren[0] != nullptr && dmChildren[0]->getType() == ASTNodeType::Id)
+                {
+                    if (const SymbolEntry *member = memberEntry(objectType, dmChildren[0]->getData()); member != nullptr)
+                    {
+                        out.baseType = std::string(member->type);
+                        out.valid = true;
+                        return out;
+                    }
+                }
+            }
+
+            if (children[1]->getType() == ASTNodeType::FCall)
+            {
+                ASTNode *methodId = nullptr;
+                ASTNode *argList = nullptr;
+                for (ASTNode *callChild : ast::childrenOf(*children[1]))
+                {
+                    if (callChild->getType() == ASTNodeType::Id)
+                    {
+                        methodId = callChild;
+                    }
+                    else if (callChild->getType() == ASTNodeType::AParams)
+                    {
+                        argList = callChild;
+                    }
+                }
+
+                if (methodId != nullptr)
+                {
+                    if (const FunctionEntry *fn = resolveFunctionCall(methodId->getData(), argList, objectType); fn != nullptr)
+                    {
+                        out.baseType = std::string(fn->returnType);
+                        out.valid = true;
+                        return out;
+                    }
+                }
+            }
+
             out.baseType = objectType;
             out.valid = true;
             return out;
@@ -3811,6 +3860,254 @@ void CodeGenerator::emitWriteIntReg(std::string_view valueReg)
     emitText("          addi r14,r14,256");
     builtinEmitter_.markUsed<BuiltinKind::PutStr>();
     builtinEmitter_.markUsed<BuiltinKind::IntStr>();
+}
+
+auto CodeGenerator::isAggregateType(const ResolvedType &typeInfo) const -> bool
+{
+    return !typeInfo.baseType.empty() && (!typeInfo.dimensions.empty() || !isScalarType(typeInfo.baseType));
+}
+
+auto CodeGenerator::makeStringLiteralLabel(std::string_view text) -> std::string
+{
+    const std::string label = allocLabel("cg_str");
+    std::string bytes;
+    bytes.reserve((text.size() * 4) + 2);
+
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        if (i > 0)
+        {
+            bytes += ',';
+        }
+        bytes += std::to_string(static_cast<int>(static_cast<unsigned char>(text[i])));
+    }
+
+    if (!text.empty())
+    {
+        bytes += ',';
+    }
+    bytes += '0';
+
+    emitData(std::format("{} db {}", label, bytes));
+    return label;
+}
+
+void CodeGenerator::emitWriteScalarValue(std::string_view typeName, std::string_view valueReg)
+{
+    if (typeName == "float")
+    {
+        const std::string nonNegLabel = allocLabel("cg_float_nonneg");
+        const std::string padTwoLabel = allocLabel("cg_float_pad2");
+        const std::string padOneLabel = allocLabel("cg_float_pad1");
+
+        emitText("          add  r4," + std::string(valueReg) + ",r0");
+        emitText("          cgei r2,r4,0");
+        emitText(std::format("          bnz  r2,{}", nonNegLabel));
+        emitText("          addi r1,r0,cg_float_minus");
+        emitWriteString("r1");
+        emitText("          sub  r4,r0,r4");
+        emitText(nonNegLabel);
+
+        emitText(std::format("          divi r5,r4,{}", FLOAT_SCALE));
+        emitWriteIntReg("r5");
+
+        emitText("          addi r1,r0,cg_float_dot");
+        emitWriteString("r1");
+
+        emitText(std::format("          modi r6,r4,{}", FLOAT_SCALE));
+        emitText("          clti r2,r6,100");
+        emitText(std::format("          bz   r2,{}", padTwoLabel));
+        emitText("          addi r1,r0,cg_float_zero");
+        emitWriteString("r1");
+        emitText(padTwoLabel);
+        emitText("          clti r2,r6,10");
+        emitText(std::format("          bz   r2,{}", padOneLabel));
+        emitText("          addi r1,r0,cg_float_zero");
+        emitWriteString("r1");
+        emitText(padOneLabel);
+        emitText("          add  r1,r6,r0");
+        emitWriteIntReg("r1");
+
+        emitData(std::format("{} db {}", "cg_float_minus", "45,0"));
+        emitData(std::format("{} db {}", "cg_float_dot", "46,0"));
+        emitData(std::format("{} db {}", "cg_float_zero", "48,0"));
+        return;
+    }
+
+    emitWriteIntReg(valueReg);
+}
+
+void CodeGenerator::emitWriteObjectValue(std::string_view className, std::string_view addrReg)
+{
+    const ClassEntry *classInfo = symbolTable_.lookupClass(className);
+    if (classInfo == nullptr)
+    {
+        emitWriteString("r1");
+        return;
+    }
+
+    emitText(std::format("          add  r8,{},r0", addrReg));
+
+    const std::string openLabel = makeStringLiteralLabel(std::format("{}{{", className));
+    emitText("          addi r1,r0," + openLabel);
+    emitWriteString("r1");
+
+    std::unordered_set<std::string_view> visited;
+    std::vector<const SymbolEntry *> orderedMembers;
+    collectClassLayoutMembers(classInfo, visited, orderedMembers);
+
+    for (size_t i = 0; i < orderedMembers.size(); ++i)
+    {
+        const SymbolEntry *member = orderedMembers[i];
+        if (member == nullptr)
+        {
+            continue;
+        }
+
+        if (i > 0)
+        {
+            const std::string commaLabel = makeStringLiteralLabel(", ");
+            emitText("          addi r1,r0," + commaLabel);
+            emitWriteString("r1");
+        }
+
+        const std::string nameLabel = makeStringLiteralLabel(std::format("{}=", member->name));
+        emitText("          addi r1,r0," + nameLabel);
+        emitWriteString("r1");
+
+        const auto offset = memberOffset(className, member->name);
+        if (!offset.has_value())
+        {
+            continue;
+        }
+
+        emitText("          add  r3,r8,r0");
+        if (offset.value() > 0)
+        {
+            emitText(std::format("          addi r3,r3,{}", offset.value()));
+        }
+
+        if (member->isArray)
+        {
+            emitText("          subi r11,r11,4");
+            emitText("          sw   0(r11),r8");
+            emitWriteArrayValue(member->type,
+                                std::span<const int>(member->dimensions.begin(), member->dimensions.end()),
+                                "r3");
+            emitText("          lw   r8,0(r11)");
+            emitText("          addi r11,r11,4");
+        }
+        else if (!isScalarType(member->type))
+        {
+            emitText("          subi r11,r11,4");
+            emitText("          sw   0(r11),r8");
+            emitWriteObjectValue(member->type, "r3");
+            emitText("          lw   r8,0(r11)");
+            emitText("          addi r11,r11,4");
+        }
+        else
+        {
+            emitText("          lw   r4,0(r3)");
+            emitWriteScalarValue(member->type, "r4");
+        }
+    }
+
+    const std::string closeLabel = makeStringLiteralLabel("}");
+    emitText("          addi r1,r0," + closeLabel);
+    emitWriteString("r1");
+}
+
+void CodeGenerator::emitWriteArrayValue(std::string_view elementType, std::span<const int> dimensions, std::string_view addrReg)
+{
+    const auto emitRecursive = [&](auto &&self, std::string_view currentType, std::span<const int> dims, std::string_view baseReg) -> void
+    {
+        emitText(std::format("          add  r8,{},r0", baseReg));
+        const std::string_view stableBaseReg = "r8";
+
+        if (dims.empty())
+        {
+            if (isScalarType(currentType))
+            {
+                emitText("          lw   r4,0(r8)");
+                emitWriteScalarValue(currentType, "r4");
+            }
+            else
+            {
+                emitText("          subi r11,r11,4");
+                emitText("          sw   0(r11),r8");
+                emitWriteObjectValue(currentType, stableBaseReg);
+                emitText("          lw   r8,0(r11)");
+                emitText("          addi r11,r11,4");
+            }
+            return;
+        }
+
+        const std::string openLabel = makeStringLiteralLabel("[");
+        emitText("          addi r1,r0," + openLabel);
+        emitWriteString("r1");
+
+        size_t outerCount = 1;
+        if (dims.front() > 0)
+        {
+            outerCount = static_cast<size_t>(dims.front());
+        }
+
+        size_t stride = elementSizeOfType(currentType);
+        for (size_t i = 1; i < dims.size(); ++i)
+        {
+            if (dims[i] > 0)
+            {
+                stride *= static_cast<size_t>(dims[i]);
+            }
+        }
+
+        for (size_t i = 0; i < outerCount; ++i)
+        {
+            if (i > 0)
+            {
+                const std::string commaLabel = makeStringLiteralLabel(", ");
+                emitText("          addi r1,r0," + commaLabel);
+                emitWriteString("r1");
+            }
+
+            emitText("          add  r3,r8,r0");
+            if (i > 0)
+            {
+                emitText(std::format("          addi r3,r3,{}", i * stride));
+            }
+
+            if (dims.size() == 1)
+            {
+                if (isScalarType(currentType))
+                {
+                    emitText("          lw   r4,0(r3)");
+                    emitWriteScalarValue(currentType, "r4");
+                }
+                else
+                {
+                    emitText("          subi r11,r11,4");
+                    emitText("          sw   0(r11),r8");
+                    emitWriteObjectValue(currentType, "r3");
+                    emitText("          lw   r8,0(r11)");
+                    emitText("          addi r11,r11,4");
+                }
+            }
+            else
+            {
+                emitText("          subi r11,r11,4");
+                emitText("          sw   0(r11),r8");
+                self(self, currentType, dims.subspan(1), "r3");
+                emitText("          lw   r8,0(r11)");
+                emitText("          addi r11,r11,4");
+            }
+        }
+
+        const std::string closeLabel = makeStringLiteralLabel("]");
+        emitText("          addi r1,r0," + closeLabel);
+        emitWriteString("r1");
+    };
+
+    emitRecursive(emitRecursive, elementType, dimensions, addrReg);
 }
 
 void CodeGenerator::emitCopyWords(std::string_view dstAddrReg, std::string_view srcAddrReg, size_t bytes)
