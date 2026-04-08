@@ -3,6 +3,7 @@
 // 1
 // 1
 // 0
+// 1
 
 main
   local
@@ -10,15 +11,18 @@ main
     integer b;
     integer c;
     integer d;
+    integer e;
   do
     a = 1.5 > 1;
     b = 1 < 1.5;
     c = 2.0 == 2;
     d = 2.0 < 2;
+    e = -2.0 < -1;
     write(a);
     write(b);
     write(c);
     write(d);
+    write(e);
   end
 
 

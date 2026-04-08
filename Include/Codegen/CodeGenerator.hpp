@@ -78,8 +78,6 @@ class CodeGenerator
         bool                            pendingDataWordAlign_ = false;
 
         static constexpr int CALL_FRAME_SIZE = 1024;
-        static constexpr int FLOAT_SCALE = 1000;
-
         void emitData(std::string line);
         auto emitDataDirectiveOnly(std::string_view directive) -> void;
 
@@ -171,7 +169,7 @@ class CodeGenerator
 
         static auto isAddressExpr(std::string_view label) -> bool;
         static auto readIntLiteral(std::string_view sv) -> std::optional<long long>;
-        static auto readScaledFloatLiteral(std::string_view sv) -> std::optional<long long>;
+        static auto readFloatLiteralParts(std::string_view sv) -> std::optional<std::pair<long long, int>>;
 
         [[nodiscard]] static auto endsWithReturn(ASTNode &node) -> bool;
 };

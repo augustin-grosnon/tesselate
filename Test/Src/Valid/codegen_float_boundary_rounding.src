@@ -1,7 +1,8 @@
 // Expected output:
-// 1.234
-// 1.235
-// 3.333
+// 1.2344
+// 1.2345
+// 3.333333
+// -1.2345
 
 main
   local
@@ -14,6 +15,8 @@ main
     c = 10.0 / 3.0;
     write(a);
     write(b);
+    write(c);
+    c = -1.2345;
     write(c);
   end
 

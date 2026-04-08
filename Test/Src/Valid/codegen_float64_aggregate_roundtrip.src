@@ -1,0 +1,52 @@
+// Expected output:
+// [1.125, -2.25, 0.75]
+// Holder{a=1.125, b=-2.25}
+// -1.125
+
+class Holder
+{
+  public float a;
+  public float b;
+};
+
+main
+  local
+    float arr[3];
+    Holder h;
+    float s;
+  do
+    arr[0] = 1.125;
+    arr[1] = -2.25;
+    arr[2] = 0.75;
+
+    h.a = arr[0];
+    h.b = arr[1];
+
+    write(arr);
+    write(h);
+
+    s = h.a + h.b;
+    write(s);
+  end
+
+
+// Assignment 5 coverage:
+// 1.1: |  X  |     |
+// 1.2: |     |  X  |
+// 1.3: |     |  X  |
+// 1.4: |     |  X  |
+// 2.1: |  X  |     |
+// 2.2: |  X  |     |
+// 2.3: |  X  |     |
+// 2.4: |     |  X  |
+// 3.1: |  X  |     |
+// 3.2: |     |  X  |
+// 3.3: |     |  X  |
+// 3.4: |  X  |     |
+// 4.1: |     |  X  |
+// 4.2: |     |  X  |
+// 4.3: |     |  X  |
+// 4.4: |     |  X  |
+// 5.1: |  X  |     |
+// 5.2: |     |  X  |
+// 5.3: |     |  X  |

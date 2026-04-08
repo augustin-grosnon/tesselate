@@ -1,6 +1,7 @@
 // Expected output:
-// 4.000
-// 3.750
+// 4
+// 3.75
+// -1.125
 
 sumf(float a, float b) : float
   local
@@ -21,6 +22,9 @@ main
     z = sumf(x, y);
     write(z);
     z = x * y;
+    write(z);
+    y = -2.125;
+    z = sumf(y, 1.0);
     write(z);
   end
 

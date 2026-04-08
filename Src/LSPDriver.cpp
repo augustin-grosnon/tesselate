@@ -177,7 +177,7 @@ static void outputTokensArray(const std::vector<Token *> &tokens)
 static void outputLexingErrorsArray(const std::vector<Token *> &tokens)
 {
     std::cout << "\"lexingErrors\":[";
-    for (const auto [idx, token] : tokens | std::views::filter([](Token *t) -> bool { return isErrorToken(t->type); }) | std::views::enumerate) // TODO: add filtering helpers for cleaner code
+    for (const auto [idx, token] : tokens | std::views::filter([](Token *t) -> bool { return isErrorToken(t->type); }) | std::views::enumerate)
     {
         if (idx != 0) { std::cout << ","; }
         std::cout << std::format(R"({{"message":"{}","line":{},"column":{},"length":{}}})",

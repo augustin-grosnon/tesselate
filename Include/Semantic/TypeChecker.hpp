@@ -91,9 +91,9 @@ class TypeChecker
         [[nodiscard]] auto isAssignableType(std::string_view expected, std::string_view actual) const -> bool;
 
     private:
-        struct ScaledParseResult
+        struct FloatParseResult
         {
-            std::optional<long long> value;
+            std::optional<long double> value;
             bool overflow = false;
         };
 
@@ -220,7 +220,7 @@ class TypeChecker
                                                     -> std::string_view;
         [[nodiscard]] static auto resolveNodePosition(const ASTNode &node) noexcept -> std::pair<size_t, size_t>;
         [[nodiscard]] static auto parseInt64Literal(std::string_view text) -> std::optional<long long>;
-        [[nodiscard]] static auto parseScaledFixedPoint(std::string_view text) -> ScaledParseResult;
+        [[nodiscard]] static auto parseFloatLiteral(std::string_view text) -> FloatParseResult;
         [[nodiscard]] static auto evalConstIntegerExpr(ASTNode &node) -> std::optional<long long>;
         void validateArrayIndices(ASTNode *indexListNode,
                                   size_t fallbackLine, size_t fallbackColumn, size_t fallbackLength,

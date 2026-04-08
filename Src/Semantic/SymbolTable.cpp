@@ -18,7 +18,7 @@ auto SymbolTable::makeScope(std::string_view name, ScopeKind kind, size_t startL
 {
     auto *scope= arena_.create<Scope>();
     assert(scope != nullptr && "SymbolTable scope allocation must succeed");
-    scope->name      = arena_.copyStr(name); // TODO: check if we should copy here
+    scope->name      = arena_.copyStr(name);
     scope->kind      = kind;
     scope->startLine = startLine;
     allScopes_.push_back(scope);

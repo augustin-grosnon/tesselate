@@ -552,7 +552,7 @@ void CodeGenerator::collectParameters(ASTNode *paramList, FunctionContext &ctx)
         const std::string paramName = std::string(idNode->getData());
         info.label = std::format("-{}(r14)", paramOffset);
         info.isArrayReference = hasArraySyntax || !isScalarType(info.type);
-        info.slotBytes = 4;
+        info.slotBytes = (info.type == "float" && !info.isArrayReference) ? 8 : 4;
         ctx.parameters.emplace(paramName, info);
 
         paramOffset += static_cast<int>(info.slotBytes);
@@ -749,9 +749,9 @@ void CodeGenerator::generateRead(ASTNode &node)
 
     if (isFloatExpr(*target))
     {
-        emitText("          jl   r15,getfloat");
+        emitText("          jl   r15,getfloat64");
         builtinEmitter_.markUsed<BuiltinKind::InvalidInput>();
-        builtinEmitter_.markUsed<BuiltinKind::GetFloat>();
+        builtinEmitter_.markUsed<BuiltinKind::GetFloat64>();
     }
     else
     {
@@ -805,7 +805,7 @@ void CodeGenerator::generateWrite(ASTNode &node)
     emitEvalExpr(*expr, "r1");
     if (isFloatExpr(*expr))
     {
-        emitIntentComment("Format floating-point value with three decimal digits and print");
+        emitIntentComment("Format floating-point value and print");
         emitWriteScalarValue("float", "r1");
         emitText("          addi r1,r0,cg_newline");
         emitWriteString("r1");
@@ -864,7 +864,13 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         }
     }
 
-    std::vector<std::string> argTemps;
+    struct ArgTemp
+    {
+        std::string low;
+        std::string high;
+        bool isFloat = false;
+    };
+    std::vector<ArgTemp> argTemps;
     bool haveReceiver = false;
     std::string receiverTmp;
 
@@ -922,8 +928,15 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
                 }
             }
 
-            std::string argTmp = allocTemp();
-            emitText(std::format("          sw   {}(r0),r1", argTmp));
+            ArgTemp argTmp{};
+            argTmp.isFloat = isFloatExpr(*arg);
+            argTmp.low = allocTemp();
+            emitText(std::format("          sw   {}(r0),r1", argTmp.low));
+            if (argTmp.isFloat)
+            {
+                argTmp.high = allocTemp();
+                emitText(std::format("          sw   {}(r0),r12", argTmp.high));
+            }
             argTemps.push_back(std::move(argTmp));
         }
     }
@@ -1016,10 +1029,35 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         emitText(std::format("          sw   -{}(r14),r1", argOffset));
         argOffset += 4;
     }
+    size_t writeOffset = argOffset;
     for (size_t i = 0; i < argTemps.size(); ++i)
     {
-        emitText(std::format("          lw   r1,{}(r0)", argTemps[i]));
-        emitText(std::format("          sw   -{}(r14),r1", argOffset + (i * 4)));
+        emitText(std::format("          lw   r1,{}(r0)", argTemps[i].low));
+        size_t slotBytes = 4;
+        if (selectedCallee != nullptr && i < selectedCallee->parameters.size())
+        {
+            const ParameterEntry &param = selectedCallee->parameters[i];
+            if (param.type == "float" && param.dimensions.empty())
+            {
+                slotBytes = 8;
+            }
+        }
+
+        emitText(std::format("          sw   -{}(r14),r1", writeOffset));
+        if (slotBytes == 8)
+        {
+            if (argTemps[i].isFloat && !argTemps[i].high.empty())
+            {
+                emitText(std::format("          lw   r2,{}(r0)", argTemps[i].high));
+            }
+            else
+            {
+                emitText("          clti r2,r1,0");
+                emitText("          sub  r2,r0,r2");
+            }
+            emitText(std::format("          sw   -{}(r14),r2", writeOffset + 4));
+        }
+        writeOffset += slotBytes;
     }
 
     bool handledDynamic = false;
@@ -1051,6 +1089,12 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         emitText(std::format("          add  {},r13,r0", targetReg));
     }
 
+    if (selectedCallee == nullptr || selectedCallee->returnType != "float")
+    {
+        emitText(std::format("          clti r12,{},0", targetReg));
+        emitText("          sub  r12,r0,r12");
+    }
+
     emitText(std::format("          addi r14,r14,{}", CALL_FRAME_SIZE));
 }
 
@@ -1076,6 +1120,21 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
                 return;
             }
 
+            if (var->type == "float")
+            {
+                emitAddressOf("r3", var->label);
+                emitText(std::format("          sw   0(r3),{}", valueReg));
+                if (var->isParameter)
+                {
+                    emitText("          sw   -4(r3),r12");
+                }
+                else
+                {
+                    emitText("          sw   4(r3),r12");
+                }
+                return;
+            }
+
             emitStoreSymbol(var->label, valueReg);
             return;
         }
@@ -1097,6 +1156,13 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
                 {
                     const size_t bytes = elementSizeOfType(member->type);
                     emitCopyWords("r3", valueReg, bytes);
+                    return;
+                }
+
+                if (member->type == "float")
+                {
+                    emitText(std::format("          sw   0(r3),{}", valueReg));
+                    emitText("          sw   4(r3),r12");
                     return;
                 }
 
@@ -1150,6 +1216,13 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
                 return;
             }
 
+            if (member != nullptr && member->type == "float")
+            {
+                emitText("          sw   0(r3),r5");
+                emitText("          sw   4(r3),r12");
+                return;
+            }
+
             emitText("          sw   0(r3),r5");
             return;
         }
@@ -1180,9 +1253,22 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
             {
                 dims.push_back(d);
             }
+
+            std::string floatHighTmp;
+            if (member->type == "float")
+            {
+                floatHighTmp = allocTemp();
+                emitText(std::format("          sw   {}(r0),r12", floatHighTmp));
+            }
+
             if (!linearizedArrayIndex(*memberChildren[1], dims, "r2"))
             {
                 return;
+            }
+
+            if (member->type == "float")
+            {
+                emitText(std::format("          lw   r12,{}(r0)", floatHighTmp));
             }
 
             const size_t elemSize = elementSizeOfType(member->type);
@@ -1192,6 +1278,13 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
             if (!isScalarType(member->type))
             {
                 emitCopyWords("r3", "r5", elemSize);
+                return;
+            }
+
+            if (member->type == "float")
+            {
+                emitText("          sw   0(r3),r5");
+                emitText("          sw   4(r3),r12");
                 return;
             }
 
@@ -1227,9 +1320,21 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
     emitText(std::format("          add  r4,{},r0", valueReg));
 
+    std::string floatHighTmp;
+    if (var->type == "float")
+    {
+        floatHighTmp = allocTemp();
+        emitText(std::format("          sw   {}(r0),r12", floatHighTmp));
+    }
+
     if (!linearizedArrayIndex(*indexList, var->dimensions, "r2"))
     {
         return;
+    }
+
+    if (var->type == "float")
+    {
+        emitText(std::format("          lw   r12,{}(r0)", floatHighTmp));
     }
 
     emitText(std::format("          muli r2,r2,{}", var->elementSize));
@@ -1246,6 +1351,13 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
     if (!isScalarType(var->type))
     {
         emitCopyWords("r3", "r4", var->elementSize);
+        return;
+    }
+
+    if (var->type == "float")
+    {
+        emitText("          sw   0(r3),r4");
+        emitText("          sw   4(r3),r12");
         return;
     }
 
@@ -1273,6 +1385,23 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
             }
 
             emitLoadSymbol(targetReg, var->label);
+            if (var->type == "float")
+            {
+                emitAddressOf("r3", var->label);
+                if (var->isParameter)
+                {
+                    emitText("          lw   r12,-4(r3)");
+                }
+                else
+                {
+                    emitText("          lw   r12,4(r3)");
+                }
+            }
+            else
+            {
+                emitText(std::format("          clti r12,{},0", targetReg));
+                emitText("          sub  r12,r0,r12");
+            }
             return;
         }
 
@@ -1296,6 +1425,15 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
                 }
 
                 emitText(std::format("          lw   {},0(r3)", targetReg));
+                if (member->type == "float")
+                {
+                    emitText("          lw   r12,4(r3)");
+                }
+                else
+                {
+                    emitText(std::format("          clti r12,{},0", targetReg));
+                    emitText("          sub  r12,r0,r12");
+                }
                 return;
             }
         }
@@ -1309,20 +1447,25 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
         if (auto value = readIntLiteral(node.getData()); value.has_value())
         {
             emitLoadImmediate(targetReg, *value);
+            emitText(std::format("          clti r12,{},0", targetReg));
+            emitText("          sub  r12,r0,r12");
             return;
         }
         emitText(std::format("          addi {},r0,0", targetReg));
+        emitText("          addi r12,r0,0");
         return;
     }
 
     if (node.getType() == ASTNodeType::FloatLit)
     {
-        if (auto scaled = readScaledFloatLiteral(node.getData()); scaled.has_value())
+        if (auto parsed = readFloatLiteralParts(node.getData()); parsed.has_value())
         {
-            emitLoadImmediate(targetReg, *scaled);
+            emitLoadImmediate(targetReg, parsed->first);
+            emitText(std::format("          addi r12,r0,{}", parsed->second));
             return;
         }
         emitText(std::format("          addi {},r0,0", targetReg));
+        emitText("          addi r12,r0,0");
         return;
     }
 
@@ -1365,6 +1508,15 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
             }
 
             emitText(std::format("          lw   {},0(r3)", targetReg));
+            if (var->type == "float")
+            {
+                emitText("          lw   r12,4(r3)");
+            }
+            else
+            {
+                emitText(std::format("          clti r12,{},0", targetReg));
+                emitText("          sub  r12,r0,r12");
+            }
             return;
         }
     }
@@ -1423,7 +1575,7 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
             }
             if (node.getMultOp() == MultOpKind::And)
             {
-                emitEvalBinary(node, targetReg, "mul"); // TODO: check what happens if we have float as result (is it possible?)
+                emitEvalBinary(node, targetReg, "mul");
                 emitText(std::format("          cnei {},{},0", targetReg, targetReg));
                 return;
             }
@@ -1502,24 +1654,56 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                     if (!instr.empty())
                     {
                         emitEvalExpr(*lhs, "r1");
-                        emitText("          subi r11,r11,4");
+                        emitText("          subi r11,r11,8");
                         emitText("          sw   0(r11),r1");
+                        emitText("          sw   4(r11),r12");
                         emitEvalExpr(*rhs, "r2");
+                        emitText("          add  r3,r12,r0");
                         emitText("          lw   r1,0(r11)");
-                        emitText("          addi r11,r11,4");
+                        emitText("          lw   r12,4(r11)");
+                        emitText("          addi r11,r11,8");
 
                         const bool lhsIsFloat = isFloatExpr(*lhs);
                         const bool rhsIsFloat = isFloatExpr(*rhs);
-                        if (lhsIsFloat != rhsIsFloat)
+                        if (lhsIsFloat || rhsIsFloat)
                         {
-                            if (lhsIsFloat)
+                            if (!lhsIsFloat)
                             {
-                                emitText(std::format("          muli r2,r2,{}", FLOAT_SCALE));
+                                emitText("          addi r12,r0,0");
                             }
-                            else
+                            if (!rhsIsFloat)
                             {
-                                emitText(std::format("          muli r1,r1,{}", FLOAT_SCALE));
+                                emitText("          addi r3,r0,0");
                             }
+
+                            builtinEmitter_.markUsed<BuiltinKind::FloatCmp64>();
+                            emitText("          jl   r15,float_cmp64");
+
+                            if (instr == "ceq")
+                            {
+                                emitText(std::format("          ceqi {},r13,0", targetReg));
+                            }
+                            else if (instr == "cne")
+                            {
+                                emitText(std::format("          cnei {},r13,0", targetReg));
+                            }
+                            else if (instr == "clt")
+                            {
+                                emitText(std::format("          clti {},r13,0", targetReg));
+                            }
+                            else if (instr == "cgt")
+                            {
+                                emitText(std::format("          cgti {},r13,0", targetReg));
+                            }
+                            else if (instr == "cle")
+                            {
+                                emitText(std::format("          clei {},r13,0", targetReg));
+                            }
+                            else if (instr == "cge")
+                            {
+                                emitText(std::format("          cgei {},r13,0", targetReg));
+                            }
+                            return;
                         }
 
                         emitText(std::format("          {}  {},r1,r2", instr, targetReg));
@@ -1599,7 +1783,13 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                     break;
                 }
 
-                std::vector<std::string> argTemps;
+                struct ArgTemp
+                {
+                    std::string low;
+                    std::string high;
+                    bool isFloat = false;
+                };
+                std::vector<ArgTemp> argTemps;
                 bool haveReceiver = false;
                 std::string receiverTmp;
                 std::string receiverType;
@@ -1663,8 +1853,15 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                             }
                         }
 
-                        std::string argTmp = allocTemp();
-                        emitText(std::format("          sw   {}(r0),r1", argTmp));
+                        ArgTemp argTmp{};
+                        argTmp.isFloat = isFloatExpr(*arg);
+                        argTmp.low = allocTemp();
+                        emitText(std::format("          sw   {}(r0),r1", argTmp.low));
+                        if (argTmp.isFloat)
+                        {
+                            argTmp.high = allocTemp();
+                            emitText(std::format("          sw   {}(r0),r12", argTmp.high));
+                        }
                         argTemps.push_back(std::move(argTmp));
                     }
                 }
@@ -1693,10 +1890,35 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                     emitText(std::format("          sw   -{}(r14),r1", argOffset));
                     argOffset += 4;
                 }
+                size_t writeOffset = argOffset;
                 for (size_t i = 0; i < argTemps.size(); ++i)
                 {
-                    emitText(std::format("          lw   r1,{}(r0)", argTemps[i]));
-                    emitText(std::format("          sw   -{}(r14),r1", argOffset + (i * 4)));
+                    emitText(std::format("          lw   r1,{}(r0)", argTemps[i].low));
+                    size_t slotBytes = 4;
+                    if (selectedMethod != nullptr && i < selectedMethod->parameters.size())
+                    {
+                        const ParameterEntry &param = selectedMethod->parameters[i];
+                        if (param.type == "float" && param.dimensions.empty())
+                        {
+                            slotBytes = 8;
+                        }
+                    }
+
+                    emitText(std::format("          sw   -{}(r14),r1", writeOffset));
+                    if (slotBytes == 8)
+                    {
+                        if (argTemps[i].isFloat && !argTemps[i].high.empty())
+                        {
+                            emitText(std::format("          lw   r2,{}(r0)", argTemps[i].high));
+                        }
+                        else
+                        {
+                            emitText("          clti r2,r1,0");
+                            emitText("          sub  r2,r0,r2");
+                        }
+                        emitText(std::format("          sw   -{}(r14),r2", writeOffset + 4));
+                    }
+                    writeOffset += slotBytes;
                 }
 
                 bool handledDynamic = false;
@@ -1717,6 +1939,12 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                 {
                     emitText(std::format("          jl   r15,{}", label));
                     emitText(std::format("          add  {},r13,r0", targetReg));
+                }
+
+                if (selectedMethod == nullptr || selectedMethod->returnType != "float")
+                {
+                    emitText(std::format("          clti r12,{},0", targetReg));
+                    emitText("          sub  r12,r0,r12");
                 }
 
                 emitText(std::format("          addi r14,r14,{}", CALL_FRAME_SIZE));
@@ -1745,6 +1973,18 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
 
                 if (member != nullptr && !member->isArray && !isScalarType(member->type))
                 {
+                    return;
+                }
+
+                if (member != nullptr && member->type == "float")
+                {
+                    emitText(std::format("          lw   r12,4({})", targetReg));
+                }
+                else
+                {
+                    emitText(std::format("          lw   {},0({})", targetReg, targetReg));
+                    emitText(std::format("          clti r12,{},0", targetReg));
+                    emitText("          sub  r12,r0,r12");
                     return;
                 }
 
@@ -1799,6 +2039,15 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                 }
 
                 emitText(std::format("          lw   {},0(r6)", targetReg));
+                if (member->type == "float")
+                {
+                    emitText("          lw   r12,4(r6)");
+                }
+                else
+                {
+                    emitText(std::format("          clti r12,{},0", targetReg));
+                    emitText("          sub  r12,r0,r12");
+                }
                 return;
             }
             break;
@@ -1847,10 +2096,14 @@ void CodeGenerator::emitEvalBinary(ASTNode &node, std::string_view targetReg, st
         emitText("          bnz  r3,division_by_zero");
         builtinEmitter_.markUsed<BuiltinKind::DivisionByZero>();
         emitText(std::format("          div  {},r1,r2", targetReg));
+        emitText(std::format("          clti r12,{},0", targetReg));
+        emitText("          sub  r12,r0,r12");
         return;
     }
 
     emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
+    emitText(std::format("          clti r12,{},0", targetReg));
+    emitText("          sub  r12,r0,r12");
 }
 
 void CodeGenerator::emitEvalBinaryFloat(ASTNode &node, std::string_view targetReg, std::string_view opInstr)
@@ -1871,36 +2124,62 @@ void CodeGenerator::emitEvalBinaryFloat(ASTNode &node, std::string_view targetRe
     }
 
     emitEvalExpr(*children[0], "r1");
-    emitText("          subi r11,r11,4");
+    emitText("          subi r11,r11,8");
     emitText("          sw   0(r11),r1");
+    emitText("          sw   4(r11),r12");
     emitEvalExpr(*children[1], "r2");
+    emitText("          add  r3,r12,r0");
     emitText("          lw   r1,0(r11)");
-    emitText("          addi r11,r11,4");
+    emitText("          lw   r12,4(r11)");
+    emitText("          addi r11,r11,8");
 
-    if (opInstr == "add" || opInstr == "sub")
+    const bool lhsIsFloat = isFloatExpr(*children[0]);
+    const bool rhsIsFloat = isFloatExpr(*children[1]);
+    if (!lhsIsFloat)
     {
-        emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
+        emitText("          addi r12,r0,0");
+    }
+    if (!rhsIsFloat)
+    {
+        emitText("          addi r3,r0,0");
+    }
+
+    if (opInstr == "add")
+    {
+        builtinEmitter_.markUsed<BuiltinKind::FloatAdd64>();
+        emitText("          jl   r15,float_add64");
+        emitText(std::format("          add  {},r13,r0", targetReg));
+        return;
+    }
+
+    if (opInstr == "sub")
+    {
+        builtinEmitter_.markUsed<BuiltinKind::FloatAdd64>();
+        builtinEmitter_.markUsed<BuiltinKind::FloatSub64>();
+        emitText("          jl   r15,float_sub64");
+        emitText(std::format("          add  {},r13,r0", targetReg));
         return;
     }
 
     if (opInstr == "mul")
     {
-        emitText(std::format("          mul  {},r1,r2", targetReg));
-        emitText(std::format("          divi {},{},{}", targetReg, targetReg, FLOAT_SCALE));
+        builtinEmitter_.markUsed<BuiltinKind::FloatMul64>();
+        emitText("          jl   r15,float_mul64");
+        emitText(std::format("          add  {},r13,r0", targetReg));
         return;
     }
 
     if (opInstr == "div")
     {
-        emitText("          ceqi r3,r2,0");
-        emitText("          bnz  r3,division_by_zero");
+        builtinEmitter_.markUsed<BuiltinKind::FloatDiv64>();
         builtinEmitter_.markUsed<BuiltinKind::DivisionByZero>();
-        emitText(std::format("          muli r7,r1,{}", FLOAT_SCALE));
-        emitText(std::format("          div  {},r7,r2", targetReg));
+        emitText("          jl   r15,float_div64");
+        emitText(std::format("          add  {},r13,r0", targetReg));
         return;
     }
 
     emitText(std::format("          addi {},r0,0", targetReg));
+    emitText("          addi r12,r0,0");
 }
 
 void CodeGenerator::emitEvalRel(ASTNode &node, std::string_view targetReg, std::string_view opInstr)
@@ -1921,24 +2200,56 @@ void CodeGenerator::emitEvalRel(ASTNode &node, std::string_view targetReg, std::
     }
 
     emitEvalExpr(*children[1], "r1");
-    emitText("          subi r11,r11,4");
+    emitText("          subi r11,r11,8");
     emitText("          sw   0(r11),r1");
+    emitText("          sw   4(r11),r12");
     emitEvalExpr(*children[0], "r2");
+    emitText("          add  r3,r12,r0");
     emitText("          lw   r1,0(r11)");
-    emitText("          addi r11,r11,4");
+    emitText("          lw   r12,4(r11)");
+    emitText("          addi r11,r11,8");
 
     const bool rhsIsFloat = isFloatExpr(*children[1]);
     const bool lhsIsFloat = isFloatExpr(*children[0]);
-    if (rhsIsFloat != lhsIsFloat)
+    if (rhsIsFloat || lhsIsFloat)
     {
-        if (rhsIsFloat)
+        if (!rhsIsFloat)
         {
-            emitText(std::format("          muli r2,r2,{}", FLOAT_SCALE));
+            emitText("          addi r12,r0,0");
         }
-        else
+        if (!lhsIsFloat)
         {
-            emitText(std::format("          muli r1,r1,{}", FLOAT_SCALE));
+            emitText("          addi r3,r0,0");
         }
+
+        builtinEmitter_.markUsed<BuiltinKind::FloatCmp64>();
+        emitText("          jl   r15,float_cmp64");
+
+        if (opInstr == "ceq")
+        {
+            emitText(std::format("          ceqi {},r13,0", targetReg));
+        }
+        else if (opInstr == "cne")
+        {
+            emitText(std::format("          cnei {},r13,0", targetReg));
+        }
+        else if (opInstr == "clt")
+        {
+            emitText(std::format("          clti {},r13,0", targetReg));
+        }
+        else if (opInstr == "cgt")
+        {
+            emitText(std::format("          cgti {},r13,0", targetReg));
+        }
+        else if (opInstr == "cle")
+        {
+            emitText(std::format("          clei {},r13,0", targetReg));
+        }
+        else if (opInstr == "cge")
+        {
+            emitText(std::format("          cgei {},r13,0", targetReg));
+        }
+        return;
     }
 
     emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
@@ -2359,9 +2670,14 @@ auto CodeGenerator::tryResolveClassMember(std::string_view className, std::strin
 
 auto CodeGenerator::elementSizeOfType(std::string_view typeName) const -> size_t
 {
-    if (typeName == "integer" || typeName == "float")
+    if (typeName == "integer")
     {
         return 4;
+    }
+
+    if (typeName == "float")
+    {
+        return 8;
     }
 
     std::unordered_set<std::string_view> visited;
@@ -2440,7 +2756,21 @@ auto CodeGenerator::isFloatExpr(ASTNode &node) const -> bool
         case ASTNodeType::Id:
         {
             const VariableInfo *var = tryResolveVariable(node.getData());
-            return var != nullptr && var->type == "float";
+            if (var != nullptr)
+            {
+                return var->type == "float";
+            }
+
+            const std::string_view ownerClass = currentOwnerClass();
+            if (!ownerClass.empty())
+            {
+                if (const SymbolEntry *member = tryResolveClassMember(ownerClass, node.getData()); member != nullptr)
+                {
+                    return member->type == "float";
+                }
+            }
+
+            return false;
         }
 
         case ASTNodeType::DataMember:
@@ -3645,7 +3975,7 @@ auto CodeGenerator::sanitizeLabel(std::string_view raw) -> std::string
         out.push_back(normalize(static_cast<unsigned char>(c)));
     }
 
-    static const std::unordered_set<std::string_view> reserved{ // TODO: setup table somewhere else as constexpr?
+    static const std::unordered_set<std::string_view> reserved{
         "entry", "align", "org", "dw", "db", "res",
         "lw", "lb", "sw", "sb",
         "add", "sub", "mul", "div", "mod", "and", "or", "not",
@@ -3723,104 +4053,94 @@ auto CodeGenerator::readIntLiteral(std::string_view sv) -> std::optional<long lo
     return static_cast<long long>(acc);
 }
 
-auto CodeGenerator::readScaledFloatLiteral(std::string_view sv) -> std::optional<long long>
+auto CodeGenerator::readFloatLiteralParts(std::string_view sv) -> std::optional<std::pair<long long, int>>
 {
-    std::string_view t = utils::str::trim(sv);
+    const std::string_view t = utils::str::trim(sv);
     if (t.empty())
     {
         return std::nullopt;
     }
 
+    std::string_view cur = t;
     bool negative = false;
-    if (t.front() == '+' || t.front() == '-')
+    if (!cur.empty() && (cur.front() == '+' || cur.front() == '-'))
     {
-        negative = (t.front() == '-');
-        t.remove_prefix(1);
+        negative = (cur.front() == '-');
+        cur.remove_prefix(1);
     }
 
-    const size_t dotPos = t.find('.');
-    std::string_view intPart = (dotPos == std::string_view::npos) ? t : t.substr(0, dotPos);
-    std::string_view fracPart = (dotPos == std::string_view::npos) ? std::string_view{} : t.substr(dotPos + 1);
-
-    if (intPart.empty() && fracPart.empty())
+    if (cur.empty())
     {
         return std::nullopt;
     }
 
-    unsigned __int128 intAcc = 0;
-    for (char c : intPart)
+    unsigned __int128 mantissa = 0;
+    bool seenDigit = false;
+    bool seenDot = false;
+    int scale = 0;
+
+    for (const char c : cur)
     {
+        if (c == '.')
+        {
+            if (seenDot)
+            {
+                return std::nullopt;
+            }
+            seenDot = true;
+            continue;
+        }
+
         if (c < '0' || c > '9')
         {
             return std::nullopt;
         }
-        intAcc = (intAcc * 10) + static_cast<unsigned>(c - '0');
-    }
 
-    unsigned long long frac3 = 0;
-    size_t fracDigitsUsed = 0;
-    bool roundUp = false;
-    for (size_t i = 0; i < fracPart.size(); ++i)
-    {
-        const char c = fracPart[i];
-        if (c < '0' || c > '9')
+        seenDigit = true;
+        mantissa = (mantissa * 10) + static_cast<unsigned>(c - '0');
+        if (seenDot)
+        {
+            ++scale;
+        }
+
+        const unsigned __int128 limit = static_cast<unsigned __int128>(std::numeric_limits<long long>::max())
+                                        + (negative ? 1U : 0U);
+        if (mantissa > limit)
         {
             return std::nullopt;
         }
-
-        if (i < 3)
-        {
-            frac3 = (frac3 * 10ULL) + static_cast<unsigned long long>(c - '0');
-            ++fracDigitsUsed;
-        }
-        else if (i == 3)
-        {
-            roundUp = (c >= '5');
-        }
     }
 
-    while (fracDigitsUsed < 3)
-    {
-        frac3 *= 10ULL;
-        ++fracDigitsUsed;
-    }
-
-    const unsigned __int128 scale = static_cast<unsigned __int128>(FLOAT_SCALE);
-    const unsigned __int128 max128 = static_cast<unsigned __int128>(-1);
-    if (intAcc > (max128 / scale))
+    if (!seenDigit)
     {
         return std::nullopt;
     }
 
-    unsigned __int128 scaled = intAcc * scale;
-    if (scaled > (max128 - static_cast<unsigned __int128>(frac3)))
+    while (scale > 0 && (mantissa % 10U) == 0U)
     {
-        return std::nullopt;
-    }
-    scaled += frac3;
-    if (roundUp)
-    {
-        ++scaled;
+        mantissa /= 10U;
+        --scale;
     }
 
-    const unsigned __int128 limit = negative
-                                        ? static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U
-                                        : static_cast<unsigned __int128>(std::numeric_limits<long long>::max());
-    if (scaled > limit)
-    {
-        return std::nullopt;
-    }
-
+    long long signedMantissa = 0;
     if (negative)
     {
-        if (scaled == static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U)
+        const unsigned __int128 minMag = static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U;
+        if (mantissa == minMag)
         {
-            return std::numeric_limits<long long>::min();
+            signedMantissa = std::numeric_limits<long long>::min();
         }
-        return -static_cast<long long>(scaled);
+        else
+        {
+            signedMantissa = -static_cast<long long>(mantissa);
+        }
+    }
+    else
+    {
+        signedMantissa = static_cast<long long>(mantissa);
     }
 
-    return static_cast<long long>(scaled);
+    return std::pair<long long, int>{signedMantissa, scale};
 }
 
 void CodeGenerator::emitLoadImmediate(std::string_view targetReg, long long value)
@@ -3896,41 +4216,20 @@ void CodeGenerator::emitWriteScalarValue(std::string_view typeName, std::string_
 {
     if (typeName == "float")
     {
-        const std::string nonNegLabel = allocLabel("cg_float_nonneg");
-        const std::string padTwoLabel = allocLabel("cg_float_pad2");
-        const std::string padOneLabel = allocLabel("cg_float_pad1");
-
-        emitText("          add  r4," + std::string(valueReg) + ",r0");
-        emitText("          cgei r2,r4,0");
-        emitText(std::format("          bnz  r2,{}", nonNegLabel));
-        emitText("          addi r1,r0,cg_float_minus");
-        emitWriteString("r1");
-        emitText("          sub  r4,r0,r4");
-        emitText(nonNegLabel);
-
-        emitText(std::format("          divi r5,r4,{}", FLOAT_SCALE));
-        emitWriteIntReg("r5");
-
-        emitText("          addi r1,r0,cg_float_dot");
-        emitWriteString("r1");
-
-        emitText(std::format("          modi r6,r4,{}", FLOAT_SCALE));
-        emitText("          clti r2,r6,100");
-        emitText(std::format("          bz   r2,{}", padTwoLabel));
-        emitText("          addi r1,r0,cg_float_zero");
-        emitWriteString("r1");
-        emitText(padTwoLabel);
-        emitText("          clti r2,r6,10");
-        emitText(std::format("          bz   r2,{}", padOneLabel));
-        emitText("          addi r1,r0,cg_float_zero");
-        emitWriteString("r1");
-        emitText(padOneLabel);
-        emitText("          add  r1,r6,r0");
-        emitWriteIntReg("r1");
-
-        emitData(std::format("{} db {}", "cg_float_minus", "45,0"));
-        emitData(std::format("{} db {}", "cg_float_dot", "46,0"));
-        emitData(std::format("{} db {}", "cg_float_zero", "48,0"));
+        const std::string pairTmp = allocTempBytes(8);
+        const std::string savedR8Tmp = allocTemp();
+        emitText(std::format("          sw   {}(r0),r8", savedR8Tmp));
+        emitAddressOf("r5", pairTmp);
+        emitText(std::format("          sw   0(r5),{}", valueReg));
+        emitText("          sw   4(r5),r12");
+        emitText("          subi r14,r14,256");
+        emitText("          sw   -8(r14),r5");
+        emitText("          jl   r15,putfloat64");
+        emitText("          addi r14,r14,256");
+        emitText(std::format("          lw   r8,{}(r0)", savedR8Tmp));
+        builtinEmitter_.markUsed<BuiltinKind::PutFloat64>();
+        builtinEmitter_.markUsed<BuiltinKind::IntStr>();
+        builtinEmitter_.markUsed<BuiltinKind::PutStr>();
         return;
     }
 
@@ -4008,6 +4307,10 @@ void CodeGenerator::emitWriteObjectValue(std::string_view className, std::string
         else
         {
             emitText("          lw   r4,0(r3)");
+            if (member->type == "float")
+            {
+                emitText("          lw   r12,4(r3)");
+            }
             emitWriteScalarValue(member->type, "r4");
         }
     }
@@ -4029,6 +4332,10 @@ void CodeGenerator::emitWriteArrayValue(std::string_view elementType, std::span<
             if (isScalarType(currentType))
             {
                 emitText("          lw   r4,0(r8)");
+                if (currentType == "float")
+                {
+                    emitText("          lw   r12,4(r8)");
+                }
                 emitWriteScalarValue(currentType, "r4");
             }
             else
@@ -4081,6 +4388,10 @@ void CodeGenerator::emitWriteArrayValue(std::string_view elementType, std::span<
                 if (isScalarType(currentType))
                 {
                     emitText("          lw   r4,0(r3)");
+                    if (currentType == "float")
+                    {
+                        emitText("          lw   r12,4(r3)");
+                    }
                     emitWriteScalarValue(currentType, "r4");
                 }
                 else

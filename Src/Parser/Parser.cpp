@@ -334,7 +334,7 @@ void Parser::syntaxError(std::string_view message, bool usePrevious)
         auto errorMessage = std::format("Syntax error at end of file: {}", message);
         if (shouldLogErrors_)
         {
-            errors_.append(errorMessage.data(), errorMessage.size()); // TODO: improve filewriter to accept string_view and do exactly this using the string + operators for easier usage -> already done, need to update everything now
+            errors_.append(errorMessage.data(), errorMessage.size());
             errors_.append('\n');
         }
         if (errorList_ != nullptr)
@@ -2243,5 +2243,3 @@ auto Parser::attachToContext(ASTNode *context, ASTNode *node) -> ASTNode *
     }
     return node;
 }
-
-// TODO: check if we can use pipelines and other utils to massively simplify and clean

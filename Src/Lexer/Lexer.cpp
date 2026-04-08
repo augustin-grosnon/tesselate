@@ -459,5 +459,3 @@ auto Lexer::end() noexcept -> Lexer::Iterator
 {
     return {this, &endToken_};
 }
-
-// TODO: check if we could use pipelines or other utils to simplify and clean

@@ -17,6 +17,13 @@ enum class BuiltinKind : uint8_t
     DivisionByZero,
     GetInt,
     GetFloat,
+    GetFloat64,
+    PutFloat64,
+    FloatAdd64,
+    FloatSub64,
+    FloatMul64,
+    FloatDiv64,
+    FloatCmp64,
     BuiltinCount
 };
 
@@ -37,6 +44,10 @@ class BuiltinEmitter
         void markUsed()
         {
             builtins_[std::to_underlying(K)].used = true;
+            if constexpr (K == BuiltinKind::FloatDiv64)
+            {
+                builtins_[std::to_underlying(BuiltinKind::DivisionByZero)].used = true;
+            }
         }
 
         void emitUsed(CodeGenerator &codeGen);
@@ -50,6 +61,13 @@ class BuiltinEmitter
         static void emitDivisionByZero(CodeGenerator &codeGen);
         static void emitGetInt(CodeGenerator &codeGen);
         static void emitGetFloat(CodeGenerator &codeGen);
+        static void emitGetFloat64(CodeGenerator &codeGen);
+        static void emitPutFloat64(CodeGenerator &codeGen);
+        static void emitFloatAdd64(CodeGenerator &codeGen);
+        static void emitFloatSub64(CodeGenerator &codeGen);
+        static void emitFloatMul64(CodeGenerator &codeGen);
+        static void emitFloatDiv64(CodeGenerator &codeGen);
+        static void emitFloatCmp64(CodeGenerator &codeGen);
 
         static constexpr uint8_t builtinsSize_ = std::to_underlying(BuiltinKind::BuiltinCount);
         static inline std::array<Entry, builtinsSize_> builtins_ =
@@ -61,6 +79,13 @@ class BuiltinEmitter
             {BuiltinKind::DivisionByZero, false, emitDivisionByZero},
             {BuiltinKind::GetInt, false, emitGetInt},
             {BuiltinKind::GetFloat, false, emitGetFloat},
+            {BuiltinKind::GetFloat64, false, emitGetFloat64},
+            {BuiltinKind::PutFloat64, false, emitPutFloat64},
+            {BuiltinKind::FloatAdd64, false, emitFloatAdd64},
+            {BuiltinKind::FloatSub64, false, emitFloatSub64},
+            {BuiltinKind::FloatMul64, false, emitFloatMul64},
+            {BuiltinKind::FloatDiv64, false, emitFloatDiv64},
+            {BuiltinKind::FloatCmp64, false, emitFloatCmp64},
         }};
 };
 

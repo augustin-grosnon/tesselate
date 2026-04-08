@@ -8,8 +8,11 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cerrno>
 #include <charconv>
+#include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <format>
 #include <limits>
 #include <optional>
@@ -32,92 +35,29 @@ auto TypeChecker::parseInt64Literal(std::string_view text) -> std::optional<long
     return value;
 }
 
-auto TypeChecker::parseScaledFixedPoint(std::string_view sv) -> ScaledParseResult
+auto TypeChecker::parseFloatLiteral(std::string_view sv) -> FloatParseResult
 {
-    constexpr long long scale = 1000;
-    std::string_view t = utils::str::trim(sv);
+    const std::string_view t = utils::str::trim(sv);
     if (t.empty())
     {
         return {};
     }
 
-    bool negative = false;
-    if (t.front() == '+' || t.front() == '-')
-    {
-        negative = (t.front() == '-');
-        t.remove_prefix(1);
-    }
-
-    const size_t dotPos = t.find('.');
-    std::string_view intPart = (dotPos == std::string_view::npos) ? t : t.substr(0, dotPos);
-    std::string_view fracPart = (dotPos == std::string_view::npos) ? std::string_view{} : t.substr(dotPos + 1);
-    if (intPart.empty() && fracPart.empty())
+    const std::string text(t);
+    const char *start = text.c_str();
+    char *end = nullptr;
+    errno = 0;
+    const long double parsed = std::strtold(start, &end);
+    if (end == start || end == nullptr || *end != '\0')
     {
         return {};
     }
-
-    unsigned __int128 intAcc = 0;
-    for (const char c : intPart)
-    {
-        if (c < '0' || c > '9')
-        {
-            return {};
-        }
-        intAcc = (intAcc * 10) + static_cast<unsigned>(c - '0');
-    }
-
-    unsigned long long frac3 = 0;
-    size_t fracDigitsUsed = 0;
-    bool roundUp = false;
-    for (size_t i = 0; i < fracPart.size(); ++i)
-    {
-        const char c = fracPart[i];
-        if (c < '0' || c > '9')
-        {
-            return {};
-        }
-
-        if (i < 3)
-        {
-            frac3 = (frac3 * 10ULL) + static_cast<unsigned long long>(c - '0');
-            ++fracDigitsUsed;
-        }
-        else if (i == 3)
-        {
-            roundUp = (c >= '5');
-        }
-    }
-
-    while (fracDigitsUsed < 3)
-    {
-        frac3 *= 10ULL;
-        ++fracDigitsUsed;
-    }
-
-    unsigned __int128 scaled = intAcc * static_cast<unsigned __int128>(scale) + frac3;
-    if (roundUp)
-    {
-        ++scaled;
-    }
-
-    const unsigned __int128 limit = negative
-                                        ? static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U
-                                        : static_cast<unsigned __int128>(std::numeric_limits<long long>::max());
-    if (scaled > limit)
+    if (errno == ERANGE || !std::isfinite(static_cast<double>(parsed)))
     {
         return {.value=std::nullopt, .overflow=true};
     }
 
-    if (negative)
-    {
-        if (scaled == static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U)
-        {
-            return {.value=std::numeric_limits<long long>::min(), .overflow=false};
-        }
-        return {.value=-static_cast<long long>(scaled), .overflow=false};
-    }
-
-    return {.value=static_cast<long long>(scaled), .overflow=false};
+    return {.value=parsed, .overflow=false};
 }
 
 auto TypeChecker::evalConstIntegerExpr(ASTNode &node) -> std::optional<long long>
@@ -291,14 +231,14 @@ auto TypeChecker::inferTypeImpl(IntLitNode &node) -> std::optional<TypeInfo>
 auto TypeChecker::inferTypeImpl(FloatLitNode &node) -> std::optional<TypeInfo>
 {
     const std::string_view s = node.getData();
-    const auto scaled = parseScaledFixedPoint(s);
-    if (scaled.overflow)
+    const auto parsed = parseFloatLiteral(s);
+    if (parsed.overflow)
     {
         errors_.add(SemanticErrorKind::InvalidOperation,
-                    std::format("Float literal '{}' is out of 64-bit fixed-point range", s),
+                    std::format("Float literal '{}' is out of supported range", s),
                     node.getLine(), node.getColumn(), std::max<size_t>(1, s.size()));
     }
-    else if (!scaled.value.has_value())
+    else if (!parsed.value.has_value())
     {
         errors_.add(SemanticErrorKind::InvalidOperation,
                     std::format("Invalid float literal '{}'", s),
@@ -1318,5 +1258,3 @@ void TypeChecker::checkMemberVisibility(const SymbolEntry   *memberSym,
                                     memberNode.getLine(), memberNode.getColumn());
     }
 }
-
-// TODO: check if pipelines could help for anything here, not sure at all
