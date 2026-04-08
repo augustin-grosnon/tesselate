@@ -234,6 +234,8 @@ auto CodeGenerator::writeToFile(const std::filesystem::path &path) -> bool
     data_.clear();
     dataLabels_.clear();
     functionStack_.clear();
+    classIds_.clear();
+    memberOffsetCache_.clear();
     tempCounter_ = 0;
     labelCounter_ = 0;
     pendingDataWordAlign_ = false;
@@ -376,12 +378,14 @@ void CodeGenerator::generateMain(ASTNode &node)
     FunctionContext ctx{};
     ctx.label = "main";
     ctx.isMain = true;
+    ctx.nextFrameOffset = 8;
     collectLocals(node, ctx);
 
     functionStack_.push_back(ctx);
     emitIntentComment("Main routine body");
     emitText("main");
     emitText("          sw   -4(r14),r15");
+    emitInitObjectLocals(functionStack_.back());
     generateStatBlock(node);
     emitText("          lw   r15,-4(r14)");
     emitText("          jr   r15");
@@ -470,6 +474,7 @@ void CodeGenerator::generateFunction(ASTNode &node)
             ctx.ownerClass = std::string(owner->getData());
         }
     }
+    ctx.nextFrameOffset = ctx.ownerClass.empty() ? 8 : 12;
     collectParameters(paramList, ctx);
     collectLocals(*body, ctx);
 
@@ -477,6 +482,7 @@ void CodeGenerator::generateFunction(ASTNode &node)
     emitIntentComment(std::format("Function {}", functionDisplayName));
     emitText(label);
     emitText("          sw   -4(r14),r15");
+    emitInitObjectLocals(functionStack_.back());
     generateStatBlock(*body);
     if (!endsWithReturn(*body))
     {
@@ -501,7 +507,7 @@ void CodeGenerator::collectParameters(ASTNode *paramList, FunctionContext &ctx)
         return;
     }
 
-    int paramOffset = ctx.ownerClass.empty() ? 8 : 12;
+    int paramOffset = static_cast<int>(ctx.nextFrameOffset);
 
     for (ASTNode *param : ast::childrenOfType(*paramList, ASTNodeType::FParam))
     {
@@ -536,12 +542,14 @@ void CodeGenerator::collectParameters(ASTNode *paramList, FunctionContext &ctx)
 
         const std::string paramName = std::string(idNode->getData());
         info.label = std::format("-{}(r14)", paramOffset);
-    info.isArrayReference = hasArraySyntax;
+        info.isArrayReference = hasArraySyntax || !isScalarType(info.type);
+        info.slotBytes = 4;
         ctx.parameters.emplace(paramName, info);
 
-        const size_t totalSize = info.elementSize * arrayElementCount(info.dimensions);
-        paramOffset += static_cast<int>(totalSize);
+        paramOffset += static_cast<int>(info.slotBytes);
     }
+
+    ctx.nextFrameOffset = static_cast<size_t>(paramOffset);
 }
 
 void CodeGenerator::registerVarDecl(ASTNode &varDecl, FunctionContext &ctx)
@@ -574,10 +582,10 @@ void CodeGenerator::registerVarDecl(ASTNode &varDecl, FunctionContext &ctx)
     }
 
     const std::string varName = std::string(idNode->getData());
-    info.label = sanitizeLabel(std::format("{}_{}", ctx.label, varName));
-
     const size_t size = info.elementSize * arrayElementCount(info.dimensions);
-    emitData(std::format("{} res {}", info.label, size));
+    info.slotBytes = size;
+    ctx.nextFrameOffset += size;
+    info.label = std::format("-{}(r14)", ctx.nextFrameOffset);
 
     ctx.variables.emplace(varName, std::move(info));
 }
@@ -873,7 +881,8 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
             bool handled = false;
             if (arg->getType() == ASTNodeType::Id)
             {
-                if (const VariableInfo *var = tryResolveVariable(arg->getData()); var != nullptr && !var->dimensions.empty())
+                if (const VariableInfo *var = tryResolveVariable(arg->getData());
+                    var != nullptr && (!var->dimensions.empty() || !isScalarType(var->type)))
                 {
                     if (var->isArrayReference)
                     {
@@ -972,9 +981,30 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         emitText(std::format("          lw   r1,{}(r0)", argTemps[i]));
         emitText(std::format("          sw   -{}(r14),r1", argOffset + (i * 4)));
     }
-    emitText(std::format("          jl   r15,{}", label));
+
+    bool handledDynamic = false;
+    if (dotNode != nullptr)
+    {
+        const auto dotChildren = dotNode->getChildren();
+        if (dotChildren.size() >= 2 && dotChildren[0] != nullptr && dotChildren[1] != nullptr
+            && dotChildren[1]->getType() == ASTNodeType::Id && haveReceiver)
+        {
+            std::string receiverType;
+            if (typeOfObjectExpr(*dotChildren[0], receiverType) && !receiverType.empty())
+            {
+                emitText(std::format("          lw   r1,{}(r0)", receiverTmp));
+                handledDynamic = emitDynamicMethodCall(receiverType, dotChildren[1]->getData(), "r1", targetReg);
+            }
+        }
+    }
+
+    if (!handledDynamic)
+    {
+        emitText(std::format("          jl   r15,{}", label));
+        emitText(std::format("          add  {},r13,r0", targetReg));
+    }
+
     emitText(std::format("          addi r14,r14,{}", CALL_FRAME_SIZE));
-    emitText(std::format("          add  {},r13,r0", targetReg));
 }
 
 void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
@@ -987,7 +1017,14 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
             if (var->dimensions.empty() && !isScalarType(var->type))
             {
                 const size_t bytes = elementSizeOfType(var->type);
-                emitAddressOf("r3", var->label);
+                if (var->isParameter && var->isArrayReference)
+                {
+                    emitLoadSymbol("r3", var->label);
+                }
+                else
+                {
+                    emitAddressOf("r3", var->label);
+                }
                 emitCopyWords("r3", valueReg, bytes);
                 return;
             }
@@ -1177,7 +1214,14 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
         {
             if (var->dimensions.empty() && !isScalarType(var->type))
             {
-                emitAddressOf(targetReg, var->label);
+                if (var->isParameter && var->isArrayReference)
+                {
+                    emitLoadSymbol(targetReg, var->label);
+                }
+                else
+                {
+                    emitAddressOf(targetReg, var->label);
+                }
                 return;
             }
 
@@ -1530,7 +1574,8 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                         bool handled = false;
                         if (arg->getType() == ASTNodeType::Id)
                         {
-                            if (const VariableInfo *var = tryResolveVariable(arg->getData()); var != nullptr && !var->dimensions.empty())
+                            if (const VariableInfo *var = tryResolveVariable(arg->getData());
+                                var != nullptr && (!var->dimensions.empty() || !isScalarType(var->type)))
                             {
                                 if (var->isArrayReference)
                                 {
@@ -1578,9 +1623,21 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                     emitText(std::format("          lw   r1,{}(r0)", argTemps[i]));
                     emitText(std::format("          sw   -{}(r14),r1", argOffset + (i * 4)));
                 }
-                emitText(std::format("          jl   r15,{}", label));
+
+                bool handledDynamic = false;
+                if (haveReceiver && !objectType.empty())
+                {
+                    emitText(std::format("          lw   r1,{}(r0)", receiverTmp));
+                    handledDynamic = emitDynamicMethodCall(objectType, methodId->getData(), "r1", targetReg);
+                }
+
+                if (!handledDynamic)
+                {
+                    emitText(std::format("          jl   r15,{}", label));
+                    emitText(std::format("          add  {},r13,r0", targetReg));
+                }
+
                 emitText(std::format("          addi r14,r14,{}", CALL_FRAME_SIZE));
-                emitText(std::format("          add  {},r13,r0", targetReg));
                 return;
             }
 
@@ -2005,7 +2062,14 @@ auto CodeGenerator::addressOfObjectExpr(ASTNode &node, std::string_view targetRe
         }
 
         outType = var->type;
-        emitAddressOf(targetReg, var->label);
+        if (var->isParameter && var->isArrayReference)
+        {
+            emitLoadSymbol(targetReg, var->label);
+        }
+        else
+        {
+            emitAddressOf(targetReg, var->label);
+        }
         return true;
     }
 
@@ -2200,7 +2264,7 @@ auto CodeGenerator::classSize(std::string_view className, std::unordered_set<std
         size += elemSize * elems;
     }
 
-    return size;
+    return size + 4;
 }
 
 auto CodeGenerator::arrayElementCount(const std::vector<int> &dimensions) const -> size_t
@@ -2328,9 +2392,16 @@ auto CodeGenerator::isScalarType(std::string_view typeName) const -> bool
 
 auto CodeGenerator::memberOffset(std::string_view className, std::string_view memberName) const -> std::optional<size_t>
 {
+    const std::string cacheKey = std::format("{}|{}", className, memberName);
+    if (auto it = memberOffsetCache_.find(cacheKey); it != memberOffsetCache_.end())
+    {
+        return it->second;
+    }
+
     const ClassEntry *classInfo = symbolTable_.lookupClass(className);
     if (classInfo == nullptr)
     {
+        memberOffsetCache_.emplace(cacheKey, std::nullopt);
         return std::nullopt;
     }
 
@@ -2338,7 +2409,7 @@ auto CodeGenerator::memberOffset(std::string_view className, std::string_view me
     std::vector<const SymbolEntry *> orderedMembers;
     collectClassLayoutMembers(classInfo, visited, orderedMembers);
 
-    size_t offset = 0;
+    size_t offset = 4;
     for (const SymbolEntry *member : orderedMembers)
     {
         if (member == nullptr)
@@ -2348,6 +2419,7 @@ auto CodeGenerator::memberOffset(std::string_view className, std::string_view me
 
         if (member->name == memberName)
         {
+            memberOffsetCache_.emplace(cacheKey, offset);
             return offset;
         }
 
@@ -2366,6 +2438,7 @@ auto CodeGenerator::memberOffset(std::string_view className, std::string_view me
         offset += elemSize * elems;
     }
 
+    memberOffsetCache_.emplace(cacheKey, std::nullopt);
     return std::nullopt;
 }
 
@@ -2442,6 +2515,131 @@ auto CodeGenerator::methodOwner(std::string_view className, std::string_view met
 
     const ClassEntry *start = symbolTable_.lookupClass(className);
     return findOwner(start);
+}
+
+auto CodeGenerator::classId(std::string_view className) -> int
+{
+    if (auto it = classIds_.find(std::string(className)); it != classIds_.end())
+    {
+        return it->second;
+    }
+
+    const int next = static_cast<int>(classIds_.size()) + 1;
+    classIds_.emplace(std::string(className), next);
+    return next;
+}
+
+void CodeGenerator::emitInitObjectLocals(const FunctionContext &ctx)
+{
+    for (const auto &[_, var] : ctx.variables)
+    {
+        if (var.isParameter || !var.dimensions.empty() || isScalarType(var.type))
+        {
+            continue;
+        }
+
+        emitAddressOf("r1", var.label);
+        emitLoadImmediate("r2", classId(var.type));
+        emitText("          sw   0(r1),r2");
+    }
+}
+
+auto CodeGenerator::emitDynamicMethodCall(std::string_view staticType,
+                                          std::string_view methodName,
+                                          std::string_view receiverAddrReg,
+                                          std::string_view targetReg) -> bool
+{
+    const auto staticOwner = methodOwner(staticType, methodName);
+    if (!staticOwner.has_value())
+    {
+        return false;
+    }
+
+    const std::string defaultLabel = sanitizeLabel(std::format("{}_{}", *staticOwner, methodName));
+
+    std::vector<std::pair<int, std::string>> dynamicTargets;
+    dynamicTargets.reserve(symbolTable_.allClasses().size());
+
+    std::function<bool(std::string_view, std::string_view)> derivesFrom =
+        [&](std::string_view candidate, std::string_view base) -> bool
+    {
+        if (candidate == base)
+        {
+            return true;
+        }
+
+        const ClassEntry *candidateInfo = symbolTable_.lookupClass(candidate);
+        if (candidateInfo == nullptr)
+        {
+            return false;
+        }
+
+        for (std::string_view parent : candidateInfo->inherits)
+        {
+            if (parent == base || derivesFrom(parent, base))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    for (const ClassEntry *cls : symbolTable_.allClasses())
+    {
+        if (cls == nullptr || !derivesFrom(cls->name, staticType))
+        {
+            continue;
+        }
+
+        const auto owner = methodOwner(cls->name, methodName);
+        if (!owner.has_value())
+        {
+            continue;
+        }
+
+        const std::string label = sanitizeLabel(std::format("{}_{}", *owner, methodName));
+        if (label == defaultLabel)
+        {
+            continue;
+        }
+
+        dynamicTargets.emplace_back(classId(cls->name), label);
+    }
+
+    if (dynamicTargets.empty())
+    {
+        return false;
+    }
+
+    emitText(std::format("          lw   r8,0({})", receiverAddrReg));
+
+    std::vector<std::string> callLabels;
+    callLabels.reserve(dynamicTargets.size());
+    for (size_t i = 0; i < dynamicTargets.size(); ++i)
+    {
+        const std::string matchLabel = allocLabel("dyn_match");
+        callLabels.push_back(matchLabel);
+
+        emitLoadImmediate("r9", dynamicTargets[i].first);
+        emitText("          ceq  r10,r8,r9");
+        emitText(std::format("          bnz  r10,{}", matchLabel));
+    }
+
+    const std::string doneLabel = allocLabel("dyn_done");
+    emitText(std::format("          jl   r15,{}", defaultLabel));
+    emitText(std::format("          j    {}", doneLabel));
+
+    for (size_t i = 0; i < dynamicTargets.size(); ++i)
+    {
+        emitText(callLabels[i]);
+        emitText(std::format("          jl   r15,{}", dynamicTargets[i].second));
+        emitText(std::format("          j    {}", doneLabel));
+    }
+
+    emitText(doneLabel);
+    emitText(std::format("          add  {},r13,r0", targetReg));
+    return true;
 }
 
 auto CodeGenerator::linearizedArrayIndex(ASTNode &indexList, const std::vector<int> &dimensions, std::string_view targetReg) -> bool
@@ -2702,7 +2900,19 @@ auto CodeGenerator::readScaledFloatLiteral(std::string_view sv) -> std::optional
         ++fracDigitsUsed;
     }
 
-    unsigned __int128 scaled = intAcc * static_cast<unsigned __int128>(FLOAT_SCALE) + frac3;
+    const unsigned __int128 scale = static_cast<unsigned __int128>(FLOAT_SCALE);
+    const unsigned __int128 max128 = static_cast<unsigned __int128>(-1);
+    if (intAcc > (max128 / scale))
+    {
+        return std::nullopt;
+    }
+
+    unsigned __int128 scaled = intAcc * scale;
+    if (scaled > (max128 - static_cast<unsigned __int128>(frac3)))
+    {
+        return std::nullopt;
+    }
+    scaled += frac3;
     if (roundUp)
     {
         ++scaled;

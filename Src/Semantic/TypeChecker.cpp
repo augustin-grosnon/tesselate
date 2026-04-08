@@ -551,7 +551,7 @@ auto TypeChecker::argumentsMatchParameters(std::span<const ParameterEntry> expec
             if (argType->dimensions.size() != param.dimensions.size()) { return false; }
         }
 
-        if (!isTypeCompatible(param.type, argType->baseType)) { return false; }
+        if (!isAssignableType(param.type, argType->baseType)) { return false; }
     }
 
     return true;
@@ -651,7 +651,7 @@ auto TypeChecker::inferMemberAccessType(ASTNode &node) -> std::optional<TypeInfo
 auto TypeChecker::checkAssignment(const TypeInfo &left, const TypeInfo &right,
                                   size_t line, size_t column, size_t length) -> bool
 {
-    if (!isTypeCompatible(left.baseType, right.baseType))
+    if (!isAssignableType(left.baseType, right.baseType))
     {
         errors_.typeMismatch(left.baseType, right.baseType, line, column, length);
         return false;
@@ -692,7 +692,7 @@ auto TypeChecker::checkReturnType(std::string_view expectedType,
         return true;
     }
 
-    if (!isTypeCompatible(expectedType, actualType->baseType))
+    if (!isAssignableType(expectedType, actualType->baseType))
     {
         errors_.add(SemanticErrorKind::InvalidReturnType,
                     std::format("Expected return type '{}', got '{}'", expectedType, actualType->baseType),
@@ -731,6 +731,22 @@ auto TypeChecker::checkArrayAccess(const TypeInfo &arrayType, size_t indexCount,
         arrayType.dimensions.begin() + static_cast<ptrdiff_t>(indexCount),
         arrayType.dimensions.end());
     return result;
+}
+
+auto TypeChecker::isAssignableType(std::string_view expected, std::string_view actual) const -> bool
+{
+    if (expected == actual)
+    {
+        return true;
+    }
+
+    if (symbolTable_.lookupClass(expected) == nullptr || symbolTable_.lookupClass(actual) == nullptr)
+    {
+        return false;
+    }
+
+    std::unordered_set<std::string_view> visited;
+    return classInheritsFrom(actual, expected, visited);
 }
 
 auto TypeChecker::isTypeCompatible(std::string_view expected, std::string_view actual) noexcept -> bool
@@ -795,7 +811,7 @@ void TypeChecker::validateArgumentList(std::span<const ParameterEntry> expectedP
             }
         }
 
-        if (!isTypeCompatible(param.type, argType->baseType))
+        if (!isAssignableType(param.type, argType->baseType))
         {
             errors_.argumentTypeMismatch(
                 param.name, param.type, argType->baseType,

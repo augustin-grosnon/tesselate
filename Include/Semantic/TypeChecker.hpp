@@ -88,6 +88,8 @@ class TypeChecker
         [[nodiscard]] static auto isBuiltInType(std::string_view type) noexcept -> bool;
         [[nodiscard]] auto typeExists(std::string_view type) const noexcept -> bool;
 
+        [[nodiscard]] auto isAssignableType(std::string_view expected, std::string_view actual) const -> bool;
+
     private:
         struct ScaledParseResult
         {

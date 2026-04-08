@@ -43,6 +43,7 @@ class CodeGenerator
             size_t           elementSize      = 4;
             bool             isParameter      = false;
             bool             isArrayReference = false;
+            size_t           slotBytes        = 4;
         };
 
         struct FunctionContext
@@ -52,6 +53,7 @@ class CodeGenerator
             std::unordered_map<std::string, VariableInfo> parameters;
             std::string                                   ownerClass;
             bool                                          isMain = false;
+            size_t                                        nextFrameOffset = 8;
         };
 
         ASTNode                        *root_;
@@ -61,12 +63,14 @@ class CodeGenerator
         std::vector<std::string>        data_;
         std::unordered_set<std::string> dataLabels_;
         std::vector<FunctionContext>    functionStack_;
+        std::unordered_map<std::string, int> classIds_;
+        mutable std::unordered_map<std::string, std::optional<size_t>> memberOffsetCache_;
         size_t                          tempCounter_  = 0;
         size_t                          labelCounter_ = 0;
         bool                            emitMoonComments_ = false;
         bool                            pendingDataWordAlign_ = false;
 
-        static constexpr int CALL_FRAME_SIZE = 256;
+        static constexpr int CALL_FRAME_SIZE = 1024;
         static constexpr int FLOAT_SCALE = 1000;
 
         void emitData(std::string line);
@@ -103,6 +107,12 @@ class CodeGenerator
         auto memberOffset(std::string_view className, std::string_view memberName) const -> std::optional<size_t>;
         auto memberEntry(std::string_view className, std::string_view memberName) const -> const SymbolEntry *;
         auto methodOwner(std::string_view className, std::string_view methodName) const -> std::optional<std::string>;
+        auto classId(std::string_view className) -> int;
+        auto emitDynamicMethodCall(std::string_view staticType,
+                                   std::string_view methodName,
+                                   std::string_view receiverAddrReg,
+                                   std::string_view targetReg) -> bool;
+        void emitInitObjectLocals(const FunctionContext &ctx);
         auto addressOfObjectExpr(ASTNode &node, std::string_view targetReg, std::string &outType) -> bool;
         auto typeOfObjectExpr(ASTNode &node, std::string &outType) const -> bool;
 
