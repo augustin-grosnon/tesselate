@@ -17,6 +17,7 @@
 // 28.26
 // 12
 // 31.4
+// [OBJECT_D{nested=OBJECT_A{id=0, value=0}, obj_array=[OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}]}, OBJECT_D{nested=OBJECT_A{id=12, value=31.4}, obj_array=[OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}]}]
 // 88
 // 98.1564
 // OBJECT_A{id=1, value=9.42}
@@ -52,6 +53,7 @@ class OBJECT_C inherits OBJECT_A
 class OBJECT_D
 {
   public OBJECT_A nested;
+  public OBJECT_A obj_array[5];
 };
 
 main
@@ -80,7 +82,7 @@ main
     // 1.5: allocate memory for objects with inheritance
     OBJECT_C obj_c_array[2];
 
-    // 1.6: allocate memory for objects with having object members
+    // 1.6: allocate memory for objects having object members
     OBJECT_D obj_d_array[2];
 
     // 1.7: allocate memory for temporary results
@@ -146,6 +148,7 @@ main
     write(obj_d_a.nested.value); // Output: 28.26
     write(obj_d_array[1].nested.id); // Output: 12
     write(obj_d_array[1].nested.value); // Output: 31.4
+    write(obj_d_array); // Output: [OBJECT_D{nested=OBJECT_A{id=0, value=0}, obj_array=[OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}]}, OBJECT_D{nested=OBJECT_A{id=12, value=31.4}, obj_array=[OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}]}]
 
     write(i_tmp); // Output: 88
     write(f_tmp); // Output: 98.156

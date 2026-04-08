@@ -4444,23 +4444,23 @@ void CodeGenerator::emitLoadImmediate(std::string_view targetReg, long long valu
 
 void CodeGenerator::emitWriteString(std::string_view sourceReg)
 {
-    emitText("          subi r14,r14,256");
+    emitText(std::format("          subi r14,r14,{}", CALL_FRAME_SIZE));
     emitText(std::format("          sw   -8(r14),{}", sourceReg));
     emitText("          jl   r15,putstr");
-    emitText("          addi r14,r14,256");
+    emitText(std::format("          addi r14,r14,{}", CALL_FRAME_SIZE));
     builtinEmitter_.markUsed<BuiltinKind::PutStr>();
 }
 
 void CodeGenerator::emitWriteIntReg(std::string_view valueReg)
 {
-    emitText("          subi r14,r14,256");
+    emitText(std::format("          subi r14,r14,{}", CALL_FRAME_SIZE));
     emitText(std::format("          sw   -8(r14),{}", valueReg));
     emitText("          addi r2,r0,cg_out_buf");
     emitText("          sw   -12(r14),r2");
     emitText("          jl   r15,intstr");
     emitText("          sw   -8(r14),r13");
     emitText("          jl   r15,putstr");
-    emitText("          addi r14,r14,256");
+    emitText(std::format("          addi r14,r14,{}", CALL_FRAME_SIZE));
     builtinEmitter_.markUsed<BuiltinKind::PutStr>();
     builtinEmitter_.markUsed<BuiltinKind::IntStr>();
 }
@@ -4505,10 +4505,10 @@ void CodeGenerator::emitWriteScalarValue(std::string_view typeName, std::string_
         emitText("          add  r5,r11,r0");
         emitText(std::format("          sw   0(r5),{}", valueReg));
         emitText("          sw   4(r5),r12");
-        emitText("          subi r14,r14,256");
+        emitText(std::format("          subi r14,r14,{}", CALL_FRAME_SIZE));
         emitText("          sw   -8(r14),r5");
         emitText("          jl   r15,putfloat64");
-        emitText("          addi r14,r14,256");
+        emitText(std::format("          addi r14,r14,{}", CALL_FRAME_SIZE));
         emitText("          addi r11,r11,8");
         emitText("          lw   r8,0(r11)");
         emitText("          addi r11,r11,4");
