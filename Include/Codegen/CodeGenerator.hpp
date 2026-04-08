@@ -106,6 +106,7 @@ class CodeGenerator
         void emitWriteString(std::string_view sourceReg);
         void emitWriteIntReg(std::string_view valueReg);
         void emitWriteAggregate(ASTNode &node, std::string_view typeName, std::span<const int> dimensions);
+        void emitWriteFloatValue(std::string_view addrReg);
         void emitCopyWords(std::string_view dstAddrReg, std::string_view srcAddrReg, size_t bytes);
 
         auto tryResolveVariable(std::string_view name) const -> const VariableInfo *;

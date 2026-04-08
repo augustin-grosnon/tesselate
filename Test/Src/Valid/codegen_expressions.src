@@ -1,0 +1,57 @@
+// Expected output:
+// 154.0765
+// 154.0765
+// 154.0765
+
+class OBJECT
+{
+  public integer id;
+  public float value;
+};
+
+main
+  local
+    float f_a;
+    float f_b;
+
+    float f_array[10];
+
+    OBJECT obj;
+
+    OBJECT obj_array[5];
+  do
+    f_a = 50.0;
+    f_b = 100.0;
+
+    f_array[1 + 1] = 50.0;
+    f_array[1 + 3] = 100.0; // TODO: check what happens when the index is invalid -> should stop and report an error? should not hard crash
+
+    obj.value = 50.0;
+    obj_array[1 + 1].value = 100.0;
+
+    // 5.1: computing the value of an entire complex expression
+    // TODO: update to involve every single arithmetic, relational and logic operators in the same expression
+    write((f_b + 10.0) * 2.0 - f_a / 3.14 + f_a - f_b); // Output: 154.076433121
+
+    // 5.2: expression involving an array factor whose indexes are themselves expressions
+    write((f_b + 10.0) * 2.0 - f_a / 3.14 + f_array[1 + 1] - f_array[1 + 3]); // Output: 154.076433121
+
+    // 5.3: expression involving an object factor referring to object members
+    write((f_b + 10.0) * 2.0 - f_a / 3.14 + obj.value - obj_array[1 + 1].value); // Output: 154.076433121
+  end
+
+
+// Assignment 5 coverage:
+// 1.1: |  X  |     |
+// 1.2: |  X  |     |
+// 1.3: |  X  |     |
+// 1.4: |  X  |     |
+// 3.1: |  X  |     |
+// 3.4: |  X  |     |
+// 4.1: |  X  |     |
+// 4.2: |  X  |     |
+// 4.3: |  X  |     |
+// 4.4: |     |  X  |
+// 5.1: |  X  |     |
+// 5.2: |  X  |     |
+// 5.3: |  X  |     |

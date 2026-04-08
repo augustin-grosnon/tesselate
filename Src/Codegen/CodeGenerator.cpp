@@ -318,17 +318,19 @@ auto CodeGenerator::estimateMoonLoadBytes() const -> std::optional<size_t>
         return total;
     };
 
-    auto isTextOpcode = [](std::string_view token) -> bool // TODO: improve, currently very ugly
+    auto isTextOpcode = [](std::string_view token) -> bool
     {
-        return token == "entry" || token == "align" || token == "org" || token == "dw" || token == "db" || token == "res" ||
-               token == "lw" || token == "lb" || token == "sw" || token == "sb" || token == "add" || token == "sub" ||
-               token == "mul" || token == "div" || token == "mod" || token == "and" || token == "or" || token == "not" ||
-               token == "ceq" || token == "cne" || token == "clt" || token == "cle" || token == "cgt" || token == "cge" ||
-               token == "addi" || token == "subi" || token == "muli" || token == "divi" || token == "modi" || token == "andi" ||
-               token == "ori" || token == "ceqi" || token == "cnei" || token == "clti" || token == "clei" || token == "cgti" ||
-               token == "cgei" || token == "sl" || token == "sr" || token == "gtc" || token == "ptc" || token == "bz" ||
-               token == "bnz" || token == "j" || token == "jr" || token == "jl" || token == "jlr" || token == "nop" ||
-               token == "hlt";
+        static const std::unordered_set<std::string_view> opcodes{
+            "entry", "align", "org", "dw", "db", "res",
+            "lw", "lb", "sw", "sb", "add", "sub",
+            "mul", "div", "mod", "and", "or", "not",
+            "ceq", "cne", "clt", "cle", "cgt", "cge",
+            "addi", "subi", "muli", "divi", "modi", "andi",
+            "ori", "ceqi", "cnei", "clti", "clei", "cgti",
+            "cgei", "sl", "sr", "gtc", "ptc", "bz",
+            "bnz", "j", "jr", "jl", "jlr", "nop", "hlt"
+        };
+        return opcodes.count(token) > 0;
     };
 
     auto isNoArgTextOpcode = [](std::string_view token) -> bool
@@ -1430,10 +1432,17 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
         }
 
         std::string objectType;
+        emitText("          subi r11,r11,4");
+        emitText("          sw   0(r11),r12");
         if (!addressOfObjectExpr(*objNode, "r3", objectType))
         {
+            emitText("          lw   r12,0(r11)");
+            emitText("          addi r11,r11,4");
             return;
         }
+
+        emitText("          lw   r12,0(r11)");
+        emitText("          addi r11,r11,4");
 
         if (memberNode->getType() == ASTNodeType::Id)
         {
@@ -1821,38 +1830,24 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
             break;
 
         case ASTNodeType::RelOp:
-            // TODO: make that a table
-            if (node.getRelOp() == RelOpKind::Eq)
+        {
+            static const std::unordered_map<int, std::string_view> relOpsMap{
+                {static_cast<int>(RelOpKind::Eq), "ceq"},
+                {static_cast<int>(RelOpKind::NotEq), "cne"},
+                {static_cast<int>(RelOpKind::Lt), "clt"},
+                {static_cast<int>(RelOpKind::Gt), "cgt"},
+                {static_cast<int>(RelOpKind::Leq), "cle"},
+                {static_cast<int>(RelOpKind::Geq), "cge"}
+            };
+
+            const auto it = relOpsMap.find(static_cast<int>(node.getRelOp()));
+            if (it != relOpsMap.end())
             {
-                emitEvalRel(node, targetReg, "ceq");
-                return;
-            }
-            if (node.getRelOp() == RelOpKind::NotEq)
-            {
-                emitEvalRel(node, targetReg, "cne");
-                return;
-            }
-            if (node.getRelOp() == RelOpKind::Lt)
-            {
-                emitEvalRel(node, targetReg, "clt");
-                return;
-            }
-            if (node.getRelOp() == RelOpKind::Gt)
-            {
-                emitEvalRel(node, targetReg, "cgt");
-                return;
-            }
-            if (node.getRelOp() == RelOpKind::Leq)
-            {
-                emitEvalRel(node, targetReg, "cle");
-                return;
-            }
-            if (node.getRelOp() == RelOpKind::Geq)
-            {
-                emitEvalRel(node, targetReg, "cge");
+                emitEvalRel(node, targetReg, it->second);
                 return;
             }
             break;
+        }
 
         case ASTNodeType::RelExpr:
         {
@@ -4526,6 +4521,13 @@ void CodeGenerator::emitWriteScalarValue(std::string_view typeName, std::string_
     emitWriteIntReg(valueReg);
 }
 
+void CodeGenerator::emitWriteFloatValue(std::string_view addrReg)
+{
+    emitText(std::format("          lw   r4,0({})", addrReg));
+    emitText(std::format("          lw   r12,4({})", addrReg));
+    emitWriteScalarValue("float", "r4");
+}
+
 void CodeGenerator::emitWriteObjectValue(std::string_view className, std::string_view addrReg)
 {
     const ClassEntry *classInfo = symbolTable_.lookupClass(className);
@@ -4596,12 +4598,15 @@ void CodeGenerator::emitWriteObjectValue(std::string_view className, std::string
         }
         else
         {
-            emitText("          lw   r4,0(r3)");
             if (member->type == "float")
             {
-                emitText("          lw   r12,4(r3)");
+                emitWriteFloatValue("r3");
             }
-            emitWriteScalarValue(member->type, "r4");
+            else
+            {
+                emitText("          lw   r4,0(r3)");
+                emitWriteScalarValue(member->type, "r4");
+            }
         }
     }
 
@@ -4621,12 +4626,15 @@ void CodeGenerator::emitWriteArrayValue(std::string_view elementType, std::span<
         {
             if (isScalarType(currentType))
             {
-                emitText("          lw   r4,0(r8)");
                 if (currentType == "float")
                 {
-                    emitText("          lw   r12,4(r8)");
+                    emitWriteFloatValue("r8");
                 }
-                emitWriteScalarValue(currentType, "r4");
+                else
+                {
+                    emitText("          lw   r4,0(r8)");
+                    emitWriteScalarValue(currentType, "r4");
+                }
             }
             else
             {
@@ -4677,12 +4685,15 @@ void CodeGenerator::emitWriteArrayValue(std::string_view elementType, std::span<
             {
                 if (isScalarType(currentType))
                 {
-                    emitText("          lw   r4,0(r3)");
                     if (currentType == "float")
                     {
-                        emitText("          lw   r12,4(r3)");
+                        emitWriteFloatValue("r3");
                     }
-                    emitWriteScalarValue(currentType, "r4");
+                    else
+                    {
+                        emitText("          lw   r4,0(r3)");
+                        emitWriteScalarValue(currentType, "r4");
+                    }
                 }
                 else
                 {

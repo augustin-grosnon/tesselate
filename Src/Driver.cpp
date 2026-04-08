@@ -350,6 +350,7 @@ auto main(int argc, char *argv[]) -> int
     std::vector<fs::path> pathsToProcess;
     bool processingBatch = false;
     bool emitMoonComments = false;
+    bool overrideProcessingBatchMode = false;
 
     if (argc > 1)
     {
@@ -359,6 +360,11 @@ auto main(int argc, char *argv[]) -> int
             if (arg == "--moon-comments")
             {
                 emitMoonComments = true;
+                continue;
+            }
+            if (arg == "--no-batch")
+            {
+                overrideProcessingBatchMode = true;
                 continue;
             }
 
@@ -380,7 +386,7 @@ auto main(int argc, char *argv[]) -> int
                 return 1;
             }
             pathsToProcess.push_back(testDir);
-            processingBatch = true;
+            processingBatch = overrideProcessingBatchMode ? false : true;
         }
     }
     else
@@ -392,7 +398,7 @@ auto main(int argc, char *argv[]) -> int
             return 1;
         }
         pathsToProcess.push_back(testDir);
-        processingBatch = true;
+        processingBatch = overrideProcessingBatchMode ? false : true;
     }
 
     std::vector<fs::path> allFiles;
@@ -446,5 +452,3 @@ auto main(int argc, char *argv[]) -> int
 
     return 0;
 }
-
-// TODO: add flag to disable batch mode
