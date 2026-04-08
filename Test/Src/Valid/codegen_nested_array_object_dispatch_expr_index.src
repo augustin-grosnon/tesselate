@@ -1,0 +1,66 @@
+// Expected output:
+// 2
+
+class A {
+  public speak() : integer;
+};
+
+class B inherits A {
+  public speak() : integer;
+};
+
+class WRAP {
+  public B arr[2];
+};
+
+class TOP {
+  public WRAP ws[1];
+};
+
+A::speak() : integer
+  do
+    return (1);
+  end
+
+B::speak() : integer
+  do
+    return (2);
+  end
+
+callSpeak(A x) : integer
+  do
+    return (x.speak());
+  end
+
+main
+  local
+    TOP t;
+    integer i;
+    integer y;
+  do
+    i = 0;
+    y = callSpeak(t.ws[i].arr[i + 1]);
+    write(y);
+  end
+
+
+// Assignment 5 coverage:
+// 1.1: |  X  |     |
+// 1.2: |     |  X  |
+// 1.3: |  X  |     |
+// 1.4: |  X  |     |
+// 2.1: |  X  |     |
+// 2.2: |  X  |     |
+// 2.3: |  X  |     |
+// 2.4: |  X  |     |
+// 3.1: |  X  |     |
+// 3.2: |     |  X  |
+// 3.3: |     |  X  |
+// 3.4: |  X  |     |
+// 4.1: |     |  X  |
+// 4.2: |  X  |     |
+// 4.3: |  X  |     |
+// 4.4: |  X  |     |
+// 5.1: |  X  |     |
+// 5.2: |  X  |     |
+// 5.3: |  X  |     |

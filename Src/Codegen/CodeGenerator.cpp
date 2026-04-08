@@ -2703,18 +2703,36 @@ void CodeGenerator::emitInitObjectStorage(std::string_view objectType, std::stri
 
         const size_t elemSize = elementSizeOfType(member->type);
         const size_t count = member->isArray ? arrayElementCount(std::vector<int>(member->dimensions.begin(), member->dimensions.end())) : 1;
+        const bool spillBaseR6 = (addrReg == "r6");
+        if (spillBaseR6)
+        {
+            emitText("          subi r11,r11,4");
+            emitText("          sw   0(r11),r6");
+        }
+
         for (size_t i = 0; i < count; ++i)
         {
+            if (spillBaseR6)
+            {
+                emitText("          lw   r6,0(r11)");
+            }
+
             const size_t elementOffset = baseOffset.value() + (i * elemSize);
+            emitText(std::format("          add  r5,{},r0", addrReg));
             if (elementOffset == 0)
             {
-                emitText(std::format("          add  r3,{},r0", addrReg));
+                emitText("          add  r6,r5,r0");
             }
             else
             {
-                emitText(std::format("          addi r3,{},{}", addrReg, elementOffset));
+                emitText(std::format("          addi r6,r5,{}", elementOffset));
             }
-            emitInitObjectStorage(member->type, "r3");
+            emitInitObjectStorage(member->type, "r6");
+        }
+
+        if (spillBaseR6)
+        {
+            emitText("          addi r11,r11,4");
         }
     }
 }
