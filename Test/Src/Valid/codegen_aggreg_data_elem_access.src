@@ -1,3 +1,36 @@
+// Expected output:
+// 42
+// 3.14
+// 99
+// 31.4
+// [42, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+// [3.14, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+// [[0, 0, 0], [0, 0, 99]]
+// 1
+// 6.28
+// 2
+// 9.42
+// 9
+// 31.4
+// 10
+// 34.54
+// 3
+// 12.56
+// 4
+// 15.7
+// 5
+// 18.84
+// 6
+// 21.98
+// 7
+// 25.12
+// 8
+// 28.26
+// 11
+// 37.68
+// 13
+// -246.7901224333333334
+
 class OBJECT
 {
   public integer id;
@@ -39,16 +72,16 @@ main
     write(i_array[0]); // Output: 42
     write(f_array[0]); // Output: 3.14
 
-    // 4.x: access multi-dimensional array's elements
+    // access multi-dimensional array's elements
     i_multidim_array[1][2] = 99;
     f_multidim_array[1][2] = 3.14 * 10.0;
 
     write(i_multidim_array[1][2]); // Output: 99
     write(f_multidim_array[1][2]); // Output: 31.4
 
-    // write(i_array);
-    // write(f_array);
-    // write(i_multidim_array);
+    write(i_array); // Output: [42, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    write(f_array); // Output: [3.14, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    write(i_multidim_array); // Output: [[0, 0, 0], [0, 0, 99]]
 
     // 4.2: access object array's elements' data members
     obj_a_array[0].id = 1;
@@ -61,7 +94,7 @@ main
     write(obj_b_array[0].id); // Output: 2
     write(obj_b_array[0].value); // Output: 9.42
 
-    // 4.x: access multi-dimensional object array's elements' data members
+    // access multi-dimensional object array's elements' data members
     obj_multidim_array[1][0].id = 9;
     obj_multidim_array[1][0].value = 3.14 * 10.0;
     obj_multidim_array[1][1].id = 10;
@@ -104,7 +137,7 @@ main
     write(obj_b.obj_array[0].sub_id); // Output: 8
     write(obj_b.obj_array[0].sub_value); // Output: 28.26
 
-    // 4.x: objects, access to the members of a superclass
+    // objects, access to the members of a superclass
     obj_ext.id = 11;
     obj_ext.value = 3.14 * 12.0;
     obj_ext.ext_id = 13;
@@ -113,5 +146,8 @@ main
     write(obj_ext.value); // Output: 37.68
     write(obj_ext.ext_id); // Output: 13
 
-    // write(-1234567891 - 1233333333333333333);
+    write(-123.4567891 - 123.3333333333333334); // Output: -246.7901224333333334 // * we should put it somewhere else
   end
+
+// Assignment 5 coverage:
+// 1.1: |  X  |     |

@@ -68,10 +68,10 @@ main
     write(add(10, 20)); // Output: 30
     write(add_15_5(10.0)); // Output: 25.5
 
-    // 2.x: branch to a function that branches to another function, and branch back successfully
+    // branch to a function that branches to another function, and branch back successfully
     write(add_chain(5)); // Output: 5 + 10 + 3 = 18
 
-    // 2.x: function call stack mechanism
+    // function call stack mechanism
     write(stack_mix(1, 2, 3, 4, 5)); // Output: (1 + 2) + (3 + (4 + 5)) = 3 + (3 + 9) = 15
 
     // 2.4: call to member functions that can use their object's data members

@@ -39,7 +39,7 @@ main
     // 5.3: expression involving an object factor referring to object members
     write((f_b + 10.0) * 2.0 - f_a / 3.14 + obj.value - obj_array[1 + 1].value); // Output: 154.076433121
 
-    // 5.x: mixed arithmetic, relational and logical operators in one expression
+    // mixed arithmetic, relational and logical operators in one expression
     write((((f_b + 10.0) * 2.0 > (f_a / 3.14 + f_a - f_b)) and not ((obj.value + f_array[1 + 1]) < obj_array[1 + 1].value)) or ((f_a * 2.0) == 100.0)); // Output: 1
   end
 

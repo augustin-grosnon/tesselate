@@ -79,13 +79,12 @@ main
     OBJECT_A obj_a_array[5]; // object array
     OBJECT_B obj_b_array[5]; // object array
 
-    // 1.5: allocate memory for objects with inheritance
+    // allocate memory for objects with inheritance
     OBJECT_C obj_c_array[2];
 
-    // 1.6: allocate memory for objects having object members
+    // allocate memory for objects having object members
     OBJECT_D obj_d_array[2];
 
-    // 1.7: allocate memory for temporary results
     integer i_tmp;
     float f_tmp;
   do
