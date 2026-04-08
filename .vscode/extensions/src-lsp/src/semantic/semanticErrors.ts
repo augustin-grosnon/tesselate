@@ -38,7 +38,6 @@ export enum SemanticErrorKind
     MissingReturnStatement = 'MissingReturnStatement',
 
     InvalidOperation = 'InvalidOperation',
-    ConstantModification = 'ConstantModification'
 }
 
 export enum SemanticErrorSeverity

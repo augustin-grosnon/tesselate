@@ -242,6 +242,12 @@ auto CodeGenerator::writeToFile(const std::filesystem::path &path) -> bool
 
     generateProgram();
 
+    if (!estimateMoonLoadBytes().has_value())
+    {
+        errorCollector_.add(CodegenErrorKind::SegmentationMemoryExceeded,
+                            "generated Moon output exceeds the simulator's 4000-word memory limit");
+    }
+
     FileWriter out(path);
     if (!out)
     {
@@ -261,6 +267,219 @@ auto CodeGenerator::writeToFile(const std::filesystem::path &path) -> bool
     }
 
     return true;
+}
+
+auto CodeGenerator::estimateMoonLoadBytes() const -> std::optional<size_t>
+{
+    constexpr size_t moonMemoryBytes = 4000U * 4U;
+
+    auto trimView = [](std::string_view sv) -> std::string_view
+    {
+        return utils::str::trim(sv);
+    };
+
+    auto parseSize = [&](std::string_view sv) -> std::optional<size_t>
+    {
+        const std::string trimmed = std::string(trimView(sv));
+        if (trimmed.empty())
+        {
+            return std::nullopt;
+        }
+
+        char *end = nullptr;
+        const unsigned long long value = std::strtoull(trimmed.c_str(), &end, 10);
+        if (end == trimmed.c_str() || *end != '\0')
+        {
+            return std::nullopt;
+        }
+
+        return static_cast<size_t>(value);
+    };
+
+    auto countDbBytes = [&](std::string_view operandText) -> std::optional<size_t>
+    {
+        size_t total = 0;
+        for (const std::string &operand : splitOperands(operandText))
+        {
+            if (operand.empty())
+            {
+                continue;
+            }
+
+            if (operand.size() >= 2 && operand.front() == '"' && operand.back() == '"')
+            {
+                total += operand.size() - 2;
+            }
+            else
+            {
+                total += 1;
+            }
+        }
+        return total;
+    };
+
+    auto isTextOpcode = [](std::string_view token) -> bool // TODO: improve, currently very ugly
+    {
+        return token == "entry" || token == "align" || token == "org" || token == "dw" || token == "db" || token == "res" ||
+               token == "lw" || token == "lb" || token == "sw" || token == "sb" || token == "add" || token == "sub" ||
+               token == "mul" || token == "div" || token == "mod" || token == "and" || token == "or" || token == "not" ||
+               token == "ceq" || token == "cne" || token == "clt" || token == "cle" || token == "cgt" || token == "cge" ||
+               token == "addi" || token == "subi" || token == "muli" || token == "divi" || token == "modi" || token == "andi" ||
+               token == "ori" || token == "ceqi" || token == "cnei" || token == "clti" || token == "clei" || token == "cgti" ||
+               token == "cgei" || token == "sl" || token == "sr" || token == "gtc" || token == "ptc" || token == "bz" ||
+               token == "bnz" || token == "j" || token == "jr" || token == "jl" || token == "jlr" || token == "nop" ||
+               token == "hlt";
+    };
+
+    auto isNoArgTextOpcode = [](std::string_view token) -> bool
+    {
+        return token == "entry" || token == "align" || token == "org" || token == "dw" || token == "db" || token == "res";
+    };
+
+    auto applyDirective = [&](std::string_view directive, std::string_view operandText, size_t &/*addr*/) -> std::optional<size_t>
+    {
+        if (directive == "entry" || directive == "align")
+        {
+            return 0U;
+        }
+
+        if (directive == "org")
+        {
+            return parseSize(operandText);
+        }
+
+        if (directive == "dw")
+        {
+            return splitOperands(operandText).size() * 4U;
+        }
+
+        if (directive == "db")
+        {
+            return countDbBytes(operandText);
+        }
+
+        if (directive == "res")
+        {
+            return parseSize(operandText);
+        }
+
+        return 4U;
+    };
+
+    auto advance = [&](size_t &addr, size_t delta) -> bool
+    {
+        if (delta > moonMemoryBytes - addr)
+        {
+            return false;
+        }
+        addr += delta;
+        return true;
+    };
+
+    auto processLine = [&](std::string_view rawLine, bool isDataLine, size_t &addr) -> bool
+    {
+        std::string_view line = trimView(rawLine);
+        if (line.empty() || line.front() == '%')
+        {
+            return true;
+        }
+
+        if (!isDataLine)
+        {
+            const size_t firstSpace = line.find_first_of(" \t");
+            if (firstSpace == std::string_view::npos)
+            {
+                if (line == "nop" || line == "hlt")
+                {
+                    return advance(addr, 4U);
+                }
+                return true;
+            }
+
+            const std::string_view firstToken = line.substr(0, firstSpace);
+            if (isTextOpcode(firstToken))
+            {
+                if (isNoArgTextOpcode(firstToken))
+                {
+                    return true;
+                }
+
+                return advance(addr, 4U);
+            }
+
+            std::string_view rest = trimView(line.substr(firstSpace + 1));
+            if (rest.empty())
+            {
+                return true;
+            }
+
+            const size_t opEnd = rest.find_first_of(" \t");
+            const std::string_view opcode = (opEnd == std::string_view::npos) ? rest : rest.substr(0, opEnd);
+            const std::string_view operandText = (opEnd == std::string_view::npos) ? std::string_view{} : trimView(rest.substr(opEnd + 1));
+            if (!isTextOpcode(opcode))
+            {
+                return true;
+            }
+
+            const auto delta = applyDirective(opcode, operandText, addr);
+            if (!delta.has_value())
+            {
+                return false;
+            }
+
+            if (*delta == 0)
+            {
+                return true;
+            }
+
+            return advance(addr, *delta);
+        }
+
+        const std::string directive = dataDirectiveOf(line);
+        if (directive.empty() || directive == "align")
+        {
+            return true;
+        }
+
+        const size_t firstSpace = line.find_first_of(" \t");
+        if (firstSpace == std::string_view::npos)
+        {
+            return true;
+        }
+
+        std::string_view rest = trimView(line.substr(firstSpace + 1));
+        const size_t directiveEnd = rest.find_first_of(" \t");
+        const std::string_view operandText = (directiveEnd == std::string_view::npos) ? std::string_view{} : trimView(rest.substr(directiveEnd + 1));
+        const auto delta = applyDirective(directive, operandText, addr);
+        if (!delta.has_value())
+        {
+            return false;
+        }
+        if (*delta == 0)
+        {
+            return true;
+        }
+        return advance(addr, *delta);
+    };
+
+    size_t addr = 0;
+    for (const std::string &line : text_)
+    {
+        if (!processLine(line, false, addr))
+        {
+            return std::nullopt;
+        }
+    }
+
+    for (const std::string &line : data_)
+    {
+        if (!processLine(line, true, addr))
+        {
+            return std::nullopt;
+        }
+    }
+
+    return addr;
 }
 
 void CodeGenerator::emitText(std::string line)
@@ -864,13 +1083,7 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         }
     }
 
-    struct ArgTemp
-    {
-        std::string low;
-        std::string high;
-        bool isFloat = false;
-    };
-    std::vector<ArgTemp> argTemps;
+    std::vector<ASTNode *> argNodes;
     bool haveReceiver = false;
     std::string receiverTmp;
 
@@ -878,66 +1091,10 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
     {
         for (ASTNode *arg : ast::childrenOf(*argList))
         {
-            if (arg == nullptr)
+            if (arg != nullptr)
             {
-                continue;
+                argNodes.push_back(arg);
             }
-
-            bool handled = false;
-            if (arg->getType() == ASTNodeType::Id)
-            {
-                if (const VariableInfo *var = tryResolveVariable(arg->getData());
-                    var != nullptr && (!var->dimensions.empty() || !isScalarType(var->type)))
-                {
-                    if (var->isArrayReference)
-                    {
-                        emitLoadSymbol("r1", var->label);
-                    }
-                    else
-                    {
-                        emitAddressOf("r1", var->label);
-                    }
-                    handled = true;
-                }
-            }
-
-            if (!handled)
-            {
-                emitEvalExpr(*arg, "r1");
-
-                const bool isStableObjectStorageRef =
-                    arg->getType() == ASTNodeType::Id ||
-                    arg->getType() == ASTNodeType::DataMember ||
-                    (arg->getType() == ASTNodeType::Dot &&
-                     [&]() -> bool
-                     {
-                         const auto dotChildren = arg->getChildren();
-                         return dotChildren.size() >= 2 && dotChildren[1] != nullptr && dotChildren[1]->getType() != ASTNodeType::FCall;
-                     }());
-
-                if (!isStableObjectStorageRef && isObjectExpr(*arg))
-                {
-                    std::string argObjectType;
-                    if (typeOfObjectExpr(*arg, argObjectType) && !argObjectType.empty())
-                    {
-                        const std::string stableTmp = allocTempBytes(elementSizeOfType(argObjectType));
-                        emitAddressOf("r2", stableTmp);
-                        emitCopyWords("r2", "r1", elementSizeOfType(argObjectType));
-                        emitText("          add  r1,r2,r0");
-                    }
-                }
-            }
-
-            ArgTemp argTmp{};
-            argTmp.isFloat = isFloatExpr(*arg);
-            argTmp.low = allocTemp();
-            emitText(std::format("          sw   {}(r0),r1", argTmp.low));
-            if (argTmp.isFloat)
-            {
-                argTmp.high = allocTemp();
-                emitText(std::format("          sw   {}(r0),r12", argTmp.high));
-            }
-            argTemps.push_back(std::move(argTmp));
         }
     }
 
@@ -1021,6 +1178,90 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         return;
     }
 
+    std::vector<size_t> argSlotBytes(argNodes.size(), 4);
+    for (size_t i = 0; i < argNodes.size(); ++i)
+    {
+        if (selectedCallee != nullptr && i < selectedCallee->parameters.size())
+        {
+            const ParameterEntry &param = selectedCallee->parameters[i];
+            if (param.type == "float" && param.dimensions.empty())
+            {
+                argSlotBytes[i] = 8;
+            }
+        }
+    }
+
+    for (size_t i = 0; i < argNodes.size(); ++i)
+    {
+        ASTNode *arg = argNodes[i];
+        bool handled = false;
+        if (arg->getType() == ASTNodeType::Id)
+        {
+            if (const VariableInfo *var = tryResolveVariable(arg->getData());
+                var != nullptr && (!var->dimensions.empty() || !isScalarType(var->type)))
+            {
+                if (var->isArrayReference)
+                {
+                    emitLoadSymbol("r1", var->label);
+                }
+                else
+                {
+                    emitAddressOf("r1", var->label);
+                }
+                handled = true;
+            }
+        }
+
+        if (!handled)
+        {
+            emitEvalExpr(*arg, "r1");
+
+            const bool isStableObjectStorageRef =
+                arg->getType() == ASTNodeType::Id ||
+                arg->getType() == ASTNodeType::DataMember ||
+                (arg->getType() == ASTNodeType::Dot &&
+                 [&]() -> bool
+                 {
+                     const auto dotChildren = arg->getChildren();
+                     return dotChildren.size() >= 2 && dotChildren[1] != nullptr && dotChildren[1]->getType() != ASTNodeType::FCall;
+                 }());
+
+            if (!isStableObjectStorageRef && isObjectExpr(*arg))
+            {
+                std::string argObjectType;
+                if (typeOfObjectExpr(*arg, argObjectType) && !argObjectType.empty())
+                {
+                    const std::string stableTmp = allocTempBytes(elementSizeOfType(argObjectType));
+                    emitAddressOf("r2", stableTmp);
+                    emitCopyWords("r2", "r1", elementSizeOfType(argObjectType));
+                    emitText("          add  r1,r2,r0");
+                }
+            }
+        }
+
+        if (argSlotBytes[i] == 8)
+        {
+            if (isFloatExpr(*arg))
+            {
+                emitText("          add  r2,r12,r0");
+            }
+            else
+            {
+                emitText("          clti r2,r1,0");
+                emitText("          sub  r2,r0,r2");
+            }
+            emitText("          subi r11,r11,4");
+            emitText("          sw   0(r11),r1");
+            emitText("          subi r11,r11,4");
+            emitText("          sw   0(r11),r2");
+        }
+        else
+        {
+            emitText("          subi r11,r11,4");
+            emitText("          sw   0(r11),r1");
+        }
+    }
+
     emitText(std::format("          subi r14,r14,{}", CALL_FRAME_SIZE));
     size_t argOffset = 8;
     if (haveReceiver)
@@ -1029,35 +1270,33 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         emitText(std::format("          sw   -{}(r14),r1", argOffset));
         argOffset += 4;
     }
+    std::vector<size_t> argWriteOffsets(argNodes.size(), 0);
     size_t writeOffset = argOffset;
-    for (size_t i = 0; i < argTemps.size(); ++i)
+    for (size_t i = 0; i < argNodes.size(); ++i)
     {
-        emitText(std::format("          lw   r1,{}(r0)", argTemps[i].low));
-        size_t slotBytes = 4;
-        if (selectedCallee != nullptr && i < selectedCallee->parameters.size())
-        {
-            const ParameterEntry &param = selectedCallee->parameters[i];
-            if (param.type == "float" && param.dimensions.empty())
-            {
-                slotBytes = 8;
-            }
-        }
+        argWriteOffsets[i] = writeOffset;
+        writeOffset += argSlotBytes[i];
+    }
 
-        emitText(std::format("          sw   -{}(r14),r1", writeOffset));
+    for (size_t i = argNodes.size(); i-- > 0;)
+    {
+        const size_t slotBytes = argSlotBytes[i];
+        const size_t slotOffset = argWriteOffsets[i];
         if (slotBytes == 8)
         {
-            if (argTemps[i].isFloat && !argTemps[i].high.empty())
-            {
-                emitText(std::format("          lw   r2,{}(r0)", argTemps[i].high));
-            }
-            else
-            {
-                emitText("          clti r2,r1,0");
-                emitText("          sub  r2,r0,r2");
-            }
-            emitText(std::format("          sw   -{}(r14),r2", writeOffset + 4));
+            emitText("          lw   r2,0(r11)");
+            emitText("          addi r11,r11,4");
+            emitText("          lw   r1,0(r11)");
+            emitText("          addi r11,r11,4");
+            emitText(std::format("          sw   -{}(r14),r1", slotOffset));
+            emitText(std::format("          sw   -{}(r14),r2", slotOffset + 4));
         }
-        writeOffset += slotBytes;
+        else
+        {
+            emitText("          lw   r1,0(r11)");
+            emitText("          addi r11,r11,4");
+            emitText(std::format("          sw   -{}(r14),r1", slotOffset));
+        }
     }
 
     bool handledDynamic = false;
@@ -1254,11 +1493,10 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
                 dims.push_back(d);
             }
 
-            std::string floatHighTmp;
             if (member->type == "float")
             {
-                floatHighTmp = allocTemp();
-                emitText(std::format("          sw   {}(r0),r12", floatHighTmp));
+                emitText("          subi r11,r11,4");
+                emitText("          sw   0(r11),r12");
             }
 
             if (!linearizedArrayIndex(*memberChildren[1], dims, "r2"))
@@ -1268,7 +1506,8 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
             if (member->type == "float")
             {
-                emitText(std::format("          lw   r12,{}(r0)", floatHighTmp));
+                emitText("          lw   r12,0(r11)");
+                emitText("          addi r11,r11,4");
             }
 
             const size_t elemSize = elementSizeOfType(member->type);
@@ -1320,11 +1559,10 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
     emitText(std::format("          add  r4,{},r0", valueReg));
 
-    std::string floatHighTmp;
     if (var->type == "float")
     {
-        floatHighTmp = allocTemp();
-        emitText(std::format("          sw   {}(r0),r12", floatHighTmp));
+        emitText("          subi r11,r11,4");
+        emitText("          sw   0(r11),r12");
     }
 
     if (!linearizedArrayIndex(*indexList, var->dimensions, "r2"))
@@ -1334,7 +1572,8 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
     if (var->type == "float")
     {
-        emitText(std::format("          lw   r12,{}(r0)", floatHighTmp));
+        emitText("          lw   r12,0(r11)");
+        emitText("          addi r11,r11,4");
     }
 
     emitText(std::format("          muli r2,r2,{}", var->elementSize));
@@ -1531,7 +1770,7 @@ void CodeGenerator::emitLoadFromExpr(ASTNode &node, std::string_view targetReg)
     emitEvalExpr(node, targetReg);
 }
 
-void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // TODO: split in helpers
+void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg)
 {
     switch (node.getType())
     {
@@ -1783,13 +2022,7 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                     break;
                 }
 
-                struct ArgTemp
-                {
-                    std::string low;
-                    std::string high;
-                    bool isFloat = false;
-                };
-                std::vector<ArgTemp> argTemps;
+                std::vector<ASTNode *> argNodes;
                 bool haveReceiver = false;
                 std::string receiverTmp;
                 std::string receiverType;
@@ -1803,66 +2036,10 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                 {
                     for (ASTNode *arg : ast::childrenOf(*argList))
                     {
-                        if (arg == nullptr)
+                        if (arg != nullptr)
                         {
-                            continue;
+                            argNodes.push_back(arg);
                         }
-
-                        bool handled = false;
-                        if (arg->getType() == ASTNodeType::Id)
-                        {
-                            if (const VariableInfo *var = tryResolveVariable(arg->getData());
-                                var != nullptr && (!var->dimensions.empty() || !isScalarType(var->type)))
-                            {
-                                if (var->isArrayReference)
-                                {
-                                    emitLoadSymbol("r1", var->label);
-                                }
-                                else
-                                {
-                                    emitAddressOf("r1", var->label);
-                                }
-                                handled = true;
-                            }
-                        }
-
-                        if (!handled)
-                        {
-                            emitEvalExpr(*arg, "r1");
-
-                            const bool isStableObjectStorageRef =
-                                arg->getType() == ASTNodeType::Id ||
-                                arg->getType() == ASTNodeType::DataMember ||
-                                (arg->getType() == ASTNodeType::Dot &&
-                                 [&]() -> bool
-                                 {
-                                     const auto dotChildren = arg->getChildren();
-                                     return dotChildren.size() >= 2 && dotChildren[1] != nullptr && dotChildren[1]->getType() != ASTNodeType::FCall;
-                                 }());
-
-                            if (!isStableObjectStorageRef && isObjectExpr(*arg))
-                            {
-                                std::string argObjectType;
-                                if (typeOfObjectExpr(*arg, argObjectType) && !argObjectType.empty())
-                                {
-                                    const std::string stableTmp = allocTempBytes(elementSizeOfType(argObjectType));
-                                    emitAddressOf("r2", stableTmp);
-                                    emitCopyWords("r2", "r1", elementSizeOfType(argObjectType));
-                                    emitText("          add  r1,r2,r0");
-                                }
-                            }
-                        }
-
-                        ArgTemp argTmp{};
-                        argTmp.isFloat = isFloatExpr(*arg);
-                        argTmp.low = allocTemp();
-                        emitText(std::format("          sw   {}(r0),r1", argTmp.low));
-                        if (argTmp.isFloat)
-                        {
-                            argTmp.high = allocTemp();
-                            emitText(std::format("          sw   {}(r0),r12", argTmp.high));
-                        }
-                        argTemps.push_back(std::move(argTmp));
                     }
                 }
 
@@ -1882,6 +2059,90 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                     label = sanitizeLabel(std::format("{}_{}", objectType, methodId->getData()));
                 }
 
+                std::vector<size_t> argSlotBytes(argNodes.size(), 4);
+                for (size_t i = 0; i < argNodes.size(); ++i)
+                {
+                    if (selectedMethod != nullptr && i < selectedMethod->parameters.size())
+                    {
+                        const ParameterEntry &param = selectedMethod->parameters[i];
+                        if (param.type == "float" && param.dimensions.empty())
+                        {
+                            argSlotBytes[i] = 8;
+                        }
+                    }
+                }
+
+                for (size_t i = 0; i < argNodes.size(); ++i)
+                {
+                    ASTNode *arg = argNodes[i];
+                    bool handled = false;
+                    if (arg->getType() == ASTNodeType::Id)
+                    {
+                        if (const VariableInfo *var = tryResolveVariable(arg->getData());
+                            var != nullptr && (!var->dimensions.empty() || !isScalarType(var->type)))
+                        {
+                            if (var->isArrayReference)
+                            {
+                                emitLoadSymbol("r1", var->label);
+                            }
+                            else
+                            {
+                                emitAddressOf("r1", var->label);
+                            }
+                            handled = true;
+                        }
+                    }
+
+                    if (!handled)
+                    {
+                        emitEvalExpr(*arg, "r1");
+
+                        const bool isStableObjectStorageRef =
+                            arg->getType() == ASTNodeType::Id ||
+                            arg->getType() == ASTNodeType::DataMember ||
+                            (arg->getType() == ASTNodeType::Dot &&
+                             [&]() -> bool
+                             {
+                                 const auto dotChildren = arg->getChildren();
+                                 return dotChildren.size() >= 2 && dotChildren[1] != nullptr && dotChildren[1]->getType() != ASTNodeType::FCall;
+                             }());
+
+                        if (!isStableObjectStorageRef && isObjectExpr(*arg))
+                        {
+                            std::string argObjectType;
+                            if (typeOfObjectExpr(*arg, argObjectType) && !argObjectType.empty())
+                            {
+                                const std::string stableTmp = allocTempBytes(elementSizeOfType(argObjectType));
+                                emitAddressOf("r2", stableTmp);
+                                emitCopyWords("r2", "r1", elementSizeOfType(argObjectType));
+                                emitText("          add  r1,r2,r0");
+                            }
+                        }
+                    }
+
+                    if (argSlotBytes[i] == 8)
+                    {
+                        if (isFloatExpr(*arg))
+                        {
+                            emitText("          add  r2,r12,r0");
+                        }
+                        else
+                        {
+                            emitText("          clti r2,r1,0");
+                            emitText("          sub  r2,r0,r2");
+                        }
+                        emitText("          subi r11,r11,4");
+                        emitText("          sw   0(r11),r1");
+                        emitText("          subi r11,r11,4");
+                        emitText("          sw   0(r11),r2");
+                    }
+                    else
+                    {
+                        emitText("          subi r11,r11,4");
+                        emitText("          sw   0(r11),r1");
+                    }
+                }
+
                 emitText(std::format("          subi r14,r14,{}", CALL_FRAME_SIZE));
                 size_t argOffset = 8;
                 if (haveReceiver)
@@ -1890,35 +2151,33 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                     emitText(std::format("          sw   -{}(r14),r1", argOffset));
                     argOffset += 4;
                 }
+                std::vector<size_t> argWriteOffsets(argNodes.size(), 0);
                 size_t writeOffset = argOffset;
-                for (size_t i = 0; i < argTemps.size(); ++i)
+                for (size_t i = 0; i < argNodes.size(); ++i)
                 {
-                    emitText(std::format("          lw   r1,{}(r0)", argTemps[i].low));
-                    size_t slotBytes = 4;
-                    if (selectedMethod != nullptr && i < selectedMethod->parameters.size())
-                    {
-                        const ParameterEntry &param = selectedMethod->parameters[i];
-                        if (param.type == "float" && param.dimensions.empty())
-                        {
-                            slotBytes = 8;
-                        }
-                    }
+                    argWriteOffsets[i] = writeOffset;
+                    writeOffset += argSlotBytes[i];
+                }
 
-                    emitText(std::format("          sw   -{}(r14),r1", writeOffset));
+                for (size_t i = argNodes.size(); i-- > 0;)
+                {
+                    const size_t slotBytes = argSlotBytes[i];
+                    const size_t slotOffset = argWriteOffsets[i];
                     if (slotBytes == 8)
                     {
-                        if (argTemps[i].isFloat && !argTemps[i].high.empty())
-                        {
-                            emitText(std::format("          lw   r2,{}(r0)", argTemps[i].high));
-                        }
-                        else
-                        {
-                            emitText("          clti r2,r1,0");
-                            emitText("          sub  r2,r0,r2");
-                        }
-                        emitText(std::format("          sw   -{}(r14),r2", writeOffset + 4));
+                        emitText("          lw   r2,0(r11)");
+                        emitText("          addi r11,r11,4");
+                        emitText("          lw   r1,0(r11)");
+                        emitText("          addi r11,r11,4");
+                        emitText(std::format("          sw   -{}(r14),r1", slotOffset));
+                        emitText(std::format("          sw   -{}(r14),r2", slotOffset + 4));
                     }
-                    writeOffset += slotBytes;
+                    else
+                    {
+                        emitText("          lw   r1,0(r11)");
+                        emitText("          addi r11,r11,4");
+                        emitText(std::format("          sw   -{}(r14),r1", slotOffset));
+                    }
                 }
 
                 bool handledDynamic = false;
@@ -4245,17 +4504,19 @@ void CodeGenerator::emitWriteScalarValue(std::string_view typeName, std::string_
 {
     if (typeName == "float")
     {
-        const std::string pairTmp = allocTempBytes(8);
-        const std::string savedR8Tmp = allocTemp();
-        emitText(std::format("          sw   {}(r0),r8", savedR8Tmp));
-        emitAddressOf("r5", pairTmp);
+        emitText("          subi r11,r11,4");
+        emitText("          sw   0(r11),r8");
+        emitText("          subi r11,r11,8");
+        emitText("          add  r5,r11,r0");
         emitText(std::format("          sw   0(r5),{}", valueReg));
         emitText("          sw   4(r5),r12");
         emitText("          subi r14,r14,256");
         emitText("          sw   -8(r14),r5");
         emitText("          jl   r15,putfloat64");
         emitText("          addi r14,r14,256");
-        emitText(std::format("          lw   r8,{}(r0)", savedR8Tmp));
+        emitText("          addi r11,r11,8");
+        emitText("          lw   r8,0(r11)");
+        emitText("          addi r11,r11,4");
         builtinEmitter_.markUsed<BuiltinKind::PutFloat64>();
         builtinEmitter_.markUsed<BuiltinKind::IntStr>();
         builtinEmitter_.markUsed<BuiltinKind::PutStr>();

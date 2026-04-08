@@ -946,10 +946,10 @@ auto Parser::STATEMENT() -> ASTNode *
 
         case TokenType::If:
         {
-            writeDerivation("STATEMENT -> if lpar RELEXPR rpar then STATBLOCK else STATBLOCK semi");
+            writeDerivation("STATEMENT -> if lpar EXPR rpar then STATBLOCK else STATBLOCK semi");
             match(TokenType::If);
-            expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'if'", FIRST_RELEXPR, FOLLOW_STATEMENT);
-            auto *cond = RELEXPR();
+            expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'if'", FIRST_EXPR, FOLLOW_STATEMENT);
+            auto *cond = EXPR();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after condition", FIRST_STATBLOCK, FOLLOW_STATEMENT, true);
             expectWithSkipToFirstOrFollow(TokenType::Then, "Expected 'then'", FIRST_STATBLOCK, FOLLOW_STATEMENT, true);
             auto *thenBlock = STATBLOCK();
@@ -961,10 +961,10 @@ auto Parser::STATEMENT() -> ASTNode *
 
         case TokenType::While:
         {
-            writeDerivation("STATEMENT -> while lpar RELEXPR rpar STATBLOCK semi");
+            writeDerivation("STATEMENT -> while lpar EXPR rpar STATBLOCK semi");
             match(TokenType::While);
-            expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'while'", FIRST_RELEXPR, FOLLOW_STATEMENT);
-            auto *cond = RELEXPR();
+            expectWithSkipToFirstOrFollow(TokenType::OpenPar, "Expected '(' after 'while'", FIRST_EXPR, FOLLOW_STATEMENT);
+            auto *cond = EXPR();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after condition", FIRST_STATBLOCK, FOLLOW_STATEMENT, true);
             auto *body = STATBLOCK();
             expectWithSkipToFirstOrFollow(TokenType::Semi, "Expected ';' after while statement", {}, FOLLOW_STATEMENT, true);
@@ -1505,9 +1505,9 @@ auto Parser::FACTOR() -> ASTNode *
 
         case TokenType::OpenPar:
         {
-            writeDerivation("FACTOR -> lpar ARITHEXPR rpar");
+            writeDerivation("FACTOR -> lpar EXPR rpar");
             match(TokenType::OpenPar);
-            auto *expr = ARITHEXPR();
+            auto *expr = EXPR();
             expectWithSkipToFirstOrFollow(TokenType::ClosePar, "Expected ')' after expression", {}, FOLLOW_FACTOR);
             return expr;
         }

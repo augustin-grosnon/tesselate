@@ -11,7 +11,7 @@ for i in "${!args[@]}"; do
     fi
 done
 
-./moon "${args[@]}"
+./moon_fixed "${args[@]}"
 status=$?
 
 if [[ -n "$tmpfile" && -f "$tmpfile" ]]; then

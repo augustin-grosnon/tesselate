@@ -17,6 +17,7 @@ log.json
 CodeGenerationDriver-arena
 CodeGenerationDriver-sysalloc
 moon
+moon_fixed
 .pylintrc
 pyrightconfig.json
 

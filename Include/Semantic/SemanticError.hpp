@@ -57,7 +57,6 @@ enum class SemanticErrorKind : uint8_t
     MissingReturnStatement,
 
     InvalidOperation,
-    ConstantModification, // TODO: remove if not used anymore
 
     Unknown
 };
@@ -108,7 +107,6 @@ namespace semantic_error_literals
         "UnreachableCode"sv,
         "MissingReturnStatement"sv,
         "InvalidOperation"sv,
-        "ConstantModification"sv,
         "Unknown"sv
     };
 } /* namespace semantic_error_literals */

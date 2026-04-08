@@ -97,7 +97,7 @@ enum class AddOpKind       : uint8_t { Plus, Minus, Or, Unknown };
 enum class MultOpKind      : uint8_t { Mult, Div, And, Unknown };
 enum class RelOpKind       : uint8_t { Eq, NotEq, Lt, Gt, Leq, Geq, Unknown };
 enum class SignKind        : uint8_t { Plus, Minus, Unknown };
-enum class BuiltinTypeKind : uint8_t { Integer, Float, Void, UserDefined }; // TODO: rename to something better as UserDefined is technically not builtin
+enum class BuiltinTypeKind : uint8_t { Integer, Float, Void, UserDefined };
 enum class VisibilityKind  : uint8_t { Public, Private, Unknown };
 
 [[nodiscard]] constexpr auto addOpKindFromString(std::string_view sv) noexcept -> AddOpKind

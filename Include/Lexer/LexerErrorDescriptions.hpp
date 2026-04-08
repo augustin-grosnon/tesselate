@@ -7,7 +7,7 @@
 #include <compare>
 #include <string_view>
 
-struct alignas(32) LexerErrorDescriptionEntry // TODO: check alignment, might not be useful here
+struct alignas(32) LexerErrorDescriptionEntry
 {
     TokenType type;
     std::string_view description;

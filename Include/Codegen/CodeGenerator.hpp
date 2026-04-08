@@ -3,6 +3,7 @@
 
 #include "AST/ASTNode.hpp"
 #include "Codegen/BuiltinEmitter.hpp"
+#include "Codegen/CodegenError.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include <cstddef>
 #include <filesystem>
@@ -19,6 +20,7 @@ class CodeGenerator
         CodeGenerator(ASTNode *root, const SymbolTable &symbolTable, bool emitMoonComments = false);
 
         auto writeToFile(const std::filesystem::path &path) -> bool;
+        [[nodiscard]] auto errors() const -> const std::vector<CodegenError> & { return errorCollector_.errors(); }
 
         void emitText(std::string line);
         void emitIntentComment(std::string_view intent);
@@ -66,6 +68,7 @@ class CodeGenerator
         ASTNode                        *root_;
         const SymbolTable              &symbolTable_;
         BuiltinEmitter                  builtinEmitter_;
+        CodegenErrorCollector           errorCollector_;
         std::vector<std::string>        text_;
         std::vector<std::string>        data_;
         std::unordered_set<std::string> dataLabels_;
@@ -157,6 +160,7 @@ class CodeGenerator
         void collectClassLayoutMembers(const ClassEntry *classInfo,
                                        std::unordered_set<std::string_view> &visited,
                                        std::vector<const SymbolEntry *> &outMembers) const;
+        auto estimateMoonLoadBytes() const -> std::optional<size_t>;
 
         auto allocTemp() -> std::string;
         auto allocTempBytes(size_t bytes) -> std::string;
@@ -173,7 +177,5 @@ class CodeGenerator
 
         [[nodiscard]] static auto endsWithReturn(ASTNode &node) -> bool;
 };
-
-// TODO: reorder members?
 
 #endif /* COMPILER_CODEGEN_CODEGENERATOR_HPP_ */

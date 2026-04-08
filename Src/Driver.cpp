@@ -1,6 +1,7 @@
 #include "AST/DotASTWriter.hpp"
 #include "AST/TextASTWriter.hpp"
 #include "Codegen/CodeGenerator.hpp"
+#include "Codegen/CodegenError.hpp"
 #include "Lexer/Lexer.hpp"
 #include "Lexer/Token.hpp"
 #include "Memory/Arena.hpp"
@@ -17,6 +18,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -113,188 +115,207 @@ static void writeCompilerDiagnostics(FileWriter &out,
 static void processFile(const fs::path &filePath, std::atomic<size_t> &totalTokens, std::mutex &printMutex, bool enableTiming, bool emitMoonComments, StatsAccumulator &stats)
 {
     Arena arena;
-    const auto fileStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+    const auto fileStart = std::chrono::high_resolution_clock::now();
 
     auto source = MappedFile::load(filePath);
     if (!source) [[unlikely]] { return; }
 
     const auto sourceName = filePath.stem().native();
-
-    const auto lexStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
-
-    Lexer lexer(source->getData(), arena);
-
-    const fs::path lexerDir = getOutputDirectory(filePath, "Lexer");
     std::error_code ec;
-    fs::create_directories(lexerDir, ec);
 
-    const fs::path lexerFileDir = lexerDir / sourceName;
-    fs::create_directories(lexerFileDir, ec);
+    auto timeit = [](auto&& fn) {
+        auto start = std::chrono::high_resolution_clock::now();
+        fn();
+        auto end = std::chrono::high_resolution_clock::now();
+        return std::chrono::duration_cast<std::chrono::microseconds>(end - start);
+    };
 
-    FileWriter tokensOut(lexerFileDir / (sourceName + ".outlextokens"));
-    FileWriter errorsOut(lexerFileDir / (sourceName + ".outlexerrors"));
-    FileWriter flaciOut(lexerFileDir / (sourceName + ".outlextokensflaci"));
-
-    if (!tokensOut || !errorsOut || !flaciOut) [[unlikely]] { return; }
-
-    size_t currentLine{};
-    bool firstInLineToken{true};
-    bool firstInLineFlaci{true};
     size_t tokenCount{};
+    auto lexDuration = timeit([&]() {
+        Lexer lexer(source->getData(), arena);
 
-    lexer.forEachToken([&](Token *token) -> void {
-        writeToken(tokensOut, flaciOut, errorsOut, token, filePath.native(), currentLine, firstInLineToken, firstInLineFlaci);
-        ++tokenCount;
+        const fs::path lexerDir = getOutputDirectory(filePath, "Lexer");
+        fs::create_directories(lexerDir, ec);
+        const fs::path lexerFileDir = lexerDir / sourceName;
+        fs::create_directories(lexerFileDir, ec);
+
+        FileWriter tokensOut(lexerFileDir / (sourceName + ".outlextokens"));
+        FileWriter errorsOut(lexerFileDir / (sourceName + ".outlexerrors"));
+        FileWriter flaciOut(lexerFileDir / (sourceName + ".outlextokensflaci"));
+        if (!tokensOut || !errorsOut || !flaciOut) { return; }
+
+        size_t currentLine{};
+        bool firstInLineToken{true};
+        bool firstInLineFlaci{true};
+        lexer.forEachToken([&](Token *token) -> void {
+            writeToken(tokensOut, flaciOut, errorsOut, token, filePath.native(), currentLine, firstInLineToken, firstInLineFlaci);
+            ++tokenCount;
+        });
+        tokensOut << '\n';
     });
-
-    tokensOut << '\n';
     totalTokens.fetch_add(tokenCount, std::memory_order_relaxed);
 
-    const auto lexEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+    ASTNode *astRoot = nullptr;
+    std::vector<ParseError> parserErrors;
+    auto parseDuration = timeit([&]() {
+        Lexer parserLexer(source->getData(), arena);
+        const fs::path parserDir = getOutputDirectory(filePath, "Parser");
+        fs::create_directories(parserDir, ec);
+        const fs::path parserFileBase = parserDir / sourceName / sourceName;
+        fs::create_directories(parserFileBase.parent_path(), ec);
 
-    Lexer parserLexer(source->getData(), arena);
+        Parser parser(parserLexer, arena, parserFileBase);
+        parser.parse();
+        parserErrors = parser.parseErrors();
+        astRoot = parser.getASTRoot();
 
-    const fs::path parserDir = getOutputDirectory(filePath, "Parser");
-    fs::create_directories(parserDir, ec);
+        if (astRoot != nullptr)
+        {
+            auto parserTextPath = parserFileBase;
+            parserTextPath += ".outast";
+            TextASTWriter textWriter(parserTextPath);
+            textWriter.write(astRoot);
 
-    const auto parseStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+            auto parserDotPath = parserFileBase;
+            parserDotPath += ".dot.outast";
+            DotASTWriter dotWriter(parserDotPath);
+            dotWriter.write(astRoot);
+        }
+    });
 
-    const fs::path parserFileBase = parserDir / sourceName / sourceName;
-    fs::create_directories(parserFileBase.parent_path(), ec);
-
-    Parser parser(parserLexer, arena, parserFileBase);
-    parser.parse();
-    const auto parserErrors = parser.parseErrors();
-
-    auto *astRoot = parser.getASTRoot();
-    if (astRoot != nullptr)
-    {
-        auto parserTextPath = parserFileBase;
-        parserTextPath += ".outast";
-        TextASTWriter textWriter(parserTextPath);
-        textWriter.write(astRoot);
-
-        auto parserDotPath = parserFileBase;
-        parserDotPath += ".dot.outast";
-        DotASTWriter dotWriter(parserDotPath);
-        dotWriter.write(astRoot);
-    }
-
-    const auto parseEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
-
-    const fs::path semanticDir = getOutputDirectory(filePath, "Semantic");
-    fs::create_directories(semanticDir, ec);
-
-    const auto semanticStart = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
     std::vector<SemanticError> sortedErrors;
+    std::vector<CodegenError> codegenErrors;
+    auto semanticDuration = std::chrono::microseconds{0};
+    auto codegenDuration = std::chrono::microseconds{0};
+    auto diagsDuration = std::chrono::microseconds{0};
 
     if (astRoot != nullptr)
     {
         SemanticAnalyzer analyzer(astRoot, arena);
 
-        const fs::path semanticFileBase = semanticDir / sourceName / sourceName;
-        fs::create_directories(semanticFileBase.parent_path(), ec);
+        semanticDuration = timeit([&]() {
+            const fs::path semanticFileBase = getOutputDirectory(filePath, "Semantic") / sourceName / sourceName;
+            fs::create_directories(semanticFileBase.parent_path(), ec);
 
-        auto semanticSymPath = semanticFileBase;
-        semanticSymPath += ".outsymboltables";
-        SymbolTableWriter symWriter(semanticSymPath);
-        symWriter.write(analyzer.symbolTable());
+            auto symPath = semanticFileBase;
+            symPath += ".outsymboltables";
+            SymbolTableWriter symWriter(symPath);
+            symWriter.write(analyzer.symbolTable());
 
-        auto semanticErrorsPath = semanticFileBase;
-        semanticErrorsPath += ".outsemanticerrors";
-        FileWriter semErrors(semanticErrorsPath);
-        sortedErrors = std::vector<SemanticError>(analyzer.errors().begin(), analyzer.errors().end());
-        std::ranges::sort(sortedErrors,
-                          [](const SemanticError &lhs, const SemanticError &rhs) -> bool
-                          {
-                              if (lhs.line     != rhs.line)     { return lhs.line     < rhs.line; }
-                              if (lhs.column   != rhs.column)   { return lhs.column   < rhs.column; }
-                              if (lhs.severity != rhs.severity) { return lhs.severity < rhs.severity; }
-                              if (lhs.kind     != rhs.kind)     { return lhs.kind     < rhs.kind; }
-                              return                                     lhs.message  < rhs.message;
-                          });
+            sortedErrors = std::vector<SemanticError>(analyzer.errors().begin(), analyzer.errors().end());
+            std::ranges::sort(sortedErrors, [](const SemanticError &lhs, const SemanticError &rhs) -> bool {
+                if (lhs.line != rhs.line) { return lhs.line < rhs.line; }
+                if (lhs.column != rhs.column) { return lhs.column < rhs.column; }
+                if (lhs.severity != rhs.severity) { return lhs.severity < rhs.severity; }
+                if (lhs.kind != rhs.kind) { return lhs.kind < rhs.kind; }
+                return lhs.message < rhs.message;
+            });
 
-        for (const SemanticError &err : sortedErrors)
-        {
-            semErrors << std::format("[{}:{}] {}: {}",
-                                     err.line,
-                                     err.column,
-                                     enumName(err.severity),
-                                     err.message)
-                      << '\n';
-        }
+            auto errPath = semanticFileBase;
+            errPath += ".outsemanticerrors";
+            FileWriter semErrors(errPath);
+            for (const SemanticError &err : sortedErrors)
+            {
+                semErrors << std::format("[{}:{}] {}: {}", err.line, err.column, enumName(err.severity), err.message) << '\n';
+            }
+        });
 
         if (!analyzer.hasErrors())
         {
-            const fs::path codegenDir = getOutputDirectory(filePath, "Codegen");
-            fs::create_directories(codegenDir, ec);
+            codegenDuration = timeit([&]() {
+                const fs::path codegenFileBase = getOutputDirectory(filePath, "Codegen") / sourceName / sourceName;
+                fs::create_directories(codegenFileBase.parent_path(), ec);
 
-            CodeGenerator generator(astRoot, analyzer.symbolTable(), emitMoonComments);
-            const fs::path moonPath = codegenDir / sourceName / (sourceName + ".moon");
-            fs::create_directories(moonPath.parent_path(), ec);
-            generator.writeToFile(moonPath);
+                CodeGenerator generator(astRoot, analyzer.symbolTable(), emitMoonComments);
+                auto moonPath = codegenFileBase.parent_path() / (sourceName + ".moon");
+                generator.writeToFile(moonPath);
+                codegenErrors = std::vector<CodegenError>(generator.errors().begin(), generator.errors().end());
+
+                auto codegenErrPath = codegenFileBase;
+                codegenErrPath += ".outcodegenerrors";
+                FileWriter codegenErrsFile(codegenErrPath);
+                if (codegenErrsFile)
+                {
+                    for (const CodegenError &err : codegenErrors)
+                    {
+                        codegenErrsFile << std::format("{}: {}", enumName(err.severity), err.message) << '\n';
+                    }
+                }
+            });
         }
-        // TODO: add timing for codegen, stop semantic timing before starting codegen timing
     }
 
-    const fs::path compilerDir = getOutputDirectory(filePath, "Compiler");
-    fs::create_directories(compilerDir, ec);
-    const fs::path compilerFileBase = compilerDir / sourceName / sourceName;
+    const fs::path compilerFileBase = getOutputDirectory(filePath, "Compiler") / sourceName / sourceName;
     fs::create_directories(compilerFileBase.parent_path(), ec);
-    auto compilerErrorsPath = compilerFileBase;
-    compilerErrorsPath += ".outdiagnostics";
-    FileWriter compilerErrors(compilerErrorsPath);
-    if (compilerErrors)
-    {
-        std::vector<CompilerDiagnostic> diagnostics;
-        diagnostics.reserve(parserErrors.size() + sortedErrors.size());
+    auto diagPath = compilerFileBase;
+    diagPath += ".outdiagnostics";
 
-        for (const ParseError &err : parserErrors)
+    diagsDuration = timeit([&]() {
+        FileWriter compilerErrors(diagPath);
+        if (compilerErrors)
         {
-            diagnostics.push_back(CompilerDiagnostic{
-                .line = err.line,
-                .column = err.column,
-                .length = err.length,
-                .severity = "error",
-                .message = std::format("syntax error: {}{}",
-                                       err.message,
-                                       err.endOfFile ? "" : std::format(" (found '{}')", err.found)),
-                .endOfFile = err.endOfFile
-            });
+            std::vector<CompilerDiagnostic> diagnostics;
+            diagnostics.reserve(parserErrors.size() + sortedErrors.size() + codegenErrors.size());
+
+            for (const ParseError &err : parserErrors)
+            {
+                diagnostics.push_back(CompilerDiagnostic{
+                    .line = err.line,
+                    .column = err.column,
+                    .length = err.length,
+                    .severity = "error",
+                    .message = std::format("syntax error: {}{}",
+                                           err.message,
+                                           err.endOfFile ? "" : std::format(" (found '{}')", err.found)),
+                    .endOfFile = err.endOfFile
+                });
+            }
+
+            for (const SemanticError &err : sortedErrors)
+            {
+                diagnostics.push_back(CompilerDiagnostic{
+                    .line = err.line,
+                    .column = err.column,
+                    .length = err.length,
+                    .severity = std::string(enumName(err.severity)),
+                    .message = std::string(err.message),
+                    .endOfFile = false
+                });
+            }
+
+            for (const CodegenError &err : codegenErrors)
+            {
+                diagnostics.push_back(CompilerDiagnostic{
+                    .line = 0,
+                    .column = 1,
+                    .length = 0,
+                    .severity = std::string(enumName(err.severity)),
+                    .message = std::string(err.message),
+                    .endOfFile = true
+                });
+            }
+
+            writeCompilerDiagnostics(compilerErrors, filePath, source->getData(), std::move(diagnostics));
         }
-
-        for (const SemanticError &err : sortedErrors)
-        {
-            diagnostics.push_back(CompilerDiagnostic{
-                .line = err.line,
-                .column = err.column,
-                .length = err.length,
-                .severity = std::string(enumName(err.severity)),
-                .message = std::string(err.message),
-                .endOfFile = false
-            });
-        }
-
-        writeCompilerDiagnostics(compilerErrors, filePath, source->getData(), std::move(diagnostics));
-    }
-
-    const auto semanticEnd = enableTiming ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+    });
 
     if (enableTiming)
     {
-        const auto fileDuration     = std::chrono::duration_cast<std::chrono::microseconds>(semanticEnd - fileStart);
-        const auto lexDuration      = std::chrono::duration_cast<std::chrono::microseconds>(lexEnd - lexStart);
-        const auto parseDuration    = std::chrono::duration_cast<std::chrono::microseconds>(parseEnd - parseStart);
-        const auto semanticDuration = std::chrono::duration_cast<std::chrono::microseconds>(semanticEnd - semanticStart);
+        const auto fileEnd = std::chrono::high_resolution_clock::now();
+        const auto totalDuration = std::chrono::duration_cast<std::chrono::microseconds>(fileEnd - fileStart);
+
+        const auto lex_ms   = static_cast<double>(lexDuration.count()) / 1000.0;
+        const auto parse_ms = static_cast<double>(parseDuration.count()) / 1000.0;
+        const auto sem_ms   = static_cast<double>(semanticDuration.count()) / 1000.0;
+        const auto gen_ms   = static_cast<double>(codegenDuration.count()) / 1000.0;
+        const auto diags_ms = static_cast<double>(diagsDuration.count()) / 1000.0;
+        const auto total_ms = static_cast<double>(totalDuration.count()) / 1000.0;
 
         std::scoped_lock lock(printMutex);
-        std::print("{:>8} tokens | {:>11.3f} ms lex | {:>11.3f} ms parse | {:>11.3f} ms semantic | {:>11.3f} ms total: {}\n",
-                   tokenCount,
-                   static_cast<double>(lexDuration.count()) / 1000.0,
-                   static_cast<double>(parseDuration.count()) / 1000.0,
-                   static_cast<double>(semanticDuration.count()) / 1000.0,
-                   static_cast<double>(fileDuration.count()) / 1000.0,
-                   filePath.native());
+        std::print("[{:7.2f}ms] {:>7} tok | lex {:6.2f}ms | parse {:6.2f}ms | sem {:6.2f}ms | gen {:6.2f}ms | diag {:6.2f}ms -> {}\n",
+                   total_ms, tokenCount,
+                   lex_ms, parse_ms, sem_ms, gen_ms, diags_ms,
+                   filePath.stem().native());
     }
 
     stats.merge(arena);

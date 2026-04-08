@@ -396,7 +396,7 @@ class ConsoleReporter:
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--moon", default="./Documents/moon/source/moon")
+    parser.add_argument("--moon", default="./Documents/moon/source/moon_fixed")
     parser.add_argument("--output-dir", default="./Test/Output/Codegen/Valid")
     parser.add_argument("--src-dir", default="./Test/Src/Valid")
     parser.add_argument("--pattern", default="**/*.moon")
