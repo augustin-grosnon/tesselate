@@ -138,7 +138,6 @@ class Arena final
 
         static constexpr auto alignUp(size_t value, size_t alignment) noexcept -> size_t;
 
-        // static constexpr size_t defaultBlockSize_ = static_cast<size_t>(64 * 1024);
         static constexpr size_t defaultBlockSize_ = static_cast<size_t>(256 * 1024);
 
 #ifdef ARENA_STATS

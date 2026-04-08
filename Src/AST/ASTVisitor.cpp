@@ -1,7 +1,7 @@
 #include "AST/ASTVisitor.hpp"
 #include "AST/ASTNode.hpp"
 
-void ASTVisitor::visit(ASTNode        &node) { (void)node; } // * use maybe_unused instead?
+void ASTVisitor::visit(ASTNode        &node) { (void)node; }
 void ASTVisitor::visit(ProgNode       &node) { visit(static_cast<ASTNode&>(node)); }
 void ASTVisitor::visit(ClassListNode  &node) { visit(static_cast<ASTNode&>(node)); }
 void ASTVisitor::visit(ClassDeclNode  &node) { visit(static_cast<ASTNode&>(node)); }
