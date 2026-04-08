@@ -899,6 +899,28 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
             if (!handled)
             {
                 emitEvalExpr(*arg, "r1");
+
+                const bool isStableObjectStorageRef =
+                    arg->getType() == ASTNodeType::Id ||
+                    arg->getType() == ASTNodeType::DataMember ||
+                    (arg->getType() == ASTNodeType::Dot &&
+                     [&]() -> bool
+                     {
+                         const auto dotChildren = arg->getChildren();
+                         return dotChildren.size() >= 2 && dotChildren[1] != nullptr && dotChildren[1]->getType() != ASTNodeType::FCall;
+                     }());
+
+                if (!isStableObjectStorageRef && isObjectExpr(*arg))
+                {
+                    std::string argObjectType;
+                    if (typeOfObjectExpr(*arg, argObjectType) && !argObjectType.empty())
+                    {
+                        const std::string stableTmp = allocTempBytes(elementSizeOfType(argObjectType));
+                        emitAddressOf("r2", stableTmp);
+                        emitCopyWords("r2", "r1", elementSizeOfType(argObjectType));
+                        emitText("          add  r1,r2,r0");
+                    }
+                }
             }
 
             std::string argTmp = allocTemp();
@@ -1592,6 +1614,28 @@ void CodeGenerator::emitEvalExpr(ASTNode &node, std::string_view targetReg) // T
                         if (!handled)
                         {
                             emitEvalExpr(*arg, "r1");
+
+                            const bool isStableObjectStorageRef =
+                                arg->getType() == ASTNodeType::Id ||
+                                arg->getType() == ASTNodeType::DataMember ||
+                                (arg->getType() == ASTNodeType::Dot &&
+                                 [&]() -> bool
+                                 {
+                                     const auto dotChildren = arg->getChildren();
+                                     return dotChildren.size() >= 2 && dotChildren[1] != nullptr && dotChildren[1]->getType() != ASTNodeType::FCall;
+                                 }());
+
+                            if (!isStableObjectStorageRef && isObjectExpr(*arg))
+                            {
+                                std::string argObjectType;
+                                if (typeOfObjectExpr(*arg, argObjectType) && !argObjectType.empty())
+                                {
+                                    const std::string stableTmp = allocTempBytes(elementSizeOfType(argObjectType));
+                                    emitAddressOf("r2", stableTmp);
+                                    emitCopyWords("r2", "r1", elementSizeOfType(argObjectType));
+                                    emitText("          add  r1,r2,r0");
+                                }
+                            }
                         }
 
                         std::string argTmp = allocTemp();
@@ -2044,6 +2088,68 @@ auto CodeGenerator::typeOfObjectExpr(ASTNode &node, std::string &outType) const 
                 return true;
             }
         }
+    }
+
+    if (node.getType() == ASTNodeType::FCall)
+    {
+        ASTNode *idNode = nullptr;
+        ASTNode *dotNode = nullptr;
+
+        for (ASTNode *child : ast::childrenOf(node))
+        {
+            if (child->getType() == ASTNodeType::Id)
+            {
+                idNode = child;
+            }
+            else if (child->getType() == ASTNodeType::Dot)
+            {
+                dotNode = child;
+            }
+        }
+
+        if (dotNode != nullptr)
+        {
+            const auto dotChildren = dotNode->getChildren();
+            if (dotChildren.size() >= 2 && dotChildren[0] != nullptr && dotChildren[1] != nullptr
+                && dotChildren[1]->getType() == ASTNodeType::Id)
+            {
+                std::string baseType;
+                if (typeOfObjectExpr(*dotChildren[0], baseType))
+                {
+                    if (auto owner = methodOwner(baseType, dotChildren[1]->getData()); owner.has_value())
+                    {
+                        if (FunctionEntry *fn = symbolTable_.lookupFunction(std::format("{}::{}", *owner, dotChildren[1]->getData())); fn != nullptr)
+                        {
+                            outType = std::string(fn->returnType);
+                            return true;
+                        }
+                    }
+
+                    if (FunctionEntry *fn = symbolTable_.lookupFunction(dotChildren[1]->getData()); fn != nullptr)
+                    {
+                        outType = std::string(fn->returnType);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        if (idNode != nullptr)
+        {
+            if (FunctionEntry *fn = symbolTable_.lookupFunction(idNode->getData()); fn != nullptr)
+            {
+                outType = std::string(fn->returnType);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    const auto children = node.getChildren();
+    if (children.size() == 1 && children[0] != nullptr)
+    {
+        return typeOfObjectExpr(*children[0], outType);
     }
 
     return false;
@@ -2533,14 +2639,83 @@ void CodeGenerator::emitInitObjectLocals(const FunctionContext &ctx)
 {
     for (const auto &[_, var] : ctx.variables)
     {
-        if (var.isParameter || !var.dimensions.empty() || isScalarType(var.type))
+        if (var.isParameter || isScalarType(var.type))
         {
             continue;
         }
 
         emitAddressOf("r1", var.label);
-        emitLoadImmediate("r2", classId(var.type));
-        emitText("          sw   0(r1),r2");
+        if (var.dimensions.empty())
+        {
+            emitInitObjectStorage(var.type, "r1");
+            continue;
+        }
+
+        const size_t elemSize = elementSizeOfType(var.type);
+        const size_t count = arrayElementCount(var.dimensions);
+        for (size_t i = 0; i < count; ++i)
+        {
+            if (i == 0)
+            {
+                emitText("          add  r3,r1,r0");
+            }
+            else
+            {
+                emitText(std::format("          addi r3,r1,{}", i * elemSize));
+            }
+            emitInitObjectStorage(var.type, "r3");
+        }
+    }
+}
+
+void CodeGenerator::emitInitObjectStorage(std::string_view objectType, std::string_view addrReg)
+{
+    if (isScalarType(objectType))
+    {
+        return;
+    }
+
+    const ClassEntry *classInfo = symbolTable_.lookupClass(objectType);
+    if (classInfo == nullptr)
+    {
+        return;
+    }
+
+    emitLoadImmediate("r2", classId(objectType));
+    emitText(std::format("          sw   0({}),r2", addrReg));
+
+    std::unordered_set<std::string_view> visited;
+    std::vector<const SymbolEntry *> orderedMembers;
+    collectClassLayoutMembers(classInfo, visited, orderedMembers);
+
+    for (const SymbolEntry *member : orderedMembers)
+    {
+        if (member == nullptr || isScalarType(member->type))
+        {
+            continue;
+        }
+
+        const auto baseOffset = memberOffset(objectType, member->name);
+        if (!baseOffset.has_value())
+        {
+            continue;
+        }
+
+        const size_t elemSize = elementSizeOfType(member->type);
+        const size_t count = member->isArray ? arrayElementCount(std::vector<int>(member->dimensions.begin(), member->dimensions.end())) : 1;
+        for (size_t i = 0; i < count; ++i)
+        {
+            const size_t elementOffset = baseOffset.value() + (i * elemSize);
+            if (elementOffset == 0)
+            {
+                emitText(std::format("          add  r3,{},r0", addrReg));
+            }
+            else
+            {
+                emitText(std::format("          addi r3,{},{}", addrReg, elementOffset));
+            }
+            emitInitObjectStorage(member->type, "r3");
+        }
     }
 }
 
@@ -2722,6 +2897,13 @@ auto CodeGenerator::allocTemp() -> std::string
 {
     const std::string label = std::format("cg_tmp_{}", tempCounter_++);
     emitData(std::format("{} res 4", label));
+    return label;
+}
+
+auto CodeGenerator::allocTempBytes(size_t bytes) -> std::string
+{
+    const std::string label = std::format("cg_tmp_{}", tempCounter_++);
+    emitData(std::format("{} res {}", label, std::max<size_t>(bytes, 4)));
     return label;
 }
 

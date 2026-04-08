@@ -113,6 +113,7 @@ class CodeGenerator
                                    std::string_view receiverAddrReg,
                                    std::string_view targetReg) -> bool;
         void emitInitObjectLocals(const FunctionContext &ctx);
+        void emitInitObjectStorage(std::string_view objectType, std::string_view addrReg);
         auto addressOfObjectExpr(ASTNode &node, std::string_view targetReg, std::string &outType) -> bool;
         auto typeOfObjectExpr(ASTNode &node, std::string &outType) const -> bool;
 
@@ -126,6 +127,7 @@ class CodeGenerator
                                        std::vector<const SymbolEntry *> &outMembers) const;
 
         auto allocTemp() -> std::string;
+        auto allocTempBytes(size_t bytes) -> std::string;
 
         static auto splitOperands(std::string_view sv) -> std::vector<std::string>;
         static auto normalizeMoonTextLine(std::string_view raw) -> std::string;
