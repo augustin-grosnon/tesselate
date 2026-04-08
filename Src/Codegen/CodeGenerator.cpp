@@ -2351,6 +2351,16 @@ auto CodeGenerator::typeOfObjectExpr(ASTNode &node, std::string &outType) const 
             outType = var->type;
             return true;
         }
+
+        const std::string_view ownerClass = currentOwnerClass();
+        if (!ownerClass.empty())
+        {
+            if (const SymbolEntry *member = tryResolveClassMember(ownerClass, node.getData()); member != nullptr)
+            {
+                outType = std::string(member->type);
+                return true;
+            }
+        }
         return false;
     }
 
@@ -2512,20 +2522,39 @@ auto CodeGenerator::addressOfObjectExpr(ASTNode &node, std::string_view targetRe
     if (node.getType() == ASTNodeType::Id)
     {
         const VariableInfo *var = tryResolveVariable(node.getData());
-        if (var == nullptr)
+        if (var != nullptr)
+        {
+            outType = var->type;
+            if (var->isParameter && var->isArrayReference)
+            {
+                emitLoadSymbol(targetReg, var->label);
+            }
+            else
+            {
+                emitAddressOf(targetReg, var->label);
+            }
+            return true;
+        }
+
+        const std::string_view ownerClass = currentOwnerClass();
+        if (ownerClass.empty())
         {
             return false;
         }
 
-        outType = var->type;
-        if (var->isParameter && var->isArrayReference)
+        const SymbolEntry *member = tryResolveClassMember(ownerClass, node.getData());
+        auto offset = memberOffset(ownerClass, node.getData());
+        if (member == nullptr || !offset.has_value())
         {
-            emitLoadSymbol(targetReg, var->label);
+            return false;
         }
-        else
+
+        emitLoadSymbol(targetReg, "-8(r14)");
+        if (offset.value() > 0)
         {
-            emitAddressOf(targetReg, var->label);
+            emitText(std::format("          addi {},{},{}", targetReg, targetReg, offset.value()));
         }
+        outType = std::string(member->type);
         return true;
     }
 

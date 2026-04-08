@@ -1,47 +1,123 @@
 // Expected output:
-// 1
-// 2
-// 4
+// 14
+// 6
+// 120
+// 100
 // 3
-// 10
 // 11
-// 11
-// 5
-// Input:
+// 7
+// 200
+// 12
+// 27
+// 18
+// 15
+// 20
 // 1
+// 1
+// Input:
+// 2
 
-class BOX {
-  public integer v;
-  public add() : integer;
-  public add(integer x) : integer;
+class SCALE {
+  public float a;
+  public float b;
+
+  public build(float A, float B) : SCALE;
+  public eval(float x) : float;
 };
 
-BOX::add() : integer
+class WRAP {
+  public SCALE inner;
+
+  public build(float x) : WRAP;
+  public run(float z) : float;
+};
+
+class BASE {
+  public integer k;
+
+  public init(integer x) : BASE;
+  public score(integer x) : integer;
+};
+
+class DER inherits BASE {
+  public integer m;
+
+  public init2(integer x, integer y) : DER;
+  public score(integer x) : integer;
+};
+
+SCALE::build(float A, float B) : SCALE
+  local
+    SCALE t;
   do
-    return (10);
+    t.a = A;
+    t.b = B;
+    return (t);
   end
 
-BOX::add(integer x) : integer
+SCALE::eval(float x) : float
+  do
+    return (a * x + b);
+  end
+
+WRAP::build(float x) : WRAP
+  local
+    WRAP w;
+    SCALE s;
+  do
+    s = s.build(x, 1.0);
+    w.inner = s;
+    return (w);
+  end
+
+WRAP::run(float z) : float
+  do
+    return (inner.eval(z));
+  end
+
+BASE::init(integer x) : BASE
+  local
+    BASE t;
+  do
+    t.k = x;
+    return (t);
+  end
+
+BASE::score(integer x) : integer
+  do
+    return (x + k);
+  end
+
+DER::init2(integer x, integer y) : DER
+  local
+    DER t;
+  do
+    t.k = x;
+    t.m = y;
+    return (t);
+  end
+
+DER::score(integer x) : integer
+  do
+    return ((x + k) * m);
+  end
+
+next() : integer
+  do
+    return (100);
+  end
+
+next(integer x) : integer
   do
     return (x + 1);
   end
 
-pick() : integer
+next(float x) : integer
   do
-    return (1);
+    return (200);
   end
 
-pick(integer x) : integer
-  do
-    return (x + 1);
-  end
-
-pick(float x) : integer
-  do
-    return (3);
-  end
-
-fold(integer arr[], integer n) : integer
+sum(integer arr[], integer n) : integer
   local
     integer i;
     integer s;
@@ -56,50 +132,109 @@ fold(integer arr[], integer n) : integer
     return (s);
   end
 
+fact(integer n) : integer
+  do
+    if (n <= 1)
+      then
+        return (1);
+      else
+        return (n * fact(n - 1));
+    ;
+  end
+
+probe(BASE b, integer x) : integer
+  do
+    return (b.score(x));
+  end
+
 main
   local
-    integer a[3];
-    BOX boxes[2];
-    BOX b;
-    integer x;
-    integer t;
-    integer u;
-    float f;
+    integer seed;
+    integer arr[4];
+    integer i;
+    integer total;
+    integer out;
+    float fx;
+    float fy;
+    float fz;
+    float fw;
+    SCALE sc;
+    WRAP w;
+    DER d;
+    DER ds[2];
+    BASE b;
   do
-    read(x);
-    a[0] = x;
-    a[1] = 2;
-    a[2] = 3;
-    boxes[0].v = a[0];
-    boxes[1].v = 4;
+    read(seed);
 
-    u = pick();
-    write(u);
-    u = pick(x);
-    write(u);
-    f = 1.25 + 2.75;
-    write(f);
-    u = pick(f);
-    write(u);
-    u = b.add();
-    write(u);
-    u = b.add(10);
-    write(u);
+    arr[0] = seed;
+    arr[1] = seed + 1;
+    arr[2] = seed + 2;
+    arr[3] = arr[0] + arr[1];
 
-    t = fold(a, 3);
-    t = b.add(t);
-    t = t + boxes[1].v;
-    if (t > 0)
+    total = sum(arr, 4);
+    write(total);
+
+    out = arr[seed - 2] + arr[(seed + 1) - 1];
+    write(out);
+
+    write(fact(5));
+
+    out = next();
+    write(out);
+    out = next(seed);
+    write(out);
+
+    fx = 1.5;
+    fy = 2.0;
+    sc = sc.build(2.5, 3.5);
+    fz = sc.eval(fx * fy);
+    write(fz);
+
+    w = w.build(1.5);
+    fw = w.run(4.0);
+    write(fw);
+
+    out = next(fz);
+    write(out);
+
+    d = d.init2(4, 3);
+    b = b.init(7);
+
+    out = probe(b, 5);
+    write(out);
+    out = probe(d, 5);
+    write(out);
+
+    ds[0] = d;
+    ds[1] = ds[0];
+    out = ds[1].score(seed);
+    write(out);
+
+    i = 0;
+    while (i < 2)
+      do
+        ds[i].m = ds[i].m + i;
+        i = i + 1;
+      end;
+
+    out = ds[0].score(1);
+    write(out);
+    out = ds[1].score(1);
+    write(out);
+
+    if (fz > 10.0)
       then
-        while (boxes[0].v < 5)
-          do
-            boxes[0].v = boxes[0].v + 1;
-          end;
+        write(1);
       else
-        t = 0;
+        write(0);
     ;
-    write(t);
-    write(boxes[0].v);
+
+    if (sc.eval(1.0) == 6.0)
+      then
+        write(1);
+      else
+        write(0);
+    ;
   end
 
 
