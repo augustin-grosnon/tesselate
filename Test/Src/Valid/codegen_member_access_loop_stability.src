@@ -1,5 +1,6 @@
 // Expected output:
 // 50
+// COUNTER{v=1}
 
 class COUNTER {
   public integer v;
@@ -22,6 +23,8 @@ main
       end;
 
     write(s);
+
+    write(c);
   end
 
 

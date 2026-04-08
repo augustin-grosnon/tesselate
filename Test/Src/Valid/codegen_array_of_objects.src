@@ -1,5 +1,6 @@
 // Expected output:
 // 10
+// [CELL{value=4}, CELL{value=6}]
 
 class CELL {
   public integer value;
@@ -14,6 +15,8 @@ main
     arr[1].value = 6;
     total = arr[0].value + arr[1].value;
     write(total);
+
+    write(arr);
   end
 
 

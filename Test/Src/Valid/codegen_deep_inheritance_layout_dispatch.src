@@ -3,6 +3,10 @@
 // 2
 // 3
 // 4
+// A{a=0}
+// B{a=0, b=0}
+// C{a=0, b=0, c=0}
+// D{a=0, b=0, c=0, d=0}
 
 class A {
   public integer a;
@@ -55,6 +59,11 @@ main
     write(b.speak());
     write(c.speak());
     write(d.speak());
+
+    write(a);
+    write(b);
+    write(c);
+    write(d);
   end
 
 

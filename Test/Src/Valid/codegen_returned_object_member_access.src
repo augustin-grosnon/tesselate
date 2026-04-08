@@ -1,5 +1,6 @@
 // Expected output:
 // 12
+// NODE{value=12}
 
 class NODE {
   public integer value;
@@ -19,6 +20,8 @@ main
   do
     x = makeNode(12);
     write(x.value);
+
+    write(x);
   end
 
 

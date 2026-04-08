@@ -2,6 +2,8 @@
 // 6
 // 7
 // 8
+// BOX{value=0}
+// [2, 3, 4]
 
 class BOX {
   public integer value;
@@ -36,6 +38,9 @@ main
         total = total + 1;
       end;
     write(total);
+
+    write(b);
+    write(arr);
   end
 
 

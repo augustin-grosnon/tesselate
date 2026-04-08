@@ -1,6 +1,7 @@
 // Expected output:
 // 9
 // 11
+// HOLDER{in=INNER{v=9}, nums=[1, 2, 3]}
 
 class INNER {
   public integer v;
@@ -23,6 +24,8 @@ main
     write(h.in.v);
     out = h.nums[1] + h.in.v;
     write(out);
+
+    write(h);
   end
 
 

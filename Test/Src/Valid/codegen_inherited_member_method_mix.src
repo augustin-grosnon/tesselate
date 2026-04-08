@@ -1,6 +1,7 @@
 // Expected output:
 // 4
 // 10
+// B{a=4, b=6}
 
 class A {
   public integer a;
@@ -30,6 +31,8 @@ main
     x.b = 6;
     write(x.getA());
     write(x.sum());
+
+    write(x);
   end
 
 

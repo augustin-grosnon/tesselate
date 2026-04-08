@@ -1,5 +1,6 @@
 // Expected output:
 // 44
+// [BOX{v=44}]
 
 class BOX {
   public integer v;
@@ -24,6 +25,8 @@ main
   do
     arr[0] = idBox(makeBox(44), 7);
     write(arr[0].v);
+
+    write(arr);
   end
 
 

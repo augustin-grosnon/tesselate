@@ -2,6 +2,8 @@
 // 8
 // 10
 // 7
+// Point{x=5, y=10}
+// Point{x=3, y=7}
 
 class Point
 {
@@ -23,6 +25,9 @@ main
     write(sum);
     write(p.y);
     write(q.y);
+
+    write(p);
+    write(q);
   end
 
 

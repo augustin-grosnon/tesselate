@@ -1,5 +1,7 @@
 // Expected output:
 // 2
+// HOLDER{inner=B{}}
+// B{}
 
 class A {
   public speak() : integer;
@@ -37,6 +39,9 @@ main
     copy = h.inner;
     y = callSpeak(copy);
     write(y);
+
+    write(h);
+    write(copy);
   end
 
 

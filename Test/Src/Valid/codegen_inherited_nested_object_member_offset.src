@@ -1,5 +1,6 @@
 // Expected output:
 // 7
+// B{n=N{v=5}, k=2}
 
 class N {
   public integer v;
@@ -20,6 +21,8 @@ main
     b.n.v = 5;
     b.k = 2;
     write(b.n.v + b.k);
+
+    write(b);
   end
 
 

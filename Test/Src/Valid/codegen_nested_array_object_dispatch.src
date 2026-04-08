@@ -1,5 +1,6 @@
 // Expected output:
 // 2
+// TOP{ws=[WRAP{arr=[B{}, B{}]}]}
 
 class A {
   public speak() : integer;
@@ -39,6 +40,8 @@ main
   do
     y = callSpeak(t.ws[0].arr[1]);
     write(y);
+
+    write(t);
   end
 
 

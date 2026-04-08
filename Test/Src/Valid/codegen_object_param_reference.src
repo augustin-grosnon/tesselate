@@ -1,6 +1,7 @@
 // Expected output:
 // 8
 // 8
+// P{x=8}
 
 class P {
   public integer x;
@@ -21,6 +22,8 @@ main
     r = mut(a);
     write(r);
     write(a.x);
+
+    write(a);
   end
 
 

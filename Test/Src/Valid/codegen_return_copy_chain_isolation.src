@@ -1,6 +1,8 @@
 // Expected output:
 // 5
 // 12
+// PAIR{a=2, b=3}
+// PAIR{a=9, b=3}
 
 class PAIR {
   public integer a;
@@ -26,6 +28,9 @@ main
     q.a = 9;
     write(p.a + p.b);
     write(q.a + q.b);
+
+    write(p);
+    write(q);
   end
 
 

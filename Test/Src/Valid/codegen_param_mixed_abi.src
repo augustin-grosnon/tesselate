@@ -2,6 +2,8 @@
 // 21
 // 14
 // 7
+// [1, 7, 3]
+// BOX{v=14}
 
 class BOX {
   public integer v;
@@ -32,6 +34,9 @@ main
     write(out);
     write(box.v);
     write(nums[1]);
+
+    write(nums);
+    write(box);
   end
 
 

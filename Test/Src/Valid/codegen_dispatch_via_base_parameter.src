@@ -1,5 +1,6 @@
 // Expected output:
 // 2
+// B{}
 
 class A {
   public speak() : integer;
@@ -29,6 +30,8 @@ main
     B b;
   do
     write(callSpeak(b));
+
+    write(b);
   end
 
 

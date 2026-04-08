@@ -2,6 +2,7 @@
 // 7
 // 8
 // 9
+// C{a=7, b=8, c=9}
 
 class A {
   public integer a;
@@ -25,6 +26,8 @@ main
     write(x.a);
     write(x.b);
     write(x.c);
+
+    write(x);
   end
 
 

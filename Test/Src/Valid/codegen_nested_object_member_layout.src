@@ -1,5 +1,6 @@
 // Expected output:
 // 17
+// OUTER{i=INNER{x=10}, y=7}
 
 class INNER {
   public integer x;
@@ -17,6 +18,8 @@ main
     o.i.x = 10;
     o.y = 7;
     write(o.i.x + o.y);
+
+    write(o);
   end
 
 

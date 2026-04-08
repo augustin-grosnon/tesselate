@@ -1,5 +1,6 @@
 // Expected output:
 // 7
+// BOX{v=7}
 
 class BOX {
   public integer v;
@@ -25,6 +26,8 @@ main
   do
     b = makeBox(7);
     write(b.get());
+
+    write(b);
   end
 
 

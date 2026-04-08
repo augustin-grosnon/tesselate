@@ -1,5 +1,6 @@
 // Expected output:
 // 12
+// [2, 4, 6]
 
 sum_any(integer arr[], integer n) : integer
   local
@@ -26,6 +27,8 @@ main
     values[2] = 6;
     result = sum_any(values, 3);
     write(result);
+
+    write(values);
   end
 
 

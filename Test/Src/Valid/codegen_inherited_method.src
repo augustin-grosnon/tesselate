@@ -1,5 +1,6 @@
 // Expected output:
 // 9
+// DERIVED{}
 
 class BASE {
   public id(integer x) : integer;
@@ -20,6 +21,8 @@ main
   do
     y = d.id(9);
     write(y);
+
+    write(d);
   end
 
 

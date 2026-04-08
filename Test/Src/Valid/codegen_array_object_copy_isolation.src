@@ -2,6 +2,8 @@
 // 1
 // 9
 // 2
+// [CELL{v=1}, CELL{v=2}]
+// CELL{v=9}
 
 class CELL {
   public integer v;
@@ -19,6 +21,9 @@ main
     write(arr[0].v);
     write(tmp.v);
     write(arr[1].v);
+
+    write(arr);
+    write(tmp);
   end
 
 

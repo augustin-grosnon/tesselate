@@ -6,6 +6,10 @@
 // 21
 // 22
 // 23
+// TokenA{}
+// TokenB{}
+// Parent{}
+// Child{}
 
 class TokenA {
 };
@@ -90,6 +94,11 @@ main
     write(p.pong());
     write(p.pong(a));
     write(p.pong(a, b));
+
+    write(a);
+    write(b);
+    write(p);
+    write(c);
   end
 
 

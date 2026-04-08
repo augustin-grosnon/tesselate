@@ -1,5 +1,6 @@
 // Expected output:
 // 2
+// HOLDER{arr=[B{}]}
 
 class A {
   public speak() : integer;
@@ -35,6 +36,8 @@ main
   do
     y = callSpeak(h.arr[0]);
     write(y);
+
+    write(h);
   end
 
 
