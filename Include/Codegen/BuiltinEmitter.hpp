@@ -1,8 +1,8 @@
 #ifndef COMPILER_CODEGEN_BUILTINEMITTER_HPP_
 #define COMPILER_CODEGEN_BUILTINEMITTER_HPP_
 
-#include <cstdint>
 #include <array>
+#include <cstdint>
 #include <string_view>
 #include <utility>
 
@@ -35,9 +35,9 @@ class BuiltinEmitter
     public:
         struct Entry
         {
-            BuiltinKind type;
+            BuiltinKind type = BuiltinKind::BuiltinCount;
             bool used = false;
-            void (*emitFunc)(CodeGenerator &codeGen);
+            void (*emitFunc)(CodeGenerator &codeGen){};
         };
 
         template <BuiltinKind K> requires ValidBuiltin<K>
@@ -50,7 +50,7 @@ class BuiltinEmitter
             }
         }
 
-        void emitUsed(CodeGenerator &codeGen);
+        static void emitUsed(CodeGenerator &codeGen);
 
     private:
         static void emitPutStr(CodeGenerator &codeGen);
@@ -72,20 +72,20 @@ class BuiltinEmitter
         static constexpr uint8_t builtinsSize_ = std::to_underlying(BuiltinKind::BuiltinCount);
         static inline std::array<Entry, builtinsSize_> builtins_ =
         {{
-            {BuiltinKind::PutStr, false, emitPutStr},
-            {BuiltinKind::IntStr, false, emitIntStr},
-            {BuiltinKind::InvalidInput, false, emitInvalidInput},
-            {BuiltinKind::IndexOutOfBounds, false, emitIndexOutOfBounds},
-            {BuiltinKind::DivisionByZero, false, emitDivisionByZero},
-            {BuiltinKind::GetInt, false, emitGetInt},
-            {BuiltinKind::GetFloat, false, emitGetFloat},
-            {BuiltinKind::GetFloat64, false, emitGetFloat64},
-            {BuiltinKind::PutFloat64, false, emitPutFloat64},
-            {BuiltinKind::FloatAdd64, false, emitFloatAdd64},
-            {BuiltinKind::FloatSub64, false, emitFloatSub64},
-            {BuiltinKind::FloatMul64, false, emitFloatMul64},
-            {BuiltinKind::FloatDiv64, false, emitFloatDiv64},
-            {BuiltinKind::FloatCmp64, false, emitFloatCmp64},
+            {.type=BuiltinKind::PutStr, .used=false, .emitFunc=emitPutStr},
+            {.type=BuiltinKind::IntStr, .used=false, .emitFunc=emitIntStr},
+            {.type=BuiltinKind::InvalidInput, .used=false, .emitFunc=emitInvalidInput},
+            {.type=BuiltinKind::IndexOutOfBounds, .used=false, .emitFunc=emitIndexOutOfBounds},
+            {.type=BuiltinKind::DivisionByZero, .used=false, .emitFunc=emitDivisionByZero},
+            {.type=BuiltinKind::GetInt, .used=false, .emitFunc=emitGetInt},
+            {.type=BuiltinKind::GetFloat, .used=false, .emitFunc=emitGetFloat},
+            {.type=BuiltinKind::GetFloat64, .used=false, .emitFunc=emitGetFloat64},
+            {.type=BuiltinKind::PutFloat64, .used=false, .emitFunc=emitPutFloat64},
+            {.type=BuiltinKind::FloatAdd64, .used=false, .emitFunc=emitFloatAdd64},
+            {.type=BuiltinKind::FloatSub64, .used=false, .emitFunc=emitFloatSub64},
+            {.type=BuiltinKind::FloatMul64, .used=false, .emitFunc=emitFloatMul64},
+            {.type=BuiltinKind::FloatDiv64, .used=false, .emitFunc=emitFloatDiv64},
+            {.type=BuiltinKind::FloatCmp64, .used=false, .emitFunc=emitFloatCmp64},
         }};
 };
 

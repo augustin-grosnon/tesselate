@@ -1,4 +1,5 @@
 #include "Codegen/CodegenError.hpp"
+#include <string_view>
 
 void CodegenErrorCollector::add(CodegenErrorKind kind, std::string_view message,
                                 CodegenErrorSeverity severity)

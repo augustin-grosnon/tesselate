@@ -1,5 +1,6 @@
 #include "AST/DotASTWriter.hpp"
 #include "AST/TextASTWriter.hpp"
+#include "AST/ASTNode.hpp"
 #include "Codegen/CodeGenerator.hpp"
 #include "Codegen/CodegenError.hpp"
 #include "Lexer/Lexer.hpp"
@@ -30,6 +31,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -238,7 +240,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
                 {
                     for (const CodegenError &err : codegenErrors)
                     {
-                        codegenErrsFile << std::format("{}: {}", enumName(err.severity), err.message) << '\n';
+                        codegenErrsFile << std::format("{}: {}",  codegen_error_literals::enumName(err.severity), err.message) << '\n';
                     }
                 }
             });
@@ -289,7 +291,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
                     .line = 0,
                     .column = 1,
                     .length = 0,
-                    .severity = std::string(enumName(err.severity)),
+                    .severity = std::string(codegen_error_literals::enumName(err.severity)),
                     .message = std::string(err.message),
                     .endOfFile = true
                 });
@@ -386,7 +388,7 @@ auto main(int argc, char *argv[]) -> int
                 return 1;
             }
             pathsToProcess.push_back(testDir);
-            processingBatch = overrideProcessingBatchMode ? false : true;
+            processingBatch = !overrideProcessingBatchMode;
         }
     }
     else
@@ -398,7 +400,7 @@ auto main(int argc, char *argv[]) -> int
             return 1;
         }
         pathsToProcess.push_back(testDir);
-        processingBatch = overrideProcessingBatchMode ? false : true;
+        processingBatch = !overrideProcessingBatchMode;
     }
 
     std::vector<fs::path> allFiles;

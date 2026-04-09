@@ -7,6 +7,7 @@
 #include "Memory/Arena.hpp"
 #include "Utils/IO/FileWriter.hpp"
 #include <concepts>
+#include <cstddef>
 #include <filesystem>
 #include <initializer_list>
 #include <string>

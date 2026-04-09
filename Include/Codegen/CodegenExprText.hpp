@@ -2,6 +2,7 @@
 #define COMPILER_CODEGEN_CODEGENEXPRTEXT_HPP_
 
 #include "AST/ASTNode.hpp"
+#include <cstddef>
 #include <format>
 #include <string>
 #include <string_view>

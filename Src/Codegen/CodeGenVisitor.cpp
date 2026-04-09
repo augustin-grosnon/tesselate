@@ -1,4 +1,5 @@
 #include "Codegen/CodeGenVisitor.hpp"
+#include "AST/ASTNode.hpp"
 #include "Codegen/CodeGenerator.hpp"
 #include "Codegen/CodegenExprText.hpp"
 #include <format>

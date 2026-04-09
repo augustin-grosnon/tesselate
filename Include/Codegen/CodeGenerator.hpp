@@ -6,12 +6,15 @@
 #include "Codegen/CodegenError.hpp"
 #include "Semantic/SymbolTable.hpp"
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 class CodeGenerator
@@ -22,7 +25,7 @@ class CodeGenerator
         auto writeToFile(const std::filesystem::path &path) -> bool;
         [[nodiscard]] auto errors() const -> const std::vector<CodegenError> & { return errorCollector_.errors(); }
 
-        void emitText(std::string line);
+        void emitText(const std::string &line);
         void emitIntentComment(std::string_view intent);
         void emitEvalExpr(ASTNode &node, std::string_view targetReg);
         void emitStoreToLValue(ASTNode &node, std::string_view valueReg);
@@ -102,7 +105,7 @@ class CodeGenerator
         void emitLoadSymbol(std::string_view targetReg, std::string_view label);
         void emitStoreSymbol(std::string_view label, std::string_view sourceReg);
         void emitAddressOf(std::string_view targetReg, std::string_view label);
-        void emitLoadImmediate(std::string_view targetReg, long long value);
+        void emitLoadImmediate(std::string_view targetReg, int64_t value);
         void emitWriteString(std::string_view sourceReg);
         void emitWriteIntReg(std::string_view valueReg);
         void emitWriteAggregate(ASTNode &node, std::string_view typeName, std::span<const int> dimensions);
@@ -119,11 +122,11 @@ class CodeGenerator
         auto methodOwner(std::string_view className, std::string_view methodName) const -> std::optional<std::string>;
         auto classInheritsFrom(std::string_view candidateClass, std::string_view baseClass) const -> bool;
         auto isAssignableType(std::string_view expectedType, std::string_view actualType) const -> bool;
-        auto functionSignatureKey(const FunctionEntry &entry) const -> std::string;
-        auto functionLabel(std::string_view ownerClass, const FunctionEntry &entry) const -> std::string;
-        auto functionLabel(std::string_view ownerClass,
-                           std::string_view callableName,
-                           std::span<const ParameterEntry> parameters) const -> std::string;
+        static auto functionSignatureKey(const FunctionEntry &entry) -> std::string;
+        static auto functionLabel(std::string_view ownerClass, const FunctionEntry &entry) -> std::string;
+        static auto functionLabel(std::string_view ownerClass,
+                                  std::string_view callableName,
+                                  std::span<const ParameterEntry> parameters) -> std::string;
         auto inferExprType(ASTNode &node) const -> ResolvedType;
         auto callArgumentsMatch(std::span<const ParameterEntry> expectedParams, const ASTNode *argListNode) const -> bool;
         auto resolveFunctionCall(std::string_view callableName,
@@ -148,12 +151,12 @@ class CodeGenerator
         auto addressOfObjectExpr(ASTNode &node, std::string_view targetReg, std::string &outType) -> bool;
         auto typeOfObjectExpr(ASTNode &node, std::string &outType) const -> bool;
 
-        auto arrayElementCount(const std::vector<int> &dimensions) const -> size_t;
+        static auto arrayElementCount(const std::vector<int> &dimensions) -> size_t;
         auto linearizedArrayIndex(ASTNode &indexList, const std::vector<int> &dimensions, std::string_view targetReg) -> bool;
         auto isFloatExpr(ASTNode &node) const -> bool;
         auto isObjectExpr(ASTNode &node) const -> bool;
-        auto isScalarType(std::string_view typeName) const -> bool;
-        auto isAggregateType(const ResolvedType &typeInfo) const -> bool;
+        static auto isScalarType(std::string_view typeName) -> bool;
+        static auto isAggregateType(const ResolvedType &typeInfo) -> bool;
         auto makeStringLiteralLabel(std::string_view text) -> std::string;
         void emitWriteArrayValue(std::string_view elementType, std::span<const int> dimensions, std::string_view addrReg);
         void emitWriteObjectValue(std::string_view className, std::string_view addrReg);
@@ -173,8 +176,8 @@ class CodeGenerator
         static auto isSimpleExprNode(ASTNode &node) -> bool;
 
         static auto isAddressExpr(std::string_view label) -> bool;
-        static auto readIntLiteral(std::string_view sv) -> std::optional<long long>;
-        static auto readFloatLiteralParts(std::string_view sv) -> std::optional<std::pair<long long, int>>;
+        static auto readIntLiteral(std::string_view sv) -> std::optional<int64_t>;
+        static auto readFloatLiteralParts(std::string_view sv) -> std::optional<std::pair<int64_t, int>>;
 
         [[nodiscard]] static auto endsWithReturn(ASTNode &node) -> bool;
 };

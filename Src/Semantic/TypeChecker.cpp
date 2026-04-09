@@ -12,23 +12,25 @@
 #include <charconv>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <format>
 #include <limits>
 #include <optional>
 #include <ranges>
 #include <span>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
-auto TypeChecker::parseInt64Literal(std::string_view text) -> std::optional<long long>
+auto TypeChecker::parseInt64Literal(std::string_view sv) -> std::optional<int64_t>
 {
-    long long value = 0;
-    const auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
-    if (ec != std::errc{} || ptr != text.data() + text.size())
+    int64_t value = 0;
+    const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), value);
+    if (ec != std::errc{} || ptr != sv.data() + sv.size())
     {
         return std::nullopt;
     }
@@ -60,7 +62,7 @@ auto TypeChecker::parseFloatLiteral(std::string_view sv) -> FloatParseResult
     return {.value=parsed, .overflow=false};
 }
 
-auto TypeChecker::evalConstIntegerExpr(ASTNode &node) -> std::optional<long long>
+auto TypeChecker::evalConstIntegerExpr(ASTNode &node) -> std::optional<int64_t>
 {
     switch (node.getType())
     {
@@ -80,7 +82,7 @@ auto TypeChecker::evalConstIntegerExpr(ASTNode &node) -> std::optional<long long
             }
             if (node.getSign() == SignKind::Minus)
             {
-                if (*value == std::numeric_limits<long long>::min())
+                if (*value == std::numeric_limits<int64_t>::min())
                 {
                     return std::nullopt;
                 }
@@ -88,7 +90,7 @@ auto TypeChecker::evalConstIntegerExpr(ASTNode &node) -> std::optional<long long
             }
             if (node.getSign() == SignKind::Plus)
             {
-                return *value;
+                return value;
             }
             return std::nullopt;
         }
@@ -109,8 +111,8 @@ auto TypeChecker::evalConstIntegerExpr(ASTNode &node) -> std::optional<long long
 
             if (node.getAddOp() == AddOpKind::Plus)
             {
-                if ((*rhs > 0 && *lhs > std::numeric_limits<long long>::max() - *rhs)
-                    || (*rhs < 0 && *lhs < std::numeric_limits<long long>::min() - *rhs))
+                if ((*rhs > 0 && *lhs > std::numeric_limits<int64_t>::max() - *rhs)
+                    || (*rhs < 0 && *lhs < std::numeric_limits<int64_t>::min() - *rhs))
                 {
                     return std::nullopt;
                 }
@@ -118,8 +120,8 @@ auto TypeChecker::evalConstIntegerExpr(ASTNode &node) -> std::optional<long long
             }
             if (node.getAddOp() == AddOpKind::Minus)
             {
-                if ((*rhs < 0 && *lhs > std::numeric_limits<long long>::max() + *rhs)
-                    || (*rhs > 0 && *lhs < std::numeric_limits<long long>::min() + *rhs))
+                if ((*rhs < 0 && *lhs > std::numeric_limits<int64_t>::max() + *rhs)
+                    || (*rhs > 0 && *lhs < std::numeric_limits<int64_t>::min() + *rhs))
                 {
                     return std::nullopt;
                 }
@@ -145,12 +147,12 @@ auto TypeChecker::evalConstIntegerExpr(ASTNode &node) -> std::optional<long long
             if (node.getMultOp() == MultOpKind::Mult)
             {
                 const __int128 product = static_cast<__int128>(*lhs) * static_cast<__int128>(*rhs);
-                if (product < static_cast<__int128>(std::numeric_limits<long long>::min())
-                    || product > static_cast<__int128>(std::numeric_limits<long long>::max()))
+                if (product < static_cast<__int128>(std::numeric_limits<int64_t>::min())
+                    || product > static_cast<__int128>(std::numeric_limits<int64_t>::max()))
                 {
                     return std::nullopt;
                 }
-                return static_cast<long long>(product);
+                return static_cast<int64_t>(product);
             }
             if (node.getMultOp() == MultOpKind::Div)
             {
@@ -158,7 +160,7 @@ auto TypeChecker::evalConstIntegerExpr(ASTNode &node) -> std::optional<long long
                 {
                     return std::nullopt;
                 }
-                if (*lhs == std::numeric_limits<long long>::min() && *rhs == -1)
+                if (*lhs == std::numeric_limits<int64_t>::min() && *rhs == -1)
                 {
                     return std::nullopt;
                 }
@@ -211,7 +213,7 @@ auto TypeChecker::inferTypeImpl(ASTNode &node) -> std::optional<TypeInfo>
 auto TypeChecker::inferTypeImpl(IntLitNode &node) -> std::optional<TypeInfo>
 {
     const std::string_view s = node.getData();
-    long long parsed = 0;
+    int64_t parsed = 0;
     const auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), parsed);
     if (ec == std::errc::result_out_of_range)
     {
@@ -1126,9 +1128,9 @@ void TypeChecker::validateArrayIndices(ASTNode *indexListNode,
             const auto parsedIndex = evalConstIntegerExpr(*expr);
             if (parsedIndex.has_value() && declaredDim > 0 && (*parsedIndex < 0 || *parsedIndex >= declaredDim))
             {
-                const long long clamped = std::clamp(*parsedIndex,
-                                                     static_cast<long long>(std::numeric_limits<int>::min()),
-                                                     static_cast<long long>(std::numeric_limits<int>::max()));
+                const int64_t clamped = std::clamp(*parsedIndex,
+                                                static_cast<int64_t>(std::numeric_limits<int>::min()),
+                                                static_cast<int64_t>(std::numeric_limits<int>::max()));
                 errors_.arrayIndexOutOfBounds(static_cast<size_t>(dimIdx + 1),
                                               declaredDim - 1,
                                               static_cast<int>(clamped),

@@ -40,9 +40,7 @@ namespace codegen_error_literals
 
     constexpr auto enumName(CodegenErrorKind kind) -> std::string_view { return KIND_NAMES[static_cast<size_t>(kind)]; }
     constexpr auto enumName(CodegenErrorSeverity severity) -> std::string_view { return SEVERITY_NAMES[static_cast<size_t>(severity)]; }
-}
-
-using codegen_error_literals::enumName;
+} /* namespace codegen_error_literals */
 
 struct CodegenError
 {
@@ -67,8 +65,7 @@ class CodegenErrorCollector
         [[nodiscard]] auto errors() const -> const std::vector<CodegenError> & { return errors_; }
         [[nodiscard]] auto hasErrors() const -> bool
         {
-            return std::any_of(errors_.begin(), errors_.end(),
-                               [](const CodegenError &err) { return err.severity == CodegenErrorSeverity::Error; });
+            return std::ranges::any_of(errors_, [](const CodegenError &err) -> bool { return err.severity == CodegenErrorSeverity::Error; });
         }
 
     private:

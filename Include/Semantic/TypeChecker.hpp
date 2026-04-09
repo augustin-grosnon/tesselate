@@ -6,6 +6,7 @@
 #include "Semantic/SymbolTable.hpp"
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -219,9 +220,9 @@ class TypeChecker
                                                     ASTNode *&callNode) noexcept
                                                     -> std::string_view;
         [[nodiscard]] static auto resolveNodePosition(const ASTNode &node) noexcept -> std::pair<size_t, size_t>;
-        [[nodiscard]] static auto parseInt64Literal(std::string_view text) -> std::optional<long long>;
-        [[nodiscard]] static auto parseFloatLiteral(std::string_view text) -> FloatParseResult;
-        [[nodiscard]] static auto evalConstIntegerExpr(ASTNode &node) -> std::optional<long long>;
+        [[nodiscard]] static auto parseInt64Literal(std::string_view sv) -> std::optional<int64_t>;
+        [[nodiscard]] static auto parseFloatLiteral(std::string_view sv) -> FloatParseResult;
+        [[nodiscard]] static auto evalConstIntegerExpr(ASTNode &node) -> std::optional<int64_t>;
         void validateArrayIndices(ASTNode *indexListNode,
                                   size_t fallbackLine, size_t fallbackColumn, size_t fallbackLength,
                                   std::span<const int> expectedDimensions = {});

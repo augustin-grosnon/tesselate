@@ -1,19 +1,30 @@
 #include "Codegen/CodeGenerator.hpp"
 #include "AST/ASTFilters.hpp"
+#include "AST/ASTNode.hpp"
 #include "Codegen/BuiltinEmitter.hpp"
 #include "Codegen/CodeGenVisitor.hpp"
+#include "Codegen/CodegenError.hpp"
 #include "Codegen/CodegenExprText.hpp"
-#include "Utils/Str/Str.hpp"
+#include "Semantic/SymbolTable.hpp"
 #include "Utils/IO/FileWriter.hpp"
+#include "Utils/Str/Str.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <limits>
+#include <optional>
+#include <span>
 #include <string>
-#include <unordered_set>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 
 auto CodeGenerator::splitOperands(std::string_view sv) -> std::vector<std::string>
 {
@@ -41,7 +52,7 @@ auto CodeGenerator::normalizeMoonTextLine(std::string_view raw) -> std::string
         return (used < width) ? (width - used) : 1U;
     };
 
-    const std::string trimmed = std::string(utils::str::trim(raw));
+    std::string trimmed = std::string(utils::str::trim(raw));
     if (trimmed.empty())
     {
         return "";
@@ -139,7 +150,7 @@ auto CodeGenerator::normalizeMoonDataLine(std::string_view raw) -> std::string
         return (used < width) ? (width - used) : 1U;
     };
 
-    const std::string trimmed = std::string(utils::str::trim(raw));
+    std::string trimmed = std::string(utils::str::trim(raw));
     if (trimmed.empty())
     {
         return "";
@@ -156,7 +167,7 @@ auto CodeGenerator::normalizeMoonDataLine(std::string_view raw) -> std::string
         return trimmed;
     }
 
-    const std::string label = trimmed.substr(0, firstSpace);
+    std::string label = trimmed.substr(0, firstSpace);
     std::string_view rest = std::string_view(trimmed).substr(firstSpace + 1);
     while (!rest.empty() && std::isspace(static_cast<unsigned char>(rest.front())) != 0)
     {
@@ -271,7 +282,7 @@ auto CodeGenerator::writeToFile(const std::filesystem::path &path) -> bool
 
 auto CodeGenerator::estimateMoonLoadBytes() const -> std::optional<size_t>
 {
-    constexpr size_t moonMemoryBytes = 4000U * 4U;
+    constexpr auto moonMemoryBytes = static_cast<const size_t>(4000U * 4U);
 
     auto trimView = [](std::string_view sv) -> std::string_view
     {
@@ -287,7 +298,7 @@ auto CodeGenerator::estimateMoonLoadBytes() const -> std::optional<size_t>
         }
 
         char *end = nullptr;
-        const unsigned long long value = std::strtoull(trimmed.c_str(), &end, 10);
+        const uint64_t value = std::strtoull(trimmed.c_str(), &end, 10);
         if (end == trimmed.c_str() || *end != '\0')
         {
             return std::nullopt;
@@ -330,7 +341,7 @@ auto CodeGenerator::estimateMoonLoadBytes() const -> std::optional<size_t>
             "cgei", "sl", "sr", "gtc", "ptc", "bz",
             "bnz", "j", "jr", "jl", "jlr", "nop", "hlt"
         };
-        return opcodes.count(token) > 0;
+        return opcodes.contains(token);
     };
 
     auto isNoArgTextOpcode = [](std::string_view token) -> bool
@@ -484,7 +495,7 @@ auto CodeGenerator::estimateMoonLoadBytes() const -> std::optional<size_t>
     return addr;
 }
 
-void CodeGenerator::emitText(std::string line)
+void CodeGenerator::emitText(const std::string &line)
 {
     text_.push_back(normalizeMoonTextLine(line));
 }
@@ -587,7 +598,7 @@ void CodeGenerator::generateProgram()
         generateMain(*mainBody);
     }
 
-    builtinEmitter_.emitUsed(*this);
+    BuiltinEmitter::emitUsed(*this);
 
     emitData(std::format("{} res {}", "cg_out_buf", 24));
     emitData(std::format("{} db {}", "cg_newline", "13,10,0"));
@@ -3011,7 +3022,7 @@ auto CodeGenerator::classSize(std::string_view className, std::unordered_set<std
     return size + 4;
 }
 
-auto CodeGenerator::arrayElementCount(const std::vector<int> &dimensions) const -> size_t
+auto CodeGenerator::arrayElementCount(const std::vector<int> &dimensions) -> size_t
 {
     if (dimensions.empty())
     {
@@ -3133,14 +3144,10 @@ auto CodeGenerator::isFloatExpr(ASTNode &node) const -> bool
         case ASTNodeType::Sign:
         case ASTNodeType::Not:
         {
-            for (ASTNode *child : node.getChildren())
-            {
-                if (child != nullptr && isFloatExpr(*child))
-                {
-                    return true;
-                }
-            }
-            return false;
+            return std::ranges::any_of(node.getChildren(), [this](ASTNode *child)
+            -> bool {
+                return child != nullptr && isFloatExpr(*child);
+            });
         }
 
         default:
@@ -3154,7 +3161,7 @@ auto CodeGenerator::isObjectExpr(ASTNode &node) const -> bool
     return typeOfObjectExpr(node, resolvedType) && !isScalarType(resolvedType);
 }
 
-auto CodeGenerator::isScalarType(std::string_view typeName) const -> bool
+auto CodeGenerator::isScalarType(std::string_view typeName) -> bool
 {
     return typeName == "integer" || typeName == "float";
 }
@@ -3265,7 +3272,7 @@ auto CodeGenerator::methodOwner(std::string_view className, std::string_view met
         }
         visited.insert(cls->name);
 
-        if (cls->methods.find(methodName) != cls->methods.end())
+        if (cls->methods.contains(methodName))
         {
             return std::string(cls->name);
         }
@@ -3299,15 +3306,10 @@ auto CodeGenerator::classInheritsFrom(std::string_view candidateClass, std::stri
         return false;
     }
 
-    for (std::string_view parent : candidateInfo->inherits)
+    return std::ranges::any_of(candidateInfo->inherits, [this, baseClass](std::string_view parent)
     {
-        if (parent == baseClass || classInheritsFrom(parent, baseClass))
-        {
-            return true;
-        }
-    }
-
-    return false;
+        return parent == baseClass || classInheritsFrom(parent, baseClass);
+    });
 }
 
 auto CodeGenerator::isAssignableType(std::string_view expectedType, std::string_view actualType) const -> bool
@@ -3325,7 +3327,7 @@ auto CodeGenerator::isAssignableType(std::string_view expectedType, std::string_
     return classInheritsFrom(actualType, expectedType);
 }
 
-auto CodeGenerator::functionSignatureKey(const FunctionEntry &entry) const -> std::string
+auto CodeGenerator::functionSignatureKey(const FunctionEntry &entry) -> std::string
 {
     auto typeToken = [&](std::string_view typeName) -> std::string
     {
@@ -3364,14 +3366,14 @@ auto CodeGenerator::functionSignatureKey(const FunctionEntry &entry) const -> st
     return sig;
 }
 
-auto CodeGenerator::functionLabel(std::string_view ownerClass, const FunctionEntry &entry) const -> std::string
+auto CodeGenerator::functionLabel(std::string_view ownerClass, const FunctionEntry &entry) -> std::string
 {
     return functionLabel(ownerClass, entry.name, entry.parameters);
 }
 
 auto CodeGenerator::functionLabel(std::string_view ownerClass,
                                   std::string_view callableName,
-                                  std::span<const ParameterEntry> parameters) const -> std::string
+                                  std::span<const ParameterEntry> parameters) -> std::string
 {
         std::string_view normalizedName = callableName;
         if (const size_t sep = callableName.rfind("::"); sep != std::string_view::npos)
@@ -3858,7 +3860,7 @@ auto CodeGenerator::resolveMethodOwnerBySignature(std::string_view className,
     return findOwner(symbolTable_.lookupClass(className));
 }
 
-auto CodeGenerator::resolveFunctionForDefinition(ASTNode &,
+auto CodeGenerator::resolveFunctionForDefinition(ASTNode &/*node*/,
                                                  std::string_view ownerClass,
                                                  std::string_view callableName,
                                                  ASTNode *paramList,
@@ -4286,7 +4288,7 @@ auto CodeGenerator::sanitizeLabel(std::string_view raw) -> std::string
     return out;
 }
 
-auto CodeGenerator::readIntLiteral(std::string_view sv) -> std::optional<long long>
+auto CodeGenerator::readIntLiteral(std::string_view sv) -> std::optional<int64_t>
 {
     std::string_view t = utils::str::trim(sv);
     if (t.empty())
@@ -4316,8 +4318,8 @@ auto CodeGenerator::readIntLiteral(std::string_view sv) -> std::optional<long lo
 
         acc = (acc * 10) + static_cast<unsigned>(c - '0');
         const unsigned __int128 limit = negative
-                                            ? static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U
-                                            : static_cast<unsigned __int128>(std::numeric_limits<long long>::max());
+                                            ? static_cast<unsigned __int128>(std::numeric_limits<int64_t>::max()) + 1U
+                                            : static_cast<unsigned __int128>(std::numeric_limits<int64_t>::max());
         if (acc > limit)
         {
             return std::nullopt;
@@ -4326,17 +4328,17 @@ auto CodeGenerator::readIntLiteral(std::string_view sv) -> std::optional<long lo
 
     if (negative)
     {
-        if (acc == static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U)
+        if (acc == static_cast<unsigned __int128>(std::numeric_limits<int64_t>::max()) + 1U)
         {
-            return std::numeric_limits<long long>::min();
+            return std::numeric_limits<int64_t>::min();
         }
-        return -static_cast<long long>(acc);
+        return -static_cast<int64_t>(acc);
     }
 
-    return static_cast<long long>(acc);
+    return static_cast<int64_t>(acc);
 }
 
-auto CodeGenerator::readFloatLiteralParts(std::string_view sv) -> std::optional<std::pair<long long, int>>
+auto CodeGenerator::readFloatLiteralParts(std::string_view sv) -> std::optional<std::pair<int64_t, int>>
 {
     const std::string_view t = utils::str::trim(sv);
     if (t.empty())
@@ -4386,7 +4388,7 @@ auto CodeGenerator::readFloatLiteralParts(std::string_view sv) -> std::optional<
             ++scale;
         }
 
-        const unsigned __int128 limit = static_cast<unsigned __int128>(std::numeric_limits<long long>::max())
+        const unsigned __int128 limit = static_cast<unsigned __int128>(std::numeric_limits<int64_t>::max())
                                         + (negative ? 1U : 0U);
         if (mantissa > limit)
         {
@@ -4405,31 +4407,31 @@ auto CodeGenerator::readFloatLiteralParts(std::string_view sv) -> std::optional<
         --scale;
     }
 
-    long long signedMantissa = 0;
+    int64_t signedMantissa = 0;
     if (negative)
     {
-        const unsigned __int128 minMag = static_cast<unsigned __int128>(std::numeric_limits<long long>::max()) + 1U;
+        const unsigned __int128 minMag = static_cast<unsigned __int128>(std::numeric_limits<int64_t>::max()) + 1U;
         if (mantissa == minMag)
         {
-            signedMantissa = std::numeric_limits<long long>::min();
+            signedMantissa = std::numeric_limits<int64_t>::min();
         }
         else
         {
-            signedMantissa = -static_cast<long long>(mantissa);
+            signedMantissa = -static_cast<int64_t>(mantissa);
         }
     }
     else
     {
-        signedMantissa = static_cast<long long>(mantissa);
+        signedMantissa = static_cast<int64_t>(mantissa);
     }
 
-    return std::pair<long long, int>{signedMantissa, scale};
+    return std::pair<int64_t, int>{signedMantissa, scale};
 }
 
-void CodeGenerator::emitLoadImmediate(std::string_view targetReg, long long value)
+void CodeGenerator::emitLoadImmediate(std::string_view targetReg, int64_t value)
 {
-    constexpr long long minImm = -32768;
-    constexpr long long maxImm = 32767;
+    constexpr int64_t minImm = -32768;
+    constexpr int64_t maxImm = 32767;
 
     if (value >= minImm && value <= maxImm)
     {
@@ -4465,7 +4467,7 @@ void CodeGenerator::emitWriteIntReg(std::string_view valueReg)
     builtinEmitter_.markUsed<BuiltinKind::IntStr>();
 }
 
-auto CodeGenerator::isAggregateType(const ResolvedType &typeInfo) const -> bool
+auto CodeGenerator::isAggregateType(const ResolvedType &typeInfo) -> bool
 {
     return !typeInfo.baseType.empty() && (!typeInfo.dimensions.empty() || !isScalarType(typeInfo.baseType));
 }

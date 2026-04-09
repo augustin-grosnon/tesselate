@@ -1,6 +1,7 @@
 #include "Codegen/BuiltinEmitter.hpp"
 #include "Codegen/CodeGenerator.hpp"
 #include <format>
+#include <string_view>
 
 void BuiltinEmitter::emitUsed(CodeGenerator &codeGen)
 {
