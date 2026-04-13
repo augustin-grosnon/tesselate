@@ -2866,6 +2866,16 @@ auto CodeGenerator::typeOfObjectExpr(ASTNode &node, std::string &outType) const 
                 outType = var->type;
                 return true;
             }
+
+            const std::string_view ownerClass = currentOwnerClass();
+            if (!ownerClass.empty())
+            {
+                if (const SymbolEntry *member = tryResolveClassMember(ownerClass, children[0]->getData()); member != nullptr)
+                {
+                    outType = std::string(member->type);
+                    return true;
+                }
+            }
         }
         return false;
     }
@@ -3060,27 +3070,61 @@ auto CodeGenerator::addressOfObjectExpr(ASTNode &node, std::string_view targetRe
         }
 
         const VariableInfo *var = tryResolveVariable(children[0]->getData());
-        if (var == nullptr)
+        if (var != nullptr)
+        {
+            if (!linearizedArrayIndex(*children[1], var->dimensions, "r4"))
+            {
+                return false;
+            }
+
+            emitText(std::format("          muli r4,r4,{}", var->elementSize));
+            if (var->isArrayReference)
+            {
+                emitLoadSymbol(targetReg, var->label);
+            }
+            else
+            {
+                emitAddressOf(targetReg, var->label);
+            }
+            emitText(std::format("          add  {},{},r4", targetReg, targetReg));
+            outType = var->type;
+            return true;
+        }
+
+        const std::string_view ownerClass = currentOwnerClass();
+        if (ownerClass.empty())
         {
             return false;
         }
 
-        if (!linearizedArrayIndex(*children[1], var->dimensions, "r4"))
+        const SymbolEntry *member = tryResolveClassMember(ownerClass, children[0]->getData());
+        auto baseOffset = memberOffset(ownerClass, children[0]->getData());
+        if (member == nullptr || !baseOffset.has_value())
         {
             return false;
         }
 
-        emitText(std::format("          muli r4,r4,{}", var->elementSize));
-        if (var->isArrayReference)
+        std::vector<int> dims;
+        dims.reserve(member->dimensions.size());
+        for (int d : member->dimensions)
         {
-            emitLoadSymbol(targetReg, var->label);
+            dims.push_back(d);
         }
-        else
+        if (!linearizedArrayIndex(*children[1], dims, "r4"))
         {
-            emitAddressOf(targetReg, var->label);
+            return false;
         }
+
+        emitLoadSymbol(targetReg, "-8(r14)");
+        if (baseOffset.value() > 0)
+        {
+            emitText(std::format("          addi {},{},{}", targetReg, targetReg, baseOffset.value()));
+        }
+
+        const size_t elemSize = elementSizeOfType(member->type);
+        emitText(std::format("          muli r4,r4,{}", elemSize));
         emitText(std::format("          add  {},{},r4", targetReg, targetReg));
-        outType = var->type;
+        outType = std::string(member->type);
         return true;
     }
 
@@ -3136,6 +3180,9 @@ auto CodeGenerator::addressOfObjectExpr(ASTNode &node, std::string_view targetRe
                 emitText(std::format("          addi {},{},{}", targetReg, targetReg, baseOffset.value()));
             }
 
+            emitText("          subi r11,r11,4");
+            emitText(std::format("          sw   0(r11),{}", targetReg));
+
             std::vector<int> dims;
             for (int d : member->dimensions)
             {
@@ -3145,6 +3192,9 @@ auto CodeGenerator::addressOfObjectExpr(ASTNode &node, std::string_view targetRe
             {
                 return false;
             }
+
+            emitText(std::format("          lw   {},0(r11)", targetReg));
+            emitText("          addi r11,r11,4");
 
             const size_t elemSize = elementSizeOfType(member->type);
             emitText(std::format("          muli r4,r4,{}", elemSize));
@@ -4331,6 +4381,14 @@ auto CodeGenerator::emitDynamicMethodCall(std::string_view staticType,
     {
         return false;
     }
+
+    const std::string recvAlignedLabel = allocLabel("dyn_recv_aligned");
+    emitText(std::format("          andi r10,{},3", receiverAddrReg));
+    emitText(std::format("          bz   r10,{}", recvAlignedLabel));
+    emitText("          jl   r15,index_out_of_bounds");
+    emitText(recvAlignedLabel);
+    emitText("          nop");
+    builtinEmitter_.markUsed<BuiltinKind::IndexOutOfBounds>();
 
     emitText(std::format("          lw   r8,0({})", receiverAddrReg));
 
