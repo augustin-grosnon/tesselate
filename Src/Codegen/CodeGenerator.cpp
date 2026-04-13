@@ -45,6 +45,40 @@ auto CodeGenerator::splitOperands(std::string_view sv) -> std::vector<std::strin
     return out;
 }
 
+auto CodeGenerator::firstConcreteSourceLine(ASTNode &node) -> size_t
+{
+    if (node.getLine() > 0)
+    {
+        return node.getLine();
+    }
+
+    std::vector<ASTNode *> stack;
+    stack.push_back(&node);
+
+    while (!stack.empty())
+    {
+        ASTNode *current = stack.back();
+        stack.pop_back();
+        if (current == nullptr)
+        {
+            continue;
+        }
+
+        if (current->getLine() > 0)
+        {
+            return current->getLine();
+        }
+
+        const auto &children = current->getChildren();
+        for (auto it = children.rbegin(); it != children.rend(); ++it)
+        {
+            stack.push_back(*it);
+        }
+    }
+
+    return 0;
+}
+
 auto CodeGenerator::normalizeMoonTextLine(std::string_view raw) -> std::string
 {
     auto minPad = [](size_t width, size_t used) -> size_t
@@ -227,10 +261,12 @@ auto CodeGenerator::isSimpleExprNode(ASTNode &node) -> bool
            node.getType() == ASTNodeType::FloatLit;
 }
 
-CodeGenerator::CodeGenerator(ASTNode *root, const SymbolTable &symbolTable, bool emitMoonComments)
+CodeGenerator::CodeGenerator(ASTNode *root, const SymbolTable &symbolTable, bool emitMoonComments,
+                             const std::unordered_map<size_t, std::string> &sourceComments)
     : root_(root)
     , symbolTable_(symbolTable)
     , emitMoonComments_(emitMoonComments)
+    , sourceComments_(sourceComments)
 {
 }
 
@@ -250,6 +286,8 @@ auto CodeGenerator::writeToFile(const std::filesystem::path &path) -> bool
     tempCounter_ = 0;
     labelCounter_ = 0;
     pendingDataWordAlign_ = false;
+    lastEmittedSourceCommentLine_ = 0;
+    builtinEmitter_.reset();
 
     generateProgram();
 
@@ -507,8 +545,112 @@ void CodeGenerator::emitIntentComment(std::string_view intent)
         return;
     }
 
-    text_.push_back("");
+    text_.emplace_back("");
     text_.push_back(std::format("%  {}", intent));
+}
+
+void CodeGenerator::emitSourceComment(size_t line)
+{
+    if (!emitMoonComments_ || line == 0 || sourceComments_.empty())
+    {
+        return;
+    }
+
+    if (line <= lastEmittedSourceCommentLine_)
+    {
+        return;
+    }
+
+    bool emittedAny = false;
+    for (size_t commentLine = lastEmittedSourceCommentLine_ + 1; commentLine <= line; ++commentLine)
+    {
+        const auto it = sourceComments_.find(commentLine);
+        if (it == sourceComments_.end() || it->second.empty())
+        {
+            continue;
+        }
+
+        if (!emittedAny)
+        {
+            text_.emplace_back("");
+            emittedAny = true;
+        }
+
+        const std::string &rawComment = it->second;
+        constexpr size_t firstPrefixBudget = 88;
+        constexpr size_t continuedPrefixBudget = 90;
+        size_t start = 0;
+        bool emittedLineForComment = false;
+        while (start <= rawComment.size())
+        {
+            size_t end = rawComment.find('\n', start);
+            if (end == std::string::npos)
+            {
+                end = rawComment.size();
+            }
+
+            std::string_view lineView(rawComment.data() + start, end - start);
+            lineView = utils::str::trim(lineView);
+            if (!lineView.empty())
+            {
+                std::string remaining(lineView);
+                bool firstSegmentForThisSourceLine = true;
+                while (!remaining.empty())
+                {
+                    const size_t budget = firstSegmentForThisSourceLine
+                                              ? firstPrefixBudget
+                                              : continuedPrefixBudget;
+
+                    size_t cut = remaining.size();
+                    if (cut > budget)
+                    {
+                        cut = budget;
+                        const size_t lastSpace = remaining.rfind(' ', cut);
+                        if (lastSpace != std::string::npos && lastSpace > 0)
+                        {
+                            cut = lastSpace;
+                        }
+                    }
+
+                    const std::string segment = std::string(utils::str::trim(std::string_view(remaining).substr(0, cut)));
+                    if (!segment.empty())
+                    {
+                        if (!emittedLineForComment)
+                        {
+                            text_.push_back(std::format("%  SOURCE[L{}]: {}", commentLine, segment));
+                            emittedLineForComment = true;
+                        }
+                        else
+                        {
+                            text_.push_back(std::format("%            {}", segment));
+                        }
+                        firstSegmentForThisSourceLine = false;
+                    }
+
+                    if (cut >= remaining.size())
+                    {
+                        remaining.clear();
+                    }
+                    else
+                    {
+                        remaining.erase(0, cut);
+                        while (!remaining.empty() && remaining.front() == ' ')
+                        {
+                            remaining.erase(remaining.begin());
+                        }
+                    }
+                }
+            }
+
+            if (end == rawComment.size())
+            {
+                break;
+            }
+            start = end + 1;
+        }
+    }
+
+    lastEmittedSourceCommentLine_ = line;
 }
 
 void CodeGenerator::emitData(std::string line)
@@ -568,15 +710,21 @@ void CodeGenerator::generateProgram()
 {
     emitIntentComment("Initialize runtime and transfer control to main");
     emitText("          entry");
+    emitIntentComment("Set r14 (frame pointer) to top of memory");
     emitText("          addi r14,r0,topaddr");
+    emitIntentComment("Set r11 (expression stack pointer) to start of expr stack");
     emitText("          addi r11,r0,cg_expr_stack");
+    emitIntentComment("Move r11 to top of 4096-word expression stack");
     emitText("          addi r11,r11,4096");
+    emitIntentComment("Call main procedure with return address in r15");
     emitText("          jl   r15,main");
+    emitIntentComment("Program termination");
     emitText("          hlt");
 
     ASTNode *funcDefList = root_->findFirstChild(ASTNodeType::FuncDefList);
     if (funcDefList != nullptr)
     {
+        emitIntentComment("Generate all user-defined functions");
         for (ASTNode *funcDef : ast::childrenOfType(*funcDefList, ASTNodeType::FuncDef))
         {
             generateFunction(*funcDef);
@@ -598,7 +746,7 @@ void CodeGenerator::generateProgram()
         generateMain(*mainBody);
     }
 
-    BuiltinEmitter::emitUsed(*this);
+    builtinEmitter_.emitUsed(*this);
 
     emitData(std::format("{} res {}", "cg_out_buf", 24));
     emitData(std::format("{} db {}", "cg_newline", "13,10,0"));
@@ -616,9 +764,11 @@ void CodeGenerator::generateMain(ASTNode &node)
     functionStack_.push_back(ctx);
     emitIntentComment("Main routine body");
     emitText("main");
+    emitIntentComment("Save return address of startup code to frame pointer -4");
     emitText("          sw   -4(r14),r15");
     emitInitObjectLocals(functionStack_.back());
     generateStatBlock(node);
+    emitIntentComment("Load return address and return to system");
     emitText("          lw   r15,-4(r14)");
     emitText("          jr   r15");
     functionStack_.pop_back();
@@ -722,11 +872,15 @@ void CodeGenerator::generateFunction(ASTNode &node)
     functionStack_.push_back(ctx);
     emitIntentComment(std::format("Function {}", functionDisplayName));
     emitText(label);
+    emitIntentComment("Function prologue: save return address at frame base - 4");
     emitText("          sw   -4(r14),r15");
+    emitIntentComment("Initialize local object members if any");
     emitInitObjectLocals(functionStack_.back());
+    emitIntentComment("Execute function body");
     generateStatBlock(*body);
     if (!endsWithReturn(*body))
     {
+        emitIntentComment("Function epilogue: restore return address and return to caller");
         emitText("          lw   r15,-4(r14)");
         emitText("          jr   r15");
     }
@@ -845,6 +999,7 @@ void CodeGenerator::generateStatBlock(ASTNode &node)
 
 void CodeGenerator::generateStatement(ASTNode &node)
 {
+    emitSourceComment(firstConcreteSourceLine(node));
     CodeGenVisitor visitor(*this);
 
     switch (node.getType())
@@ -981,16 +1136,19 @@ void CodeGenerator::generateRead(ASTNode &node)
 
     if (isFloatExpr(*target))
     {
+        emitIntentComment("Read floating-point input from I/O buffer");
         emitText("          jl   r15,getfloat64");
         builtinEmitter_.markUsed<BuiltinKind::InvalidInput>();
         builtinEmitter_.markUsed<BuiltinKind::GetFloat64>();
     }
     else
     {
+        emitIntentComment("Read integer input from I/O buffer");
         emitText("          jl   r15,getint");
         builtinEmitter_.markUsed<BuiltinKind::InvalidInput>();
         builtinEmitter_.markUsed<BuiltinKind::GetInt>();
     }
+    emitIntentComment(std::format("Copy input value from r13 to r1 and store to {}", codegen::exprtext::describeExpr(*target)));
     emitText("          add  r1,r13,r0");
     emitStoreToLValue(*target, "r1");
 }
@@ -1055,6 +1213,7 @@ void CodeGenerator::generateReturn(ASTNode &node)
     const auto children = node.getChildren();
     if (children.empty() || children[0] == nullptr)
     {
+        emitIntentComment("Return from function (void return)");
         emitText("          jr   r15");
         return;
     }
@@ -1064,18 +1223,24 @@ void CodeGenerator::generateReturn(ASTNode &node)
         std::string objectType;
         if (addressOfObjectExpr(*children[0], "r13", objectType))
         {
+            emitIntentComment("Return object reference already in r13");
             emitText("          jr   r15");
             return;
         }
     }
 
+    emitIntentComment(std::format("Return value: {}", codegen::exprtext::describeExpr(*children[0])));
     emitEvalExpr(*children[0], "r1");
+    emitIntentComment("Move return value to r13 (return value register)");
     emitText("          add  r13,r1,r0");
+    emitIntentComment("Jump back to caller");
     emitText("          jr   r15");
 }
 
 void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetReg)
 {
+    emitIntentComment(std::format("Prepare function call {}", codegen::exprtext::describeExpr(node)));
+
     ASTNode *idNode = nullptr;
     ASTNode *dotNode = nullptr;
     ASTNode *argList = nullptr;
@@ -1187,6 +1352,7 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
 
     if (label.empty())
     {
+        emitIntentComment("Call target unresolved, emit zero result");
         emitText(std::format("          addi {},r0,0", targetReg));
         return;
     }
@@ -1256,13 +1422,16 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         {
             if (isFloatExpr(*arg))
             {
+                emitIntentComment("Argument is float: preserve high word/sign in r2");
                 emitText("          add  r2,r12,r0");
             }
             else
             {
+                emitIntentComment("Argument is int for float slot: synthesize sign word in r2");
                 emitText("          clti r2,r1,0");
                 emitText("          sub  r2,r0,r2");
             }
+            emitIntentComment("Push float argument low/high words onto expression stack");
             emitText("          subi r11,r11,4");
             emitText("          sw   0(r11),r1");
             emitText("          subi r11,r11,4");
@@ -1270,15 +1439,18 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         }
         else
         {
+            emitIntentComment("Push scalar argument onto expression stack");
             emitText("          subi r11,r11,4");
             emitText("          sw   0(r11),r1");
         }
     }
 
+    emitIntentComment("Open callee frame space on r14");
     emitText(std::format("          subi r14,r14,{}", CALL_FRAME_SIZE));
     size_t argOffset = 8;
     if (haveReceiver)
     {
+        emitIntentComment("Store receiver object pointer in first call-frame argument slot");
         emitText(std::format("          lw   r1,{}(r0)", receiverTmp));
         emitText(std::format("          sw   -{}(r14),r1", argOffset));
         argOffset += 4;
@@ -1297,6 +1469,7 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         const size_t slotOffset = argWriteOffsets[i];
         if (slotBytes == 8)
         {
+            emitIntentComment("Pop float argument words from expression stack and place into call frame");
             emitText("          lw   r2,0(r11)");
             emitText("          addi r11,r11,4");
             emitText("          lw   r1,0(r11)");
@@ -1306,6 +1479,7 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
         }
         else
         {
+            emitIntentComment("Pop scalar argument and place into call frame");
             emitText("          lw   r1,0(r11)");
             emitText("          addi r11,r11,4");
             emitText(std::format("          sw   -{}(r14),r1", slotOffset));
@@ -1337,16 +1511,20 @@ void CodeGenerator::generateFunctionCall(ASTNode &node, std::string_view targetR
 
     if (!handledDynamic)
     {
+        emitIntentComment("Direct call: jump-and-link to callee label");
         emitText(std::format("          jl   r15,{}", label));
+        emitIntentComment("Move callee return value from r13 into target register");
         emitText(std::format("          add  {},r13,r0", targetReg));
     }
 
     if (selectedCallee == nullptr || selectedCallee->returnType != "float")
     {
+        emitIntentComment("Update sign register r12 for integer return value");
         emitText(std::format("          clti r12,{},0", targetReg));
         emitText("          sub  r12,r0,r12");
     }
 
+    emitIntentComment("Release callee frame space from r14");
     emitText(std::format("          addi r14,r14,{}", CALL_FRAME_SIZE));
 }
 
@@ -1362,18 +1540,22 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
                 const size_t bytes = elementSizeOfType(var->type);
                 if (var->isParameter && var->isArrayReference)
                 {
+                    emitIntentComment(std::format("Load referenced object base for {} into r3", node.getData()));
                     emitLoadSymbol("r3", var->label);
                 }
                 else
                 {
+                    emitIntentComment(std::format("Compute local object address for {} into r3", node.getData()));
                     emitAddressOf("r3", var->label);
                 }
+                emitIntentComment(std::format("Copy {} bytes from {} into destination object", bytes, valueReg));
                 emitCopyWords("r3", valueReg, bytes);
                 return;
             }
 
             if (var->type == "float")
             {
+                emitIntentComment(std::format("Store float low/high words into {}", node.getData()));
                 emitAddressOf("r3", var->label);
                 emitText(std::format("          sw   0(r3),{}", valueReg));
                 if (var->isParameter)
@@ -1387,6 +1569,7 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
                 return;
             }
 
+            emitIntentComment(std::format("Store scalar {} into {}", valueReg, node.getData()));
             emitStoreSymbol(var->label, valueReg);
             return;
         }
@@ -1426,6 +1609,7 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
     if (node.getType() == ASTNodeType::Dot)
     {
+        emitIntentComment("Preserve source value in r5 while resolving object member address");
         emitText(std::format("          add  r5,{},r0", valueReg));
 
         const auto children = node.getChildren();
@@ -1443,15 +1627,18 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
         }
 
         std::string objectType;
+        emitIntentComment("Save r12 temporarily while computing object address");
         emitText("          subi r11,r11,4");
         emitText("          sw   0(r11),r12");
         if (!addressOfObjectExpr(*objNode, "r3", objectType))
         {
+            emitIntentComment("Restore r12 after failed object-address resolution");
             emitText("          lw   r12,0(r11)");
             emitText("          addi r11,r11,4");
             return;
         }
 
+        emitIntentComment("Restore r12 after object-address resolution");
         emitText("          lw   r12,0(r11)");
         emitText("          addi r11,r11,4");
 
@@ -1471,17 +1658,20 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
             if (member != nullptr && !member->isArray && !isScalarType(member->type))
             {
+                emitIntentComment("Assign full object member by word-copy");
                 emitCopyWords("r3", "r5", elementSizeOfType(member->type));
                 return;
             }
 
             if (member != nullptr && member->type == "float")
             {
+                emitIntentComment("Assign float member from r5/r12 pair");
                 emitText("          sw   0(r3),r5");
                 emitText("          sw   4(r3),r12");
                 return;
             }
 
+            emitIntentComment("Assign scalar member from r5");
             emitText("          sw   0(r3),r5");
             return;
         }
@@ -1515,6 +1705,7 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
             if (member->type == "float")
             {
+                emitIntentComment("Save r12 before index computation for float array member");
                 emitText("          subi r11,r11,4");
                 emitText("          sw   0(r11),r12");
             }
@@ -1526,6 +1717,7 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
             if (member->type == "float")
             {
+                emitIntentComment("Restore r12 after index computation for float array member");
                 emitText("          lw   r12,0(r11)");
                 emitText("          addi r11,r11,4");
             }
@@ -1536,17 +1728,20 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
             if (!isScalarType(member->type))
             {
+                emitIntentComment("Assign object element in member array by word-copy");
                 emitCopyWords("r3", "r5", elemSize);
                 return;
             }
 
             if (member->type == "float")
             {
+                emitIntentComment("Assign float element in member array from r5/r12");
                 emitText("          sw   0(r3),r5");
                 emitText("          sw   4(r3),r12");
                 return;
             }
 
+            emitIntentComment("Assign scalar element in member array from r5");
             emitText("          sw   0(r3),r5");
             return;
         }
@@ -1581,6 +1776,7 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
     if (var->type == "float")
     {
+        emitIntentComment("Save r12 before computing indexed destination for float array");
         emitText("          subi r11,r11,4");
         emitText("          sw   0(r11),r12");
     }
@@ -1592,6 +1788,7 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
     if (var->type == "float")
     {
+        emitIntentComment("Restore r12 after computing indexed destination for float array");
         emitText("          lw   r12,0(r11)");
         emitText("          addi r11,r11,4");
     }
@@ -1609,17 +1806,20 @@ void CodeGenerator::emitStoreToLValue(ASTNode &node, std::string_view valueReg)
 
     if (!isScalarType(var->type))
     {
+        emitIntentComment("Assign object array element by word-copy");
         emitCopyWords("r3", "r4", var->elementSize);
         return;
     }
 
     if (var->type == "float")
     {
+        emitIntentComment("Assign float array element from r4/r12");
         emitText("          sw   0(r3),r4");
         emitText("          sw   4(r3),r12");
         return;
     }
 
+    emitIntentComment("Assign scalar array element from r4");
     emitText("          sw   0(r3),r4");
 }
 
@@ -2342,31 +2542,40 @@ void CodeGenerator::emitEvalBinary(ASTNode &node, std::string_view targetReg, st
 
     if (!(isSimpleExprNode(*children[0]) && isSimpleExprNode(*children[1])))
     {
-        emitIntentComment(std::format("Combine {} {} {}",
+        emitIntentComment(std::format("Evaluate: {} {} {} (store result in {})",
                                               codegen::exprtext::describeExpr(*children[0]),
                                               codegen::exprtext::opInstrToText(opInstr),
-                                              codegen::exprtext::describeExpr(*children[1])));
+                                              codegen::exprtext::describeExpr(*children[1]),
+                                              targetReg));
     }
 
+    emitIntentComment(std::format("Push left operand {} onto expression stack", codegen::exprtext::describeExpr(*children[0])));
     emitEvalExpr(*children[0], "r1");
     emitText("          subi r11,r11,4");
     emitText("          sw   0(r11),r1");
+    emitIntentComment(std::format("Evaluate right operand {} into r2", codegen::exprtext::describeExpr(*children[1])));
     emitEvalExpr(*children[1], "r2");
+    emitIntentComment("Pop left operand from stack back to r1");
     emitText("          lw   r1,0(r11)");
     emitText("          addi r11,r11,4");
 
     if (opInstr == "div")
     {
+        emitIntentComment("Division: check for division by zero");
         emitText("          ceqi r3,r2,0");
         emitText("          bnz  r3,division_by_zero");
         builtinEmitter_.markUsed<BuiltinKind::DivisionByZero>();
+        emitIntentComment(std::format("Perform division: {} = {} / {}", targetReg, "r1", "r2"));
         emitText(std::format("          div  {},r1,r2", targetReg));
+        emitIntentComment("Set sign flag r12 based on result");
         emitText(std::format("          clti r12,{},0", targetReg));
         emitText("          sub  r12,r0,r12");
         return;
     }
 
+    emitIntentComment(std::format("Perform {}: {} = r1 {} r2", codegen::exprtext::opInstrToText(opInstr), targetReg, codegen::exprtext::opInstrToText(opInstr)));
     emitText(std::format("          {}  {},r1,r2", opInstr, targetReg));
+    emitIntentComment("Set sign flag r12 based on result");
     emitText(std::format("          clti r12,{},0", targetReg));
     emitText("          sub  r12,r0,r12");
 }
@@ -2382,18 +2591,22 @@ void CodeGenerator::emitEvalBinaryFloat(ASTNode &node, std::string_view targetRe
 
     if (!(isSimpleExprNode(*children[0]) && isSimpleExprNode(*children[1])))
     {
-        emitIntentComment(std::format("Combine floating-point values {} {} {}",
+        emitIntentComment(std::format("Evaluate floating-point operation: {} {} {} (result in {})",
                                               codegen::exprtext::describeExpr(*children[0]),
                                               codegen::exprtext::opInstrToText(opInstr),
-                                              codegen::exprtext::describeExpr(*children[1])));
+                                              codegen::exprtext::describeExpr(*children[1]),
+                                              targetReg));
     }
 
+    emitIntentComment("Push left float operand low/high words onto expression stack");
     emitEvalExpr(*children[0], "r1");
     emitText("          subi r11,r11,8");
     emitText("          sw   0(r11),r1");
     emitText("          sw   4(r11),r12");
+    emitIntentComment("Evaluate right float operand into r2/r3 context");
     emitEvalExpr(*children[1], "r2");
     emitText("          add  r3,r12,r0");
+    emitIntentComment("Pop left float operand back from expression stack");
     emitText("          lw   r1,0(r11)");
     emitText("          lw   r12,4(r11)");
     emitText("          addi r11,r11,8");
@@ -2402,15 +2615,18 @@ void CodeGenerator::emitEvalBinaryFloat(ASTNode &node, std::string_view targetRe
     const bool rhsIsFloat = isFloatExpr(*children[1]);
     if (!lhsIsFloat)
     {
+        emitIntentComment("Left operand was int: normalize high word/sign to 0");
         emitText("          addi r12,r0,0");
     }
     if (!rhsIsFloat)
     {
+        emitIntentComment("Right operand was int: normalize high word/sign to 0");
         emitText("          addi r3,r0,0");
     }
 
     if (opInstr == "add")
     {
+        emitIntentComment("Call float_add64 helper and copy return value from r13");
         builtinEmitter_.markUsed<BuiltinKind::FloatAdd64>();
         emitText("          jl   r15,float_add64");
         emitText(std::format("          add  {},r13,r0", targetReg));
@@ -2419,6 +2635,7 @@ void CodeGenerator::emitEvalBinaryFloat(ASTNode &node, std::string_view targetRe
 
     if (opInstr == "sub")
     {
+        emitIntentComment("Call float_sub64 helper and copy return value from r13");
         builtinEmitter_.markUsed<BuiltinKind::FloatAdd64>();
         builtinEmitter_.markUsed<BuiltinKind::FloatSub64>();
         emitText("          jl   r15,float_sub64");
@@ -2428,6 +2645,7 @@ void CodeGenerator::emitEvalBinaryFloat(ASTNode &node, std::string_view targetRe
 
     if (opInstr == "mul")
     {
+        emitIntentComment("Call float_mul64 helper and copy return value from r13");
         builtinEmitter_.markUsed<BuiltinKind::FloatMul64>();
         emitText("          jl   r15,float_mul64");
         emitText(std::format("          add  {},r13,r0", targetReg));
@@ -2436,6 +2654,7 @@ void CodeGenerator::emitEvalBinaryFloat(ASTNode &node, std::string_view targetRe
 
     if (opInstr == "div")
     {
+        emitIntentComment("Call float_div64 helper (includes divide-by-zero guard)");
         builtinEmitter_.markUsed<BuiltinKind::FloatDiv64>();
         builtinEmitter_.markUsed<BuiltinKind::DivisionByZero>();
         emitText("          jl   r15,float_div64");
@@ -2458,18 +2677,22 @@ void CodeGenerator::emitEvalRel(ASTNode &node, std::string_view targetReg, std::
 
     if (!(isSimpleExprNode(*children[0]) && isSimpleExprNode(*children[1])))
     {
-        emitIntentComment(std::format("Compare {} {} {}",
+        emitIntentComment(std::format("Comparison: {} {} {} ? (result in {} as 1 true / 0 false)",
                                               codegen::exprtext::describeExpr(*children[1]),
                                               codegen::exprtext::opInstrToText(opInstr),
-                                              codegen::exprtext::describeExpr(*children[0])));
+                                              codegen::exprtext::describeExpr(*children[0]),
+                                              targetReg));
     }
 
+    emitIntentComment("Push right operand + sign onto stack for comparison");
     emitEvalExpr(*children[1], "r1");
     emitText("          subi r11,r11,8");
     emitText("          sw   0(r11),r1");
     emitText("          sw   4(r11),r12");
+    emitIntentComment("Evaluate left operand for comparison");
     emitEvalExpr(*children[0], "r2");
     emitText("          add  r3,r12,r0");
+    emitIntentComment("Pop right operand values from stack to r1/r12");
     emitText("          lw   r1,0(r11)");
     emitText("          lw   r12,4(r11)");
     emitText("          addi r11,r11,8");
@@ -2480,16 +2703,20 @@ void CodeGenerator::emitEvalRel(ASTNode &node, std::string_view targetReg, std::
     {
         if (!rhsIsFloat)
         {
+            emitIntentComment("Right operand is integer, clear sign for float comparison");
             emitText("          addi r12,r0,0");
         }
         if (!lhsIsFloat)
         {
+            emitIntentComment("Left operand is integer, clear sign for float comparison");
             emitText("          addi r3,r0,0");
         }
 
+        emitIntentComment("Call floating-point comparison function");
         builtinEmitter_.markUsed<BuiltinKind::FloatCmp64>();
         emitText("          jl   r15,float_cmp64");
 
+        emitIntentComment(std::format("Extract comparison result from r13 and apply {} operator", codegen::exprtext::opInstrToText(opInstr)));
         if (opInstr == "ceq")
         {
             emitText(std::format("          ceqi {},r13,0", targetReg));

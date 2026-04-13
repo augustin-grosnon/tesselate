@@ -50,7 +50,8 @@ class BuiltinEmitter
             }
         }
 
-        static void emitUsed(CodeGenerator &codeGen);
+        void emitUsed(CodeGenerator &codeGen);
+        void reset();
 
     private:
         static void emitPutStr(CodeGenerator &codeGen);
@@ -70,7 +71,7 @@ class BuiltinEmitter
         static void emitFloatCmp64(CodeGenerator &codeGen);
 
         static constexpr uint8_t builtinsSize_ = std::to_underlying(BuiltinKind::BuiltinCount);
-        static inline std::array<Entry, builtinsSize_> builtins_ =
+        std::array<Entry, builtinsSize_> builtins_ =
         {{
             {.type=BuiltinKind::PutStr, .used=false, .emitFunc=emitPutStr},
             {.type=BuiltinKind::IntStr, .used=false, .emitFunc=emitIntStr},

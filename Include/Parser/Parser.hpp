@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <unordered_map>
 #include <vector>
 
 struct ParseError
@@ -33,6 +34,7 @@ class Parser
         void parse();
         [[nodiscard]] auto getASTRoot() const -> ASTNode * { return astRoot_; }
         [[nodiscard]] auto parseErrors() const -> const std::vector<ParseError> & { return parseErrors_; }
+        [[nodiscard]] auto getSourceComments() const -> const std::unordered_map<size_t, std::string> & { return lexer_.getSourceComments(); }
 
     private:
         Lexer lexer_;

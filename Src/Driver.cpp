@@ -1,6 +1,6 @@
 #include "AST/DotASTWriter.hpp"
-#include "AST/TextASTWriter.hpp"
 #include "AST/ASTNode.hpp"
+#include "AST/TextASTWriter.hpp"
 #include "Codegen/CodeGenerator.hpp"
 #include "Codegen/CodegenError.hpp"
 #include "Lexer/Lexer.hpp"
@@ -31,6 +31,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -159,7 +160,8 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
 
     ASTNode *astRoot = nullptr;
     std::vector<ParseError> parserErrors;
-    auto parseDuration = timeit([&]() {
+    std::unordered_map<size_t, std::string> sourceComments;
+    auto parseDuration = timeit([&]() -> void {
         Lexer parserLexer(source->getData(), arena);
         const fs::path parserDir = getOutputDirectory(filePath, "Parser");
         fs::create_directories(parserDir, ec);
@@ -170,6 +172,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
         parser.parse();
         parserErrors = parser.parseErrors();
         astRoot = parser.getASTRoot();
+        sourceComments = parser.getSourceComments();
 
         if (astRoot != nullptr)
         {
@@ -228,7 +231,7 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
                 const fs::path codegenFileBase = getOutputDirectory(filePath, "Codegen") / sourceName / sourceName;
                 fs::create_directories(codegenFileBase.parent_path(), ec);
 
-                CodeGenerator generator(astRoot, analyzer.symbolTable(), emitMoonComments);
+                CodeGenerator generator(astRoot, analyzer.symbolTable(), emitMoonComments, sourceComments);
                 auto moonPath = codegenFileBase.parent_path() / (sourceName + ".moon");
                 generator.writeToFile(moonPath);
                 codegenErrors = std::vector<CodegenError>(generator.errors().begin(), generator.errors().end());

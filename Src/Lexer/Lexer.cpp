@@ -4,6 +4,7 @@
 #include "Lexer/Token.hpp"
 #include <cassert>
 #include <cstddef>
+#include <string>
 #include <string_view>
 #include <tuple>
 
@@ -105,6 +106,10 @@ inline auto Lexer::skipComments() -> Token *
         }
 
         const size_t length = static_cast<size_t>(end - startCmt) - (end > startCmt and *(end - 1) == '\r' ? 1 : 0);
+
+        std::string commentText(current_, end);
+        sourceComments_[startLine] = commentText;
+
         auto *token = makeToken(TokenType::InlineComment, startCmt, length);
         token->line = startLine;
         token->column = startCol;
@@ -128,6 +133,7 @@ inline auto Lexer::skipComments() -> Token *
         const auto [startCmt, startLine, startCol] = std::tuple{current_, line_, column_};
         int depth = 1;
         advance(2);
+        const char *contentStart = current_;
 
         const auto matchDelim = [this](char chr1, char chr2) noexcept -> bool { return peek() == chr1 and peekNext() == chr2; };
 
@@ -154,6 +160,9 @@ inline auto Lexer::skipComments() -> Token *
                 advance();
             }
         }
+
+        std::string commentText(contentStart, current_ - 2);
+        sourceComments_[startLine] = commentText;
 
         const TokenType type = (isAtEnd() and depth > 0) ? TokenType::UnterminatedBlockComment : TokenType::BlockComment;
         auto *token = makeToken(type, startCmt, static_cast<size_t>(current_ - startCmt));

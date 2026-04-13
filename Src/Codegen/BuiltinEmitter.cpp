@@ -14,6 +14,14 @@ void BuiltinEmitter::emitUsed(CodeGenerator &codeGen)
     }
 }
 
+void BuiltinEmitter::reset()
+{
+    for (auto &builtin : builtins_)
+    {
+        builtin.used = false;
+    }
+}
+
 void BuiltinEmitter::emitPutStr(CodeGenerator &codeGen)
 {
     codeGen.emitIntentComment("Runtime helper: print string");

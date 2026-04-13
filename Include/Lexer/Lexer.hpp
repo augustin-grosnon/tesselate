@@ -7,6 +7,8 @@
 #include <concepts>
 #include <cstddef>
 #include <iterator>
+#include <string>
+#include <unordered_map>
 
 class Lexer
 {
@@ -52,6 +54,11 @@ class Lexer
             callback(&endToken_);
         }
 
+        [[nodiscard]] auto getSourceComments() const -> const std::unordered_map<size_t, std::string>&
+        {
+            return sourceComments_;
+        }
+
     private:
         const char *start_;
         const char *current_;
@@ -61,6 +68,7 @@ class Lexer
         Arena &arena_;
         [[no_unique_address]] [[maybe_unused]] KeywordTable keywords_;
         Token endToken_;
+        std::unordered_map<size_t, std::string> sourceComments_;
 
         inline auto advance(size_t n = 1) noexcept -> char;
         [[nodiscard]] constexpr auto peek() const noexcept -> char;

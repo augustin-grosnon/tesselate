@@ -28,7 +28,7 @@ void CodeGenVisitor::visitAssignment(ASTNode &node)
         return;
     }
 
-    codeGen_.emitIntentComment(std::format("Set {} to {}", codegen::exprtext::describeExpr(*children[0]), codegen::exprtext::describeExpr(*children[1])));
+    codeGen_.emitIntentComment(std::format("Assignment: {} = {}", codegen::exprtext::describeExpr(*children[0]), codegen::exprtext::describeExpr(*children[1])));
 
     codeGen_.emitEvalExpr(*children[1], "r1");
     codeGen_.emitStoreToLValue(*children[0], "r1");
@@ -46,30 +46,26 @@ void CodeGenVisitor::visitIfStat(ASTNode &node)
     const std::string endLabel = codeGen_.allocLabel("if_end");
 
     const std::string conditionText = codegen::exprtext::describeExpr(*children[0]);
-    if (children.size() > 2 && children[2] != nullptr)
-    {
-        codeGen_.emitIntentComment(std::format("Branch on {} (then-block or else-block)", conditionText));
-    }
-    else
-    {
-        codeGen_.emitIntentComment(std::format("Execute then-block only when {}", conditionText));
-    }
+    const bool hasElse = children.size() > 2 && children[2] != nullptr;
+    codeGen_.emitIntentComment(std::format("If statement: evaluate condition {} (then-branch{})",
+                               conditionText,
+                               hasElse ? ", else-branch)" : ")"));
 
     codeGen_.emitEvalExpr(*children[0], "r1");
     codeGen_.emitText(std::format("          bz   r1,{}", elseLabel));
 
     if (children.size() > 1 && children[1] != nullptr)
     {
-        codeGen_.emitIntentComment("Then-block");
+        codeGen_.emitIntentComment("Then-branch");
         codeGen_.generateStatement(*children[1]);
     }
 
     codeGen_.emitText(std::format("          j    {}", endLabel));
     codeGen_.emitText(std::format("{} nop", elseLabel));
 
-    if (children.size() > 2 && children[2] != nullptr)
+    if (hasElse)
     {
-        codeGen_.emitIntentComment("Else-block");
+        codeGen_.emitIntentComment("Else-branch");
         codeGen_.generateStatement(*children[2]);
     }
 
@@ -87,7 +83,7 @@ void CodeGenVisitor::visitWhileStat(ASTNode &node)
     const std::string startLabel = codeGen_.allocLabel("while_start");
     const std::string endLabel = codeGen_.allocLabel("while_end");
 
-    codeGen_.emitIntentComment(std::format("Repeat loop body while {}", codegen::exprtext::describeExpr(*children[0])));
+    codeGen_.emitIntentComment(std::format("While loop: execute body while condition {} is true", codegen::exprtext::describeExpr(*children[0])));
 
     codeGen_.emitText(std::format("{} nop", startLabel));
     codeGen_.emitEvalExpr(*children[0], "r1");
@@ -121,11 +117,11 @@ void CodeGenVisitor::visitRead(ASTNode &node)
 
     if (target != nullptr)
     {
-        codeGen_.emitIntentComment(std::format("Read input into {}", codegen::exprtext::describeExpr(*target)));
+        codeGen_.emitIntentComment(std::format("Read input and store into {}", codegen::exprtext::describeExpr(*target)));
     }
     else
     {
-        codeGen_.emitIntentComment("Read input value");
+        codeGen_.emitIntentComment("Read input value from keyboard");
     }
 
     codeGen_.generateRead(node);
@@ -136,11 +132,11 @@ void CodeGenVisitor::visitWrite(ASTNode &node)
     const auto children = node.getChildren();
     if (!children.empty() && children[0] != nullptr)
     {
-        codeGen_.emitIntentComment(std::format("Write {}", codegen::exprtext::describeExpr(*children[0])));
+        codeGen_.emitIntentComment(std::format("Write output: {}", codegen::exprtext::describeExpr(*children[0])));
     }
     else
     {
-        codeGen_.emitIntentComment("Write output value");
+        codeGen_.emitIntentComment("Write output value to console");
     }
 
     codeGen_.generateWrite(node);

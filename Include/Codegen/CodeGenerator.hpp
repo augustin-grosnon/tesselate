@@ -20,13 +20,15 @@
 class CodeGenerator
 {
     public:
-        CodeGenerator(ASTNode *root, const SymbolTable &symbolTable, bool emitMoonComments = false);
+        CodeGenerator(ASTNode *root, const SymbolTable &symbolTable, bool emitMoonComments = false,
+                      const std::unordered_map<size_t, std::string> &sourceComments = {});
 
         auto writeToFile(const std::filesystem::path &path) -> bool;
         [[nodiscard]] auto errors() const -> const std::vector<CodegenError> & { return errorCollector_.errors(); }
 
         void emitText(const std::string &line);
         void emitIntentComment(std::string_view intent);
+        void emitSourceComment(size_t line);
         void emitEvalExpr(ASTNode &node, std::string_view targetReg);
         void emitStoreToLValue(ASTNode &node, std::string_view valueReg);
         void generateStatement(ASTNode &node);
@@ -82,6 +84,8 @@ class CodeGenerator
         size_t                          labelCounter_ = 0;
         bool                            emitMoonComments_ = false;
         bool                            pendingDataWordAlign_ = false;
+        std::unordered_map<size_t, std::string> sourceComments_;
+        size_t                          lastEmittedSourceCommentLine_ = 0;
 
         static constexpr int CALL_FRAME_SIZE = 1024;
         void emitData(std::string line);
@@ -170,6 +174,7 @@ class CodeGenerator
         auto allocTempBytes(size_t bytes) -> std::string;
 
         static auto splitOperands(std::string_view sv) -> std::vector<std::string>;
+        static auto firstConcreteSourceLine(ASTNode &node) -> size_t;
         static auto normalizeMoonTextLine(std::string_view raw) -> std::string;
         static auto normalizeMoonDataLine(std::string_view raw) -> std::string;
         static auto dataDirectiveOf(std::string_view line) -> std::string;
