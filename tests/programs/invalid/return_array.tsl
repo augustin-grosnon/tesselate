@@ -1,3 +1,7 @@
+// Expected errors:
+// 5:14: error: A function cannot return an array (found 'int')
+// 8:16: error: A function cannot return an array (found 'int')
+
 fn test() -> int[] {
 }
 

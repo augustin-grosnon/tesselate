@@ -1,3 +1,7 @@
+// Expected errors:
+// 15:4: warning: Overloading free function 'pick'
+// 22:11: error: Ambiguous function call 'pick'
+
 class Base {
 }
 

@@ -1,3 +1,11 @@
+// Expected errors:
+// 49:12: warning: Method 'CL_DERIVED::eval' overrides inherited method from 'CL_BASE_1'
+// 54:12: warning: Method 'CL_DERIVED::in_base_1_and_2' overrides inherited method from 'CL_BASE_1'
+// 59:9: warning: Data member 'CL_DERIVED::y' shadows inherited member from 'CL_BASE_1'
+// 78:16: error: Ambiguous member call 'CL_DERIVED_AMBIG.eval'
+// 79:16: error: Ambiguous member call 'CL_DERIVED_AMBIG.in_base_1_and_2'
+// 81:25: error: Ambiguous member access 'y': inherited from multiple base classes in 'CL_DERIVED_AMBIG'
+
 class CL_BASE_1 {
     pub fn eval(t: float) -> float {
         let result: float;

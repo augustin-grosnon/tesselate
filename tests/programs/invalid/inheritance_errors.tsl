@@ -1,3 +1,11 @@
+// Expected errors:
+// 9:1: warning: Class 'IN_C' redundantly inherits 'IN_A' and 'IN_B' where 'IN_B' already inherits 'IN_A'
+// 18:7: error: Circular class dependency detected through members in class 'IN_E'
+// 22:7: error: Circular class dependency detected through members in class 'IN_D'
+// 26:1: error: Class 'IN_F' inherits 'IN_E' more than once
+// 29:1: error: Class 'IN_G' cannot inherit itself
+// 33:9: error: Class 'IN_H' cannot contain itself as data member 'in_h'
+
 class IN_C : IN_A, IN_B {
 }
 

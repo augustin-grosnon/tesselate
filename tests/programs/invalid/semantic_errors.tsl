@@ -1,3 +1,21 @@
+// Expected errors:
+// 21:8: error: 'PRIV_TEST::compute' is declared but not defined
+// 28:12: error: 'ORPHAN_BASE::declared' is declared but not defined
+// 32:12: error: 'RETURN_MISMATCH::getVoid' is declared but not defined
+// 36:12: error: 'PARAM_COUNT_MISMATCH::run' is declared but not defined
+// 40:12: error: 'PARAM_TYPE_MISMATCH::process' is declared but not defined
+// 43:4: warning: Function 'missingReturn' is missing a return statement
+// 50:9: error: Undeclared variable 'phantom'
+// 54:11: error: Undeclared function 'doesNotExist'
+// 58:14: error: Undeclared class 'GhostType'
+// 63:9: error: Duplicate declaration of 'x'
+// 71:5: error: Type mismatch: expected 'int', got 'float'
+// 79:11: error: Expected 1 argument(s), got 2
+// 86:21: error: Argument 'x': expected type 'int', got 'float'
+// 92:9: error: Class 'PRIV_TEST' has no member 'nonExistent'
+// 99:13: error: 'secret' is private in class 'PRIV_TEST'
+// 100:9: error: 'compute' is private in class 'PRIV_TEST'
+
 class PRIV_TEST {
     secret: int;
     fn compute() -> int;

@@ -1,3 +1,7 @@
+// Expected errors:
+// 15:12: warning: Overloading member function 'Box::choose'
+// 24:15: error: Ambiguous member call 'Box.choose'
+
 class Base {
 }
 

@@ -11,7 +11,7 @@ def header_block(lines, title):
         return None
     block = []
     for line in stripped[stripped.index(f"// {title}:") + 1:]:
-        if not line.startswith("//") or not line[2:].strip() or line.endswith(":"):
+        if not line.startswith("//") or not line[2:].strip() or line.endswith(("output:", "Input:", "errors:")):
             break
         block.append(line[2:].strip())
     return block
@@ -38,9 +38,16 @@ def run_valid(compiler, source, workdir):
 
 
 def run_invalid(compiler, source, workdir):
+    expected = header_block(source.read_text().splitlines(), "Expected errors") or []
     compiled = subprocess.run([compiler, "-o", str(workdir / source.stem), str(source)], capture_output=True, text=True)
     if compiled.returncode != 84:
         return f"compiler exited with {compiled.returncode}, expected 84"
+    prefix = f"{source}:"
+    actual = [line[len(prefix):].strip() for line in compiled.stderr.splitlines() if line.startswith(prefix)]
+    if actual != expected:
+        missing = [line for line in expected if line not in actual]
+        extra = [line for line in actual if line not in expected]
+        return "diagnostics differ:\n" + "\n".join([f"  - {line}" for line in missing] + [f"  + {line}" for line in extra])
     return None
 
 

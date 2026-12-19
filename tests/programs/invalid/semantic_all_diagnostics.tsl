@@ -1,3 +1,47 @@
+// Expected errors:
+// 47:5: warning: Data member 'A::m' shadows method 'A::m'
+// 49:9: error: Expected return type 'float', got 'int'
+// 51:12: warning: Overloading member function 'A::m'
+// 54:12: error: 'A::declaredOnly' is declared but not defined
+// 55:12: error: 'A::declaredSig' is declared but not defined
+// 58:1: error: Duplicate declaration of 'A'
+// 59:12: error: 'A::k' is declared but not defined
+// 63:5: warning: Data member 'B::p' shadows inherited member from 'A'
+// 64:12: warning: Method 'B::m' overrides inherited method from 'A'
+// 68:9: warning: Unreachable code detected
+// 72:7: error: Circular inheritance detected in class 'C'
+// 76:7: error: Circular inheritance detected in class 'D'
+// 80:1: warning: Class 'IN_C' redundantly inherits 'IN_A' and 'IN_B' where 'IN_B' already inherits 'IN_A'
+// 89:7: error: Circular class dependency detected through members in class 'IN_E'
+// 93:7: error: Circular class dependency detected through members in class 'IN_D'
+// 97:1: error: Class 'IN_F' inherits 'IN_E' more than once
+// 100:1: error: Class 'IN_G' cannot inherit itself
+// 104:9: error: Class 'IN_H' cannot contain itself as data member 'in_h'
+// 110:13: warning: Local variable 'SHADOW_C::p' shadows data member 'SHADOW_C::p'
+// 136:4: error: Duplicate declaration of 'f'
+// 139:4: warning: Overloading free function 'f'
+// 147:4: warning: Function 'noReturn' is missing a return statement
+// 152:12: error: Undeclared class 'UnknownType'
+// 154:9: error: Duplicate declaration of 'x'
+// 157:9: warning: Local variable 'f' shadows free function 'f'
+// 162:9: error: Undeclared variable 'unknownVar'
+// 163:11: error: Invalid operand type 'A' for operator '+'
+// 165:9: error: Array index out of bounds at dimension 1: maximum valid index is 1, got 42
+// 165:13: error: Array index out of bounds at dimension 2: maximum valid index is 3, got 42
+// 166:9: error: Array index must be integer, got 'float'
+// 167:5: error: Array dimension mismatch: expected 1, got 0
+// 168:5: error: Cannot index non-array type 'int'
+// 169:7: error: 'p' is not a method in class 'A'
+// 170:7: error: Class 'A' has no member 'unknown'
+// 171:5: error: Type 'int' has no members
+// 172:7: error: 'p' is private in class 'B'
+// 173:13: error: Ambiguous member access 'v': inherited from multiple base classes in 'AMB_C'
+// 174:13: error: Ambiguous member call 'AMB_C.ping'
+// 175:5: error: Undeclared function 'undefined'
+// 176:5: error: Expected 1 argument(s), got 3
+// 177:7: error: Argument 'v': expected type 'int', got 'float'
+// 178:7: error: Array dimension mismatch: expected 2, got 1
+
 class A {
     p: int;
     m: int;
