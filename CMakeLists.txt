@@ -114,11 +114,6 @@ target_sources(
         src/AST/JsonASTWriter.cpp
         src/AST/TextASTWriter.cpp
 
-        src/Codegen/BuiltinEmitter.cpp
-        src/Codegen/CodeGenerator.cpp
-        src/Codegen/CodegenError.cpp
-        src/Codegen/CodeGenVisitor.cpp
-
         src/Lexer/Lexer.cpp
 
         src/Memory/Arena.cpp
@@ -132,11 +127,7 @@ target_sources(
         src/Semantic/SymbolTableWriter.cpp
         src/Semantic/TypeChecker.cpp
 
-        src/Utils/Concurrency/ThreadPool.cpp
-        src/Utils/Diagnostics/StatsAccumulator.cpp
         src/Utils/IO/FileWriter.cpp
-        src/Utils/IO/MappedFile.cpp
-        src/Utils/IO/TokenWriter.cpp
 )
 
 target_include_directories(
@@ -199,18 +190,6 @@ target_link_libraries(
         MLIR
         LLVM
     PRIVATE
-        TesselateOptions
-)
-
-add_executable(
-    CodeGenerationDriver
-    src/Driver.cpp
-)
-
-target_link_libraries(
-    CodeGenerationDriver
-    PRIVATE
-        TesselateCore
         TesselateOptions
 )
 
