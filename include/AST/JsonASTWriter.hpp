@@ -1,5 +1,5 @@
-#ifndef COMPILER_AST_JSONASTWRITER_HPP_
-#define COMPILER_AST_JSONASTWRITER_HPP_
+#ifndef AST_JSONASTWRITER_HPP
+#define AST_JSONASTWRITER_HPP
 
 #include "AST/ASTNode.hpp"
 #include "AST/ASTVisitor.hpp"
@@ -39,4 +39,4 @@ private:
     void writeNodeMetadata(const ASTNode& node);
 };
 
-#endif /* COMPILER_AST_JSONASTWRITER_HPP_ */
+#endif // AST_JSONASTWRITER_HPP

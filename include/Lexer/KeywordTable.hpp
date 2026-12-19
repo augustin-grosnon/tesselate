@@ -1,5 +1,5 @@
-#ifndef COMPILER_LEXER_KEYWORDTABLE_HPP_
-#define COMPILER_LEXER_KEYWORDTABLE_HPP_
+#ifndef LEXER_KEYWORDTABLE_HPP
+#define LEXER_KEYWORDTABLE_HPP
 
 #include "Lexer/Token.hpp"
 
@@ -138,4 +138,4 @@ constexpr auto KeywordTable::lookup(
     return TokenType::Identifier;
 }
 
-#endif /* COMPILER_LEXER_KEYWORDTABLE_HPP_ */
+#endif // LEXER_KEYWORDTABLE_HPP

@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_RANGES_FILTERS_HPP_
-#define COMPILER_UTILS_RANGES_FILTERS_HPP_
+#ifndef UTILS_RANGES_FILTERS_HPP
+#define UTILS_RANGES_FILTERS_HPP
 
 #include "Adaptors.hpp"
 #include "Concepts.hpp"
@@ -119,4 +119,4 @@ inline constexpr auto distinct = makePipeAdaptor([]<std::ranges::viewable_range 
 
 } /* namespace utils::ranges */
 
-#endif /* COMPILER_UTILS_RANGES_FILTERS_HPP_ */
+#endif // UTILS_RANGES_FILTERS_HPP

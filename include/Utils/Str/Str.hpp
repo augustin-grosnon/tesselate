@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_STR_STR_HPP_
-#define COMPILER_UTILS_STR_STR_HPP_
+#ifndef UTILS_STR_STR_HPP
+#define UTILS_STR_STR_HPP
 
 #include "Utils/Ranges/Concepts.hpp"
 
@@ -417,4 +417,4 @@ template <std::ranges::input_range R, typename Proj>
 
 } /* namespace utils::str */
 
-#endif /* COMPILER_UTILS_STR_STR_HPP_ */
+#endif // UTILS_STR_STR_HPP

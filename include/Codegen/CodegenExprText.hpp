@@ -1,5 +1,5 @@
-#ifndef COMPILER_CODEGEN_CODEGENEXPRTEXT_HPP_
-#define COMPILER_CODEGEN_CODEGENEXPRTEXT_HPP_
+#ifndef CODEGEN_CODEGENEXPRTEXT_HPP
+#define CODEGEN_CODEGENEXPRTEXT_HPP
 
 #include "AST/ASTNode.hpp"
 
@@ -332,4 +332,4 @@ inline auto describeExpr(
 
 } /* namespace codegen::exprtext */
 
-#endif /* COMPILER_CODEGEN_CODEGENEXPRTEXT_HPP_ */
+#endif // CODEGEN_CODEGENEXPRTEXT_HPP

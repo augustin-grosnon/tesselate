@@ -1,5 +1,5 @@
-#ifndef COMPILER_AST_TEXTASTWRITER_HPP_
-#define COMPILER_AST_TEXTASTWRITER_HPP_
+#ifndef AST_TEXTASTWRITER_HPP
+#define AST_TEXTASTWRITER_HPP
 
 #include "AST/ASTNode.hpp"
 #include "AST/ASTVisitor.hpp"
@@ -35,4 +35,4 @@ private:
     static constexpr int indentSize_ = 14;
 };
 
-#endif /* COMPILER_AST_TEXTASTWRITER_HPP_ */
+#endif // AST_TEXTASTWRITER_HPP

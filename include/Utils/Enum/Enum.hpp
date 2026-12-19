@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_ENUM_ENUM_HPP_
-#define COMPILER_UTILS_ENUM_ENUM_HPP_
+#ifndef UTILS_ENUM_ENUM_HPP
+#define UTILS_ENUM_ENUM_HPP
 
 #include "Utils/Ranges/Concepts.hpp"
 
@@ -74,4 +74,4 @@ template <NamedEnum E, E First, E Last> [[nodiscard]] consteval auto allNames()
 
 } /* namespace utils::enums */
 
-#endif /* COMPILER_UTILS_ENUM_ENUM_HPP_ */
+#endif // UTILS_ENUM_ENUM_HPP

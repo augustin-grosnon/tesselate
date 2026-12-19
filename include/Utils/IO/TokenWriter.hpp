@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_IO_TOKENWRITER_HPP_
-#define COMPILER_UTILS_IO_TOKENWRITER_HPP_
+#ifndef UTILS_IO_TOKENWRITER_HPP
+#define UTILS_IO_TOKENWRITER_HPP
 
 #include "Lexer/Token.hpp"
 #include "Utils/IO/FileWriter.hpp"
@@ -23,4 +23,4 @@ void writeToken(
     bool& firstInLineFlaci
 );
 
-#endif /* COMPILER_UTILS_IO_TOKENWRITER_HPP_ */
+#endif // UTILS_IO_TOKENWRITER_HPP

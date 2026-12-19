@@ -1,5 +1,5 @@
-#ifndef COMPILER_SEMANTIC_SYMBOLFILTERS_HPP_
-#define COMPILER_SEMANTIC_SYMBOLFILTERS_HPP_
+#ifndef SEMANTIC_SYMBOLFILTERS_HPP
+#define SEMANTIC_SYMBOLFILTERS_HPP
 
 #include "Semantic/SymbolTable.hpp"
 #include "Utils/Ranges/Adaptors.hpp"
@@ -143,4 +143,4 @@ inline constexpr ByNameFn byName{};
 
 } /* namespace sym */
 
-#endif /* COMPILER_SEMANTIC_SYMBOLFILTERS_HPP_ */
+#endif // SEMANTIC_SYMBOLFILTERS_HPP

@@ -1,5 +1,5 @@
-#ifndef COMPILER_LEXER_TOKEN_HPP_
-#define COMPILER_LEXER_TOKEN_HPP_
+#ifndef LEXER_TOKEN_HPP
+#define LEXER_TOKEN_HPP
 
 #include "Memory/Arena.hpp"
 
@@ -117,4 +117,4 @@ static_assert(
     "TokenType underlying type must be uint8_t"
 );
 
-#endif /* COMPILER_LEXER_TOKEN_HPP_ */
+#endif // LEXER_TOKEN_HPP

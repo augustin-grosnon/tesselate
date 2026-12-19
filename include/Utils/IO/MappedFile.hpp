@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_IO_MAPPEDFILE_HPP_
-#define COMPILER_UTILS_IO_MAPPEDFILE_HPP_
+#ifndef UTILS_IO_MAPPEDFILE_HPP
+#define UTILS_IO_MAPPEDFILE_HPP
 
 #include <cstddef>
 #include <expected>
@@ -41,4 +41,4 @@ static_assert(
     std::is_nothrow_move_assignable_v<MappedFile>, "MappedFile must be nothrow move-assignable"
 );
 
-#endif /* COMPILER_UTILS_IO_MAPPEDFILE_HPP_ */
+#endif // UTILS_IO_MAPPEDFILE_HPP

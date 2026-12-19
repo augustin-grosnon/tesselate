@@ -1,5 +1,5 @@
-#ifndef COMPILER_MEMORY_ARENA_HPP_
-#define COMPILER_MEMORY_ARENA_HPP_
+#ifndef MEMORY_ARENA_HPP
+#define MEMORY_ARENA_HPP
 
 #include <algorithm>
 #include <cassert>
@@ -196,4 +196,4 @@ constexpr auto Arena::alignUp(
     return (value + alignment - 1) & ~(alignment - 1);
 }
 
-#endif /* COMPILER_MEMORY_ARENA_HPP_ */
+#endif // MEMORY_ARENA_HPP

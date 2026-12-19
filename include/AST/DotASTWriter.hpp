@@ -1,5 +1,5 @@
-#ifndef COMPILER_AST_DOTASTWRITER_HPP_
-#define COMPILER_AST_DOTASTWRITER_HPP_
+#ifndef AST_DOTASTWRITER_HPP
+#define AST_DOTASTWRITER_HPP
 
 #include "AST/ASTNode.hpp"
 #include "AST/ASTVisitor.hpp"
@@ -39,4 +39,4 @@ private:
     static constexpr std::string_view escapedChars_ = "<>{}|\"\\";
 };
 
-#endif /* COMPILER_AST_DOTASTWRITER_HPP_ */
+#endif // AST_DOTASTWRITER_HPP

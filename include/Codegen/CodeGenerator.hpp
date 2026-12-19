@@ -1,5 +1,5 @@
-#ifndef COMPILER_CODEGEN_CODEGENERATOR_HPP_
-#define COMPILER_CODEGEN_CODEGENERATOR_HPP_
+#ifndef CODEGEN_CODEGENERATOR_HPP
+#define CODEGEN_CODEGENERATOR_HPP
 
 #include "AST/ASTNode.hpp"
 #include "Codegen/BuiltinEmitter.hpp"
@@ -223,4 +223,4 @@ private:
     [[nodiscard]] static auto endsWithReturn(ASTNode& node) -> bool;
 };
 
-#endif /* COMPILER_CODEGEN_CODEGENERATOR_HPP_ */
+#endif // CODEGEN_CODEGENERATOR_HPP

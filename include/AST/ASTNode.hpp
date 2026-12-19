@@ -1,5 +1,5 @@
-#ifndef COMPILER_AST_ASTNODE_HPP_
-#define COMPILER_AST_ASTNODE_HPP_
+#ifndef AST_ASTNODE_HPP
+#define AST_ASTNODE_HPP
 
 #include "ASTVisitor.hpp"
 #include "Memory/Arena.hpp"
@@ -890,4 +890,4 @@ public:
     using ASTNodeBase::ASTNodeBase;
 };
 
-#endif /* ASTNODE_HPP */
+#endif // AST_ASTNODE_HPP

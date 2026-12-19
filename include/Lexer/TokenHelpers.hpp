@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_TOKENTYPETOSTRING_HPP_
-#define COMPILER_UTILS_TOKENTYPETOSTRING_HPP_
+#ifndef LEXER_TOKENHELPERS_HPP
+#define LEXER_TOKENHELPERS_HPP
 
 #include "Token.hpp"
 
@@ -56,4 +56,4 @@ static_assert(
                                                         : "unknown"sv;
 }
 
-#endif /* COMPILER_UTILS_TOKENTYPETOSTRING_HPP_ */
+#endif // LEXER_TOKENHELPERS_HPP

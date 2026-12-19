@@ -1,5 +1,5 @@
-#ifndef COMPILER_MEMORY_STRING_INTERNER_HPP_
-#define COMPILER_MEMORY_STRING_INTERNER_HPP_
+#ifndef MEMORY_STRINGINTERNER_HPP
+#define MEMORY_STRINGINTERNER_HPP
 
 #include "Memory/Arena.hpp"
 
@@ -28,4 +28,4 @@ private:
     std::pmr::unordered_set<std::string_view> table_;
 };
 
-#endif /* COMPILER_MEMORY_STRING_INTERNER_HPP_ */
+#endif // MEMORY_STRINGINTERNER_HPP

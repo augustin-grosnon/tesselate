@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_RANGES_COLLECTORS_HPP_
-#define COMPILER_UTILS_RANGES_COLLECTORS_HPP_
+#ifndef UTILS_RANGES_COLLECTORS_HPP
+#define UTILS_RANGES_COLLECTORS_HPP
 
 #include "Concepts.hpp"
 
@@ -121,4 +121,4 @@ template <std::ranges::input_range R, typename Proj, typename Comp = std::less<>
 
 } /* namespace utils::ranges */
 
-#endif /* COMPILER_UTILS_RANGES_COLLECTORS_HPP_ */
+#endif // UTILS_RANGES_COLLECTORS_HPP

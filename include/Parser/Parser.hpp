@@ -1,5 +1,5 @@
-#ifndef COMPILER_PARSER_PARSER_HPP_
-#define COMPILER_PARSER_PARSER_HPP_
+#ifndef PARSER_PARSER_HPP
+#define PARSER_PARSER_HPP
 
 #include "AST/ASTNode.hpp"
 #include "Lexer/Lexer.hpp"
@@ -381,4 +381,4 @@ auto Parser::setLocationFromToken(
     return node;
 }
 
-#endif /* COMPILER_PARSER_PARSER_HPP */
+#endif // PARSER_PARSER_HPP

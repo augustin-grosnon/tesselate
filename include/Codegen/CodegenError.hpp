@@ -1,5 +1,5 @@
-#ifndef COMPILER_CODEGEN_CODEGENERROR_HPP_
-#define COMPILER_CODEGEN_CODEGENERROR_HPP_
+#ifndef CODEGEN_CODEGENERROR_HPP
+#define CODEGEN_CODEGENERROR_HPP
 
 #include <algorithm>
 #include <array>
@@ -87,4 +87,4 @@ private:
     std::vector<CodegenError> errors_;
 };
 
-#endif /* COMPILER_CODEGEN_CODEGENERROR_HPP_ */
+#endif // CODEGEN_CODEGENERROR_HPP

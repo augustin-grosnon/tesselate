@@ -1,5 +1,5 @@
-#ifndef COMPILER_AST_ASTVISITOR_HPP_
-#define COMPILER_AST_ASTVISITOR_HPP_
+#ifndef AST_ASTVISITOR_HPP
+#define AST_ASTVISITOR_HPP
 
 class ASTNode;
 class ProgNode;
@@ -91,4 +91,4 @@ public:
     virtual void visit(DataMemberNode& node);
 };
 
-#endif /* COMPILER_AST_ASTVISITOR_HPP_ */
+#endif // AST_ASTVISITOR_HPP

@@ -1,5 +1,5 @@
-#ifndef COMPILER_SEMANTIC_SYMBOLTABLEWRITER_HPP_
-#define COMPILER_SEMANTIC_SYMBOLTABLEWRITER_HPP_
+#ifndef SEMANTIC_SYMBOLTABLEWRITER_HPP
+#define SEMANTIC_SYMBOLTABLEWRITER_HPP
 
 #include "Semantic/SymbolTable.hpp"
 #include "Utils/IO/FileWriter.hpp"
@@ -135,4 +135,4 @@ private:
     void appendPad(std::string_view text, int width);
 };
 
-#endif /* COMPILER_SEMANTIC_SYMBOLTABLEWRITER_HPP_ */
+#endif // SEMANTIC_SYMBOLTABLEWRITER_HPP

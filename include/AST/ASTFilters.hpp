@@ -1,5 +1,5 @@
-#ifndef COMPILER_AST_ASTFILTERS_HPP_
-#define COMPILER_AST_ASTFILTERS_HPP_
+#ifndef AST_ASTFILTERS_HPP
+#define AST_ASTFILTERS_HPP
 
 #include "AST/ASTNode.hpp"
 #include "Utils/Ranges/Adaptors.hpp"
@@ -133,4 +133,4 @@ inline constexpr auto dimValue =
 
 } /* namespace ast */
 
-#endif /* COMPILER_AST_ASTFILTERS_HPP_ */
+#endif // AST_ASTFILTERS_HPP

@@ -1,5 +1,5 @@
-#ifndef COMPILER_LEXER_LEXER_HPP_
-#define COMPILER_LEXER_LEXER_HPP_
+#ifndef LEXER_LEXER_HPP
+#define LEXER_LEXER_HPP
 
 #include "KeywordTable.hpp"
 #include "Memory/Arena.hpp"
@@ -95,4 +95,4 @@ private:
     inline void resetColumn() noexcept;
 };
 
-#endif /* COMPILER_LEXER_LEXER_HPP_ */
+#endif // LEXER_LEXER_HPP

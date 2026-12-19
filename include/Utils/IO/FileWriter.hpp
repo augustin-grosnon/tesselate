@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_IO_FILEWRITER_HPP_
-#define COMPILER_UTILS_IO_FILEWRITER_HPP_
+#ifndef UTILS_IO_FILEWRITER_HPP
+#define UTILS_IO_FILEWRITER_HPP
 
 #include <cstddef>
 #include <filesystem>
@@ -43,4 +43,4 @@ private:
     size_t pos_;
 };
 
-#endif /* COMPILER_UTILS_IO_FILEWRITER_HPP_ */
+#endif // UTILS_IO_FILEWRITER_HPP

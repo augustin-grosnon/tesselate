@@ -1,5 +1,5 @@
-#ifndef COMPILER_SEMANTIC_SYMBOLTABLE_HPP_
-#define COMPILER_SEMANTIC_SYMBOLTABLE_HPP_
+#ifndef SEMANTIC_SYMBOLTABLE_HPP
+#define SEMANTIC_SYMBOLTABLE_HPP
 
 #include "Memory/Arena.hpp"
 #include "Utils/Containers/HashTable.hpp"
@@ -271,4 +271,4 @@ static_assert(
     !std::is_move_constructible_v<SymbolTable>, "SymbolTable must not be move-constructible"
 );
 
-#endif /* COMPILER_SEMANTIC_SYMBOLTABLE_HPP_ */
+#endif // SEMANTIC_SYMBOLTABLE_HPP

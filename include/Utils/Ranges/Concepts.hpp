@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_RANGES_CONCEPTS_HPP_
-#define COMPILER_UTILS_RANGES_CONCEPTS_HPP_
+#ifndef UTILS_RANGES_CONCEPTS_HPP
+#define UTILS_RANGES_CONCEPTS_HPP
 
 #include <concepts>
 #include <cstddef>
@@ -162,4 +162,4 @@ concept NumericRange = std::ranges::input_range<R> && Numeric<std::ranges::range
 
 } /* namespace utils::ranges */
 
-#endif /* COMPILER_UTILS_RANGES_CONCEPTS_HPP_ */
+#endif // UTILS_RANGES_CONCEPTS_HPP

@@ -1,5 +1,5 @@
-#ifndef COMPILER_SEMANTIC_SEMANTICANALYZER_HPP_
-#define COMPILER_SEMANTIC_SEMANTICANALYZER_HPP_
+#ifndef SEMANTIC_SEMANTICANALYZER_HPP
+#define SEMANTIC_SEMANTICANALYZER_HPP
 
 #include "AST/ASTNode.hpp"
 #include "AST/ASTVisitor.hpp"
@@ -153,4 +153,4 @@ static_assert(
     "SemanticAnalyzer must not be copy-constructible"
 );
 
-#endif /* COMPILER_SEMANTIC_SEMANTICANALYZER_HPP_ */
+#endif // SEMANTIC_SEMANTICANALYZER_HPP

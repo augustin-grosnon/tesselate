@@ -1,5 +1,5 @@
-#ifndef COMPILER_SEMANTIC_SEMANTICERROR_HPP_
-#define COMPILER_SEMANTIC_SEMANTICERROR_HPP_
+#ifndef SEMANTIC_SEMANTICERROR_HPP
+#define SEMANTIC_SEMANTICERROR_HPP
 
 #include "Memory/Arena.hpp"
 
@@ -325,4 +325,4 @@ static_assert(
     "SemanticErrorCollector must not be copy-constructible"
 );
 
-#endif /* COMPILER_SEMANTIC_SEMANTICERROR_HPP_ */
+#endif // SEMANTIC_SEMANTICERROR_HPP

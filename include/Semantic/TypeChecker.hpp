@@ -1,5 +1,5 @@
-#ifndef COMPILER_SEMANTIC_TYPECHECKER_HPP_
-#define COMPILER_SEMANTIC_TYPECHECKER_HPP_
+#ifndef SEMANTIC_TYPECHECKER_HPP
+#define SEMANTIC_TYPECHECKER_HPP
 
 #include "AST/ASTNode.hpp"
 #include "Semantic/SemanticError.hpp"
@@ -300,4 +300,4 @@ static_assert(
     !std::is_copy_constructible_v<TypeChecker>, "TypeChecker must not be copy-constructible"
 );
 
-#endif /* COMPILER_SEMANTIC_TYPECHECKER_HPP_ */
+#endif // SEMANTIC_TYPECHECKER_HPP

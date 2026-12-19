@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_RANGES_ADAPTORS_HPP_
-#define COMPILER_UTILS_RANGES_ADAPTORS_HPP_
+#ifndef UTILS_RANGES_ADAPTORS_HPP
+#define UTILS_RANGES_ADAPTORS_HPP
 
 #include <ranges>
 #include <type_traits>
@@ -40,4 +40,4 @@ template <typename Fn>
 
 } /* namespace utils::ranges */
 
-#endif /* COMPILER_UTILS_RANGES_ADAPTORS_HPP_ */
+#endif // UTILS_RANGES_ADAPTORS_HPP

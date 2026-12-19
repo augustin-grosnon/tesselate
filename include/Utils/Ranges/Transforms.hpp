@@ -1,5 +1,5 @@
-#ifndef COMPILER_UTILS_RANGES_TRANSFORMS_HPP_
-#define COMPILER_UTILS_RANGES_TRANSFORMS_HPP_
+#ifndef UTILS_RANGES_TRANSFORMS_HPP
+#define UTILS_RANGES_TRANSFORMS_HPP
 
 #include "Adaptors.hpp"
 #include "Concepts.hpp"
@@ -51,4 +51,4 @@ inline constexpr auto unwrapOpt = makePipeAdaptor(
 
 } /* namespace utils::ranges */
 
-#endif /* COMPILER_UTILS_RANGES_TRANSFORMS_HPP_ */
+#endif // UTILS_RANGES_TRANSFORMS_HPP
