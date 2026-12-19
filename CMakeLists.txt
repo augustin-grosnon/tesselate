@@ -245,3 +245,43 @@ target_compile_options(
         -Wextra
         -Wpedantic
 )
+
+add_library(
+    TesselateBackend
+    STATIC
+        src/Backend/Emitter.cpp
+        src/Backend/Lowering.cpp
+        src/Backend/MLIRGen.cpp
+)
+
+target_link_libraries(
+    TesselateBackend
+    PUBLIC
+        TesselateCore
+        TesselateDialect
+    PRIVATE
+        TesselateOptions
+)
+
+target_compile_definitions(
+    TesselateBackend
+    PRIVATE
+        TESSELATE_RUNTIME_LIBRARY="$<TARGET_FILE:tesselate_runtime>"
+)
+
+add_dependencies(
+    TesselateBackend
+    tesselate_runtime
+)
+
+add_executable(
+    tesselate
+    src/main.cpp
+)
+
+target_link_libraries(
+    tesselate
+    PRIVATE
+        TesselateBackend
+        TesselateOptions
+)
