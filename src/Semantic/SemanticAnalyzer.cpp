@@ -867,7 +867,7 @@ void SemanticAnalyzer::processMemberVarDecl(
     classInfo.members.insertOrAssign(sym->name, symCopy);
 #else
     classInfo.members[sym->name] = symCopy;
-#endif /* HASHTABLE_USE_STD */
+#endif // HASHTABLE_USE_STD
 }
 
 void SemanticAnalyzer::processMemberMethodDecl(
@@ -924,7 +924,7 @@ void SemanticAnalyzer::processMemberMethodDecl(
     classInfo.methods.emplace(method->name, method);
 #else
     classInfo.methods.emplace(method->name, method);
-#endif /* HASHTABLE_USE_STD */
+#endif // HASHTABLE_USE_STD
 }
 
 void SemanticAnalyzer::validateMethodDefinition(
@@ -1213,7 +1213,7 @@ auto SemanticAnalyzer::processVarDecl(
         symbolTable_.getCurrentScope()->symbols.insertOrAssign(sym->name, sym);
 #else
         symbolTable_.getCurrentScope()->symbols[sym->name] = sym;
-#endif /* HASHTABLE_USE_STD */
+#endif // HASHTABLE_USE_STD
     }
     else
     {

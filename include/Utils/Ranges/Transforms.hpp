@@ -49,6 +49,6 @@ inline constexpr auto unwrapOpt = makePipeAdaptor(
     }
     );
 
-} /* namespace utils::ranges */
+} // namespace utils::ranges
 
 #endif // UTILS_RANGES_TRANSFORMS_HPP

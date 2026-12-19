@@ -330,6 +330,6 @@ inline auto describeExpr(
     }
 }
 
-} /* namespace codegen::exprtext */
+} // namespace codegen::exprtext
 
 #endif // CODEGEN_CODEGENEXPRTEXT_HPP

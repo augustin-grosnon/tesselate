@@ -141,6 +141,6 @@ struct ByNameFn
 
 inline constexpr ByNameFn byName{};
 
-} /* namespace sym */
+} // namespace sym
 
 #endif // SEMANTIC_SYMBOLFILTERS_HPP

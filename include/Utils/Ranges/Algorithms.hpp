@@ -190,6 +190,6 @@ template <std::ranges::input_range R, typename Proj>
     return freq;
 }
 
-} /* namespace utils::ranges */
+} // namespace utils::ranges
 
 #endif // UTILS_RANGES_ALGORITHMS_HPP

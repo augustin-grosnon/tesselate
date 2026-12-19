@@ -29,7 +29,7 @@ inline constexpr auto TOKEN_STRINGS = std::array{
     "unknown"sv,
 };
 
-} /* namespace token_literals */
+} // namespace token_literals
 
 static_assert(
     token_literals::TOKEN_STRINGS.size() ==

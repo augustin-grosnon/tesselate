@@ -82,4 +82,4 @@ void StatsAccumulator::print(
     out << "└─────────────────────────────────────┴───────────┘\n";
 }
 
-#endif /* ARENA_STATS */
+#endif // ARENA_STATS

@@ -38,6 +38,6 @@ template <typename Fn>
     return PipeAdaptor<std::decay_t<Fn>>{std::forward<Fn>(fn)};
 }
 
-} /* namespace utils::ranges */
+} // namespace utils::ranges
 
 #endif // UTILS_RANGES_ADAPTORS_HPP

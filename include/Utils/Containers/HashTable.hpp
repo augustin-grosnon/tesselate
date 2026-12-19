@@ -697,6 +697,6 @@ static_assert(
     std::is_copy_constructible_v<HashTable<int, int>>, "HashTable must be copy-constructible"
 );
 
-#endif /* HASHTABLE_USE_STD */
+#endif // HASHTABLE_USE_STD
 
 #endif // UTILS_CONTAINERS_HASHTABLE_HPP

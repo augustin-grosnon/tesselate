@@ -46,7 +46,7 @@ constexpr auto enumName(
     return SEVERITY_NAMES[static_cast<size_t>(severity)];
 }
 
-} /* namespace codegen_error_literals */
+} // namespace codegen_error_literals
 
 struct CodegenError
 {

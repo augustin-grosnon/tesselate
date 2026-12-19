@@ -72,6 +72,6 @@ template <NamedEnum E, E First, E Last> [[nodiscard]] consteval auto allNames()
     return names;
 }
 
-} /* namespace utils::enums */
+} // namespace utils::enums
 
 #endif // UTILS_ENUM_ENUM_HPP

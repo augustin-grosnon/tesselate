@@ -51,9 +51,7 @@ Arena::Arena(
 {
     assert(blockSize_ > 0 && "Arena block size must be greater than zero");
 #ifndef ARENA_USE_SYSTEM_ALLOC
-    head_ = allocateBlock(
-        blockSize_
-    ); // ! allocating without all fields initialized -> should be safe in this context
+    head_ = allocateBlock(blockSize_);
     tail_ = head_;
     current_ = head_;
     assert(head_ != nullptr && "Arena must allocate an initial block");

@@ -165,6 +165,6 @@ template <typename T>
     return std::move(**opt);
 }
 
-} /* namespace utils::opt */
+} // namespace utils::opt
 
-#endif /* COMPILER_UTILS_OPT_OPT_HPP_ */
+#endif // COMPILER_UTILS_OPT_OPT_HPP_

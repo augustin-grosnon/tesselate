@@ -43,11 +43,10 @@ public:
 
     [[nodiscard]] auto nextToken() -> Token*;
 
-    // ! does not include EOF
+    // Stops before the end-of-file token, unlike forEachToken.
     [[nodiscard]] auto begin() -> Iterator;
     [[nodiscard]] auto end() noexcept -> Iterator;
 
-    // * includes EOF
     template <std::invocable<Token*> Fn>
     void forEachToken(
         Fn callback

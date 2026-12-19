@@ -28,6 +28,6 @@ struct StatsAccumulator
     }
 };
 
-#endif /* ARENA_STATS */
+#endif // ARENA_STATS
 
 #endif // UTILS_DIAGNOSTICS_STATSACCUMULATOR_HPP

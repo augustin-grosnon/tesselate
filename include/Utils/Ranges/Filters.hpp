@@ -117,6 +117,6 @@ inline constexpr auto distinct = makePipeAdaptor([]<std::ranges::viewable_range 
            });
 });
 
-} /* namespace utils::ranges */
+} // namespace utils::ranges
 
 #endif // UTILS_RANGES_FILTERS_HPP

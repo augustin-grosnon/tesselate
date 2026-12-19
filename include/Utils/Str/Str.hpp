@@ -415,6 +415,6 @@ template <std::ranges::input_range R, typename Proj>
     return result;
 }
 
-} /* namespace utils::str */
+} // namespace utils::str
 
 #endif // UTILS_STR_STR_HPP

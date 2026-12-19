@@ -111,7 +111,7 @@ inline constexpr auto KIND_NAMES = std::array{
     "InvalidOperation"sv,
     "Unknown"sv};
 
-} /* namespace semantic_error_literals */
+} // namespace semantic_error_literals
 
 static_assert(
     semantic_error_literals::KIND_NAMES.size() ==

@@ -160,6 +160,6 @@ concept Numeric = std::is_arithmetic_v<std::remove_cvref_t<T>>;
 template <typename R>
 concept NumericRange = std::ranges::input_range<R> && Numeric<std::ranges::range_value_t<R>>;
 
-} /* namespace utils::ranges */
+} // namespace utils::ranges
 
 #endif // UTILS_RANGES_CONCEPTS_HPP

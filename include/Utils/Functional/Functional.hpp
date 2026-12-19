@@ -230,6 +230,6 @@ template <typename T, typename F>
     return std::forward<T>(val);
 }
 
-} /* namespace utils::functional */
+} // namespace utils::functional
 
-#endif /* COMPILER_UTILS_FUNCTIONAL_FUNCTIONAL_HPP_ */
+#endif // COMPILER_UTILS_FUNCTIONAL_FUNCTIONAL_HPP_

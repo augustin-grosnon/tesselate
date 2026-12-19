@@ -119,6 +119,6 @@ template <std::ranges::input_range R, typename Proj, typename Comp = std::less<>
     return result;
 }
 
-} /* namespace utils::ranges */
+} // namespace utils::ranges
 
 #endif // UTILS_RANGES_COLLECTORS_HPP

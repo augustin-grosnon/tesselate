@@ -110,6 +110,6 @@ concept Enum = std::is_enum_v<std::remove_cvref_t<T>>;
 template <typename T>
 concept ScopedEnum = Enum<T> && !std::is_convertible_v<std::remove_cvref_t<T>, int>;
 
-} /* namespace utils::meta */
+} // namespace utils::meta
 
-#endif /* COMPILER_UTILS_META_TRAITS_HPP_ */
+#endif // COMPILER_UTILS_META_TRAITS_HPP_

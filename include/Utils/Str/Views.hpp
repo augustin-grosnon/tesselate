@@ -26,7 +26,7 @@ namespace detail
     return {std::to_address(first), static_cast<std::size_t>(std::ranges::distance(first, last))};
 }
 
-} /* namespace detail */
+} // namespace detail
 
 [[nodiscard]] inline auto splitView(
     std::string_view sv, char delim
@@ -92,6 +92,6 @@ namespace detail
 inline constexpr auto asLines =
     utils::ranges::makePipeAdaptor([](std::string_view sv) { return lineView(sv); });
 
-} /* namespace utils::str */
+} // namespace utils::str
 
-#endif /* COMPILER_UTILS_STR_VIEWS_HPP_ */
+#endif // COMPILER_UTILS_STR_VIEWS_HPP_

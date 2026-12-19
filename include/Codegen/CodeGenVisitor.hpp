@@ -16,7 +16,6 @@ public:
     {
     }
 
-    // TODO: improve, and try to merge with the original ASTVisitor if possible (low priority)
     void visitProgram(ASTNode& node);
     void visitFuncDef(ASTNode& node);
     void visitStatBlock(ASTNode& node);

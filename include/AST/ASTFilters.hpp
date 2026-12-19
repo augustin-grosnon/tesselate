@@ -131,6 +131,6 @@ inline constexpr auto dimValue =
     return childrenOfType(node, t) | nodeData | utils::ranges::nonEmptyStr;
 }
 
-} /* namespace ast */
+} // namespace ast
 
 #endif // AST_ASTFILTERS_HPP

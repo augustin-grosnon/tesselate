@@ -89,7 +89,7 @@ auto SymbolTable::addSymbol(
     {
         return false;
     }
-#endif /* HASHTABLE_USE_STD */
+#endif // HASHTABLE_USE_STD
     return true;
 }
 
@@ -104,7 +104,7 @@ void SymbolTable::addClass(
     classIndex_.insertOrAssign(entry->name, entry);
 #else
     classIndex_[entry->name] = entry;
-#endif /* HASHTABLE_USE_STD */
+#endif // HASHTABLE_USE_STD
 }
 
 void SymbolTable::addFunction(
@@ -128,7 +128,7 @@ void SymbolTable::addFunction(
         overloadedFunctions_.push_back(entry);
         return;
     }
-#endif /* HASHTABLE_USE_STD */
+#endif // HASHTABLE_USE_STD
 }
 
 auto SymbolTable::lookupSymbol(

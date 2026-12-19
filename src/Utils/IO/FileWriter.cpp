@@ -75,9 +75,7 @@ auto FileWriter::operator<<(
     int n
 ) -> FileWriter&
 {
-    assert(
-        n >= 0 && "FileWriter integer output only supports non-negative values"
-    ); // * should pass unsigned int then, or remove this method
+    assert(n >= 0 && "FileWriter integer output only supports non-negative values");
     appendInt(static_cast<size_t>(n));
     return *this;
 }
@@ -121,8 +119,7 @@ void FileWriter::append(
     if (n == 0)
     {
         return;
-    } // ! that's necessary because we sometimes pass empty strings, but that should supposedly not
-      // happen
+    }
 
     if (n >= BUF_SIZE / 2) [[unlikely]]
     {

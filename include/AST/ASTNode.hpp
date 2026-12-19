@@ -81,7 +81,7 @@ inline constexpr auto NODE_TYPE_NAMES = std::array{
     "FloatLit"sv,   "IndexList"sv,  "Dot"sv,       "MembList"sv,    "MembDecl"sv,   "InherList"sv,
     "DataMember"sv, "Unknown"sv};
 
-} /* namespace ast_node_literals */
+} // namespace ast_node_literals
 
 static_assert(
     ast_node_literals::NODE_TYPE_NAMES.size() ==
