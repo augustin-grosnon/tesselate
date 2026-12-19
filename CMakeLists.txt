@@ -280,5 +280,5 @@ add_test(
         Python3::Interpreter
         ${CMAKE_SOURCE_DIR}/tests/run.py
         $<TARGET_FILE:tesselate>
-        ${CMAKE_SOURCE_DIR}/Test/Src
+        ${CMAKE_SOURCE_DIR}/tests/programs
 )
