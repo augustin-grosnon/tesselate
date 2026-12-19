@@ -170,7 +170,7 @@ inline auto describeExpr(
     }
 
     case ASTNodeType::FCall: {
-        ASTNode* idNode = nullptr;
+        const ASTNode* idNode = nullptr;
         ASTNode* dotNode = nullptr;
         ASTNode* argList = nullptr;
 
@@ -275,7 +275,7 @@ inline auto describeExpr(
         {
             ASTNode* lhs = nullptr;
             ASTNode* rhs = nullptr;
-            ASTNode* opNode = nullptr;
+            const ASTNode* opNode = nullptr;
 
             if (children[1]->getType() == ASTNodeType::RelOp)
             {

@@ -444,7 +444,7 @@ auto CodeGenerator::estimateMoonLoadBytes() const -> std::optional<size_t>
     };
 
     auto processLine = [&](std::string_view rawLine, bool isDataLine, size_t& addr) -> bool {
-        std::string_view line = trimView(rawLine);
+        const std::string_view line = trimView(rawLine);
         if (line.empty() || line.front() == '%')
         {
             return true;
@@ -473,7 +473,7 @@ auto CodeGenerator::estimateMoonLoadBytes() const -> std::optional<size_t>
                 return advance(addr, 4U);
             }
 
-            std::string_view rest = trimView(line.substr(firstSpace + 1));
+            const std::string_view rest = trimView(line.substr(firstSpace + 1));
             if (rest.empty())
             {
                 return true;
@@ -516,7 +516,7 @@ auto CodeGenerator::estimateMoonLoadBytes() const -> std::optional<size_t>
             return true;
         }
 
-        std::string_view rest = trimView(line.substr(firstSpace + 1));
+        const std::string_view rest = trimView(line.substr(firstSpace + 1));
         const size_t directiveEnd = rest.find_first_of(" \t");
         const std::string_view operandText = (directiveEnd == std::string_view::npos)
                                                  ? std::string_view{}
@@ -813,8 +813,8 @@ void CodeGenerator::generateFunction(
 )
 {
     ASTNode* returnType = nullptr;
-    ASTNode* scopeSpec = nullptr;
-    ASTNode* funcName = nullptr;
+    const ASTNode* scopeSpec = nullptr;
+    const ASTNode* funcName = nullptr;
     ASTNode* paramList = nullptr;
     ASTNode* body = nullptr;
 
@@ -869,7 +869,7 @@ void CodeGenerator::generateFunction(
     std::string ownerClassName;
     if (scopeSpec != nullptr)
     {
-        ASTNode* owner = scopeSpec->findFirstChild(ASTNodeType::Id);
+        const ASTNode* owner = scopeSpec->findFirstChild(ASTNodeType::Id);
         if (owner != nullptr && !owner->getData().empty())
         {
             ownerClassName = std::string(owner->getData());
@@ -942,10 +942,10 @@ void CodeGenerator::collectParameters(
 
     int paramOffset = static_cast<int>(ctx.nextFrameOffset);
 
-    for (ASTNode* param : ast::childrenOfType(*paramList, ASTNodeType::FParam))
+    for (const ASTNode* param : ast::childrenOfType(*paramList, ASTNodeType::FParam))
     {
-        ASTNode* typeNode = param->findFirstChild(ASTNodeType::Type);
-        ASTNode* idNode = param->findFirstChild(ASTNodeType::Id);
+        const ASTNode* typeNode = param->findFirstChild(ASTNodeType::Type);
+        const ASTNode* idNode = param->findFirstChild(ASTNodeType::Id);
         if (typeNode == nullptr || idNode == nullptr || idNode->getData().empty())
         {
             continue;
@@ -960,7 +960,7 @@ void CodeGenerator::collectParameters(
         const bool hasArraySyntax = (dimList != nullptr);
         if (dimList != nullptr)
         {
-            for (ASTNode* dim : ast::childrenOfType(*dimList, ASTNodeType::Dim))
+            for (const ASTNode* dim : ast::childrenOfType(*dimList, ASTNodeType::Dim))
             {
                 if (dim->getData().empty())
                 {
@@ -989,8 +989,8 @@ void CodeGenerator::registerVarDecl(
     ASTNode& varDecl, FunctionContext& ctx
 )
 {
-    ASTNode* typeNode = varDecl.findFirstChild(ASTNodeType::Type);
-    ASTNode* idNode = varDecl.findFirstChild(ASTNodeType::Id);
+    const ASTNode* typeNode = varDecl.findFirstChild(ASTNodeType::Type);
+    const ASTNode* idNode = varDecl.findFirstChild(ASTNodeType::Id);
     if (typeNode == nullptr || idNode == nullptr || idNode->getData().empty())
     {
         return;
@@ -1002,7 +1002,7 @@ void CodeGenerator::registerVarDecl(
 
     if (ASTNode* dimList = varDecl.findFirstChild(ASTNodeType::DimList); dimList != nullptr)
     {
-        for (ASTNode* dim : ast::childrenOfType(*dimList, ASTNodeType::Dim))
+        for (const ASTNode* dim : ast::childrenOfType(*dimList, ASTNodeType::Dim))
         {
             if (dim->getData().empty())
             {
@@ -1312,7 +1312,7 @@ void CodeGenerator::generateFunctionCall(
         std::format("Prepare function call {}", codegen::exprtext::describeExpr(node))
     );
 
-    ASTNode* idNode = nullptr;
+    const ASTNode* idNode = nullptr;
     ASTNode* dotNode = nullptr;
     ASTNode* argList = nullptr;
 
@@ -1783,7 +1783,7 @@ void CodeGenerator::emitStoreToLValue(
             }
 
             std::vector<int> dims;
-            for (int d : member->dimensions)
+            for (const int d : member->dimensions)
             {
                 dims.push_back(d);
             }
@@ -1844,7 +1844,7 @@ void CodeGenerator::emitStoreToLValue(
         return;
     }
 
-    ASTNode* idNode = children[0];
+    const ASTNode* idNode = children[0];
     ASTNode* indexList = children[1];
     if (idNode->getType() != ASTNodeType::Id || indexList->getType() != ASTNodeType::IndexList)
     {
@@ -2157,7 +2157,7 @@ void CodeGenerator::emitEvalExpr(
         {
             ASTNode* lhs = nullptr;
             ASTNode* rhs = nullptr;
-            ASTNode* opNode = nullptr;
+            const ASTNode* opNode = nullptr;
 
             if (children[1]->getType() == ASTNodeType::RelOp)
             {
@@ -2312,7 +2312,7 @@ void CodeGenerator::emitEvalExpr(
 
         if (memberNode->getType() == ASTNodeType::FCall)
         {
-            ASTNode* methodId = nullptr;
+            const ASTNode* methodId = nullptr;
             ASTNode* argList = nullptr;
             for (ASTNode* callChild : ast::childrenOf(*memberNode))
             {
@@ -2592,7 +2592,7 @@ void CodeGenerator::emitEvalExpr(
             }
 
             std::vector<int> dims;
-            for (int d : member->dimensions)
+            for (const int d : member->dimensions)
             {
                 dims.push_back(d);
             }
@@ -2974,7 +2974,7 @@ auto CodeGenerator::memberEntry(
             return (*it).second;
         }
 
-        for (std::string_view parentName : cls->inherits)
+        for (const std::string_view parentName : cls->inherits)
         {
             const ClassEntry* parent = symbolTable_.lookupClass(parentName);
             if (const SymbolEntry* entry = findMember(parent); entry != nullptr)
@@ -3086,8 +3086,8 @@ auto CodeGenerator::typeOfObjectExpr(
 
         if (children[1]->getType() == ASTNodeType::FCall)
         {
-            ASTNode* methodId = nullptr;
-            ASTNode* argList = nullptr;
+            const ASTNode* methodId = nullptr;
+            const ASTNode* argList = nullptr;
             for (ASTNode* callChild : ast::childrenOf(*children[1]))
             {
                 if (callChild->getType() == ASTNodeType::Id)
@@ -3117,9 +3117,9 @@ auto CodeGenerator::typeOfObjectExpr(
 
     if (node.getType() == ASTNodeType::FCall)
     {
-        ASTNode* idNode = nullptr;
+        const ASTNode* idNode = nullptr;
         ASTNode* dotNode = nullptr;
-        ASTNode* argList = nullptr;
+        const ASTNode* argList = nullptr;
 
         for (ASTNode* child : ast::childrenOf(node))
         {
@@ -3283,7 +3283,7 @@ auto CodeGenerator::addressOfObjectExpr(
 
         std::vector<int> dims;
         dims.reserve(member->dimensions.size());
-        for (int d : member->dimensions)
+        for (const int d : member->dimensions)
         {
             dims.push_back(d);
         }
@@ -3368,7 +3368,7 @@ auto CodeGenerator::addressOfObjectExpr(
             emitText(std::format("          sw   0(r11),{}", targetReg));
 
             std::vector<int> dims;
-            for (int d : member->dimensions)
+            for (const int d : member->dimensions)
             {
                 dims.push_back(d);
             }
@@ -3476,7 +3476,7 @@ auto CodeGenerator::classSize(
         size_t elems = 1;
         if (member->isArray)
         {
-            for (int dim : member->dimensions)
+            for (const int dim : member->dimensions)
             {
                 if (dim > 0)
                 {
@@ -3501,7 +3501,7 @@ auto CodeGenerator::arrayElementCount(
     }
 
     size_t count = 1;
-    for (int d : dimensions)
+    for (const int d : dimensions)
     {
         if (d > 0)
         {
@@ -3551,9 +3551,9 @@ auto CodeGenerator::isFloatExpr(
     }
 
     case ASTNodeType::FCall: {
-        ASTNode* idNode = nullptr;
+        const ASTNode* idNode = nullptr;
         ASTNode* dotNode = nullptr;
-        ASTNode* argList = nullptr;
+        const ASTNode* argList = nullptr;
         for (ASTNode* child : ast::childrenOf(node))
         {
             if (child->getType() == ASTNodeType::Id)
@@ -3682,7 +3682,7 @@ auto CodeGenerator::memberOffset(
         size_t elems = 1;
         if (member->isArray)
         {
-            for (int dim : member->dimensions)
+            for (const int dim : member->dimensions)
             {
                 if (dim > 0)
                 {
@@ -3709,7 +3709,7 @@ void CodeGenerator::collectClassLayoutMembers(
     }
     visited.insert(classInfo->name);
 
-    for (std::string_view base : classInfo->inherits)
+    for (const std::string_view base : classInfo->inherits)
     {
         collectClassLayoutMembers(symbolTable_.lookupClass(base), visited, outMembers);
     }
@@ -3758,7 +3758,7 @@ auto CodeGenerator::methodOwner(
             return std::string(cls->name);
         }
 
-        for (std::string_view parentName : cls->inherits)
+        for (const std::string_view parentName : cls->inherits)
         {
             const ClassEntry* parent = symbolTable_.lookupClass(parentName);
             if (auto owner = findOwner(parent); owner.has_value())
@@ -4004,8 +4004,8 @@ auto CodeGenerator::inferExprType(
 
         if (children[1]->getType() == ASTNodeType::FCall)
         {
-            ASTNode* methodId = nullptr;
-            ASTNode* argList = nullptr;
+            const ASTNode* methodId = nullptr;
+            const ASTNode* argList = nullptr;
             for (ASTNode* callChild : ast::childrenOf(*children[1]))
             {
                 if (callChild->getType() == ASTNodeType::Id)
@@ -4037,9 +4037,9 @@ auto CodeGenerator::inferExprType(
     }
 
     case ASTNodeType::FCall: {
-        ASTNode* idNode = nullptr;
+        const ASTNode* idNode = nullptr;
         ASTNode* dotNode = nullptr;
-        ASTNode* argList = nullptr;
+        const ASTNode* argList = nullptr;
         for (ASTNode* child : ast::childrenOf(node))
         {
             if (child->getType() == ASTNodeType::Id)
@@ -4114,7 +4114,7 @@ auto CodeGenerator::inferExprType(
             {
                 continue;
             }
-            ResolvedType childType = inferExprType(*child);
+            const ResolvedType childType = inferExprType(*child);
             if (!childType.valid)
             {
                 return out;
@@ -4166,7 +4166,7 @@ auto CodeGenerator::callArgumentsMatch(
             return false;
         }
 
-        ResolvedType argType = inferExprType(*argNode);
+        const ResolvedType argType = inferExprType(*argNode);
         if (!argType.valid)
         {
             return false;
@@ -4258,7 +4258,7 @@ auto CodeGenerator::resolveFunctionCall(
                 }
             }
 
-            for (std::string_view parentName : cls.inherits)
+            for (const std::string_view parentName : cls.inherits)
             {
                 const ClassEntry* parent = symbolTable_.lookupClass(parentName);
                 if (parent != nullptr)
@@ -4344,7 +4344,7 @@ auto CodeGenerator::resolveMethodOwnerBySignature(
             }
         }
 
-        for (std::string_view parentName : cls->inherits)
+        for (const std::string_view parentName : cls->inherits)
         {
             if (auto owner = findOwner(symbolTable_.lookupClass(parentName)); owner.has_value())
             {
@@ -4370,9 +4370,9 @@ auto CodeGenerator::resolveFunctionForDefinition(
     std::vector<size_t> paramRanks;
     if (paramList != nullptr)
     {
-        for (ASTNode* param : ast::childrenOfType(*paramList, ASTNodeType::FParam))
+        for (const ASTNode* param : ast::childrenOfType(*paramList, ASTNodeType::FParam))
         {
-            ASTNode* typeNode = param->findFirstChild(ASTNodeType::Type);
+            const ASTNode* typeNode = param->findFirstChild(ASTNodeType::Type);
             if (typeNode == nullptr)
             {
                 return nullptr;
@@ -4383,7 +4383,7 @@ auto CodeGenerator::resolveFunctionForDefinition(
             size_t rank = 0;
             if (dimList != nullptr)
             {
-                for (ASTNode* dim : ast::childrenOfType(*dimList, ASTNodeType::Dim))
+                for (const ASTNode* dim : ast::childrenOfType(*dimList, ASTNodeType::Dim))
                 {
                     if (dim != nullptr)
                     {
@@ -4787,7 +4787,7 @@ auto CodeGenerator::sanitizeLabel(
         out.push_back('_');
     }
 
-    for (char c : raw)
+    for (const char c : raw)
     {
         out.push_back(normalize(static_cast<unsigned char>(c)));
     }
@@ -4841,7 +4841,7 @@ auto CodeGenerator::readIntLiteral(
     }
 
     unsigned __int128 acc = 0;
-    for (char c : t)
+    for (const char c : t)
     {
         if (c < '0' || c > '9')
         {

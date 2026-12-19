@@ -648,8 +648,8 @@ void SemanticAnalyzer::visit(
         return;
     }
 
-    ASTNode* receiver = children[0];
-    ASTNode* member = children[1];
+    const ASTNode* receiver = children[0];
+    const ASTNode* member = children[1];
 
     if (receiver == nullptr || member == nullptr)
     {
@@ -1119,9 +1119,9 @@ auto SemanticAnalyzer::processVarDecl(
         node.getChildren() | utils::ranges::nonNull,
         [](ASTNode* c) -> bool { return isValueTypeNode(*c); }
     );
-    ASTNode* typeNode = typeNodeOpt.value_or(nullptr);
-    ASTNode* idNode = node.findFirstChild(ASTNodeType::Id);
-    ASTNode* dimListNode = node.findFirstChild(ASTNodeType::DimList);
+    const ASTNode* typeNode = typeNodeOpt.value_or(nullptr);
+    const ASTNode* idNode = node.findFirstChild(ASTNodeType::Id);
+    const ASTNode* dimListNode = node.findFirstChild(ASTNodeType::DimList);
 
     if (typeNode == nullptr || idNode == nullptr || idNode->getData().empty())
     {
@@ -1154,7 +1154,7 @@ auto SemanticAnalyzer::processVarDecl(
         ownerClass = resolveMethodOwnerClass(currentFunction_);
     }
 
-    SymbolEntry* existing =
+    const SymbolEntry* existing =
         SymbolTable::lookupSymbolInScope(varName, symbolTable_.getCurrentScope());
     if (existing != nullptr)
     {
@@ -1253,7 +1253,7 @@ void SemanticAnalyzer::addClassMembersToCurrentScope(
     std::string_view className
 )
 {
-    ClassEntry* classInfo = symbolTable_.lookupClass(className);
+    const ClassEntry* classInfo = symbolTable_.lookupClass(className);
     if (classInfo == nullptr)
     {
         return;
@@ -1500,7 +1500,7 @@ void SemanticAnalyzer::incrementMethodReference(
 
 void SemanticAnalyzer::validateMemberShadowing()
 {
-    for (ClassEntry* const classInfo : symbolTable_.allClasses() | utils::ranges::nonNull)
+    for (const ClassEntry* const classInfo : symbolTable_.allClasses() | utils::ranges::nonNull)
     {
         std::unordered_set<std::string_view> visited;
 
@@ -1784,7 +1784,7 @@ auto SemanticAnalyzer::normalizeMemberCallExpr(
 
     ASTNode* dotNode =
         utils::ranges::firstOrNull(ast::childrenOfType(node, ASTNodeType::Dot)).value_or(nullptr);
-    ASTNode* recvNode =
+    const ASTNode* recvNode =
         utils::ranges::firstOrNull(ast::childrenOfType(node, ASTNodeType::Id)).value_or(nullptr);
 
     if (dotNode == nullptr || recvNode == nullptr)
@@ -1797,8 +1797,8 @@ auto SemanticAnalyzer::normalizeMemberCallExpr(
         return node;
     }
 
-    ASTNode* maybeMethod = dotChildren[0];
-    ASTNode* maybeCall = dotChildren[1];
+    const ASTNode* maybeMethod = dotChildren[0];
+    const ASTNode* maybeCall = dotChildren[1];
 
     if (maybeMethod == nullptr || maybeMethod->getType() != ASTNodeType::Id)
     {

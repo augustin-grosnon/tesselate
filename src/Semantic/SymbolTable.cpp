@@ -194,7 +194,7 @@ void SymbolTable::collectFunctionsByName(
     std::string_view name, std::vector<const FunctionEntry*>& out
 ) const
 {
-    if (FunctionEntry* canonical = lookupFunction(name); canonical != nullptr)
+    if (const FunctionEntry* canonical = lookupFunction(name); canonical != nullptr)
     {
         out.push_back(canonical);
     }
@@ -235,7 +235,7 @@ auto SymbolTable::getScopeAtLine(
     };
 
     Scope* result = globalScope_;
-    Scope* current = globalScope_;
+    const Scope* current = globalScope_;
 
     while (true)
     {

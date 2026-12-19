@@ -445,7 +445,7 @@ auto TypeChecker::inferIdentifierType(
         return std::nullopt;
     }
 
-    SymbolEntry* sym = symbolTable_.lookupSymbol(name, node.getLine());
+    const SymbolEntry* sym = symbolTable_.lookupSymbol(name, node.getLine());
     if (sym == nullptr)
     {
         const auto [line, column] = std::pair{node.getLine(), node.getColumn()};
@@ -986,7 +986,7 @@ auto TypeChecker::resolveStandaloneMethodCall(
         return std::nullopt;
     }
 
-    ClassEntry* classInfo = symbolTable_.lookupClass(receiverType->baseType);
+    const ClassEntry* classInfo = symbolTable_.lookupClass(receiverType->baseType);
     if (classInfo == nullptr)
     {
         errors_.add(

@@ -52,7 +52,7 @@ inline auto Lexer::advance(
 {
     assert(current_ != nullptr && "Lexer current pointer must not be null");
     assert(!isAtEnd() && "Lexer::advance must not be called at end of input");
-    char chr = *current_;
+    const char chr = *current_;
     current_ += n;
     column_ += n;
     return chr;
@@ -91,7 +91,7 @@ inline void Lexer::skipWhitespace() noexcept
 {
     while (not isAtEnd())
     {
-        char chr = peek();
+        const char chr = peek();
         switch (chr)
         {
         case ' ':
@@ -131,7 +131,7 @@ inline auto Lexer::skipComments() -> Token*
         const size_t length =
             static_cast<size_t>(end - startCmt) - (end > startCmt and *(end - 1) == '\r' ? 1 : 0);
 
-        std::string commentText(current_, end);
+        const std::string commentText(current_, end);
         sourceComments_[startLine] = commentText;
 
         auto* token = makeToken(TokenType::InlineComment, startCmt, length);
@@ -187,7 +187,7 @@ inline auto Lexer::skipComments() -> Token*
             }
         }
 
-        std::string commentText(contentStart, current_ - 2);
+        const std::string commentText(contentStart, current_ - 2);
         sourceComments_[startLine] = commentText;
 
         const TokenType type = (isAtEnd() and depth > 0) ? TokenType::UnterminatedBlockComment
@@ -258,7 +258,7 @@ inline auto Lexer::makeNumber() -> Token*
 
     while (not isAtEnd())
     {
-        char chr = peek();
+        const char chr = peek();
 
         if (chr == '.' and not hasDot)
         {
@@ -367,7 +367,7 @@ inline auto Lexer::makeIdentifier() -> Token*
 
     while (true)
     {
-        char chr = *ptr;
+        const char chr = *ptr;
         if (!isAlnum(chr) && chr != '_')
         {
             break;
@@ -379,8 +379,9 @@ inline auto Lexer::makeIdentifier() -> Token*
     column_ += static_cast<size_t>(ptr - current_);
     current_ = ptr;
 
-    TokenType type = (*idStart == '_') ? TokenType::InvalidIdStartingWithUnderscore
-                                       : KeywordTable::lookup(std::string_view{idStart, length});
+    const TokenType type = (*idStart == '_')
+                               ? TokenType::InvalidIdStartingWithUnderscore
+                               : KeywordTable::lookup(std::string_view{idStart, length});
 
     return makeToken(type, idStart, length);
 }
@@ -408,7 +409,7 @@ auto Lexer::nextToken() -> Token*
         }
 
         startColumn_ = column_;
-        char chr = advance();
+        const char chr = advance();
         if (isAlpha(chr) or chr == '_') [[likely]]
         {
             return makeIdentifier();

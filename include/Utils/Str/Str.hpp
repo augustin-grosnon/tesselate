@@ -206,7 +206,7 @@ void appendJsonEscaped(
     W& out, std::string_view text
 )
 {
-    for (char chr : text)
+    for (const char chr : text)
     {
         const std::string_view esc = escapedChar(chr, EscapeMode::Json);
         if (!esc.empty())

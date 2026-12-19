@@ -52,7 +52,7 @@ auto DotASTWriter::writeNode(
     std::string_view name, std::string_view data
 ) -> int
 {
-    int currentId = nodeId_++;
+    const int currentId = nodeId_++;
     output_ << static_cast<size_t>(currentId) << "[label=\"";
     appendEscaped(name);
     if (!data.empty())
@@ -102,7 +102,7 @@ void DotASTWriter::visitChildren(
 
     for (auto* child : children | utils::ranges::nonNull)
     {
-        int oldNodeId = nodeId_;
+        const int oldNodeId = nodeId_;
         child->accept(*this);
         writeEdge(parentId, oldNodeId);
     }
@@ -112,6 +112,6 @@ void DotASTWriter::visit(
     ASTNode& node
 )
 {
-    int identifier = writeNode(node.getName(), node.getData());
+    const int identifier = writeNode(node.getName(), node.getData());
     visitChildren(node, identifier);
 }

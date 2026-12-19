@@ -67,7 +67,7 @@ void writeToken(
 )
 {
     auto tokenStr = utils::enums::name(token->type);
-    bool escapeNeeded = needsEscaping(token->type);
+    const bool escapeNeeded = needsEscaping(token->type);
 
     if (isErrorToken(token->type))
     {

@@ -88,7 +88,7 @@ auto MappedFile::load(
     const std::filesystem::path& filePath
 ) -> std::expected<MappedFile, std::error_code>
 {
-    int fd = open(filePath.c_str(), O_RDONLY | O_CLOEXEC);
+    const int fd = open(filePath.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0)
     {
         return std::unexpected(std::error_code(errno, std::generic_category()));

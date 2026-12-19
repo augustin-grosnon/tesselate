@@ -56,8 +56,8 @@ static void normalizePrecedence(
         ASTNode* first = children[i];
         ASTNode* second = children[i + 1];
 
-        int p1 = getOperatorPrecedence(first);
-        int p2 = getOperatorPrecedence(second);
+        const int p1 = getOperatorPrecedence(first);
+        const int p2 = getOperatorPrecedence(second);
 
         if (p1 > p2 && p1 > 0 && p2 > 0)
         {
@@ -547,7 +547,7 @@ void Parser::parse()
 {
     astRoot_ = START();
 
-    Token* current = lookahead();
+    const Token* current = lookahead();
     if ((current != nullptr) && current->type != TokenType::EndOfFile)
     {
         syntaxError("Unexpected tokens after end of program");
@@ -767,7 +767,7 @@ void Parser::parseList(
 {
     while (true)
     {
-        Token* current = lookahead();
+        const Token* current = lookahead();
 
         if (!current || current->type != triggerToken)
         {
@@ -857,7 +857,7 @@ auto Parser::checkToken(
     TokenType type
 ) -> bool
 {
-    Token* current = lookahead();
+    const Token* current = lookahead();
     return (current != nullptr) && current->type == type;
 }
 
@@ -865,7 +865,7 @@ auto Parser::checkOneOf(
     const std::initializer_list<TokenType>& types
 ) -> bool
 {
-    Token* current = lookahead();
+    const Token* current = lookahead();
     if (current == nullptr)
     {
         return false;
@@ -1593,7 +1593,7 @@ auto Parser::IDSTATEMENT() -> ASTNode*
 
 auto Parser::IDSTATEMENTTAIL() -> ASTNode*
 {
-    Token* current = lookahead();
+    const Token* current = lookahead();
 
     if (current == nullptr)
     {
@@ -1849,7 +1849,7 @@ auto Parser::CHAINPART() -> ASTNode*
 
 auto Parser::STATBLOCK() -> ASTNode*
 {
-    Token* current = lookahead();
+    const Token* current = lookahead();
 
     if (current == nullptr)
     {
@@ -1995,13 +1995,13 @@ auto Parser::parsePrecedenceExpr(
 
     while (true)
     {
-        Token* la = lookahead();
+        const Token* la = lookahead();
         if (la == nullptr)
         {
             break;
         }
 
-        int prec = tokenPrecedence(la->type);
+        const int prec = tokenPrecedence(la->type);
         if (prec < minPrec)
         {
             break;
@@ -2827,11 +2827,11 @@ auto Parser::ARITHEXPRTAIL() -> ASTNode*
             leftOp->setLocation(oper->getLine(), oper->getColumn());
             leftOp->addChild(term);
 
-            int leftOpPrec = getOperatorPrecedence(leftOp);
+            const int leftOpPrec = getOperatorPrecedence(leftOp);
 
             if ((tail->getType() == ASTNodeType::AddOp || tail->getType() == ASTNodeType::MultOp))
             {
-                int tailPrec = getOperatorPrecedence(tail);
+                const int tailPrec = getOperatorPrecedence(tail);
                 if (tailPrec > leftOpPrec)
                 {
                     leftOp->addChild(tail);
@@ -2846,7 +2846,7 @@ auto Parser::ARITHEXPRTAIL() -> ASTNode*
                 if ((first->getType() == ASTNodeType::AddOp ||
                      first->getType() == ASTNodeType::MultOp))
                 {
-                    int firstPrec = getOperatorPrecedence(first);
+                    const int firstPrec = getOperatorPrecedence(first);
                     if (firstPrec < leftOpPrec)
                     {
                         leftmost = first;
@@ -2889,11 +2889,11 @@ auto Parser::TERMTAIL() -> ASTNode*
             leftOp->setLocation(oper->getLine(), oper->getColumn());
             leftOp->addChild(factor);
 
-            int leftOpPrec = getOperatorPrecedence(leftOp);
+            const int leftOpPrec = getOperatorPrecedence(leftOp);
 
             if ((tail->getType() == ASTNodeType::MultOp || tail->getType() == ASTNodeType::AddOp))
             {
-                int tailPrec = getOperatorPrecedence(tail);
+                const int tailPrec = getOperatorPrecedence(tail);
                 if (tailPrec > leftOpPrec)
                 {
                     leftOp->addChild(tail);
@@ -2908,7 +2908,7 @@ auto Parser::TERMTAIL() -> ASTNode*
                 if ((first->getType() == ASTNodeType::MultOp ||
                      first->getType() == ASTNodeType::AddOp))
                 {
-                    int firstPrec = getOperatorPrecedence(first);
+                    const int firstPrec = getOperatorPrecedence(first);
                     if (firstPrec < leftOpPrec)
                     {
                         leftmost = first;

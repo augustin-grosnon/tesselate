@@ -57,7 +57,7 @@ void ThreadPool::workerLoop(
         }
         std::invoke(std::move(task));
         {
-            std::scoped_lock lock(mutex_);
+            const std::scoped_lock lock(mutex_);
             assert(
                 pending_ > 0 &&
                 "ThreadPool pending task count must stay positive while completing a task"

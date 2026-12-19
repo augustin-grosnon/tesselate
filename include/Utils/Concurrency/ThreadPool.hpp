@@ -42,7 +42,7 @@ public:
         );
         assert(!workers_.empty() && "ThreadPool must have workers before tasks are submitted");
         {
-            std::scoped_lock lock(mutex_);
+            const std::scoped_lock lock(mutex_);
             tasks_.emplace(std::forward<Task>(task));
             ++pending_;
         }

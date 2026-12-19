@@ -42,8 +42,8 @@ namespace fs = std::filesystem;
     const fs::path& filePath, std::string_view subdir
 ) -> fs::path
 {
-    fs::path outputDir = "Test/Output";
-    fs::path relativePath = fs::relative(filePath.parent_path(), "Test/Src");
+    const fs::path outputDir = "Test/Output";
+    const fs::path relativePath = fs::relative(filePath.parent_path(), "Test/Src");
     return outputDir / subdir / relativePath;
 }
 
@@ -403,7 +403,7 @@ static void processFile(
         const auto diags_ms = static_cast<double>(diagsDuration.count()) / 1000.0;
         const auto total_ms = static_cast<double>(totalDuration.count()) / 1000.0;
 
-        std::scoped_lock lock(printMutex);
+        const std::scoped_lock lock(printMutex);
         std::print(
             "[{:7.2f}ms] {:>7} tok | lex {:6.2f}ms | parse {:6.2f}ms | sem {:6.2f}ms | gen "
             "{:6.2f}ms | diag {:6.2f}ms -> {}\n",
@@ -476,7 +476,7 @@ auto main(
                 continue;
             }
 
-            fs::path inputPath(argv[i]);
+            const fs::path inputPath(argv[i]);
             if (!fs::exists(inputPath))
             {
                 std::cerr << "Error: File '" << inputPath << "' does not exist\n";

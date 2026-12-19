@@ -620,7 +620,7 @@ static void outputJSON(
     parser.parse();
     ASTNode* ast = parser.getASTRoot();
 
-    SemanticAnalyzer analyzer(ast, arena);
+    const SemanticAnalyzer analyzer(ast, arena);
 
     std::cout << "{";
     outputTokensArray(tokens);
@@ -678,7 +678,9 @@ auto main(
         return 1;
     }
 
-    std::string source((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    const std::string source(
+        (std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>()
+    );
     outputJSON(source, options);
     return 0;
 }

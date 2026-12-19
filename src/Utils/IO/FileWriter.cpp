@@ -226,7 +226,7 @@ void FileWriter::appendInt(
                 flush();
             }
             buf_[pos_++] = static_cast<char>('0' + (value / 100));
-            size_t rem = value % 100;
+            const size_t rem = value % 100;
             buf_[pos_++] = digits[rem * 2];
             buf_[pos_++] = digits[(rem * 2) + 1];
             return;
@@ -238,7 +238,7 @@ void FileWriter::appendInt(
         buf_[pos_++] = static_cast<char>('0' + (value / 1000));
         value %= 1000;
         buf_[pos_++] = static_cast<char>('0' + (value / 100));
-        size_t rem = value % 100;
+        const size_t rem = value % 100;
         buf_[pos_++] = digits[rem * 2];
         buf_[pos_++] = digits[(rem * 2) + 1];
         return;
@@ -257,7 +257,7 @@ void FileWriter::appendInt(
             buf_[pos_++] = static_cast<char>('0' + (value / 1000));
             value %= 1000;
             buf_[pos_++] = static_cast<char>('0' + (value / 100));
-            size_t rem = value % 100;
+            const size_t rem = value % 100;
             buf_[pos_++] = digits[rem * 2];
             buf_[pos_++] = digits[(rem * 2) + 1];
             return;
@@ -273,7 +273,7 @@ void FileWriter::appendInt(
         buf_[pos_++] = static_cast<char>('0' + (value / 1000));
         value %= 1000;
         buf_[pos_++] = static_cast<char>('0' + (value / 100));
-        size_t rem = value % 100;
+        const size_t rem = value % 100;
         buf_[pos_++] = digits[rem * 2];
         buf_[pos_++] = digits[(rem * 2) + 1];
         return;
