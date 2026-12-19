@@ -26,7 +26,7 @@ public:
 private:
 
     FileWriter output_;
-    int depth_;
+    int depth_{0};
 
     void writeIndent();
     void writeNode(std::string_view name, std::string_view data = {});

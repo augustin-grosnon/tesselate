@@ -69,9 +69,9 @@ private:
 
     const char* start_;
     const char* current_;
-    size_t line_;
-    size_t column_;
-    size_t startColumn_;
+    size_t line_{1};
+    size_t column_{1};
+    size_t startColumn_{1};
     Arena& arena_;
     [[no_unique_address]] [[maybe_unused]] KeywordTable keywords_;
     Token endToken_;

@@ -67,11 +67,6 @@ class HashTable
     {
         size_t hash = 0;
         std::optional<Entry> entry = std::nullopt;
-
-        [[nodiscard]] auto occupied() const noexcept -> bool
-        {
-            return entry.has_value();
-        }
     };
 
 public:
@@ -98,7 +93,9 @@ public:
 
         auto operator*() const -> value_type
         {
-            return {slot_->entry->key, slot_->entry->value};
+            auto& entry = slot_->entry;
+            assert(entry.has_value());
+            return {entry->key, entry->value};
         }
 
         auto operator->() const -> value_type* = delete;
@@ -145,7 +142,7 @@ public:
 
         void advance() noexcept
         {
-            while (slot_ != end_ && !slot_->occupied())
+            while (slot_ != end_ && !slot_->entry.has_value())
             {
                 ++slot_;
             }
@@ -176,7 +173,9 @@ public:
 
         auto operator*() const -> value_type
         {
-            return {slot_->entry->key, slot_->entry->value};
+            auto& entry = slot_->entry;
+            assert(entry.has_value());
+            return {entry->key, entry->value};
         }
 
         auto operator++() -> ConstIterator&
@@ -221,7 +220,7 @@ public:
 
         void advance() noexcept
         {
-            while (slot_ != end_ && !slot_->occupied())
+            while (slot_ != end_ && !slot_->entry.has_value())
             {
                 ++slot_;
             }
@@ -471,7 +470,7 @@ private:
         for (size_type i = 0; i < capacity_; ++i)
         {
             const Slot& slot = slots_[idx];
-            if (!slot.occupied())
+            if (!slot.entry.has_value())
             {
                 return capacity_;
             }
@@ -522,13 +521,10 @@ private:
 
         for (size_type i = 0; i < oldCapacity; ++i)
         {
-            if (oldSlots[i].occupied())
+            Slot& old = oldSlots[i];
+            if (old.entry.has_value())
             {
-                reinsert(
-                    std::move(oldSlots[i].entry->key),
-                    std::move(oldSlots[i].entry->value),
-                    oldSlots[i].hash
-                );
+                reinsert(std::move(old.entry->key), std::move(old.entry->value), old.hash);
             }
         }
     }
@@ -542,7 +538,7 @@ private:
         --size_;
 
         size_type current = (eraseIdx + 1) & mask();
-        while (slots_[current].occupied())
+        while (slots_[current].entry.has_value())
         {
             const size_type currentDistance = probeDistance(slots_[current].hash, current);
             if (currentDistance == 0)
@@ -576,7 +572,7 @@ private:
         for (size_type i = 0; i < capacity_; ++i)
         {
             Slot& slot = slots_[idx];
-            if (!slot.occupied())
+            if (!slot.entry.has_value())
             {
                 slot.hash = currentHash;
                 slot.entry.emplace(Entry{std::move(currentKey), std::move(currentValue)});
@@ -623,7 +619,7 @@ private:
         for (size_type i = 0; i < capacity_; ++i)
         {
             Slot& slot = slots_[idx];
-            if (!slot.occupied())
+            if (!slot.entry.has_value())
             {
                 slot.hash = currentHash;
                 slot.entry.emplace(Entry{std::move(currentKey), std::move(currentValue)});
@@ -666,7 +662,7 @@ private:
         for (size_type i = 0; i < capacity_; ++i)
         {
             Slot& slot = slots_[idx];
-            if (!slot.occupied())
+            if (!slot.entry.has_value())
             {
                 slot.hash = currentHash;
                 slot.entry.emplace(Entry{std::move(currentKey), std::move(currentValue)});

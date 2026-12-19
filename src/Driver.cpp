@@ -20,7 +20,9 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -47,6 +49,9 @@ namespace fs = std::filesystem;
     return outputDir / subdir / relativePath;
 }
 
+namespace
+{
+
 struct CompilerDiagnostic
 {
     size_t line = 0;
@@ -56,6 +61,8 @@ struct CompilerDiagnostic
     std::string message;
     bool endOfFile = false;
 };
+
+} // namespace
 
 [[nodiscard]] static auto splitLines(
     std::string_view src
@@ -396,24 +403,24 @@ static void processFile(
         const auto totalDuration =
             std::chrono::duration_cast<std::chrono::microseconds>(fileEnd - fileStart);
 
-        const auto lex_ms = static_cast<double>(lexDuration.count()) / 1000.0;
-        const auto parse_ms = static_cast<double>(parseDuration.count()) / 1000.0;
-        const auto sem_ms = static_cast<double>(semanticDuration.count()) / 1000.0;
-        const auto gen_ms = static_cast<double>(codegenDuration.count()) / 1000.0;
-        const auto diags_ms = static_cast<double>(diagsDuration.count()) / 1000.0;
-        const auto total_ms = static_cast<double>(totalDuration.count()) / 1000.0;
+        const auto lexMs = static_cast<double>(lexDuration.count()) / 1000.0;
+        const auto parseMs = static_cast<double>(parseDuration.count()) / 1000.0;
+        const auto semMs = static_cast<double>(semanticDuration.count()) / 1000.0;
+        const auto genMs = static_cast<double>(codegenDuration.count()) / 1000.0;
+        const auto diagsMs = static_cast<double>(diagsDuration.count()) / 1000.0;
+        const auto totalMs = static_cast<double>(totalDuration.count()) / 1000.0;
 
         const std::scoped_lock lock(printMutex);
         std::print(
             "[{:7.2f}ms] {:>7} tok | lex {:6.2f}ms | parse {:6.2f}ms | sem {:6.2f}ms | gen "
             "{:6.2f}ms | diag {:6.2f}ms -> {}\n",
-            total_ms,
+            totalMs,
             tokenCount,
-            lex_ms,
-            parse_ms,
-            sem_ms,
-            gen_ms,
-            diags_ms,
+            lexMs,
+            parseMs,
+            semMs,
+            genMs,
+            diagsMs,
             filePath.stem().native()
         );
     }
@@ -446,7 +453,10 @@ static void sortByFileSizeDesc(
     });
 }
 
-auto main(
+namespace
+{
+
+auto run(
     int argc, char* argv[]
 ) -> int
 {
@@ -575,4 +585,27 @@ auto main(
 #endif
 
     return 0;
+}
+
+} // namespace
+
+auto main(
+    int argc, char* argv[]
+) -> int
+{
+    try
+    {
+        return run(argc, argv);
+    }
+    catch (const std::exception& error)
+    {
+        std::fputs("error: ", stderr);
+        std::fputs(error.what(), stderr);
+        std::fputs("\n", stderr);
+    }
+    catch (...)
+    {
+        std::fputs("error: unknown exception\n", stderr);
+    }
+    return 1;
 }

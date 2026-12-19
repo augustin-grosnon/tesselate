@@ -33,6 +33,24 @@ public:
     [[nodiscard]] auto symbolTable() noexcept -> SymbolTable&;
     [[nodiscard]] auto hasErrors() const noexcept -> bool;
 
+    void visit(ASTNode& node) override;
+    void visit(ProgNode& node) override;
+    void visit(ClassDeclNode& node) override;
+    void visit(FuncDefListNode& node) override;
+    void visit(FuncDefNode& node) override;
+    void visit(FuncDeclNode& node) override;
+    void visit(VarDeclNode& node) override;
+    void visit(StatBlockNode& node) override;
+    void visit(IdNode& node) override;
+    void visit(AssignStatNode& node) override;
+    void visit(IfStatNode& node) override;
+    void visit(WhileStatNode& node) override;
+    void visit(GetStatNode& node) override;
+    void visit(PutStatNode& node) override;
+    void visit(ReturnStatNode& node) override;
+    void visit(FCallNode& node) override;
+    void visit(DotNode& node) override;
+
 private:
 
     Arena& arena_;
@@ -51,24 +69,6 @@ private:
     std::pmr::unordered_map<const ASTNode*, FunctionEntry*> preRegisteredFunctionDefs_;
 
     void analyze(ASTNode* root);
-
-    void visit(ASTNode& node) override;
-    void visit(ProgNode& node) override;
-    void visit(ClassDeclNode& node) override;
-    void visit(FuncDefListNode& node) override;
-    void visit(FuncDefNode& node) override;
-    void visit(FuncDeclNode& node) override;
-    void visit(VarDeclNode& node) override;
-    void visit(StatBlockNode& node) override;
-    void visit(IdNode& node) override;
-    void visit(AssignStatNode& node) override;
-    void visit(IfStatNode& node) override;
-    void visit(WhileStatNode& node) override;
-    void visit(GetStatNode& node) override;
-    void visit(PutStatNode& node) override;
-    void visit(ReturnStatNode& node) override;
-    void visit(FCallNode& node) override;
-    void visit(DotNode& node) override;
 
     void visitMainBody(ASTNode& node);
     void visitFunctionBody(ASTNode& node);

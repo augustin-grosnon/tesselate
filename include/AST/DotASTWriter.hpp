@@ -26,7 +26,7 @@ public:
 private:
 
     FileWriter output_;
-    int nodeId_;
+    int nodeId_{0};
 
     void writeHeader();
     void writeFooter();

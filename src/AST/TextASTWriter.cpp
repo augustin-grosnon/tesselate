@@ -12,7 +12,7 @@ TextASTWriter::TextASTWriter(
     const std::filesystem::path& path
 )
     : output_(path)
-    , depth_(0)
+
 {
 }
 

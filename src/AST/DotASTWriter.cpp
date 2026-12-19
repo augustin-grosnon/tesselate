@@ -12,7 +12,7 @@ DotASTWriter::DotASTWriter(
     const std::filesystem::path& path
 )
     : output_(path)
-    , nodeId_(0)
+
 {
 }
 

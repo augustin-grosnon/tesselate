@@ -100,8 +100,8 @@ template <std::ranges::input_range R>
     R&& r
 )
 {
-    using value_t = std::ranges::range_value_t<std::remove_cvref_t<R>>;
-    value_t total{};
+    using Value = std::ranges::range_value_t<std::remove_cvref_t<R>>;
+    Value total{};
     for (auto&& elem : std::forward<R>(r))
     {
         total += elem;
@@ -114,8 +114,8 @@ template <std::ranges::input_range R, typename Proj>
     R&& r, Proj proj
 )
 {
-    using proj_t = std::invoke_result_t<Proj, std::ranges::range_reference_t<R>>;
-    proj_t total{};
+    using Projected = std::invoke_result_t<Proj, std::ranges::range_reference_t<R>>;
+    Projected total{};
     for (auto&& elem : std::forward<R>(r))
     {
         total += std::invoke(proj, std::forward<decltype(elem)>(elem));
@@ -128,8 +128,8 @@ template <std::ranges::input_range R>
     R&& r
 )
 {
-    using value_t = std::ranges::range_value_t<std::remove_cvref_t<R>>;
-    value_t result{1};
+    using Value = std::ranges::range_value_t<std::remove_cvref_t<R>>;
+    Value result{1};
     for (auto&& elem : std::forward<R>(r))
     {
         result *= elem;
@@ -145,9 +145,9 @@ template <std::ranges::input_range R, typename Pred>
         std::vector<std::ranges::range_value_t<std::remove_cvref_t<R>>>,
         std::vector<std::ranges::range_value_t<std::remove_cvref_t<R>>>>
 {
-    using value_t = std::ranges::range_value_t<std::remove_cvref_t<R>>;
-    std::vector<value_t> yes;
-    std::vector<value_t> no;
+    using Value = std::ranges::range_value_t<std::remove_cvref_t<R>>;
+    std::vector<Value> yes;
+    std::vector<Value> no;
     for (auto&& elem : std::forward<R>(r))
     {
         if (std::invoke(std::forward<Pred>(pred), elem))
@@ -167,8 +167,8 @@ template <std::ranges::input_range R>
     R&& r
 )
 {
-    using value_t = std::ranges::range_value_t<std::remove_cvref_t<R>>;
-    std::unordered_map<value_t, std::size_t> freq;
+    using Value = std::ranges::range_value_t<std::remove_cvref_t<R>>;
+    std::unordered_map<Value, std::size_t> freq;
     for (auto&& elem : std::forward<R>(r))
     {
         ++freq[elem];
@@ -181,8 +181,8 @@ template <std::ranges::input_range R, typename Proj>
     R&& r, Proj&& proj
 )
 {
-    using proj_t = std::invoke_result_t<Proj, std::ranges::range_reference_t<R>>;
-    std::unordered_map<proj_t, std::size_t> freq;
+    using Projected = std::invoke_result_t<Proj, std::ranges::range_reference_t<R>>;
+    std::unordered_map<Projected, std::size_t> freq;
     for (auto&& elem : std::forward<R>(r))
     {
         ++freq[std::invoke(std::forward<Proj>(proj), elem)];

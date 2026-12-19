@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -31,10 +32,15 @@
 
 namespace fs = std::filesystem;
 
+namespace
+{
+
 struct DriverOptions
 {
     bool includeAdvisoryDiagnostics = true;
 };
+
+} // namespace
 
 [[nodiscard]] static auto isAdvisoryDiagnostic(
     SemanticErrorKind kind
@@ -605,9 +611,8 @@ static void outputJSON(
     std::vector<Token*> tokens;
     while (true)
     {
-        Token* token = lexer.nextToken();
-        tokens.push_back(token);
-        if (token->type == TokenType::EndOfFile)
+        tokens.push_back(lexer.nextToken());
+        if (tokens.back()->type == TokenType::EndOfFile)
         {
             break;
         }
@@ -643,7 +648,10 @@ static void outputJSON(
     std::cout << "}\n";
 }
 
-auto main(
+namespace
+{
+
+auto run(
     int argc, char** argv
 ) -> int
 {
@@ -683,4 +691,27 @@ auto main(
     );
     outputJSON(source, options);
     return 0;
+}
+
+} // namespace
+
+auto main(
+    int argc, char** argv
+) -> int
+{
+    try
+    {
+        return run(argc, argv);
+    }
+    catch (const std::exception& error)
+    {
+        std::fputs("error: ", stderr);
+        std::fputs(error.what(), stderr);
+        std::fputs("\n", stderr);
+    }
+    catch (...)
+    {
+        std::fputs("error: unknown exception\n", stderr);
+    }
+    return 1;
 }

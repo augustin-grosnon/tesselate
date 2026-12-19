@@ -74,8 +74,7 @@ public:
         static_assert(
             std::is_nothrow_destructible_v<T>, "Arena-managed types must have noexcept destructors"
         );
-        void* memory = allocate(sizeof(T), alignof(T));
-        T* result = new (memory) T(std::forward<Args>(args)...);
+        T* result = new (allocate(sizeof(T), alignof(T))) T(std::forward<Args>(args)...);
         if constexpr (!std::is_trivially_destructible_v<T>)
         {
             registerDestructor(result, [](void* p) noexcept -> auto { static_cast<T*>(p)->~T(); });
@@ -137,9 +136,9 @@ public:
 
 private:
 
-    struct PmrAdapter final : std::pmr::memory_resource
+    class PmrAdapter final : public std::pmr::memory_resource
     {
-        Arena* owner_;
+    public:
 
         explicit PmrAdapter(
             Arena* owner
@@ -148,18 +147,22 @@ private:
         {
         }
 
+    private:
+
         auto do_allocate(size_t bytes, size_t align) -> void* override;
         void do_deallocate(void* /*ptr*/, size_t /*bytes*/, size_t /*align*/) noexcept override;
         [[nodiscard]] auto do_is_equal(const std::pmr::memory_resource& other) const noexcept
             -> bool override;
+
+        Arena* owner_;
     };
 
-    Block* head_;
-    Block* tail_;
-    Block* current_;
+    Block* head_{nullptr};
+    Block* tail_{nullptr};
+    Block* current_{nullptr};
     size_t blockSize_;
-    size_t bytesAllocated_;
-    Dtor* dtors_;
+    size_t bytesAllocated_{0};
+    Dtor* dtors_{nullptr};
     PmrAdapter pmrAdapter_;
 
     void registerDestructor(void* obj, void (*call)(void*));

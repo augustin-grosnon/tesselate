@@ -58,7 +58,7 @@ CheckOptions:
   readability-identifier-naming.StructCase: CamelCase
   readability-identifier-naming.EnumCase: CamelCase
   readability-identifier-naming.TypeAliasCase: CamelCase
-  readability-identifier-naming.TypeAliasIgnoredRegexp: "^(value_type|difference_type)$"
+  readability-identifier-naming.TypeAliasIgnoredRegexp: "^(value_type|difference_type|size_type|key_type|mapped_type|hasher|key_equal|reference|const_reference|pointer|const_pointer|iterator|const_iterator|iterator_category)$"
   readability-identifier-naming.TemplateParameterCase: CamelCase
   readability-identifier-naming.ConceptCase: CamelCase
 

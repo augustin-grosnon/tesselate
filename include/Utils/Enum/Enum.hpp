@@ -63,9 +63,9 @@ template <ranges::StrictEnum E, std::size_t N>
 template <NamedEnum E, E First, E Last> [[nodiscard]] consteval auto allNames()
 {
     constexpr auto values = makeEnumValues<E, First, Last>();
-    constexpr std::size_t N = values.size();
-    std::array<std::string_view, N> names{};
-    for (std::size_t i = 0; i < N; ++i)
+    constexpr std::size_t count = values.size();
+    std::array<std::string_view, count> names{};
+    for (std::size_t i = 0; i < count; ++i)
     {
         names[i] = enumName(values[i]);
     }

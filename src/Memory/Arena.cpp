@@ -1,6 +1,7 @@
 #include "Memory/Arena.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <cstddef>
 #include <cstdio>
@@ -42,12 +43,7 @@ auto Arena::PmrAdapter::do_is_equal(
 Arena::Arena(
     size_t blockSize
 )
-    : head_(nullptr)
-    , tail_(nullptr)
-    , current_(nullptr)
-    , blockSize_(blockSize)
-    , bytesAllocated_(0)
-    , dtors_(nullptr)
+    : blockSize_(blockSize)
     , pmrAdapter_(this)
 #ifdef ARENA_USE_SYSTEM_ALLOC
     , sysAllocs_(nullptr)
@@ -142,10 +138,8 @@ auto Arena::allocateRaw(
     assert(current_ != nullptr && "Arena must have a current block before allocating");
     assert(current_->data != nullptr && "Arena current block data must be allocated");
 
-    std::byte* ptr = current_->data + current_->used;
     size_t space = current_->size - current_->used;
-
-    void* alignedPtr = static_cast<void*>(ptr);
+    void* alignedPtr = current_->data + current_->used;
     void* aligned = std::align(alignment, size, alignedPtr, space);
 
     if (aligned == nullptr) [[unlikely]]
@@ -159,9 +153,8 @@ auto Arena::allocateRaw(
             current_ = allocateBlock(std::max(blockSize_, size + alignment));
         }
 
-        ptr = current_->data;
         space = current_->size;
-        alignedPtr = static_cast<void*>(ptr);
+        alignedPtr = current_->data;
         aligned = std::align(alignment, size, alignedPtr, space);
 
         if (aligned == nullptr) [[unlikely]]
@@ -366,15 +359,15 @@ auto Arena::allocateBlock(
         std::abort();
     }
 
-    constexpr size_t MaxArenaAlignment = 64;
-    const size_t dataSize = (size + MaxArenaAlignment - 1) & ~(MaxArenaAlignment - 1);
+    constexpr size_t maxArenaAlignment = 64;
+    const size_t dataSize = (size + maxArenaAlignment - 1) & ~(maxArenaAlignment - 1);
     assert(dataSize >= size && "Arena block storage size must cover the requested block size");
     assert(
-        dataSize % MaxArenaAlignment == 0 &&
+        dataSize % maxArenaAlignment == 0 &&
         "Arena block storage size must preserve aligned_alloc alignment"
     );
 
-    auto* data = static_cast<std::byte*>(std::aligned_alloc(MaxArenaAlignment, dataSize));
+    auto* data = static_cast<std::byte*>(std::aligned_alloc(maxArenaAlignment, dataSize));
     if (data == nullptr)
     {
         ::operator delete(block, std::align_val_t(alignof(Block)));

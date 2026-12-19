@@ -27,8 +27,8 @@ public:
 private:
 
     FileWriter output_;
-    int depth_;
-    [[maybe_unused]] bool isFirstChild_;
+    int depth_{0};
+    [[maybe_unused]] bool isFirstChild_{true};
 
     void writeIndent();
     void writeNodeStart(std::string_view name, std::string_view data = {});

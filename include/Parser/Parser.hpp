@@ -58,12 +58,12 @@ private:
 
     Lexer lexer_;
     Arena& arena_;
-    ASTNode* astRoot_;
-    Token* previous_;
-    Token* next_;
+    ASTNode* astRoot_{nullptr};
+    Token* previous_{nullptr};
+    Token* next_{nullptr};
     FileWriter derivation_;
     FileWriter errors_;
-    bool hasError_;
+    bool hasError_{false};
     bool shouldLogDerivation_;
     bool shouldLogErrors_;
     std::vector<std::string>* errorList_;

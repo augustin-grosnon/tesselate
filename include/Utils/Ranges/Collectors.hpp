@@ -21,8 +21,8 @@ template <std::ranges::input_range R>
     R&& r
 )
 {
-    using value_t = std::ranges::range_value_t<std::remove_cvref_t<R>>;
-    std::vector<value_t> result;
+    using Value = std::ranges::range_value_t<std::remove_cvref_t<R>>;
+    std::vector<Value> result;
     for (auto&& elem : std::forward<R>(r))
     {
         result.push_back(std::forward<decltype(elem)>(elem));
@@ -69,12 +69,12 @@ template <PairRange R>
     R&& range
 )
 {
-    using ref_t = std::ranges::range_reference_t<std::remove_cvref_t<R>>;
-    using first_t = std::remove_cvref_t<std::tuple_element_t<0, std::remove_cvref_t<ref_t>>>;
-    using second_t = std::remove_cvref_t<std::tuple_element_t<1, std::remove_cvref_t<ref_t>>>;
-    using value_t = std::pair<first_t, second_t>;
+    using Reference = std::ranges::range_reference_t<std::remove_cvref_t<R>>;
+    using First = std::remove_cvref_t<std::tuple_element_t<0, std::remove_cvref_t<Reference>>>;
+    using Second = std::remove_cvref_t<std::tuple_element_t<1, std::remove_cvref_t<Reference>>>;
+    using Value = std::pair<First, Second>;
 
-    std::vector<value_t> result;
+    std::vector<Value> result;
     for (auto&& p : std::forward<R>(range))
     {
         if (std::get<1>(p) != nullptr)
@@ -93,9 +93,9 @@ template <std::ranges::input_range R, typename Pred>
     R&& range, Pred&& pred
 )
 {
-    using value_t = std::ranges::range_value_t<std::remove_cvref_t<R>>;
+    using Value = std::ranges::range_value_t<std::remove_cvref_t<R>>;
     return std::forward<R>(range) | std::views::filter(std::forward<Pred>(pred)) |
-           std::ranges::to<std::vector<value_t>>();
+           std::ranges::to<std::vector<Value>>();
 }
 
 template <std::ranges::input_range R, typename Pred, typename Proj, typename Comp = std::less<>>

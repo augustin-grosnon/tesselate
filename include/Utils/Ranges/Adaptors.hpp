@@ -13,9 +13,9 @@ template <typename Fn> struct PipeAdaptor : std::ranges::range_adaptor_closure<P
     Fn fn;
 
     explicit constexpr PipeAdaptor(
-        Fn fn_
+        Fn function
     )
-        : fn(std::move(fn_))
+        : fn(std::move(function))
     {
     }
 

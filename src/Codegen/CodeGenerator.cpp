@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <ranges>
@@ -77,7 +78,7 @@ auto CodeGenerator::firstConcreteSourceLine(
         }
 
         const auto& children = current->getChildren();
-        for (auto it : std::views::reverse(children))
+        for (auto* it : std::views::reverse(children))
         {
             stack.push_back(it);
         }
@@ -1339,13 +1340,11 @@ void CodeGenerator::generateFunctionCall(
 
     if (argList != nullptr)
     {
-        for (ASTNode* arg : ast::childrenOf(*argList))
-        {
-            if (arg != nullptr)
-            {
-                argNodes.push_back(arg);
-            }
-        }
+        std::ranges::copy_if(
+            ast::childrenOf(*argList),
+            std::back_inserter(argNodes),
+            [](const ASTNode* arg) -> bool { return arg != nullptr; }
+        );
     }
 
     std::string label;
@@ -2344,13 +2343,11 @@ void CodeGenerator::emitEvalExpr(
             }
             if (argList != nullptr)
             {
-                for (ASTNode* arg : ast::childrenOf(*argList))
-                {
-                    if (arg != nullptr)
-                    {
-                        argNodes.push_back(arg);
-                    }
-                }
+                std::ranges::copy_if(
+                    ast::childrenOf(*argList),
+                    std::back_inserter(argNodes),
+                    [](const ASTNode* arg) -> bool { return arg != nullptr; }
+                );
             }
 
             std::string label;
@@ -3089,7 +3086,7 @@ auto CodeGenerator::typeOfObjectExpr(
         {
             const ASTNode* methodId = nullptr;
             const ASTNode* argList = nullptr;
-            for (ASTNode* callChild : ast::childrenOf(*children[1]))
+            for (const ASTNode* callChild : ast::childrenOf(*children[1]))
             {
                 if (callChild->getType() == ASTNodeType::Id)
                 {
@@ -4008,7 +4005,7 @@ auto CodeGenerator::inferExprType(
         {
             const ASTNode* methodId = nullptr;
             const ASTNode* argList = nullptr;
-            for (ASTNode* callChild : ast::childrenOf(*children[1]))
+            for (const ASTNode* callChild : ast::childrenOf(*children[1]))
             {
                 if (callChild->getType() == ASTNodeType::Id)
                 {

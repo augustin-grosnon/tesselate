@@ -14,8 +14,7 @@ JsonASTWriter::JsonASTWriter(
     const std::filesystem::path& path
 )
     : output_(path)
-    , depth_(0)
-    , isFirstChild_(true)
+
 {
 }
 

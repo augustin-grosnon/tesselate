@@ -418,11 +418,7 @@ void SemanticAnalyzer::visit(
         return;
     }
 
-#ifndef HASHTABLE_USE_STD
-    auto _ = classInfo->methods.emplace(sig->name, sig);
-#else
-    auto _ = classInfo->methods.emplace(sig->name, sig);
-#endif /* HASHTABLE_USE_STD */
+    classInfo->methods.emplace(sig->name, sig);
 }
 
 void SemanticAnalyzer::visit(
