@@ -1,0 +1,38 @@
+// t() : integer
+//   do
+//     // return (55 or 2 * 1 + 4 and 3);
+//     return (55 or 4 * 2 + 1 and 3);
+//   end
+// main local do end
+// class TEST {
+//   public
+//     id() : void;
+// };
+// test_func() : void
+//   local
+//     integer val;
+//     TEST id;
+//   do
+//     val = id.id().test[42].value.truck().val;
+//   end
+
+class BASE {
+}
+
+class PARENT1 : BASE {
+    pub id: int;
+}
+
+class PARENT2 : BASE {
+    pub id: int;
+}
+
+class CHILD : PARENT1, PARENT2 {
+}
+
+fn main() {
+    let child: CHILD;
+    let result: int;
+
+    result = child.id;
+}

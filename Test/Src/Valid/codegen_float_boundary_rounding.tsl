@@ -1,0 +1,20 @@
+// Expected output:
+// 1.2344
+// 1.2345
+// 3.333333
+// -1.2345
+
+fn main() {
+    let a: float;
+    let b: float;
+    let c: float;
+
+    a = 1.2344;
+    b = 1.2345;
+    c = 10.0 / 3.0;
+    print(a);
+    print(b);
+    print(c);
+    c = -1.2345;
+    print(c);
+}

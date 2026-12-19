@@ -1,0 +1,24 @@
+// Expected output:
+// 7
+// B{n=N{v=5}, k=2}
+
+class N {
+    pub v: int;
+}
+
+class A {
+    pub n: N;
+}
+
+class B : A {
+    pub k: int;
+}
+
+fn main() {
+    let b: B;
+
+    b.n.v = 5;
+    b.k = 2;
+    print(b.n.v + b.k);
+    print(b);
+}

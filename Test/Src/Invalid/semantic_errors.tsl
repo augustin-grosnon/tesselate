@@ -1,0 +1,83 @@
+class PRIV_TEST {
+    secret: int;
+    fn compute() -> int;
+    pub fn getValue() -> int {
+        return secret;
+    }
+}
+
+class ORPHAN_BASE {
+    pub fn declared();
+}
+
+class RETURN_MISMATCH {
+    pub fn getVoid();
+}
+
+class PARAM_COUNT_MISMATCH {
+    pub fn run(x: int);
+}
+
+class PARAM_TYPE_MISMATCH {
+    pub fn process(x: int) -> int;
+}
+
+fn missingReturn() -> int {
+    print(0);
+}
+
+fn useUndeclaredVar() {
+    let x: int;
+
+    x = phantom;
+}
+
+fn callUndeclaredFunc() {
+    print(doesNotExist(1));
+}
+
+fn useUndeclaredClass() {
+    let obj: GhostType;
+}
+
+fn duplicateDeclaration() {
+    let x: int;
+    let x: int;
+}
+
+fn typeMismatch() {
+    let target: int;
+    let source: float;
+
+    source = 3.14;
+    target = source;
+}
+
+fn knownFunc(x: int) -> int {
+    return x;
+}
+
+fn argCountMismatch() {
+    print(knownFunc(1, 2));
+}
+
+fn argTypeMismatch() {
+    let f: float;
+
+    f = 3.14;
+    print(knownFunc(f));
+}
+
+fn undefinedMemberAccess() {
+    let obj: PRIV_TEST;
+
+    obj.nonExistent = 0;
+}
+
+fn main() {
+    let obj: PRIV_TEST;
+    let x: int;
+
+    x = obj.secret;
+    obj.compute();
+}

@@ -1,0 +1,25 @@
+// Expected output:
+// 1
+// 1
+// 1
+// 0
+// 1
+
+fn main() {
+    let a: int;
+    let b: int;
+    let c: int;
+    let d: int;
+    let e: int;
+
+    a = 1.5 > 1;
+    b = 1 < 1.5;
+    c = 2.0 == 2;
+    d = 2.0 < 2;
+    e = -2.0 < -1;
+    print(a);
+    print(b);
+    print(c);
+    print(d);
+    print(e);
+}

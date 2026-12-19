@@ -1,0 +1,18 @@
+// Expected output:
+// 10
+// [CELL{value=4}, CELL{value=6}]
+
+class CELL {
+    pub value: int;
+}
+
+fn main() {
+    let arr: CELL[2];
+    let total: int;
+
+    arr[0].value = 4;
+    arr[1].value = 6;
+    total = arr[0].value + arr[1].value;
+    print(total);
+    print(arr);
+}

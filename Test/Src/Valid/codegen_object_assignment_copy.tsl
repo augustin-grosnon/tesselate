@@ -1,0 +1,22 @@
+// Expected output:
+// 5
+// 9
+// CELL{value=5}
+// CELL{value=9}
+
+class CELL {
+    pub value: int;
+}
+
+fn main() {
+    let a: CELL;
+    let b: CELL;
+
+    a.value = 5;
+    b = a;
+    b.value = 9;
+    print(a.value);
+    print(b.value);
+    print(a);
+    print(b);
+}

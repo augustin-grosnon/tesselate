@@ -1,0 +1,29 @@
+class IN_C : IN_A, IN_B {
+}
+
+class IN_A {
+}
+
+class IN_B : IN_A {
+}
+
+class IN_E {
+    pub in_b: IN_D;
+}
+
+class IN_D {
+    pub in_a: IN_E;
+}
+
+class IN_F : IN_E, IN_E {
+}
+
+class IN_G : IN_G {
+}
+
+class IN_H {
+    pub in_h: IN_H;
+}
+
+fn main() {
+}

@@ -1,0 +1,18 @@
+// Expected output:
+// 42
+// TESTER{}
+
+class TESTER {
+    pub fn ping(x: int) -> int {
+        return x + 1;
+    }
+}
+
+fn main() {
+    let t: TESTER;
+    let y: int;
+
+    y = t.ping(41);
+    print(y);
+    print(t);
+}

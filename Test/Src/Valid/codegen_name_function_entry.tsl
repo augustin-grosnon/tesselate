@@ -1,0 +1,13 @@
+// Expected output:
+// 1
+
+fn entry(x: int) -> int {
+    return x;
+}
+
+fn main() {
+    let y: int;
+
+    y = entry(1);
+    print(y);
+}

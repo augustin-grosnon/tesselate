@@ -1,0 +1,40 @@
+// Expected output:
+// 2
+// TOP{ws=[WRAP{arr=[B{}, B{}]}]}
+// B{}
+
+class A {
+    pub fn speak() -> int {
+        return 1;
+    }
+}
+
+class B : A {
+    pub fn speak() -> int {
+        return 2;
+    }
+}
+
+class WRAP {
+    pub arr: B[2];
+}
+
+class TOP {
+    pub ws: WRAP[1];
+}
+
+fn callSpeak(x: A) -> int {
+    return x.speak();
+}
+
+fn main() {
+    let t: TOP;
+    let b: B;
+    let y: int;
+
+    b = t.ws[0].arr[1];
+    y = callSpeak(b);
+    print(y);
+    print(t);
+    print(b);
+}

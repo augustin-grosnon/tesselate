@@ -25,6 +25,7 @@
 #include <exception>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <iterator>
@@ -221,8 +222,18 @@ static void processFile(
         const fs::path parserFileBase = parserDir / sourceName / sourceName;
         fs::create_directories(parserFileBase.parent_path(), ec);
 
-        Parser parser(parserLexer, arena, parserFileBase);
+        std::vector<std::string> syntaxErrors;
+        Parser parser(parserLexer, arena, &syntaxErrors);
         parser.parse();
+        {
+            auto syntaxErrorsPath = parserFileBase;
+            syntaxErrorsPath += ".outsyntaxerrors";
+            std::ofstream syntaxErrorsOut(syntaxErrorsPath);
+            for (const std::string& error : syntaxErrors)
+            {
+                syntaxErrorsOut << error << '\n';
+            }
+        }
         parserErrors = parser.parseErrors();
         astRoot = parser.getASTRoot();
         sourceComments = parser.getSourceComments();
@@ -434,7 +445,7 @@ static void processFile(
 {
     return fs::recursive_directory_iterator(dirPath) |
            std::views::filter([](const fs::directory_entry& e) -> bool {
-               return e.is_regular_file() && e.path().extension() == ".src";
+               return e.is_regular_file() && e.path().extension() == ".tsl";
            }) |
            std::views::transform([](const fs::directory_entry& e) -> fs::path {
                return e.path();

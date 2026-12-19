@@ -1,0 +1,57 @@
+class CL_BASE_1 {
+    pub fn eval(t: float) -> float {
+        let result: float;
+
+        return result + 1.0;
+    }
+    pub fn only_in_base_1(x: float) -> float {
+        let result: float;
+
+        return result + x;
+    }
+    pub fn in_base_1_and_2(x: float) -> float {
+        let result: float;
+
+        return result + x;
+    }
+}
+
+class CL_BASE_2 {
+    pub fn eval(t: float) -> float {
+        let result: float;
+
+        return result + 2.0;
+    }
+    pub fn only_in_base_2(x: float) -> float {
+        let result: float;
+
+        return result + x;
+    }
+    pub fn in_base_1_and_2(x: float) -> float {
+        let result: float;
+
+        return result + x + 1.0;
+    }
+}
+
+class CL_DERIVED : CL_BASE_1, CL_BASE_2 {
+    pub fn eval(t: float) -> float {
+        let result: float;
+
+        return result + 3.0;
+    }
+    pub fn in_base_1_and_2(x: float) -> float {
+        let result: float;
+
+        return result + x + 2.0;
+    }
+}
+
+fn main() {
+    let test: CL_DERIVED;
+
+    test.eval(3.14);
+    test.only_in_base_1(2.71);
+    test.only_in_base_2(1.41);
+    test.in_base_1_and_2(2.71);
+}

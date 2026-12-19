@@ -1,0 +1,78 @@
+// Expected output:
+// 1
+// 2
+// 3
+// 2
+// 21
+// 22
+// 23
+// TokenA{}
+// TokenB{}
+// Parent{}
+// Child{}
+
+class TokenA {
+}
+
+class TokenB {
+}
+
+class Parent {
+    pub fn pong() -> int {
+        return 11;
+    }
+    pub fn pong(a: TokenA) -> int {
+        return 12;
+    }
+    pub fn pong(a: TokenA, b: TokenB) -> int {
+        return 13;
+    }
+}
+
+class Child : Parent {
+    pub fn pong() -> int {
+        return 21;
+    }
+    pub fn pong(a: TokenA) -> int {
+        return 22;
+    }
+    pub fn pong(a: TokenA, b: TokenB) -> int {
+        return 23;
+    }
+}
+
+fn pick() -> int {
+    return 1;
+}
+
+fn pick(a: TokenA) -> int {
+    return 2;
+}
+
+fn pick(a: TokenA, b: TokenB) -> int {
+    return 3;
+}
+
+fn relay(a: TokenA) -> int {
+    return pick(a);
+}
+
+fn main() {
+    let a: TokenA;
+    let b: TokenB;
+    let p: Parent;
+    let c: Child;
+
+    p = c;
+    print(pick());
+    print(pick(a));
+    print(pick(a, b));
+    print(relay(a));
+    print(p.pong());
+    print(p.pong(a));
+    print(p.pong(a, b));
+    print(a);
+    print(b);
+    print(p);
+    print(c);
+}

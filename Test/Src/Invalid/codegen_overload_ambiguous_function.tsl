@@ -1,0 +1,19 @@
+class Base {
+}
+
+class Derived : Base {
+}
+
+fn pick(x: Base) -> int {
+    return 1;
+}
+
+fn pick(x: Derived) -> int {
+    return 2;
+}
+
+fn main() {
+    let d: Derived;
+
+    print(pick(d));
+}

@@ -1,0 +1,22 @@
+// Expected output:
+// 51
+
+fn probe(n: int) -> int {
+    let keep: int;
+    let child: int;
+
+    keep = n;
+    if n <= 1 {
+        return keep;
+    } else {
+        child = probe(n - 1);
+        return keep * 10 + child;
+    }
+}
+
+fn main() {
+    let out: int;
+
+    out = probe(3);
+    print(out);
+}

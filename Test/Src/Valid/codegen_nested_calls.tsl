@@ -1,0 +1,17 @@
+// Expected output:
+// 13
+
+fn square(x: int) -> int {
+    return x * x;
+}
+
+fn get_sum(a: int, b: int) -> int {
+    return a + b;
+}
+
+fn main() {
+    let result: int;
+
+    result = get_sum(square(2), square(3));
+    print(result);
+}

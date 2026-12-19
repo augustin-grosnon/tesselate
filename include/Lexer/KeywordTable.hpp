@@ -16,9 +16,9 @@ public:
 
 private:
 
-    static constexpr std::size_t maxKeywordLength_ = 8;
+    static constexpr std::size_t maxKeywordLength_ = 6;
     static_assert(
-        maxKeywordLength_ == std::string_view{"inherits"}.size(),
+        maxKeywordLength_ == std::string_view{"return"}.size(),
         "maxKeywordLength_ must equal the length of the longest keyword"
     );
 };
@@ -39,34 +39,26 @@ constexpr auto KeywordTable::lookup(
         {
             return TokenType::If;
         }
-        if (sv == "do")
+        if (sv == "fn")
         {
-            return TokenType::Do;
-        }
-        if (sv == "or")
-        {
-            return TokenType::Or;
+            return TokenType::Fn;
         }
         break;
     case 3:
-        if (sv == "end")
+        if (sv == "int")
         {
-            return TokenType::End;
+            return TokenType::Int;
         }
-        if (sv == "and")
+        if (sv == "pub")
         {
-            return TokenType::And;
+            return TokenType::Pub;
         }
-        if (sv == "not")
+        if (sv == "let")
         {
-            return TokenType::Not;
+            return TokenType::Let;
         }
         break;
     case 4:
-        if (sv == "then")
-        {
-            return TokenType::Then;
-        }
         if (sv == "else")
         {
             return TokenType::Else;
@@ -74,14 +66,6 @@ constexpr auto KeywordTable::lookup(
         if (sv == "read")
         {
             return TokenType::Read;
-        }
-        if (sv == "void")
-        {
-            return TokenType::Void;
-        }
-        if (sv == "main")
-        {
-            return TokenType::Main;
         }
         break;
     case 5:
@@ -97,39 +81,15 @@ constexpr auto KeywordTable::lookup(
         {
             return TokenType::Float;
         }
-        if (sv == "write")
+        if (sv == "print")
         {
-            return TokenType::Write;
-        }
-        if (sv == "local")
-        {
-            return TokenType::Local;
+            return TokenType::Print;
         }
         break;
     case 6:
-        if (sv == "public")
-        {
-            return TokenType::Public;
-        }
         if (sv == "return")
         {
             return TokenType::Return;
-        }
-        break;
-    case 7:
-        if (sv == "integer")
-        {
-            return TokenType::Integer;
-        }
-        if (sv == "private")
-        {
-            return TokenType::Private;
-        }
-        break;
-    case 8:
-        if (sv == "inherits")
-        {
-            return TokenType::Inherits;
         }
         break;
     default:

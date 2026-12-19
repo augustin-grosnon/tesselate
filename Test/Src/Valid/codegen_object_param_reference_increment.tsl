@@ -1,0 +1,24 @@
+// Expected output:
+// 6
+// 6
+// P{x=6}
+
+class P {
+    pub x: int;
+}
+
+fn inc(p: P) -> int {
+    p.x = p.x + 1;
+    return p.x;
+}
+
+fn main() {
+    let a: P;
+    let r: int;
+
+    a.x = 5;
+    r = inc(a);
+    print(r);
+    print(a.x);
+    print(a);
+}

@@ -1,0 +1,52 @@
+// Expected output:
+// 11
+// 5
+// Input:
+// 1
+
+class BOX {
+    pub v: int;
+    pub fn add(x: int) -> int {
+        return x + 1;
+    }
+}
+
+fn fold(arr: int[], n: int) -> int {
+    let i: int;
+    let s: int;
+
+    i = 0;
+    s = 0;
+    while i < n {
+        s = s + arr[i];
+        i = i + 1;
+    }
+    return s;
+}
+
+fn main() {
+    let a: int[3];
+    let boxes: BOX[2];
+    let b: BOX;
+    let x: int;
+    let t: int;
+
+    read(x);
+    a[0] = x;
+    a[1] = 2;
+    a[2] = 3;
+    boxes[0].v = a[0];
+    boxes[1].v = 4;
+    t = fold(a, 3);
+    t = b.add(t);
+    t = t + boxes[1].v;
+    if t > 0 {
+        while boxes[0].v < 5 {
+            boxes[0].v = boxes[0].v + 1;
+        }
+    } else {
+        t = 0;
+    }
+    print(t);
+    print(boxes[0].v);
+}

@@ -1,0 +1,24 @@
+// Expected output:
+// 42
+
+class BOX {
+    pub v: int;
+}
+
+fn makeBox(x: int) -> BOX {
+    let b: BOX;
+
+    b.v = x;
+    return b;
+}
+
+fn readBox(b: BOX, p: int, q: int) -> int {
+    return b.v;
+}
+
+fn main() {
+    let out: int;
+
+    out = readBox(makeBox(42), 7, 9);
+    print(out);
+}

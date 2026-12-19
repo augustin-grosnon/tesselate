@@ -1,0 +1,25 @@
+// Expected output:
+// 3
+// 99
+
+fn main() {
+    let i: int;
+    let total: int;
+
+    i = 0;
+    total = 0;
+    while i < 4 {
+        if i < 2 {
+            total = total + i;
+        } else {
+            total = total + 1;
+        }
+        i = i + 1;
+    }
+    print(total);
+    if total == 3 {
+        print(99);
+    } else {
+        print(0);
+    }
+}

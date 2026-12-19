@@ -1,0 +1,28 @@
+// Expected output:
+// 4
+// 10
+// B{a=4, b=6}
+
+class A {
+    pub a: int;
+    pub fn getA() -> int {
+        return a;
+    }
+}
+
+class B : A {
+    pub b: int;
+    pub fn sum() -> int {
+        return a + b;
+    }
+}
+
+fn main() {
+    let x: B;
+
+    x.a = 4;
+    x.b = 6;
+    print(x.getA());
+    print(x.sum());
+    print(x);
+}

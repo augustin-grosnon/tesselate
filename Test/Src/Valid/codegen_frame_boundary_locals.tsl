@@ -1,0 +1,24 @@
+// Expected output:
+// 199
+
+fn sumBoundary() -> int {
+    let arr: int[240];
+    let i: int;
+    let s: int;
+
+    i = 0;
+    s = 0;
+    while i < 240 {
+        arr[i] = i;
+        i = i + 1;
+    }
+    s = arr[0] + arr[99] + arr[100];
+    return s;
+}
+
+fn main() {
+    let out: int;
+
+    out = sumBoundary();
+    print(out);
+}

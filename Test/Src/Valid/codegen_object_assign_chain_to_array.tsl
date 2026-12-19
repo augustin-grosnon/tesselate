@@ -1,0 +1,26 @@
+// Expected output:
+// 44
+// [BOX{v=44}]
+
+class BOX {
+    pub v: int;
+}
+
+fn makeBox(x: int) -> BOX {
+    let b: BOX;
+
+    b.v = x;
+    return b;
+}
+
+fn idBox(b: BOX, pad: int) -> BOX {
+    return b;
+}
+
+fn main() {
+    let arr: BOX[1];
+
+    arr[0] = idBox(makeBox(44), 7);
+    print(arr[0].v);
+    print(arr);
+}

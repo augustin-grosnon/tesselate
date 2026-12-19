@@ -1,0 +1,30 @@
+// Expected output:
+// 15
+// [1, 2, 3, 4, 5]
+
+fn sum_array(arr: int[5]) -> int {
+    let i: int;
+    let sum: int;
+
+    i = 0;
+    sum = 0;
+    while i < 5 {
+        sum = sum + arr[i];
+        i = i + 1;
+    }
+    return sum;
+}
+
+fn main() {
+    let nums: int[5];
+    let result: int;
+
+    nums[0] = 1;
+    nums[1] = 2;
+    nums[2] = 3;
+    nums[3] = 4;
+    nums[4] = 5;
+    result = sum_array(nums);
+    print(result);
+    print(nums);
+}

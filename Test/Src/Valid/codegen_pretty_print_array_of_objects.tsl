@@ -1,0 +1,17 @@
+// Expected output:
+// [POINT{x=1, y=2}, POINT{x=3, y=4}]
+
+class POINT {
+    pub x: int;
+    pub y: int;
+}
+
+fn main() {
+    let pts: POINT[2];
+
+    pts[0].x = 1;
+    pts[0].y = 2;
+    pts[1].x = 3;
+    pts[1].y = 4;
+    print(pts);
+}

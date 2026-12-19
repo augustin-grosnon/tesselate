@@ -620,8 +620,7 @@ static void outputJSON(
 
     Lexer parserLexer(source.c_str(), arena);
     std::vector<std::string> errorList;
-    static constexpr char kTempBase[] = "/tmp/lsp_parser_temp";
-    Parser parser(parserLexer, arena, kTempBase, false, false, &errorList);
+    Parser parser(parserLexer, arena, &errorList);
     parser.parse();
     ASTNode* ast = parser.getASTRoot();
 

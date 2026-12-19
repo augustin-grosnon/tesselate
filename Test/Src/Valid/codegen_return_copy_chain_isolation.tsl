@@ -1,0 +1,31 @@
+// Expected output:
+// 5
+// 12
+// PAIR{a=2, b=3}
+// PAIR{a=9, b=3}
+
+class PAIR {
+    pub a: int;
+    pub b: int;
+}
+
+fn mk(x: int, y: int) -> PAIR {
+    let p: PAIR;
+
+    p.a = x;
+    p.b = y;
+    return p;
+}
+
+fn main() {
+    let p: PAIR;
+    let q: PAIR;
+
+    p = mk(2, 3);
+    q = p;
+    q.a = 9;
+    print(p.a + p.b);
+    print(q.a + q.b);
+    print(p);
+    print(q);
+}

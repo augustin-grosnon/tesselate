@@ -1,0 +1,27 @@
+// Expected output:
+// 9
+// 11
+// HOLDER{in=INNER{v=9}, nums=[1, 2, 3]}
+
+class INNER {
+    pub v: int;
+}
+
+class HOLDER {
+    pub in: INNER;
+    pub nums: int[3];
+}
+
+fn main() {
+    let h: HOLDER;
+    let out: int;
+
+    h.in.v = 9;
+    h.nums[0] = 1;
+    h.nums[1] = 2;
+    h.nums[2] = 3;
+    print(h.in.v);
+    out = h.nums[1] + h.in.v;
+    print(out);
+    print(h);
+}

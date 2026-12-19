@@ -1,0 +1,28 @@
+// Expected output:
+// 8
+// 10
+// 7
+// Point{x=5, y=10}
+// Point{x=3, y=7}
+
+class Point {
+    pub x: int;
+    pub y: int;
+}
+
+fn main() {
+    let p: Point;
+    let q: Point;
+    let sum: int;
+
+    p.x = 5;
+    p.y = 10;
+    q.x = 3;
+    q.y = 7;
+    sum = p.x + q.x;
+    print(sum);
+    print(p.y);
+    print(q.y);
+    print(p);
+    print(q);
+}

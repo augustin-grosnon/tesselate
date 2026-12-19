@@ -1,0 +1,17 @@
+// Expected output:
+// 7
+
+fn sum_ints(a: int, b: int) -> int {
+    return a + b;
+}
+
+fn main() {
+    let x: int;
+    let y: int;
+    let result: int;
+
+    x = 3;
+    y = 4;
+    result = sum_ints(x, y);
+    print(result);
+}

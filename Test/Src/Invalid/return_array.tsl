@@ -1,0 +1,8 @@
+fn test() -> int[] {
+}
+
+fn test_2() -> int[5] {
+}
+
+fn main() {
+}

@@ -1,0 +1,42 @@
+// Expected output:
+// 40
+// [1, 2, 3, 4]
+// BOX{v=15}
+
+class BOX {
+    pub v: int;
+}
+
+fn bump(k: int, b: BOX) -> int {
+    b.v = b.v + k;
+    return b.v;
+}
+
+fn fold(arr: int[4], b: BOX) -> int {
+    let i: int;
+    let sum: int;
+
+    i = 0;
+    sum = 0;
+    while i < 4 {
+        sum = sum + bump(arr[i], b);
+        i = i + 1;
+    }
+    return sum;
+}
+
+fn main() {
+    let arr: int[4];
+    let b: BOX;
+    let out: int;
+
+    arr[0] = 1;
+    arr[1] = 2;
+    arr[2] = 3;
+    arr[3] = 4;
+    b.v = 5;
+    out = fold(arr, b);
+    print(out);
+    print(arr);
+    print(b);
+}

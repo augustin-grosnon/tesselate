@@ -1,0 +1,28 @@
+// Expected output:
+// 12
+// [2, 4, 6]
+
+fn sum_any(arr: int[], n: int) -> int {
+    let i: int;
+    let total: int;
+
+    i = 0;
+    total = 0;
+    while i < n {
+        total = total + arr[i];
+        i = i + 1;
+    }
+    return total;
+}
+
+fn main() {
+    let values: int[3];
+    let result: int;
+
+    values[0] = 2;
+    values[1] = 4;
+    values[2] = 6;
+    result = sum_any(values, 3);
+    print(result);
+    print(values);
+}

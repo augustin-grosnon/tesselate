@@ -1,0 +1,21 @@
+class Base {
+}
+
+class Derived : Base {
+}
+
+class Box {
+    pub fn choose(x: Base) -> int {
+        return 1;
+    }
+    pub fn choose(x: Derived) -> int {
+        return 2;
+    }
+}
+
+fn main() {
+    let d: Derived;
+    let box: Box;
+
+    print(box.choose(d));
+}

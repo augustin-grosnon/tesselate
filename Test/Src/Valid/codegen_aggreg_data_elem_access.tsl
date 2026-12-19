@@ -1,0 +1,120 @@
+// Expected output:
+// 42
+// 3.14
+// 99
+// 31.4
+// [42, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+// [3.14, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+// [[0, 0, 0], [0, 0, 99]]
+// 1
+// 6.28
+// 2
+// 9.42
+// 9
+// 31.4
+// 10
+// 34.54
+// 3
+// 12.56
+// 4
+// 15.7
+// 5
+// 18.84
+// 6
+// 21.98
+// 7
+// 25.12
+// 8
+// 28.26
+// 11
+// 37.68
+// 13
+// -246.7901224333333334
+
+class OBJECT {
+    pub id: int;
+    pub value: float;
+    pub sub_obj: SUB_OBJECT;
+    pub obj_array: SUB_OBJECT[5];
+}
+
+class SUB_OBJECT {
+    pub sub_id: int;
+    pub sub_value: float;
+}
+
+class OBJECT_EXT : OBJECT {
+    pub ext_id: int;
+}
+
+fn main() {
+    let i_array: int[10];
+    let f_array: float[10];
+    let i_multidim_array: int[2][3];
+    let f_multidim_array: float[2][3];
+    let obj_a_array: OBJECT[5];
+    let obj_b_array: OBJECT[5];
+    let obj_multidim_array: OBJECT[2][2];
+    let obj_a: OBJECT;
+    let obj_b: OBJECT;
+    let obj_ext: OBJECT_EXT;
+
+    i_array[0] = 42;
+    f_array[0] = 3.14;
+    print(i_array[0]);
+    print(f_array[0]);
+    i_multidim_array[1][2] = 99;
+    f_multidim_array[1][2] = 3.14 * 10.0;
+    print(i_multidim_array[1][2]);
+    print(f_multidim_array[1][2]);
+    print(i_array);
+    print(f_array);
+    print(i_multidim_array);
+    obj_a_array[0].id = 1;
+    obj_a_array[0].value = 3.14 * 2.0;
+    obj_b_array[0].id = 2;
+    obj_b_array[0].value = 3.14 * 3.0;
+    print(obj_a_array[0].id);
+    print(obj_a_array[0].value);
+    print(obj_b_array[0].id);
+    print(obj_b_array[0].value);
+    obj_multidim_array[1][0].id = 9;
+    obj_multidim_array[1][0].value = 3.14 * 10.0;
+    obj_multidim_array[1][1].id = 10;
+    obj_multidim_array[1][1].value = 3.14 * 11.0;
+    print(obj_multidim_array[1][0].id);
+    print(obj_multidim_array[1][0].value);
+    print(obj_multidim_array[1][1].id);
+    print(obj_multidim_array[1][1].value);
+    obj_a.id = 3;
+    obj_a.value = 3.14 * 4.0;
+    obj_b.id = 4;
+    obj_b.value = 3.14 * 5.0;
+    print(obj_a.id);
+    print(obj_a.value);
+    print(obj_b.id);
+    print(obj_b.value);
+    obj_a.sub_obj.sub_id = 5;
+    obj_a.sub_obj.sub_value = 3.14 * 6.0;
+    obj_b.sub_obj.sub_id = 6;
+    obj_b.sub_obj.sub_value = 3.14 * 7.0;
+    print(obj_a.sub_obj.sub_id);
+    print(obj_a.sub_obj.sub_value);
+    print(obj_b.sub_obj.sub_id);
+    print(obj_b.sub_obj.sub_value);
+    obj_a.obj_array[0].sub_id = 7;
+    obj_a.obj_array[0].sub_value = 3.14 * 8.0;
+    obj_b.obj_array[0].sub_id = 8;
+    obj_b.obj_array[0].sub_value = 3.14 * 9.0;
+    print(obj_a.obj_array[0].sub_id);
+    print(obj_a.obj_array[0].sub_value);
+    print(obj_b.obj_array[0].sub_id);
+    print(obj_b.obj_array[0].sub_value);
+    obj_ext.id = 11;
+    obj_ext.value = 3.14 * 12.0;
+    obj_ext.ext_id = 13;
+    print(obj_ext.id);
+    print(obj_ext.value);
+    print(obj_ext.ext_id);
+    print(-123.4567891 - 123.3333333333333334);
+}

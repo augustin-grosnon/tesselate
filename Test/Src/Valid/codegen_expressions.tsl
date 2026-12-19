@@ -1,0 +1,29 @@
+// Expected output:
+// 154.0765
+// 154.0765
+// 154.0765
+// 1
+
+class OBJECT {
+    pub id: int;
+    pub value: float;
+}
+
+fn main() {
+    let f_a: float;
+    let f_b: float;
+    let f_array: float[10];
+    let obj: OBJECT;
+    let obj_array: OBJECT[5];
+
+    f_a = 50.0;
+    f_b = 100.0;
+    f_array[1 + 1] = 50.0;
+    f_array[1 + 3] = 100.0;
+    obj.value = 50.0;
+    obj_array[1 + 1].value = 100.0;
+    print((f_b + 10.0) * 2.0 - f_a / 3.14 + f_a - f_b);
+    print((f_b + 10.0) * 2.0 - f_a / 3.14 + f_array[1 + 1] - f_array[1 + 3]);
+    print((f_b + 10.0) * 2.0 - f_a / 3.14 + obj.value - obj_array[1 + 1].value);
+    print((f_b + 10.0) * 2.0 > f_a / 3.14 + f_a - f_b && !(obj.value + f_array[1 + 1] < obj_array[1 + 1].value) || f_a * 2.0 == 100.0);
+}

@@ -1,0 +1,135 @@
+class A {
+    p: int;
+    m: int;
+    pub fn m(x: float) -> float {
+        return 1;
+    }
+    pub fn m(x: int) -> int {
+        return x;
+    }
+    pub fn declaredOnly();
+    pub fn declaredSig(x: float) -> float;
+}
+
+class A {
+    pub fn k();
+}
+
+class B : A {
+    p: int;
+    pub fn m(x: float) -> float {
+        let z: int;
+
+        return 0.0;
+        print(z);
+    }
+}
+
+class C : D {
+    c: int;
+}
+
+class D : C {
+    d: int;
+}
+
+class IN_C : IN_A, IN_B {
+}
+
+class IN_A {
+}
+
+class IN_B : IN_A {
+}
+
+class IN_E {
+    pub in_b: IN_D;
+}
+
+class IN_D {
+    pub in_a: IN_E;
+}
+
+class IN_F : IN_E, IN_E {
+}
+
+class IN_G : IN_G {
+}
+
+class IN_H {
+    pub in_h: IN_H;
+}
+
+class SHADOW_C {
+    p: int;
+    pub fn test() {
+        let p: int;
+
+        p = 1;
+    }
+}
+
+class AMB_A {
+    pub v: int;
+    pub fn ping(x: int) -> int {
+        return x;
+    }
+}
+
+class AMB_B {
+    pub v: int;
+    pub fn ping(x: int) -> int {
+        return x;
+    }
+}
+
+class AMB_C : AMB_A, AMB_B {
+}
+
+fn f(v: int) {
+}
+
+fn f(v: int) {
+}
+
+fn f(v: int, w: int) -> int {
+    return 0;
+}
+
+fn g(mat: int[2][4]) -> int {
+    return 0;
+}
+
+fn noReturn(x: int) -> int {
+    print(x);
+}
+
+fn main() {
+    let u: UnknownType;
+    let x: int;
+    let x: float;
+    let arr: int[2][4];
+    let arr1: int[1];
+    let f: int;
+    let amb: AMB_C;
+    let a: A;
+    let b: B;
+
+    x = unknownVar;
+    x = a + 1;
+    arr[0][0] = 1;
+    arr[42][42] = 1;
+    arr[1.2][0] = 1;
+    arr[1] = 1;
+    x[0] = 1;
+    a.p();
+    a.unknown = 1;
+    x.unknown = 1;
+    b.p = 1;
+    x = amb.v;
+    x = amb.ping(1);
+    undefined();
+    f(1, 2, 3);
+    f(1.2);
+    g(arr1);
+}

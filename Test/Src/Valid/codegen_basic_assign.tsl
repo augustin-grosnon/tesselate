@@ -1,0 +1,22 @@
+// Expected output:
+// 5
+// 11
+// 11
+// 15
+// [11, 15, 0, 0]
+
+fn main() {
+    let a: int;
+    let b: int;
+    let arr: int[4];
+
+    a = 5;
+    b = a + 3 * 2;
+    arr[0] = b;
+    arr[1] = arr[0] + 4;
+    print(a);
+    print(b);
+    print(arr[0]);
+    print(arr[1]);
+    print(arr);
+}

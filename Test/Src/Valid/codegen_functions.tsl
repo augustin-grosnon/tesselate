@@ -1,0 +1,53 @@
+// Expected output:
+// 42
+// 30
+// 25.5
+// 18
+// 15
+// 12
+
+class OBJECT {
+    pub fn init(new_id: int) {
+        id = new_id;
+    }
+    pub fn getId() -> int {
+        return id;
+    }
+    id: int;
+}
+
+fn add_10_32() -> int {
+    return 10 + 32;
+}
+
+fn add(a: int, b: int) -> int {
+    return a + b;
+}
+
+fn add_15_5(a: float) -> float {
+    return a + 15.5;
+}
+
+fn add_3(a: int) -> int {
+    return a + 3;
+}
+
+fn add_chain(a: int) -> int {
+    return add_3(add(a, 10));
+}
+
+fn stack_mix(a: int, b: int, c: int, d: int, e: int) -> int {
+    return add(add(a, b), add(c, add(d, e)));
+}
+
+fn main() {
+    let obj: OBJECT;
+
+    obj.init(12);
+    print(add_10_32());
+    print(add(10, 20));
+    print(add_15_5(10.0));
+    print(add_chain(5));
+    print(stack_mix(1, 2, 3, 4, 5));
+    print(obj.getId());
+}

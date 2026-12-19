@@ -1,0 +1,68 @@
+// Expected output:
+// 42
+// -42
+// 12
+// 11
+// 10
+// 9
+// 8
+// 7
+// 99
+// 66
+// 10
+// 4
+// 28
+// Input:
+// 5
+// 2.5
+
+fn check_sign(x: int) {
+    if x > 0 {
+        print(42);
+    } else {
+        print(-42);
+    }
+}
+
+fn main() {
+    let i: int;
+    let i_2: int;
+    let i_3: int;
+    let f: float;
+    let input_float: float;
+    let input_value: int;
+
+    i = 12;
+    i_2 = -12;
+    i_3 = 12 * 2 + 5 - 3 / 2;
+    f = 3.14;
+    check_sign(i);
+    check_sign(i_2);
+    while i >= 7 {
+        print(i);
+        i = i - 1;
+    }
+    if i < 7 {
+        if i_3 > 20 {
+            print(99);
+        } else {
+            print(98);
+        }
+    } else {
+        print(97);
+    }
+    if i_2 > 0 {
+        print(77);
+    } else {
+        if i_2 < -5 {
+            print(66);
+        } else {
+            print(55);
+        }
+    }
+    read(input_value);
+    print(input_value * 2);
+    read(input_float);
+    print(input_float + 1.5);
+    print(i_3);
+}

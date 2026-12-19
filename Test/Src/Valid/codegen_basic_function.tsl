@@ -1,0 +1,17 @@
+// Expected output:
+// 23
+
+fn compute() -> int {
+    let x: int;
+
+    x = 7;
+    x = x * 3 + 2;
+    return x;
+}
+
+fn main() {
+    let value: int;
+
+    value = compute();
+    print(value);
+}

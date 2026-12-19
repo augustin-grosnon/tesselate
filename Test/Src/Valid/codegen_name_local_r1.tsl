@@ -1,0 +1,9 @@
+// Expected output:
+// 5
+
+fn main() {
+    let r1: int;
+
+    r1 = 5;
+    print(r1);
+}

@@ -1,0 +1,24 @@
+// Expected output:
+// 8.5
+
+class LINEAR {
+    a: float;
+    b: float;
+    pub fn build(A: float, B: float) -> LINEAR {
+        let tmp: LINEAR;
+
+        tmp.a = A;
+        tmp.b = B;
+        return tmp;
+    }
+    pub fn eval(x: float) -> float {
+        return a * x + b;
+    }
+}
+
+fn main() {
+    let f: LINEAR;
+
+    f = f.build(2.5, 3.5);
+    print(f.eval(2.0));
+}

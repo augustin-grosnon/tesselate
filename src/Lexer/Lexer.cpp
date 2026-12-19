@@ -229,18 +229,6 @@ inline auto Lexer::makeNumber() -> Token*
     bool hasExp = false;
     bool invalid = false;
     TokenType type = TokenType::Unknown;
-    const char* intEnd{};
-    const char* fracStart{};
-    const char* fracEnd{};
-
-    auto hasLeadingZero = [](const char* start, const char* end) constexpr -> bool {
-        return end - start > 1 and start[0] == '0';
-    };
-
-    auto hasTrailingZero = [](const char* start, const char* end) constexpr -> bool {
-        return end - start > 1 and *(end - 1) == '0';
-    };
-
     if (*start_ == '0' and isDigit(peek()) and peek() != '.')
     {
         invalid = true;
@@ -251,7 +239,6 @@ inline auto Lexer::makeNumber() -> Token*
     {
         advance();
     }
-    intEnd = current_;
 
     while (not isAtEnd())
     {
@@ -269,32 +256,13 @@ inline auto Lexer::makeNumber() -> Token*
                 break;
             }
 
-            fracStart = current_;
             while (isDigit(peek()))
             {
                 advance();
             }
-            fracEnd = current_;
-
-            if (hasLeadingZero(numStart, intEnd))
-            {
-                invalid = true;
-                type = TokenType::InvalidNumLeadingZeroInFloat;
-            }
-            else if (hasTrailingZero(fracStart, fracEnd))
-            {
-                invalid = true;
-                type = TokenType::InvalidNumTrailingZeroInFloat;
-            }
         }
         else if ((chr == 'e' or chr == 'E') and not hasExp)
         {
-            if (not hasDot)
-            {
-                invalid = true;
-                type = TokenType::InvalidNumExponentRequiresFraction;
-            }
-
             hasExp = true;
             advance();
 
@@ -310,23 +278,9 @@ inline auto Lexer::makeNumber() -> Token*
                 break;
             }
 
-            const char* expStart = current_;
             while (isDigit(peek()))
             {
                 advance();
-            }
-
-            if (hasLeadingZero(expStart, current_))
-            {
-                invalid = true;
-                type = TokenType::InvalidNumLeadingZeroInFloatExponent;
-            }
-
-            if (hasDot and (fracStart != nullptr) and (fracEnd != nullptr) and
-                hasTrailingZero(fracStart, fracEnd))
-            {
-                invalid = true;
-                type = TokenType::InvalidNumTrailingZeroInFloat;
             }
         }
         else if (isAlpha(chr))
@@ -376,9 +330,7 @@ inline auto Lexer::makeIdentifier() -> Token*
     column_ += static_cast<size_t>(ptr - current_);
     current_ = ptr;
 
-    const TokenType type = (*idStart == '_')
-                               ? TokenType::InvalidIdStartingWithUnderscore
-                               : KeywordTable::lookup(std::string_view{idStart, length});
+    const TokenType type = KeywordTable::lookup(std::string_view{idStart, length});
 
     return makeToken(type, idStart, length);
 }
@@ -421,6 +373,10 @@ auto Lexer::nextToken() -> Token*
         case '+':
             return makeToken(TokenType::Plus);
         case '-':
+            if (match('>'))
+            {
+                return makeToken(TokenType::Arrow);
+            }
             return makeToken(TokenType::Minus);
         case '*':
             return makeToken(TokenType::Mult);
@@ -437,10 +393,6 @@ auto Lexer::nextToken() -> Token*
             {
                 return makeToken(TokenType::Leq);
             }
-            if (match('>'))
-            {
-                return makeToken(TokenType::NotEq);
-            }
             return makeToken(TokenType::Lt);
         case '>':
             if (match('='))
@@ -449,11 +401,25 @@ auto Lexer::nextToken() -> Token*
             }
             return makeToken(TokenType::Gt);
         case ':':
-            if (match(':'))
-            {
-                return makeToken(TokenType::ColonColon);
-            }
             return makeToken(TokenType::Colon);
+        case '!':
+            if (match('='))
+            {
+                return makeToken(TokenType::NotEq);
+            }
+            return makeToken(TokenType::Bang);
+        case '&':
+            if (match('&'))
+            {
+                return makeToken(TokenType::AndAnd);
+            }
+            return makeToken(TokenType::InvalidChar);
+        case '|':
+            if (match('|'))
+            {
+                return makeToken(TokenType::OrOr);
+            }
+            return makeToken(TokenType::InvalidChar);
         case '(':
             return makeToken(TokenType::OpenPar);
         case ')':

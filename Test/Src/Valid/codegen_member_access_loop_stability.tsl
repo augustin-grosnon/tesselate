@@ -1,0 +1,23 @@
+// Expected output:
+// 50
+// COUNTER{v=1}
+
+class COUNTER {
+    pub v: int;
+}
+
+fn main() {
+    let c: COUNTER;
+    let i: int;
+    let s: int;
+
+    c.v = 1;
+    i = 0;
+    s = 0;
+    while i < 50 {
+        s = s + c.v;
+        i = i + 1;
+    }
+    print(s);
+    print(c);
+}

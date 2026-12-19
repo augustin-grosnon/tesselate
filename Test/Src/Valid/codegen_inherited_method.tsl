@@ -1,0 +1,21 @@
+// Expected output:
+// 9
+// DERIVED{}
+
+class BASE {
+    pub fn id(x: int) -> int {
+        return x;
+    }
+}
+
+class DERIVED : BASE {
+}
+
+fn main() {
+    let d: DERIVED;
+    let y: int;
+
+    y = d.id(9);
+    print(y);
+    print(d);
+}

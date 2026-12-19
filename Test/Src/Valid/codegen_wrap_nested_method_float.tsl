@@ -1,0 +1,183 @@
+// Expected output:
+// 14
+// 6
+// 120
+// 100
+// 3
+// 11
+// 7
+// 200
+// 12
+// 27
+// 18
+// 15
+// 20
+// 1
+// 1
+// Input:
+// 2
+
+class SCALE {
+    pub a: float;
+    pub b: float;
+    pub fn build(A: float, B: float) -> SCALE {
+        let t: SCALE;
+
+        t.a = A;
+        t.b = B;
+        return t;
+    }
+    pub fn eval(x: float) -> float {
+        return a * x + b;
+    }
+}
+
+class WRAP {
+    pub inner: SCALE;
+    pub fn build(x: float) -> WRAP {
+        let w: WRAP;
+        let s: SCALE;
+
+        s = s.build(x, 1.0);
+        w.inner = s;
+        return w;
+    }
+    pub fn run(z: float) -> float {
+        return inner.eval(z);
+    }
+}
+
+class BASE {
+    pub k: int;
+    pub fn init(x: int) -> BASE {
+        let t: BASE;
+
+        t.k = x;
+        return t;
+    }
+    pub fn score(x: int) -> int {
+        return x + k;
+    }
+}
+
+class DER : BASE {
+    pub m: int;
+    pub fn init2(x: int, y: int) -> DER {
+        let t: DER;
+
+        t.k = x;
+        t.m = y;
+        return t;
+    }
+    pub fn score(x: int) -> int {
+        return (x + k) * m;
+    }
+}
+
+fn next() -> int {
+    return 100;
+}
+
+fn next(x: int) -> int {
+    return x + 1;
+}
+
+fn next(x: float) -> int {
+    return 200;
+}
+
+fn sum(arr: int[], n: int) -> int {
+    let i: int;
+    let s: int;
+
+    i = 0;
+    s = 0;
+    while i < n {
+        s = s + arr[i];
+        i = i + 1;
+    }
+    return s;
+}
+
+fn fact(n: int) -> int {
+    if n <= 1 {
+        return 1;
+    } else {
+        return n * fact(n - 1);
+    }
+}
+
+fn probe(b: BASE, x: int) -> int {
+    return b.score(x);
+}
+
+fn main() {
+    let seed: int;
+    let arr: int[4];
+    let i: int;
+    let total: int;
+    let out: int;
+    let fx: float;
+    let fy: float;
+    let fz: float;
+    let fw: float;
+    let sc: SCALE;
+    let w: WRAP;
+    let d: DER;
+    let ds: DER[2];
+    let b: BASE;
+
+    read(seed);
+    arr[0] = seed;
+    arr[1] = seed + 1;
+    arr[2] = seed + 2;
+    arr[3] = arr[0] + arr[1];
+    total = sum(arr, 4);
+    print(total);
+    out = arr[seed - 2] + arr[seed + 1 - 1];
+    print(out);
+    print(fact(5));
+    out = next();
+    print(out);
+    out = next(seed);
+    print(out);
+    fx = 1.5;
+    fy = 2.0;
+    sc = sc.build(2.5, 3.5);
+    fz = sc.eval(fx * fy);
+    print(fz);
+    w = w.build(1.5);
+    fw = w.run(4.0);
+    print(fw);
+    out = next(fz);
+    print(out);
+    d = d.init2(4, 3);
+    b = b.init(7);
+    out = probe(b, 5);
+    print(out);
+    out = probe(d, 5);
+    print(out);
+    ds[0] = d;
+    ds[1] = ds[0];
+    out = ds[1].score(seed);
+    print(out);
+    i = 0;
+    while i < 2 {
+        ds[i].m = ds[i].m + i;
+        i = i + 1;
+    }
+    out = ds[0].score(1);
+    print(out);
+    out = ds[1].score(1);
+    print(out);
+    if fz > 10.0 {
+        print(1);
+    } else {
+        print(0);
+    }
+    if sc.eval(1.0) == 6.0 {
+        print(1);
+    } else {
+        print(0);
+    }
+}

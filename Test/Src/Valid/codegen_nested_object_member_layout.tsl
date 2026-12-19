@@ -1,0 +1,21 @@
+// Expected output:
+// 17
+// OUTER{i=INNER{x=10}, y=7}
+
+class INNER {
+    pub x: int;
+}
+
+class OUTER {
+    pub i: INNER;
+    pub y: int;
+}
+
+fn main() {
+    let o: OUTER;
+
+    o.i.x = 10;
+    o.y = 7;
+    print(o.i.x + o.y);
+    print(o);
+}

@@ -1,0 +1,130 @@
+// Expected output:
+// 42
+// 3.14
+// 2
+// 6.28
+// 1
+// 2
+// 9.42
+// 12.56
+// 5
+// 21.98
+// 8
+// 9
+// 25.12
+// 10
+// 11
+// 28.26
+// 12
+// 31.4
+// [OBJECT_D{nested=OBJECT_A{id=0, value=0}, obj_array=[OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}]}, OBJECT_D{nested=OBJECT_A{id=12, value=31.4}, obj_array=[OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}, OBJECT_A{id=0, value=0}]}]
+// 88
+// 98.1564
+// OBJECT_A{id=1, value=9.42}
+// OBJECT_A{id=2, value=12.56}
+// OBJECT_B{value=15.7, id=3}
+// OBJECT_B{value=18.84, id=4}
+// [2, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+// [6.28, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+// 0
+// 0
+// 0
+// 0
+// 0
+// OBJECT_A{id=0, value=0}
+
+class OBJECT_A {
+    pub id: int;
+    pub value: float;
+}
+
+class OBJECT_B {
+    pub value: float;
+    pub id: int;
+}
+
+class OBJECT_C : OBJECT_A {
+    pub extra: int;
+}
+
+class OBJECT_D {
+    pub nested: OBJECT_A;
+    pub obj_array: OBJECT_A[5];
+}
+
+fn main() {
+    let i_a: int;
+    let f_a: float;
+    let i_b: int;
+    let f_b: float;
+    let i_array: int[10];
+    let f_array: float[10];
+    let obj_a_a: OBJECT_A;
+    let obj_b_a: OBJECT_B;
+    let obj_c_a: OBJECT_C;
+    let obj_d_a: OBJECT_D;
+    let obj_a_array: OBJECT_A[5];
+    let obj_b_array: OBJECT_B[5];
+    let obj_c_array: OBJECT_C[2];
+    let obj_d_array: OBJECT_D[2];
+    let i_tmp: int;
+    let f_tmp: float;
+
+    i_a = 42;
+    f_a = 3.14;
+    i_array[0] = 1 * 2;
+    f_array[0] = 3.14 * 2.0;
+    obj_a_a.id = 1;
+    obj_a_array[3].id = 2;
+    obj_a_a.value = 3.14 * 3.0;
+    obj_a_array[3].value = 3.14 * 4.0;
+    obj_b_a.id = 3;
+    obj_b_array[4].id = 4;
+    obj_b_a.value = 3.14 * 5.0;
+    obj_b_array[4].value = 3.14 * 6.0;
+    obj_c_a.id = 5;
+    obj_c_a.value = 3.14 * 7.0;
+    obj_c_a.extra = 8;
+    obj_c_array[1].id = 9;
+    obj_c_array[1].value = 3.14 * 8.0;
+    obj_c_array[1].extra = 10;
+    obj_d_a.nested.id = 11;
+    obj_d_a.nested.value = 3.14 * 9.0;
+    obj_d_array[1].nested.id = 12;
+    obj_d_array[1].nested.value = 3.14 * 10.0;
+    i_tmp = (i_a + i_array[0]) * (obj_a_a.id + 1);
+    f_tmp = (f_a + f_array[0]) * (obj_a_a.value + 1.0);
+    print(i_a);
+    print(f_a);
+    print(i_array[0]);
+    print(f_array[0]);
+    print(obj_a_a.id);
+    print(obj_a_array[3].id);
+    print(obj_a_a.value);
+    print(obj_a_array[3].value);
+    print(obj_c_a.id);
+    print(obj_c_a.value);
+    print(obj_c_a.extra);
+    print(obj_c_array[1].id);
+    print(obj_c_array[1].value);
+    print(obj_c_array[1].extra);
+    print(obj_d_a.nested.id);
+    print(obj_d_a.nested.value);
+    print(obj_d_array[1].nested.id);
+    print(obj_d_array[1].nested.value);
+    print(obj_d_array);
+    print(i_tmp);
+    print(f_tmp);
+    print(obj_a_a);
+    print(obj_a_array[3]);
+    print(obj_b_a);
+    print(obj_b_array[4]);
+    print(i_array);
+    print(f_array);
+    print(i_b);
+    print(f_b);
+    print(i_array[9]);
+    print(f_array[9]);
+    print(obj_a_array[4].id);
+    print(obj_a_array[4]);
+}

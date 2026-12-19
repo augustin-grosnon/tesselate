@@ -1,0 +1,27 @@
+// Expected output:
+// 4
+// 3.75
+// -1.125
+
+fn sumf(a: float, b: float) -> float {
+    let c: float;
+
+    c = a + b;
+    return c;
+}
+
+fn main() {
+    let x: float;
+    let y: float;
+    let z: float;
+
+    x = 1.5;
+    y = 2.5;
+    z = sumf(x, y);
+    print(z);
+    z = x * y;
+    print(z);
+    y = -2.125;
+    z = sumf(y, 1.0);
+    print(z);
+}

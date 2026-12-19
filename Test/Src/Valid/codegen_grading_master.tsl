@@ -1,0 +1,562 @@
+// Expected output:
+// 14
+// 6
+// 120
+// 100
+// 3
+// 11
+// 7
+// 200
+// 12
+// 27
+// 18
+// 15
+// 20
+// 41
+// 42
+// 43
+// 42
+// 31
+// 32
+// 33
+// 52
+// OP{}
+// OC{}
+// NT{ws=[NW{arr=[NB{}, NB{}]}]}
+// 21
+// 16
+// 6
+// 8
+// 11
+// 11
+// 31
+// 32
+// 33
+// 8
+// 15
+// 13
+// 348
+// 9
+// 215
+// 1
+// 1
+// Input:
+// 2
+
+class SCALE {
+    pub a: float;
+    pub b: float;
+    pub fn build(A: float, B: float) -> SCALE {
+        let t: SCALE;
+
+        t.a = A;
+        t.b = B;
+        return t;
+    }
+    pub fn eval(x: float) -> float {
+        return a * x + b;
+    }
+}
+
+class WRAP {
+    pub inner: SCALE;
+    pub fn build(x: float) -> WRAP {
+        let w: WRAP;
+        let s: SCALE;
+
+        s = s.build(x, 1.0);
+        w.inner = s;
+        return w;
+    }
+    pub fn run(z: float) -> float {
+        return inner.eval(z);
+    }
+}
+
+class BASE {
+    pub k: int;
+    pub fn init(x: int) -> BASE {
+        let t: BASE;
+
+        t.k = x;
+        return t;
+    }
+    pub fn score(x: int) -> int {
+        return x + k;
+    }
+}
+
+class DER : BASE {
+    pub m: int;
+    pub fn init2(x: int, y: int) -> DER {
+        let t: DER;
+
+        t.k = x;
+        t.m = y;
+        return t;
+    }
+    pub fn score(x: int) -> int {
+        return (x + k) * m;
+    }
+}
+
+class TKA {
+}
+
+class TKB {
+}
+
+class OP {
+    pub fn pong() -> int {
+        return 21;
+    }
+    pub fn pong(a: TKA) -> int {
+        return 22;
+    }
+    pub fn pong(a: TKA, b: TKB) -> int {
+        return 23;
+    }
+}
+
+class OC : OP {
+    pub fn pong() -> int {
+        return 31;
+    }
+    pub fn pong(a: TKA) -> int {
+        return 32;
+    }
+    pub fn pong(a: TKA, b: TKB) -> int {
+        return 33;
+    }
+}
+
+class NA {
+    pub fn speak() -> int {
+        return 51;
+    }
+}
+
+class NB : NA {
+    pub fn speak() -> int {
+        return 52;
+    }
+}
+
+class NW {
+    pub arr: NB[2];
+}
+
+class NT {
+    pub ws: NW[1];
+}
+
+fn select() -> int {
+    return 41;
+}
+
+fn select(a: TKA) -> int {
+    return 42;
+}
+
+fn select(a: TKA, b: TKB) -> int {
+    return 43;
+}
+
+fn relay2(a: TKA) -> int {
+    return select(a);
+}
+
+fn callSpeak2(x: NA) -> int {
+    return x.speak();
+}
+
+fn case00(a: int, b: int) -> int {
+    let i: int;
+    let s: int;
+
+    i = 0;
+    s = 0;
+    while i < 4 {
+        if i < a && b > i {
+            s = s + a + i;
+        } else {
+            s = s + b - i;
+        }
+        if !(s < 10) {
+            s = s - 1;
+        } else {
+            s = s + 2;
+        }
+        i = i + 1;
+    }
+    return s;
+}
+
+fn case01(a: int, b: int, c: int) -> int {
+    let x: int;
+    let y: int;
+
+    x = 0;
+    y = 1;
+    while x < c {
+        if a + x > b {
+            y = y + 2;
+        } else {
+            y = y + 1;
+        }
+        if y > 5 || x == c - 1 {
+            y = y + a;
+        } else {
+            y = y + b;
+        }
+        x = x + 1;
+    }
+    return y;
+}
+
+fn case02(n: int) -> int {
+    if n <= 1 {
+        return 1;
+    } else {
+        return case02(n - 1) + 1;
+    }
+}
+
+fn case03(a: int, b: int) -> int {
+    if a > b {
+        return a - b;
+    } else {
+        if a == b {
+            return a + a;
+        } else {
+            return b - a + 3;
+        }
+    }
+}
+
+fn case04(a: int, b: int, c: int, d: int) -> int {
+    let p: int;
+
+    p = 0;
+    if a < b && c < d {
+        p = 10;
+    } else {
+        p = 20;
+    }
+    if a == c || b == d {
+        p = p + 1;
+    } else {
+        p = p + 2;
+    }
+    return p;
+}
+
+fn case05(x: float, y: float) -> int {
+    let z: float;
+    let r: int;
+
+    z = x * y + 1.0;
+    if z > 10.0 {
+        r = 1;
+    } else {
+        r = 2;
+    }
+    if z == 11.0 {
+        r = r + 10;
+    } else {
+        r = r + 20;
+    }
+    return r;
+}
+
+fn case06(op: OP, a: TKA, b: TKB, m: int) -> int {
+    if m == 0 {
+        return op.pong();
+    } else {
+        if m == 1 {
+            return op.pong(a);
+        } else {
+            return op.pong(a, b);
+        }
+    }
+}
+
+fn case07(seed: int) -> int {
+    let g: int[2][3];
+    let i: int;
+    let j: int;
+    let s: int;
+
+    i = 0;
+    s = 0;
+    while i < 2 {
+        j = 0;
+        while j < 3 {
+            g[i][j] = seed + i + j;
+            if i < j || j == 2 {
+                s = s + g[i][j];
+            } else {
+                s = s - g[i][j];
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return s + g[1][2];
+}
+
+fn case08(v: int) -> int {
+    let i: int;
+    let t: int;
+
+    i = 0;
+    t = 0;
+    while i < 5 {
+        if i < 2 && !(v < i) {
+            t = t + v + i;
+        } else {
+            t = t + 1;
+        }
+        if t > 15 && i > 1 {
+            t = t - 3;
+        } else {
+            t = t + 2;
+        }
+        i = i + 1;
+    }
+    return t;
+}
+
+fn case09(b: BASE, d: DER, x: int) -> int {
+    let p: int;
+    let q: int;
+
+    p = probe(b, x);
+    q = probe(d, x);
+    if q > p {
+        return q - p;
+    } else {
+        return p - q;
+    }
+}
+
+fn case10(seed: int, a: TKA, b: TKB, op: OP) -> int {
+    let i: int;
+    let s: int;
+
+    i = 0;
+    s = 0;
+    while i < 3 {
+        s = s + select();
+        if i < 2 {
+            s = s + select(a);
+        } else {
+            s = s + select(a, b);
+        }
+        s = s + case06(op, a, b, i);
+        i = i + 1;
+    }
+    return s + seed;
+}
+
+fn case11(a: float, b: float, c: float) -> int {
+    let t: float;
+    let out: int;
+
+    t = a * b + c;
+    if t < 0.0 {
+        out = 7;
+    } else {
+        out = 8;
+    }
+    if t > 5.0 && t < 15.0 {
+        out = out + 1;
+    } else {
+        out = out + 2;
+    }
+    return out;
+}
+
+fn next() -> int {
+    return 100;
+}
+
+fn next(x: int) -> int {
+    return x + 1;
+}
+
+fn next(x: float) -> int {
+    return 200;
+}
+
+fn sum(arr: int[], n: int) -> int {
+    let i: int;
+    let s: int;
+
+    i = 0;
+    s = 0;
+    while i < n {
+        s = s + arr[i];
+        i = i + 1;
+    }
+    return s;
+}
+
+fn fact(n: int) -> int {
+    if n <= 1 {
+        return 1;
+    } else {
+        return n * fact(n - 1);
+    }
+}
+
+fn probe(b: BASE, x: int) -> int {
+    return b.score(x);
+}
+
+fn main() {
+    let seed: int;
+    let arr: int[4];
+    let i: int;
+    let total: int;
+    let out: int;
+    let fx: float;
+    let fy: float;
+    let fz: float;
+    let fw: float;
+    let sc: SCALE;
+    let w: WRAP;
+    let d: DER;
+    let ds: DER[2];
+    let b: BASE;
+    let ta: TKA;
+    let tb: TKB;
+    let op: OP;
+    let oc: OC;
+    let nt: NT;
+    let idx: int;
+    let stress: int;
+
+    read(seed);
+    arr[0] = seed;
+    arr[1] = seed + 1;
+    arr[2] = seed + 2;
+    arr[3] = arr[0] + arr[1];
+    total = sum(arr, 4);
+    print(total);
+    out = arr[seed - 2] + arr[seed + 1 - 1];
+    print(out);
+    print(fact(5));
+    out = next();
+    print(out);
+    out = next(seed);
+    print(out);
+    fx = 1.5;
+    fy = 2.0;
+    sc = sc.build(2.5, 3.5);
+    fz = sc.eval(fx * fy);
+    print(fz);
+    w = w.build(1.5);
+    fw = w.run(4.0);
+    print(fw);
+    out = next(fz);
+    print(out);
+    d = d.init2(4, 3);
+    b = b.init(7);
+    out = probe(b, 5);
+    print(out);
+    out = probe(d, 5);
+    print(out);
+    ds[0] = d;
+    ds[1] = ds[0];
+    out = ds[1].score(seed);
+    print(out);
+    i = 0;
+    while i < 2 {
+        ds[i].m = ds[i].m + i;
+        i = i + 1;
+    }
+    out = ds[0].score(1);
+    print(out);
+    out = ds[1].score(1);
+    print(out);
+    out = select();
+    print(out);
+    out = select(ta);
+    print(out);
+    out = select(ta, tb);
+    print(out);
+    out = relay2(ta);
+    print(out);
+    op = oc;
+    out = op.pong();
+    print(out);
+    out = op.pong(ta);
+    print(out);
+    out = op.pong(ta, tb);
+    print(out);
+    idx = 0;
+    out = callSpeak2(nt.ws[idx].arr[idx + 1]);
+    print(out);
+    print(op);
+    print(oc);
+    print(nt);
+    out = case00(seed + 2, 9);
+    print(out);
+    out = case01(seed, 5, 4);
+    print(out);
+    out = case02(6);
+    print(out);
+    out = case03(seed, 7);
+    print(out);
+    out = case04(1, 3, 1, 4);
+    print(out);
+    out = case05(2.5, 4.0);
+    print(out);
+    out = case06(op, ta, tb, 0);
+    print(out);
+    out = case06(op, ta, tb, 1);
+    print(out);
+    out = case06(op, ta, tb, 2);
+    print(out);
+    out = case07(seed);
+    print(out);
+    out = case08(3);
+    print(out);
+    out = case09(b, d, seed + 2);
+    print(out);
+    out = case10(seed, ta, tb, op);
+    print(out);
+    out = case11(2.5, 3.0, 1.0);
+    print(out);
+    stress = 0;
+    i = 0;
+    while i < 3 {
+        idx = 0;
+        while idx < 2 {
+            if i < 2 && idx == 0 {
+                stress = stress + case06(op, ta, tb, i);
+            } else {
+                stress = stress + select(ta);
+            }
+            if stress > 120 || !(idx < 1) {
+                stress = stress - 5;
+            } else {
+                stress = stress + 2;
+            }
+            idx = idx + 1;
+        }
+        i = i + 1;
+    }
+    print(stress);
+    if fz > 10.0 {
+        print(1);
+    } else {
+        print(0);
+    }
+    if sc.eval(1.0) == 6.0 {
+        print(1);
+    } else {
+        print(0);
+    }
+}

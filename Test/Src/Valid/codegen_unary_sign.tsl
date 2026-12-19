@@ -1,0 +1,14 @@
+// Expected output:
+// -2
+// 7
+
+fn main() {
+    let x: int;
+    let y: int;
+
+    x = -5;
+    y = 3;
+    print(x + y);
+    x = --7;
+    print(x);
+}

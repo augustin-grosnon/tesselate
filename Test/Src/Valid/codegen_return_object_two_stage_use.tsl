@@ -1,0 +1,26 @@
+// Expected output:
+// 31
+
+class BOX {
+    pub v: int;
+}
+
+fn makeBox(x: int) -> BOX {
+    let b: BOX;
+
+    b.v = x;
+    return b;
+}
+
+fn extract(b: BOX) -> int {
+    return b.v;
+}
+
+fn main() {
+    let a: int;
+    let b: int;
+
+    a = extract(makeBox(11));
+    b = extract(makeBox(20));
+    print(a + b);
+}

@@ -1,0 +1,24 @@
+// Expected output:
+// 8
+// 8
+// P{x=8}
+
+class P {
+    pub x: int;
+}
+
+fn mut(p: P) -> int {
+    p.x = p.x + 3;
+    return p.x;
+}
+
+fn main() {
+    let a: P;
+    let r: int;
+
+    a.x = 5;
+    r = mut(a);
+    print(r);
+    print(a.x);
+    print(a);
+}

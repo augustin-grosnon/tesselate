@@ -1,0 +1,22 @@
+// Expected output:
+// 12
+// NODE{value=12}
+
+class NODE {
+    pub value: int;
+}
+
+fn makeNode(v: int) -> NODE {
+    let n: NODE;
+
+    n.value = v;
+    return n;
+}
+
+fn main() {
+    let x: NODE;
+
+    x = makeNode(12);
+    print(x.value);
+    print(x);
+}

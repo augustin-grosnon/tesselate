@@ -1,0 +1,43 @@
+// Expected output:
+// 38
+// BIG{a=1, b=2, c=3, d=4, e=5, f=6, g=7, h=8, i=9, j=10, k=11, l=12, m=13, n=14, o=15}
+
+class BIG {
+    pub a: int;
+    pub b: int;
+    pub c: int;
+    pub d: int;
+    pub e: int;
+    pub f: int;
+    pub g: int;
+    pub h: int;
+    pub i: int;
+    pub j: int;
+    pub k: int;
+    pub l: int;
+    pub m: int;
+    pub n: int;
+    pub o: int;
+}
+
+fn main() {
+    let x: BIG;
+
+    x.a = 1;
+    x.b = 2;
+    x.c = 3;
+    x.d = 4;
+    x.e = 5;
+    x.f = 6;
+    x.g = 7;
+    x.h = 8;
+    x.i = 9;
+    x.j = 10;
+    x.k = 11;
+    x.l = 12;
+    x.m = 13;
+    x.n = 14;
+    x.o = 15;
+    print(x.a + x.o + x.h + x.c + x.k);
+    print(x);
+}

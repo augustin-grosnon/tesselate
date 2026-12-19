@@ -1,0 +1,13 @@
+// Expected output:
+// 7
+
+fn badFunc(r3: int) -> int {
+    return r3;
+}
+
+fn main() {
+    let x: int;
+
+    x = badFunc(7);
+    print(x);
+}

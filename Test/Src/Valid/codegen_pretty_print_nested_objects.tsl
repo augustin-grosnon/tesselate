@@ -1,0 +1,22 @@
+// Expected output:
+// WRAP{left=POINT{x=1, y=2}, right=POINT{x=3, y=4}}
+
+class POINT {
+    pub x: int;
+    pub y: int;
+}
+
+class WRAP {
+    pub left: POINT;
+    pub right: POINT;
+}
+
+fn main() {
+    let value: WRAP;
+
+    value.left.x = 1;
+    value.left.y = 2;
+    value.right.x = 3;
+    value.right.y = 4;
+    print(value);
+}

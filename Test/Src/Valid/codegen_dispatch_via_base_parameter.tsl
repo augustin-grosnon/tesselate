@@ -1,0 +1,26 @@
+// Expected output:
+// 2
+// B{}
+
+class A {
+    pub fn speak() -> int {
+        return 1;
+    }
+}
+
+class B : A {
+    pub fn speak() -> int {
+        return 2;
+    }
+}
+
+fn callSpeak(x: A) -> int {
+    return x.speak();
+}
+
+fn main() {
+    let b: B;
+
+    print(callSpeak(b));
+    print(b);
+}

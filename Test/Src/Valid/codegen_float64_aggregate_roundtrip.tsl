@@ -1,0 +1,25 @@
+// Expected output:
+// [1.125, -2.25, 0.75]
+// Holder{a=1.125, b=-2.25}
+// -1.125
+
+class Holder {
+    pub a: float;
+    pub b: float;
+}
+
+fn main() {
+    let arr: float[3];
+    let h: Holder;
+    let s: float;
+
+    arr[0] = 1.125;
+    arr[1] = -2.25;
+    arr[2] = 0.75;
+    h.a = arr[0];
+    h.b = arr[1];
+    print(arr);
+    print(h);
+    s = h.a + h.b;
+    print(s);
+}

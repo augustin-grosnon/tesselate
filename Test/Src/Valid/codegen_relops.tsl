@@ -1,0 +1,19 @@
+// Expected output:
+// 1
+// 1
+// 1
+// 1
+// 1
+
+fn main() {
+    let a: int;
+    let b: int;
+
+    a = 5;
+    b = 3;
+    print(a > b);
+    print(a >= 5);
+    print(b < 4);
+    print(a == 5);
+    print(a + b == 8);
+}

@@ -1,0 +1,24 @@
+// Expected output:
+// 33
+
+class BOX {
+    pub v: int;
+}
+
+fn makeBox(x: int) -> BOX {
+    let b: BOX;
+
+    b.v = x;
+    return b;
+}
+
+fn idBox(b: BOX, pad: int) -> BOX {
+    return b;
+}
+
+fn main() {
+    let z: BOX;
+
+    z = idBox(makeBox(33), 9);
+    print(z.v);
+}

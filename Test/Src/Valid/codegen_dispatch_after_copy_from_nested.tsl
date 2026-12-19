@@ -1,0 +1,36 @@
+// Expected output:
+// 2
+// HOLDER{inner=B{}}
+// B{}
+
+class A {
+    pub fn speak() -> int {
+        return 1;
+    }
+}
+
+class B : A {
+    pub fn speak() -> int {
+        return 2;
+    }
+}
+
+class HOLDER {
+    pub inner: B;
+}
+
+fn callSpeak(x: A) -> int {
+    return x.speak();
+}
+
+fn main() {
+    let h: HOLDER;
+    let copy: B;
+    let y: int;
+
+    copy = h.inner;
+    y = callSpeak(copy);
+    print(y);
+    print(h);
+    print(copy);
+}

@@ -1,0 +1,18 @@
+// Expected output:
+// 1
+// 2
+// 1
+
+fn touch(v: int) -> int {
+    print(v);
+    return 1;
+}
+
+fn main() {
+    let x: int;
+    let y: int;
+
+    x = 0 && touch(1);
+    y = 1 || touch(2);
+    print(x + y);
+}

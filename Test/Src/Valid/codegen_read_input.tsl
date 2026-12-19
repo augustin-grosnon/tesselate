@@ -1,0 +1,12 @@
+// Expected output:
+// 42
+// Input:
+// 41
+
+fn main() {
+    let x: int;
+
+    read(x);
+    x = x + 1;
+    print(x);
+}

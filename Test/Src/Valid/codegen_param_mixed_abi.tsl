@@ -1,0 +1,36 @@
+// Expected output:
+// 21
+// 14
+// 7
+// [1, 7, 3]
+// BOX{v=14}
+
+class BOX {
+    pub v: int;
+}
+
+fn mix(a: int, arr: int[3], b: BOX) -> int {
+    let s: int;
+
+    b.v = b.v + a;
+    arr[1] = arr[1] + 5;
+    s = b.v + arr[1];
+    return s;
+}
+
+fn main() {
+    let nums: int[3];
+    let box: BOX;
+    let out: int;
+
+    nums[0] = 1;
+    nums[1] = 2;
+    nums[2] = 3;
+    box.v = 10;
+    out = mix(4, nums, box);
+    print(out);
+    print(box.v);
+    print(nums[1]);
+    print(nums);
+    print(box);
+}

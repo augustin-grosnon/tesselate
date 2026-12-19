@@ -1,0 +1,29 @@
+// Expected output:
+// 7
+// 8
+// 9
+// C{a=7, b=8, c=9}
+
+class A {
+    pub a: int;
+}
+
+class B : A {
+    pub b: int;
+}
+
+class C : B {
+    pub c: int;
+}
+
+fn main() {
+    let x: C;
+
+    x.a = 7;
+    x.b = 8;
+    x.c = 9;
+    print(x.a);
+    print(x.b);
+    print(x.c);
+    print(x);
+}

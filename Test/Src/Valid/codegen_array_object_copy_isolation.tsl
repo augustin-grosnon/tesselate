@@ -1,0 +1,25 @@
+// Expected output:
+// 1
+// 9
+// 2
+// [CELL{v=1}, CELL{v=2}]
+// CELL{v=9}
+
+class CELL {
+    pub v: int;
+}
+
+fn main() {
+    let arr: CELL[2];
+    let tmp: CELL;
+
+    arr[0].v = 1;
+    arr[1].v = 2;
+    tmp = arr[0];
+    tmp.v = 9;
+    print(arr[0].v);
+    print(tmp.v);
+    print(arr[1].v);
+    print(arr);
+    print(tmp);
+}

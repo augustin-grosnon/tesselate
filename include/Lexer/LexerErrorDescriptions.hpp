@@ -35,29 +35,14 @@ inline constexpr std::array ERROR_DESCRIPTIONS{
         .type = TokenType::InvalidNumLeadingZeroInInteger,
         .description = "Invalid number (leading zero in integer)"},
     LexerErrorDescriptionEntry{
-        .type = TokenType::InvalidNumLeadingZeroInFloat,
-        .description = "Invalid number (leading zero in float)"},
-    LexerErrorDescriptionEntry{
-        .type = TokenType::InvalidNumTrailingZeroInFloat,
-        .description = "Invalid number (trailing zero in float)"},
-    LexerErrorDescriptionEntry{
-        .type = TokenType::InvalidNumLeadingZeroInFloatExponent,
-        .description = "Invalid number (leading zero in float exponent)"},
-    LexerErrorDescriptionEntry{
         .type = TokenType::InvalidNumNoDigitAfterDecimalPoint,
         .description = "Invalid number (no digit after decimal point)"},
     LexerErrorDescriptionEntry{
         .type = TokenType::InvalidNumNoDigitOrSignAfterExponent,
-        .description = "Invalid number (no digit or sign after exponent)"},
-    LexerErrorDescriptionEntry{
-        .type = TokenType::InvalidNumExponentRequiresFraction,
-        .description = "Invalid number (exponent requires fraction)"},
+        .description = "Invalid number (no digit after exponent)"},
     LexerErrorDescriptionEntry{
         .type = TokenType::InvalidNumAlphabeticCharacterInNumber,
         .description = "Invalid number (alphabetic character in number)"},
-    LexerErrorDescriptionEntry{
-        .type = TokenType::InvalidIdStartingWithUnderscore,
-        .description = "Invalid identifier (starting with '_')"},
     LexerErrorDescriptionEntry{
         .type = TokenType::UnterminatedBlockComment, .description = "Unterminated block comment"}};
 static_assert(

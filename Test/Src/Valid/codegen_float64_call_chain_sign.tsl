@@ -1,0 +1,26 @@
+// Expected output:
+// -9.5
+// 19
+
+fn negate(x: float) -> float {
+    return 0.0 - x;
+}
+
+fn blend(a: float, b: float, c: float) -> float {
+    let t: float;
+
+    t = negate(a);
+    t = t + b;
+    t = t + c;
+    return t;
+}
+
+fn main() {
+    let x: float;
+    let y: float;
+
+    x = blend(2.5, -1.25, -5.75);
+    print(x);
+    y = negate(x) * 2.0;
+    print(y);
+}

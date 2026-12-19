@@ -1,0 +1,35 @@
+// Expected output:
+// [1, 2, 3]
+// [POINT{x=4, y=5}, POINT{x=6, y=7}]
+// BOX{values=[8, 9], p=POINT{x=10, y=11}}
+
+class POINT {
+    pub x: int;
+    pub y: int;
+}
+
+class BOX {
+    pub values: int[2];
+    pub p: POINT;
+}
+
+fn main() {
+    let nums: int[3];
+    let pts: POINT[2];
+    let box: BOX;
+
+    nums[0] = 1;
+    nums[1] = 2;
+    nums[2] = 3;
+    pts[0].x = 4;
+    pts[0].y = 5;
+    pts[1].x = 6;
+    pts[1].y = 7;
+    box.values[0] = 8;
+    box.values[1] = 9;
+    box.p.x = 10;
+    box.p.y = 11;
+    print(nums);
+    print(pts);
+    print(box);
+}

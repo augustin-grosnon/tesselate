@@ -1,0 +1,25 @@
+// Expected output:
+// 7
+// BOX{v=7}
+
+class BOX {
+    pub v: int;
+    pub fn get() -> int {
+        return v;
+    }
+}
+
+fn makeBox(x: int) -> BOX {
+    let b: BOX;
+
+    b.v = x;
+    return b;
+}
+
+fn main() {
+    let b: BOX;
+
+    b = makeBox(7);
+    print(b.get());
+    print(b);
+}

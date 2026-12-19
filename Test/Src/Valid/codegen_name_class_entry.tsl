@@ -1,0 +1,13 @@
+// Expected output:
+// 1
+
+class entry {
+    pub x: int;
+}
+
+fn main() {
+    let y: int;
+
+    y = 1;
+    print(y);
+}

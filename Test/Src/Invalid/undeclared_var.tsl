@@ -1,0 +1,21 @@
+class C1 : C1_PARENT {
+    pub fn method() {
+        print(var);
+    }
+}
+
+class C1_PARENT : C1_PARENT_2 {
+    pub fn method() {
+    }
+}
+
+class C1_PARENT_2 {
+    pub fn method() {
+    }
+}
+
+fn main() {
+    let c1: C1;
+
+    c1.method();
+}
