@@ -1,17 +1,24 @@
 #include "AST/TextASTWriter.hpp"
+
 #include "AST/ASTNode.hpp"
 #include "Utils/Ranges/Filters.hpp"
+
 #include <algorithm>
 #include <filesystem>
 #include <ranges>
 #include <string_view>
 
-TextASTWriter::TextASTWriter(const std::filesystem::path &path)
-    : output_(path), depth_(0)
+TextASTWriter::TextASTWriter(
+    const std::filesystem::path& path
+)
+    : output_(path)
+    , depth_(0)
 {
 }
 
-void TextASTWriter::write(ASTNode *root)
+void TextASTWriter::write(
+    ASTNode* root
+)
 {
     if ((root != nullptr) && output_)
     {
@@ -21,10 +28,14 @@ void TextASTWriter::write(ASTNode *root)
 
 void TextASTWriter::writeIndent()
 {
-    std::ranges::for_each(std::views::repeat(std::string_view{"| "}, depth_), [&](auto sv) -> auto { output_ << sv; });
+    std::ranges::for_each(std::views::repeat(std::string_view{"| "}, depth_), [&](auto sv) -> auto {
+        output_ << sv;
+    });
 }
 
-void TextASTWriter::writeNode(std::string_view name, std::string_view data)
+void TextASTWriter::writeNode(
+    std::string_view name, std::string_view data
+)
 {
     writeIndent();
     output_ << name;
@@ -35,17 +46,21 @@ void TextASTWriter::writeNode(std::string_view name, std::string_view data)
     output_ << '\n';
 }
 
-void TextASTWriter::visitChildren(ASTNode &node)
+void TextASTWriter::visitChildren(
+    ASTNode& node
+)
 {
     ++depth_;
-    for (auto *child : node.getChildren() | utils::ranges::nonNull)
+    for (auto* child : node.getChildren() | utils::ranges::nonNull)
     {
         child->accept(*this);
     }
     --depth_;
 }
 
-void TextASTWriter::visit(ASTNode &node)
+void TextASTWriter::visit(
+    ASTNode& node
+)
 {
     writeNode(node.getName(), node.getData());
     visitChildren(node);

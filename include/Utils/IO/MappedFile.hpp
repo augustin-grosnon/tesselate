@@ -9,28 +9,36 @@
 
 class MappedFile
 {
-    public:
-        MappedFile();
-        MappedFile(char *data, size_t size);
-        ~MappedFile();
-        MappedFile(const MappedFile &)                     = delete;
-        auto operator=(const MappedFile &) -> MappedFile & = delete;
-        MappedFile(MappedFile &&other) noexcept;
-        auto operator=(MappedFile &&other) noexcept -> MappedFile &;
+public:
 
-        explicit operator bool() const;
+    MappedFile();
+    MappedFile(char* data, size_t size);
+    ~MappedFile();
+    MappedFile(const MappedFile&) = delete;
+    auto operator=(const MappedFile&) -> MappedFile& = delete;
+    MappedFile(MappedFile&& other) noexcept;
+    auto operator=(MappedFile&& other) noexcept -> MappedFile&;
 
-        [[nodiscard]] auto getData() const -> char *;
-        [[nodiscard]] auto getSize() const -> size_t;
+    explicit operator bool() const;
 
-        [[nodiscard]] static auto load(const std::filesystem::path &filePath) -> std::expected<MappedFile, std::error_code>;
+    [[nodiscard]] auto getData() const -> char*;
+    [[nodiscard]] auto getSize() const -> size_t;
 
-    private:
-        char  *data_;
-        size_t size_;
+    [[nodiscard]] static auto load(const std::filesystem::path& filePath)
+        -> std::expected<MappedFile, std::error_code>;
+
+private:
+
+    char* data_;
+    size_t size_;
 };
 
-static_assert(std::is_nothrow_move_constructible_v<MappedFile>, "MappedFile must be nothrow move-constructible");
-static_assert(std::is_nothrow_move_assignable_v<MappedFile>, "MappedFile must be nothrow move-assignable");
+static_assert(
+    std::is_nothrow_move_constructible_v<MappedFile>,
+    "MappedFile must be nothrow move-constructible"
+);
+static_assert(
+    std::is_nothrow_move_assignable_v<MappedFile>, "MappedFile must be nothrow move-assignable"
+);
 
 #endif /* COMPILER_UTILS_IO_MAPPEDFILE_HPP_ */

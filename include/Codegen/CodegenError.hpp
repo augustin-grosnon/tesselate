@@ -26,20 +26,26 @@ enum class CodegenErrorSeverity : uint8_t
 
 namespace codegen_error_literals
 {
-    using std::literals::string_view_literals::operator""sv;
 
-    inline constexpr auto KIND_NAMES = std::array{
-        "SegmentationMemoryExceeded"sv,
-        "Unknown"sv
-    };
+using std::literals::string_view_literals::operator""sv;
 
-    inline constexpr auto SEVERITY_NAMES = std::array{
-        "error"sv,
-        "warning"sv
-    };
+inline constexpr auto KIND_NAMES = std::array{"SegmentationMemoryExceeded"sv, "Unknown"sv};
 
-    constexpr auto enumName(CodegenErrorKind kind) -> std::string_view { return KIND_NAMES[static_cast<size_t>(kind)]; }
-    constexpr auto enumName(CodegenErrorSeverity severity) -> std::string_view { return SEVERITY_NAMES[static_cast<size_t>(severity)]; }
+inline constexpr auto SEVERITY_NAMES = std::array{"error"sv, "warning"sv};
+
+constexpr auto enumName(
+    CodegenErrorKind kind
+) -> std::string_view
+{
+    return KIND_NAMES[static_cast<size_t>(kind)];
+}
+constexpr auto enumName(
+    CodegenErrorSeverity severity
+) -> std::string_view
+{
+    return SEVERITY_NAMES[static_cast<size_t>(severity)];
+}
+
 } /* namespace codegen_error_literals */
 
 struct CodegenError
@@ -51,25 +57,34 @@ struct CodegenError
 
 class CodegenErrorCollector
 {
-    public:
-        explicit CodegenErrorCollector() = default;
-        ~CodegenErrorCollector() = default;
-        CodegenErrorCollector(const CodegenErrorCollector &) = delete;
-        auto operator=(const CodegenErrorCollector &) -> CodegenErrorCollector & = delete;
-        CodegenErrorCollector(CodegenErrorCollector &&) = delete;
-        auto operator=(CodegenErrorCollector &&) -> CodegenErrorCollector & = delete;
+public:
 
-        void add(CodegenErrorKind kind, std::string_view message,
-                 CodegenErrorSeverity severity = CodegenErrorSeverity::Error);
+    explicit CodegenErrorCollector() = default;
+    ~CodegenErrorCollector() = default;
+    CodegenErrorCollector(const CodegenErrorCollector&) = delete;
+    auto operator=(const CodegenErrorCollector&) -> CodegenErrorCollector& = delete;
+    CodegenErrorCollector(CodegenErrorCollector&&) = delete;
+    auto operator=(CodegenErrorCollector&&) -> CodegenErrorCollector& = delete;
 
-        [[nodiscard]] auto errors() const -> const std::vector<CodegenError> & { return errors_; }
-        [[nodiscard]] auto hasErrors() const -> bool
-        {
-            return std::ranges::any_of(errors_, [](const CodegenError &err) -> bool { return err.severity == CodegenErrorSeverity::Error; });
-        }
+    void
+    add(CodegenErrorKind kind,
+        std::string_view message,
+        CodegenErrorSeverity severity = CodegenErrorSeverity::Error);
 
-    private:
-        std::vector<CodegenError> errors_;
+    [[nodiscard]] auto errors() const -> const std::vector<CodegenError>&
+    {
+        return errors_;
+    }
+    [[nodiscard]] auto hasErrors() const -> bool
+    {
+        return std::ranges::any_of(errors_, [](const CodegenError& err) -> bool {
+            return err.severity == CodegenErrorSeverity::Error;
+        });
+    }
+
+private:
+
+    std::vector<CodegenError> errors_;
 };
 
 #endif /* COMPILER_CODEGEN_CODEGENERROR_HPP_ */

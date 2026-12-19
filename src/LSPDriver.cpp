@@ -11,6 +11,7 @@
 #include "Semantic/SymbolTable.hpp"
 #include "Utils/Enum/Enum.hpp"
 #include "Utils/Str/Str.hpp"
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -35,29 +36,35 @@ struct DriverOptions
     bool includeAdvisoryDiagnostics = true;
 };
 
-[[nodiscard]] static auto isAdvisoryDiagnostic(SemanticErrorKind kind) noexcept -> bool
+[[nodiscard]] static auto isAdvisoryDiagnostic(
+    SemanticErrorKind kind
+) noexcept -> bool
 {
     switch (kind)
     {
-        case SemanticErrorKind::ShadowedInheritedMember:
-        case SemanticErrorKind::ClassVariableShadowsMethod:
-        case SemanticErrorKind::LocalVariableShadowsFunction:
-        case SemanticErrorKind::LocalVariableShadowsClassMember:
-        case SemanticErrorKind::OverloadedFunction:
-        case SemanticErrorKind::OverriddenInheritedMethod:
-            return true;
-        default:
-            return false;
+    case SemanticErrorKind::ShadowedInheritedMember:
+    case SemanticErrorKind::ClassVariableShadowsMethod:
+    case SemanticErrorKind::LocalVariableShadowsFunction:
+    case SemanticErrorKind::LocalVariableShadowsClassMember:
+    case SemanticErrorKind::OverloadedFunction:
+    case SemanticErrorKind::OverriddenInheritedMethod:
+        return true;
+    default:
+        return false;
     }
 }
 
-static auto formatLexerErrorMessage(const Token *token) -> std::string
+static auto formatLexerErrorMessage(
+    const Token* token
+) -> std::string
 {
     const auto description = getErrorDescription(token->type);
 
     if (token->type == TokenType::InvalidChar && token->lexeme[0] == '\\')
     {
-        return std::format(R"(Invalid identifier: \"{}\")", utils::str::toEscapedJson(token->lexeme));
+        return std::format(
+            R"(Invalid identifier: \"{}\")", utils::str::toEscapedJson(token->lexeme)
+        );
     }
 
     if (token->type == TokenType::UnterminatedBlockComment)
@@ -68,9 +75,11 @@ static auto formatLexerErrorMessage(const Token *token) -> std::string
     return std::format(R"({}: \"{}\")", description, utils::str::toEscapedJson(token->lexeme));
 }
 
-static auto parseSyntaxError(const std::string &errorLine, size_t &line, size_t &column, size_t &size, std::string &message) -> bool
+static auto parseSyntaxError(
+    const std::string& errorLine, size_t& line, size_t& column, size_t& size, std::string& message
+) -> bool
 {
-    const char *ptr = errorLine.c_str();
+    const char* ptr = errorLine.c_str();
 
     if (std::strncmp(ptr, "Syntax error at line ", 21) != 0)
     {
@@ -83,115 +92,179 @@ static auto parseSyntaxError(const std::string &errorLine, size_t &line, size_t 
 
     ptr += 21;
 
-    char *end = nullptr;
+    char* end = nullptr;
     line = std::strtoul(ptr, &end, 10);
-    if (end == ptr) { return false; }
+    if (end == ptr)
+    {
+        return false;
+    }
     ptr = end;
 
-    if (std::strncmp(ptr, ", column ", 9) != 0) { return false; }
+    if (std::strncmp(ptr, ", column ", 9) != 0)
+    {
+        return false;
+    }
     ptr += 9;
 
     column = std::strtoul(ptr, &end, 10);
-    if (end == ptr) { return false; }
+    if (end == ptr)
+    {
+        return false;
+    }
     ptr = end;
 
-    if (std::strncmp(ptr, ", size ", 7) != 0) { return false; }
+    if (std::strncmp(ptr, ", size ", 7) != 0)
+    {
+        return false;
+    }
     ptr += 7;
 
     size = std::strtoul(ptr, &end, 10);
-    if (end == ptr) { return false; }
+    if (end == ptr)
+    {
+        return false;
+    }
     ptr = end;
 
-    if (std::strncmp(ptr, ": ", 2) != 0) { return false; }
+    if (std::strncmp(ptr, ": ", 2) != 0)
+    {
+        return false;
+    }
     ptr += 2;
 
     message = ptr;
     return true;
 }
 
-static void outputCommaIfNeeded(bool &first)
+static void outputCommaIfNeeded(
+    bool& first
+)
 {
-    if (!first) { std::cout << ","; }
+    if (!first)
+    {
+        std::cout << ",";
+    }
     first = false;
 }
 
-static void outputDimensionsArray(std::span<const int> dimensions)
+static void outputDimensionsArray(
+    std::span<const int> dimensions
+)
 {
     std::cout << "\"dimensions\":[";
     for (const auto [idx, dim] : std::views::enumerate(dimensions))
     {
-        if (idx != 0) { std::cout << ","; }
+        if (idx != 0)
+        {
+            std::cout << ",";
+        }
         std::cout << dim;
     }
     std::cout << "]";
 }
 
-static void outputParamsArray(std::span<const ParameterEntry> params)
+static void outputParamsArray(
+    std::span<const ParameterEntry> params
+)
 {
     std::cout << "\"params\":[";
     bool first = true;
-    for (const ParameterEntry &param : params)
+    for (const ParameterEntry& param : params)
     {
         outputCommaIfNeeded(first);
-        std::cout << std::format(R"({{"name":"{}","type":"{}","line":{},"column":{},)",
+        std::cout << std::format(
+            R"({{"name":"{}","type":"{}","line":{},"column":{},)",
             utils::str::toEscapedJson(param.name),
             utils::str::toEscapedJson(param.type),
             param.line,
-            param.column);
+            param.column
+        );
         outputDimensionsArray(param.dimensions);
         std::cout << "}";
     }
     std::cout << "]";
 }
 
-static void outputReferencesArray(std::span<const ReferenceEntry> refs)
+static void outputReferencesArray(
+    std::span<const ReferenceEntry> refs
+)
 {
     std::cout << "\"references\":[";
     for (const auto [idx, ref] : std::views::enumerate(refs))
     {
-        if (idx != 0) { std::cout << ","; }
+        if (idx != 0)
+        {
+            std::cout << ",";
+        }
         std::cout << std::format(
             R"({{"line":{},"column":{},"length":{},"kind":"{}"}})",
             ref.line,
             ref.column,
             ref.length,
-            utils::str::toEscapedJson(enumName(ref.kind)));
+            utils::str::toEscapedJson(enumName(ref.kind))
+        );
     }
     std::cout << "]";
 }
 
-static void outputTokensArray(const std::vector<Token *> &tokens)
+static void outputTokensArray(
+    const std::vector<Token*>& tokens
+)
 {
     std::cout << "\"tokens\":[";
     for (const auto [idx, token] : std::views::enumerate(tokens))
     {
-        if (idx != 0) { std::cout << ","; }
+        if (idx != 0)
+        {
+            std::cout << ",";
+        }
         std::cout << std::format(R"({{"type":"{}","lexeme":")", utils::enums::name(token->type));
         std::cout << utils::str::toEscapedJson(token->lexeme);
-        std::cout << std::format(R"(","line":{},"column":{},"length":{}}})",
-            token->line, token->column, token->lexeme.size());
+        std::cout << std::format(
+            R"(","line":{},"column":{},"length":{}}})",
+            token->line,
+            token->column,
+            token->lexeme.size()
+        );
     }
     std::cout << "]";
 }
 
-static void outputLexingErrorsArray(const std::vector<Token *> &tokens)
+static void outputLexingErrorsArray(
+    const std::vector<Token*>& tokens
+)
 {
     std::cout << "\"lexingErrors\":[";
-    for (const auto [idx, token] : tokens | std::views::filter([](Token *t) -> bool { return isErrorToken(t->type); }) | std::views::enumerate)
+    for (const auto [idx, token] : tokens | std::views::filter([](Token* t) -> bool {
+                                       return isErrorToken(t->type);
+                                   }) | std::views::enumerate)
     {
-        if (idx != 0) { std::cout << ","; }
-        std::cout << std::format(R"({{"message":"{}","line":{},"column":{},"length":{}}})",
-            formatLexerErrorMessage(token), token->line, token->column, token->lexeme.size());
+        if (idx != 0)
+        {
+            std::cout << ",";
+        }
+        std::cout << std::format(
+            R"({{"message":"{}","line":{},"column":{},"length":{}}})",
+            formatLexerErrorMessage(token),
+            token->line,
+            token->column,
+            token->lexeme.size()
+        );
     }
     std::cout << "]";
 }
 
-static void outputSyntaxErrorsArray(const std::vector<std::string> &errorList)
+static void outputSyntaxErrorsArray(
+    const std::vector<std::string>& errorList
+)
 {
     std::cout << "\"syntaxErrors\":[";
     for (const auto [idx, line] : std::views::enumerate(errorList))
     {
-        if (idx != 0) { std::cout << ","; }
+        if (idx != 0)
+        {
+            std::cout << ",";
+        }
         size_t errorLine = 0;
         size_t errorColumn = 0;
         size_t errorSize = 0;
@@ -199,8 +272,13 @@ static void outputSyntaxErrorsArray(const std::vector<std::string> &errorList)
 
         if (parseSyntaxError(line, errorLine, errorColumn, errorSize, errorMessage))
         {
-            std::cout << std::format(R"({{"message":"{}","line":{},"column":{},"length":{}}})",
-                utils::str::toEscapedJson(errorMessage), errorLine, errorColumn, errorSize);
+            std::cout << std::format(
+                R"({{"message":"{}","line":{},"column":{},"length":{}}})",
+                utils::str::toEscapedJson(errorMessage),
+                errorLine,
+                errorColumn,
+                errorSize
+            );
         }
         else
         {
@@ -210,7 +288,9 @@ static void outputSyntaxErrorsArray(const std::vector<std::string> &errorList)
     std::cout << "]";
 }
 
-static void outputAstField(ASTNode *ast)
+static void outputAstField(
+    ASTNode* ast
+)
 {
     static constexpr char kTempJson[] = "/tmp/lsp_parser_temp.json.temp";
 
@@ -226,7 +306,7 @@ static void outputAstField(ASTNode *ast)
         astWriter.write(ast);
     }
 
-    std::ifstream astFile(static_cast<const char *>(kTempJson));
+    std::ifstream astFile(static_cast<const char*>(kTempJson));
     if (!astFile.is_open())
     {
         std::cout << "null";
@@ -239,29 +319,38 @@ static void outputAstField(ASTNode *ast)
     fs::remove(kTempJson, ec);
 }
 
-static void outputSemanticErrorsArray(const SemanticAnalyzer &analyzer, const DriverOptions &options)
+static void outputSemanticErrorsArray(
+    const SemanticAnalyzer& analyzer, const DriverOptions& options
+)
 {
     std::cout << "\"semanticErrors\":[";
     bool first = true;
-    for (const SemanticError &err : analyzer.errors())
+    for (const SemanticError& err : analyzer.errors())
     {
         if (!options.includeAdvisoryDiagnostics && isAdvisoryDiagnostic(err.kind))
         {
             continue;
         }
         outputCommaIfNeeded(first);
-        std::cout << std::format(R"({{"kind":"{}","severity":"{}","message":"{}","line":{},"column":{},"length":{}}})",
-            utils::str::toEscapedJson(utils::enums::name(err.kind)), utils::str::toEscapedJson(utils::enums::name(err.severity)),
+        std::cout << std::format(
+            R"({{"kind":"{}","severity":"{}","message":"{}","line":{},"column":{},"length":{}}})",
+            utils::str::toEscapedJson(utils::enums::name(err.kind)),
+            utils::str::toEscapedJson(utils::enums::name(err.severity)),
             utils::str::toEscapedJson(err.message),
-            err.line, err.column, err.length);
+            err.line,
+            err.column,
+            err.length
+        );
     }
     std::cout << "]";
 }
 
-static void outputScopesArray(const SemanticAnalyzer &analyzer)
+static void outputScopesArray(
+    const SemanticAnalyzer& analyzer
+)
 {
     const auto scopes = analyzer.symbolTable().allScopes();
-    std::unordered_map<const Scope *, size_t> scopeIds;
+    std::unordered_map<const Scope*, size_t> scopeIds;
     scopeIds.reserve(scopes.size());
 
     for (const auto [idx, scope] : std::views::enumerate(scopes))
@@ -276,12 +365,15 @@ static void outputScopesArray(const SemanticAnalyzer &analyzer)
     bool first = true;
     for (const auto [idx, scope] : std::views::enumerate(scopes))
     {
-        if (scope == nullptr) { continue; }
+        if (scope == nullptr)
+        {
+            continue;
+        }
 
         outputCommaIfNeeded(first);
         const size_t parentId = (scope->parent != nullptr && scopeIds.contains(scope->parent))
-            ? scopeIds.at(scope->parent)
-            : static_cast<size_t>(idx);
+                                    ? scopeIds.at(scope->parent)
+                                    : static_cast<size_t>(idx);
 
         std::cout << std::format(
             R"({{"id":{},"name":"{}","kind":"{}","startLine":{},"endLine":{},"parentId":{}}})",
@@ -290,24 +382,34 @@ static void outputScopesArray(const SemanticAnalyzer &analyzer)
             utils::str::toEscapedJson(enumName(scope->kind)),
             scope->startLine,
             scope->endLine,
-            parentId);
+            parentId
+        );
     }
     std::cout << "]";
 }
 
-static void outputSymbolsArray(const SemanticAnalyzer &analyzer)
+static void outputSymbolsArray(
+    const SemanticAnalyzer& analyzer
+)
 {
     const auto scopes = analyzer.symbolTable().allScopes();
     std::cout << "\"symbols\":[";
     bool first = true;
     for (const auto [scopeId, scope] : std::views::enumerate(scopes))
     {
-        if (scope == nullptr) { continue; }
+        if (scope == nullptr)
+        {
+            continue;
+        }
         for (const auto [symName, sym] : scope->symbols)
         {
-            if (sym == nullptr) { continue; }
+            if (sym == nullptr)
+            {
+                continue;
+            }
             outputCommaIfNeeded(first);
-            std::cout << std::format(R"({{"name":"{}","type":"{}","kind":"{}","visibility":"{}","line":{},"column":{},"length":{},"scope":"{}","scopeId":{},"scopeKind":"{}","scopeStartLine":{},"scopeEndLine":{},"isArray":{},)",
+            std::cout << std::format(
+                R"({{"name":"{}","type":"{}","kind":"{}","visibility":"{}","line":{},"column":{},"length":{},"scope":"{}","scopeId":{},"scopeKind":"{}","scopeStartLine":{},"scopeEndLine":{},"isArray":{},)",
                 utils::str::toEscapedJson(symName),
                 utils::str::toEscapedJson(sym->type),
                 utils::str::toEscapedJson(utils::enums::name(sym->kind)),
@@ -320,14 +422,17 @@ static void outputSymbolsArray(const SemanticAnalyzer &analyzer)
                 utils::str::toEscapedJson(enumName(scope->kind)),
                 scope->startLine,
                 scope->endLine,
-                sym->isArray ? "true" : "false");
+                sym->isArray ? "true" : "false"
+            );
             outputDimensionsArray(sym->dimensions);
             std::cout << ",";
             outputReferencesArray(sym->references);
 
             if (!sym->returnType.empty())
             {
-                std::cout << std::format(R"(,"returnType":"{}")", utils::str::toEscapedJson(sym->returnType));
+                std::cout << std::format(
+                    R"(,"returnType":"{}")", utils::str::toEscapedJson(sym->returnType)
+                );
             }
             if (!sym->parameters.empty())
             {
@@ -336,7 +441,9 @@ static void outputSymbolsArray(const SemanticAnalyzer &analyzer)
             }
             if (!sym->classOwner.empty())
             {
-                std::cout << std::format(R"(,"classOwner":"{}")", utils::str::toEscapedJson(sym->classOwner));
+                std::cout << std::format(
+                    R"(,"classOwner":"{}")", utils::str::toEscapedJson(sym->classOwner)
+                );
             }
 
             std::cout << "}";
@@ -345,37 +452,52 @@ static void outputSymbolsArray(const SemanticAnalyzer &analyzer)
     std::cout << "]";
 }
 
-static void outputClassMemberObject(const SymbolEntry &memberSym, std::string_view memberName)
+static void outputClassMemberObject(
+    const SymbolEntry& memberSym, std::string_view memberName
+)
 {
-    std::cout << std::format(R"({{"name":"{}","type":"{}","visibility":"{}","line":{},"column":{},"length":{},"isArray":{},)",
+    std::cout << std::format(
+        R"({{"name":"{}","type":"{}","visibility":"{}","line":{},"column":{},"length":{},"isArray":{},)",
         utils::str::toEscapedJson(memberName),
         utils::str::toEscapedJson(memberSym.type),
         utils::str::toEscapedJson(utils::enums::name(memberSym.visibility)),
         memberSym.line,
         memberSym.column,
         memberSym.length,
-        memberSym.isArray ? "true" : "false");
+        memberSym.isArray ? "true" : "false"
+    );
     outputDimensionsArray(memberSym.dimensions);
     std::cout << "}";
 }
 
-static void outputClassMethodObject(const FunctionEntry &method, std::string_view methodName)
+static void outputClassMethodObject(
+    const FunctionEntry& method, std::string_view methodName
+)
 {
-    std::cout << std::format(R"({{"name":"{}","returnType":"{}","visibility":"{}","line":{},"column":{},"referenceCount":{},)",
+    std::cout << std::format(
+        R"({{"name":"{}","returnType":"{}","visibility":"{}","line":{},"column":{},"referenceCount":{},)",
         utils::str::toEscapedJson(methodName),
         utils::str::toEscapedJson(method.returnType),
         utils::str::toEscapedJson(utils::enums::name(method.visibility)),
         method.line,
         method.column,
-        method.referenceCount);
+        method.referenceCount
+    );
     outputParamsArray(method.parameters);
     std::cout << "}";
 }
 
-static void outputClassObject(const ClassEntry &cls)
+static void outputClassObject(
+    const ClassEntry& cls
+)
 {
-    std::cout << std::format(R"({{"name":"{}","line":{},"column":{},"referenceCount":{},"inherits":[)",
-        utils::str::toEscapedJson(cls.name), cls.line, cls.column, cls.referenceCount);
+    std::cout << std::format(
+        R"({{"name":"{}","line":{},"column":{},"referenceCount":{},"inherits":[)",
+        utils::str::toEscapedJson(cls.name),
+        cls.line,
+        cls.column,
+        cls.referenceCount
+    );
 
     bool first = true;
     for (const std::string_view parent : cls.inherits)
@@ -388,7 +510,10 @@ static void outputClassObject(const ClassEntry &cls)
     first = true;
     for (const auto [memberName, memberSym] : cls.members)
     {
-        if (memberSym == nullptr) { continue; }
+        if (memberSym == nullptr)
+        {
+            continue;
+        }
         outputCommaIfNeeded(first);
         outputClassMemberObject(*memberSym, memberName);
     }
@@ -397,13 +522,19 @@ static void outputClassObject(const ClassEntry &cls)
     first = true;
     for (const auto [methodName, method] : cls.methods)
     {
-        if (method == nullptr) { continue; }
+        if (method == nullptr)
+        {
+            continue;
+        }
         outputCommaIfNeeded(first);
         outputClassMethodObject(*method, methodName);
     }
-    for (const FunctionEntry *method : cls.overloadedMethods)
+    for (const FunctionEntry* method : cls.overloadedMethods)
     {
-        if (method == nullptr) { continue; }
+        if (method == nullptr)
+        {
+            continue;
+        }
         outputCommaIfNeeded(first);
         outputClassMethodObject(*method, method->name);
     }
@@ -411,55 +542,75 @@ static void outputClassObject(const ClassEntry &cls)
     std::cout << "]}";
 }
 
-static void outputClassesArray(const SemanticAnalyzer &analyzer)
+static void outputClassesArray(
+    const SemanticAnalyzer& analyzer
+)
 {
     std::cout << "\"classes\":[";
     bool first = true;
-    for (const ClassEntry *cls : analyzer.symbolTable().allClasses())
+    for (const ClassEntry* cls : analyzer.symbolTable().allClasses())
     {
-        if (cls == nullptr) { continue; }
+        if (cls == nullptr)
+        {
+            continue;
+        }
         outputCommaIfNeeded(first);
         outputClassObject(*cls);
     }
     std::cout << "]";
 }
 
-static void outputFunctionObject(const FunctionEntry &func)
+static void outputFunctionObject(
+    const FunctionEntry& func
+)
 {
-    std::cout << std::format(R"({{"name":"{}","returnType":"{}","line":{},"column":{},"visibility":"{}","referenceCount":{},)",
+    std::cout << std::format(
+        R"({{"name":"{}","returnType":"{}","line":{},"column":{},"visibility":"{}","referenceCount":{},)",
         utils::str::toEscapedJson(func.name),
         utils::str::toEscapedJson(func.returnType),
-        func.line, func.column,
+        func.line,
+        func.column,
         utils::str::toEscapedJson(utils::enums::name(func.visibility)),
-        func.referenceCount);
+        func.referenceCount
+    );
     outputParamsArray(func.parameters);
     std::cout << "}";
 }
 
-static void outputFunctionsArray(const SemanticAnalyzer &analyzer)
+static void outputFunctionsArray(
+    const SemanticAnalyzer& analyzer
+)
 {
     std::cout << "\"functions\":[";
     bool first = true;
-    for (const FunctionEntry *func : analyzer.symbolTable().allFunctions())
+    for (const FunctionEntry* func : analyzer.symbolTable().allFunctions())
     {
-        if (func == nullptr) { continue; }
+        if (func == nullptr)
+        {
+            continue;
+        }
         outputCommaIfNeeded(first);
         outputFunctionObject(*func);
     }
     std::cout << "]";
 }
 
-static void outputJSON(const std::string &source, const DriverOptions &options)
+static void outputJSON(
+    const std::string& source, const DriverOptions& options
+)
 {
     Arena arena;
     Lexer lexer(source.c_str(), arena);
 
-    std::vector<Token *> tokens;
+    std::vector<Token*> tokens;
     while (true)
     {
-        Token *token = lexer.nextToken();
+        Token* token = lexer.nextToken();
         tokens.push_back(token);
-        if (token->type == TokenType::EndOfFile) { break; }
+        if (token->type == TokenType::EndOfFile)
+        {
+            break;
+        }
     }
 
     Lexer parserLexer(source.c_str(), arena);
@@ -467,7 +618,7 @@ static void outputJSON(const std::string &source, const DriverOptions &options)
     static constexpr char kTempBase[] = "/tmp/lsp_parser_temp";
     Parser parser(parserLexer, arena, kTempBase, false, false, &errorList);
     parser.parse();
-    ASTNode *ast = parser.getASTRoot();
+    ASTNode* ast = parser.getASTRoot();
 
     SemanticAnalyzer analyzer(ast, arena);
 
@@ -492,11 +643,17 @@ static void outputJSON(const std::string &source, const DriverOptions &options)
     std::cout << "}\n";
 }
 
-auto main(int argc, char **argv) -> int
+auto main(
+    int argc, char** argv
+) -> int
 {
     if (argc < 2)
     {
-        std::println(stderr, R"({{"error":"Usage: {} <file.src> [--suppress-advisory-diagnostics]"}})", argv[0]);
+        std::println(
+            stderr,
+            R"({{"error":"Usage: {} <file.src> [--suppress-advisory-diagnostics]"}})",
+            argv[0]
+        );
         return 1;
     }
 

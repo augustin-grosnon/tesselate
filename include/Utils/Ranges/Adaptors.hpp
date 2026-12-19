@@ -8,30 +8,35 @@
 namespace utils::ranges
 {
 
-    template<typename Fn>
-    struct PipeAdaptor : std::ranges::range_adaptor_closure<PipeAdaptor<Fn>>
+template <typename Fn> struct PipeAdaptor : std::ranges::range_adaptor_closure<PipeAdaptor<Fn>>
+{
+    Fn fn;
+
+    explicit constexpr PipeAdaptor(
+        Fn fn_
+    )
+        : fn(std::move(fn_))
     {
-        Fn fn;
+    }
 
-        explicit constexpr PipeAdaptor(Fn fn_) : fn(std::move(fn_)) {}
-
-        template<std::ranges::viewable_range R>
+    template<std::ranges::viewable_range R>
         [[nodiscard]] constexpr auto operator()(R &&r) const
             noexcept(noexcept(fn(std::declval<R>())))
             -> decltype(fn(std::forward<R>(r)))
-        {
-            return fn(std::forward<R>(r));
-        }
-    };
-
-    template<typename Fn>
-    PipeAdaptor(Fn) -> PipeAdaptor<Fn>;
-
-    template<typename Fn>
-    [[nodiscard]] constexpr auto makePipeAdaptor(Fn &&fn) -> PipeAdaptor<std::decay_t<Fn>>
     {
-        return PipeAdaptor<std::decay_t<Fn>>{std::forward<Fn>(fn)};
+        return fn(std::forward<R>(r));
     }
+};
+
+template <typename Fn> PipeAdaptor(Fn) -> PipeAdaptor<Fn>;
+
+template <typename Fn>
+[[nodiscard]] constexpr auto makePipeAdaptor(
+    Fn&& fn
+) -> PipeAdaptor<std::decay_t<Fn>>
+{
+    return PipeAdaptor<std::decay_t<Fn>>{std::forward<Fn>(fn)};
+}
 
 } /* namespace utils::ranges */
 

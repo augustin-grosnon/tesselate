@@ -1,4 +1,5 @@
 #include "Memory/Arena.hpp"
+
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -12,27 +13,35 @@
 #include <utility>
 
 #ifdef ARENA_STATS
-#include <iomanip>
-#include <ostream>
 #include <format>
+#include <iomanip>
 #include <iostream>
+#include <ostream>
 #endif
 
-auto Arena::PmrAdapter::do_allocate(size_t bytes, size_t align) -> void *
+auto Arena::PmrAdapter::do_allocate(
+    size_t bytes, size_t align
+) -> void*
 {
     return owner_->allocate(bytes, align);
 }
 
-void Arena::PmrAdapter::do_deallocate(void * /*ptr*/, size_t /*bytes*/, size_t /*align*/) noexcept
+void Arena::PmrAdapter::do_deallocate(
+    void* /*ptr*/, size_t /*bytes*/, size_t /*align*/
+) noexcept
 {
 }
 
-auto Arena::PmrAdapter::do_is_equal(const std::pmr::memory_resource &other) const noexcept -> bool
+auto Arena::PmrAdapter::do_is_equal(
+    const std::pmr::memory_resource& other
+) const noexcept -> bool
 {
     return this == &other;
 }
 
-Arena::Arena(size_t blockSize)
+Arena::Arena(
+    size_t blockSize
+)
     : head_(nullptr)
     , tail_(nullptr)
     , current_(nullptr)
@@ -46,7 +55,9 @@ Arena::Arena(size_t blockSize)
 {
     assert(blockSize_ > 0 && "Arena block size must be greater than zero");
 #ifndef ARENA_USE_SYSTEM_ALLOC
-    head_ = allocateBlock(blockSize_); // ! allocating without all fields initialized -> should be safe in this context
+    head_ = allocateBlock(
+        blockSize_
+    ); // ! allocating without all fields initialized -> should be safe in this context
     tail_ = head_;
     current_ = head_;
     assert(head_ != nullptr && "Arena must allocate an initial block");
@@ -55,17 +66,18 @@ Arena::Arena(size_t blockSize)
 #endif
 
 #ifdef ARENA_LOG
-    std::cerr << std::format("[ARENA INIT] blockSize={}  sysAlloc={}  stats={}\n",
-                             blockSize_,
+    std::cerr << std::format(
+        "[ARENA INIT] blockSize={}  sysAlloc={}  stats={}\n",
+        blockSize_,
 #ifdef ARENA_USE_SYSTEM_ALLOC
-                             "yes",
+        "yes",
 #else
-                             "no",
+        "no",
 #endif
 #ifdef ARENA_STATS
-                             "yes"
+        "yes"
 #else
-                             "no"
+        "no"
 #endif
     );
 #endif
@@ -94,13 +106,18 @@ Arena::~Arena()
 #endif
 }
 
-auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
+auto Arena::allocateRaw(
+    size_t size, size_t alignment
+) -> void*
 {
 #ifdef ARENA_USE_SYSTEM_ALLOC
-    void *p = ::operator new(size, std::align_val_t(alignment));
+    void* p = ::operator new(size, std::align_val_t(alignment));
 
-    auto *sa = static_cast<SysAlloc *>(std::malloc(sizeof(SysAlloc)));
-    if (sa == nullptr) { std::abort(); }
+    auto* sa = static_cast<SysAlloc*>(std::malloc(sizeof(SysAlloc)));
+    if (sa == nullptr)
+    {
+        std::abort();
+    }
     sa->ptr = p;
     sa->alignment = alignment;
     sa->next = std::exchange(sysAllocs_, sa);
@@ -113,7 +130,9 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
 #endif
 
 #ifdef ARENA_LOG
-        std::cerr << std::format("[ARENA ALLOC] size={:<6} align={:<4} ptr={}  (sys)\n", size, alignment, p);
+    std::cerr << std::format(
+        "[ARENA ALLOC] size={:<6} align={:<4} ptr={}  (sys)\n", size, alignment, p
+    );
 #endif
 
     return p;
@@ -123,11 +142,11 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
     assert(current_ != nullptr && "Arena must have a current block before allocating");
     assert(current_->data != nullptr && "Arena current block data must be allocated");
 
-    std::byte *ptr = current_->data + current_->used;
+    std::byte* ptr = current_->data + current_->used;
     size_t space = current_->size - current_->used;
 
-    void *alignedPtr = static_cast<void *>(ptr);
-    void *aligned = std::align(alignment, size, alignedPtr, space);
+    void* alignedPtr = static_cast<void*>(ptr);
+    void* aligned = std::align(alignment, size, alignedPtr, space);
 
     if (aligned == nullptr) [[unlikely]]
     {
@@ -142,7 +161,7 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
 
         ptr = current_->data;
         space = current_->size;
-        alignedPtr = static_cast<void *>(ptr);
+        alignedPtr = static_cast<void*>(ptr);
         aligned = std::align(alignment, size, alignedPtr, space);
 
         if (aligned == nullptr) [[unlikely]]
@@ -156,7 +175,7 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
     const size_t consumed = newUsed - current_->used;
     stats_.totalBytesConsumed += consumed;
 #endif
-    current_->used   = newUsed;
+    current_->used = newUsed;
     bytesAllocated_ += size;
 
 #ifdef ARENA_STATS
@@ -164,15 +183,23 @@ auto Arena::allocateRaw(size_t size, size_t alignment) -> void *
 #endif
 
 #ifdef ARENA_LOG
-    std::cerr << std::format("[ARENA ALLOC] size={:<6} align={:<4} ptr={}  block_used={}/{}\n",
-                             size, alignment, aligned, current_->used, current_->size);
+    std::cerr << std::format(
+        "[ARENA ALLOC] size={:<6} align={:<4} ptr={}  block_used={}/{}\n",
+        size,
+        alignment,
+        aligned,
+        current_->used,
+        current_->size
+    );
 #endif
 
     return aligned;
 #endif
 }
 
-auto Arena::allocate(size_t size, size_t alignment) -> void *
+auto Arena::allocate(
+    size_t size, size_t alignment
+) -> void*
 {
     if (alignment == 0) [[unlikely]]
     {
@@ -201,7 +228,7 @@ void Arena::reset()
     freeSysAllocs();
 #else
     assert(head_ != nullptr && "Arena reset requires an initialized block list");
-    for (Block *block = head_; block != nullptr; block = block->next)
+    for (Block* block = head_; block != nullptr; block = block->next)
     {
         block->used = 0;
     }
@@ -212,7 +239,7 @@ void Arena::reset()
 
 #ifdef ARENA_STATS
     stats_.blockCount = 0;
-    for (Block *b = head_; b != nullptr; b = b->next)
+    for (Block* b = head_; b != nullptr; b = b->next)
     {
         ++stats_.blockCount;
     }
@@ -225,15 +252,20 @@ auto Arena::bytesAllocated() const noexcept -> size_t
     return bytesAllocated_;
 }
 
-void Arena::registerDestructor(void *obj, void (*call)(void *))
+void Arena::registerDestructor(
+    void* obj, void (*call)(void*)
+)
 {
     assert(obj != nullptr && "Arena destructor registration requires a valid object pointer");
     assert(call != nullptr && "Arena destructor registration requires a valid destructor callback");
 #ifdef ARENA_USE_SYSTEM_ALLOC
-    auto *d = static_cast<Dtor *>(std::malloc(sizeof(Dtor)));
-    if (d == nullptr) { std::abort(); }
+    auto* d = static_cast<Dtor*>(std::malloc(sizeof(Dtor)));
+    if (d == nullptr)
+    {
+        std::abort();
+    }
 #else
-    auto *d = static_cast<Dtor *>(allocateRaw(sizeof(Dtor), alignof(Dtor)));
+    auto* d = static_cast<Dtor*>(allocateRaw(sizeof(Dtor), alignof(Dtor)));
 #endif
 
     d->call = call;
@@ -248,12 +280,16 @@ void Arena::registerDestructor(void *obj, void (*call)(void *))
 #endif
 }
 
-void Arena::callDtorsUntil(const Dtor *sentinel)
+void Arena::callDtorsUntil(
+    const Dtor* sentinel
+)
 {
     while (dtors_ != sentinel)
     {
-        assert(dtors_ != nullptr && "Arena destructor list must be valid while unwinding destructors");
-        Dtor *d = std::exchange(dtors_, dtors_->next);
+        assert(
+            dtors_ != nullptr && "Arena destructor list must be valid while unwinding destructors"
+        );
+        Dtor* d = std::exchange(dtors_, dtors_->next);
         d->call(d->object);
 #ifdef ARENA_USE_SYSTEM_ALLOC
         std::free(d);
@@ -276,7 +312,9 @@ auto Arena::mark() const noexcept -> Arena::Mark
     };
 }
 
-void Arena::rollback([[maybe_unused]] const Arena::Mark &m)
+void Arena::rollback(
+    [[maybe_unused]] const Arena::Mark& m
+)
 {
 #ifndef ARENA_USE_SYSTEM_ALLOC
     callDtorsUntil(m.dtors);
@@ -284,7 +322,7 @@ void Arena::rollback([[maybe_unused]] const Arena::Mark &m)
     if (m.block != nullptr)
     {
         m.block->used = m.used;
-        for (Block *b = m.block->next; b != nullptr; b = b->next)
+        for (Block* b = m.block->next; b != nullptr; b = b->next)
         {
             b->used = 0;
         }
@@ -295,41 +333,48 @@ void Arena::rollback([[maybe_unused]] const Arena::Mark &m)
 #endif
 }
 
-auto Arena::resource() noexcept -> std::pmr::memory_resource *
+auto Arena::resource() noexcept -> std::pmr::memory_resource*
 {
     return &pmrAdapter_;
 }
 
-auto Arena::copyStr(std::string_view sv) -> std::string_view
+auto Arena::copyStr(
+    std::string_view sv
+) -> std::string_view
 {
     if (sv.empty())
     {
         return {};
     }
-    auto *buf = static_cast<char *>(allocate(sv.size() + 1, alignof(char)));
+    auto* buf = static_cast<char*>(allocate(sv.size() + 1, alignof(char)));
     std::memcpy(buf, sv.data(), sv.size());
     buf[sv.size()] = '\0';
     return {buf, sv.size()};
 }
 
-auto Arena::allocateBlock(size_t minSize) -> Arena::Block *
+auto Arena::allocateBlock(
+    size_t minSize
+) -> Arena::Block*
 {
     assert(minSize > 0 && "Arena block allocation requires a positive minimum size");
     const size_t size = std::max(blockSize_, minSize);
 
-    auto *block = static_cast<Block *>(
-        ::operator new(sizeof(Block), std::align_val_t(alignof(Block)))
-    );
-    if (block == nullptr) { std::abort(); }
+    auto* block =
+        static_cast<Block*>(::operator new(sizeof(Block), std::align_val_t(alignof(Block))));
+    if (block == nullptr)
+    {
+        std::abort();
+    }
 
     constexpr size_t MaxArenaAlignment = 64;
     const size_t dataSize = (size + MaxArenaAlignment - 1) & ~(MaxArenaAlignment - 1);
     assert(dataSize >= size && "Arena block storage size must cover the requested block size");
-    assert(dataSize % MaxArenaAlignment == 0 && "Arena block storage size must preserve aligned_alloc alignment");
-
-    auto *data = static_cast<std::byte *>(
-        std::aligned_alloc(MaxArenaAlignment, dataSize)
+    assert(
+        dataSize % MaxArenaAlignment == 0 &&
+        "Arena block storage size must preserve aligned_alloc alignment"
     );
+
+    auto* data = static_cast<std::byte*>(std::aligned_alloc(MaxArenaAlignment, dataSize));
     if (data == nullptr)
     {
         ::operator delete(block, std::align_val_t(alignof(Block)));
@@ -353,13 +398,14 @@ auto Arena::allocateBlock(size_t minSize) -> Arena::Block *
     ++stats_.blockAllocCount;
 #endif
 #ifdef ARENA_LOG
-    std::cerr << std::format("[ARENA BLOCK] allocated block #%zu  size=%zu\n",
+    std::cerr << std::format(
+        "[ARENA BLOCK] allocated block #%zu  size=%zu\n",
 #ifdef ARENA_STATS
-                             stats_.blockAllocCount,
+        stats_.blockAllocCount,
 #else
-                             static_cast<size_t>(0),
+        static_cast<size_t>(0),
 #endif
-                             dataSize
+        dataSize
     );
 #endif
 

@@ -1,5 +1,5 @@
-#include "AST/DotASTWriter.hpp"
 #include "AST/ASTNode.hpp"
+#include "AST/DotASTWriter.hpp"
 #include "AST/TextASTWriter.hpp"
 #include "Codegen/CodeGenerator.hpp"
 #include "Codegen/CodegenError.hpp"
@@ -15,6 +15,7 @@
 #include "Utils/IO/FileWriter.hpp"
 #include "Utils/IO/MappedFile.hpp"
 #include "Utils/IO/TokenWriter.hpp"
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -37,7 +38,9 @@
 
 namespace fs = std::filesystem;
 
-[[nodiscard]] static auto getOutputDirectory(const fs::path &filePath, std::string_view subdir) -> fs::path
+[[nodiscard]] static auto getOutputDirectory(
+    const fs::path& filePath, std::string_view subdir
+) -> fs::path
 {
     fs::path outputDir = "Test/Output";
     fs::path relativePath = fs::relative(filePath.parent_path(), "Test/Src");
@@ -54,7 +57,9 @@ struct CompilerDiagnostic
     bool endOfFile = false;
 };
 
-[[nodiscard]] static auto splitLines(std::string_view src) -> std::vector<std::string_view>
+[[nodiscard]] static auto splitLines(
+    std::string_view src
+) -> std::vector<std::string_view>
 {
     std::vector<std::string_view> lines;
     size_t start = 0;
@@ -76,26 +81,45 @@ struct CompilerDiagnostic
     return lines;
 }
 
-static void writeCompilerDiagnostics(FileWriter &out,
-                                     const fs::path &filePath,
-                                     std::string_view sourceText,
-                                     std::vector<CompilerDiagnostic> diagnostics)
+static void writeCompilerDiagnostics(
+    FileWriter& out,
+    const fs::path& filePath,
+    std::string_view sourceText,
+    std::vector<CompilerDiagnostic> diagnostics
+)
 {
-    std::ranges::sort(diagnostics,
-                      [](const CompilerDiagnostic &lhs, const CompilerDiagnostic &rhs) -> bool
-                      {
-                          if (lhs.endOfFile != rhs.endOfFile) { return !lhs.endOfFile; }
-                          if (lhs.line != rhs.line) { return lhs.line < rhs.line; }
-                          if (lhs.column != rhs.column) { return lhs.column < rhs.column; }
-                          return lhs.message < rhs.message;
-                      });
+    std::ranges::sort(
+        diagnostics, [](const CompilerDiagnostic& lhs, const CompilerDiagnostic& rhs) -> bool {
+            if (lhs.endOfFile != rhs.endOfFile)
+            {
+                return !lhs.endOfFile;
+            }
+            if (lhs.line != rhs.line)
+            {
+                return lhs.line < rhs.line;
+            }
+            if (lhs.column != rhs.column)
+            {
+                return lhs.column < rhs.column;
+            }
+            return lhs.message < rhs.message;
+        }
+    );
 
     const auto lines = splitLines(sourceText);
-    for (const CompilerDiagnostic &diag : diagnostics)
+    for (const CompilerDiagnostic& diag : diagnostics)
     {
         const size_t line = diag.endOfFile ? (lines.size() + 1) : std::max<size_t>(diag.line, 1);
         const size_t column = diag.endOfFile ? 1 : std::max<size_t>(diag.column, 1);
-        out << std::format("{}:{}:{}: {}: {}", filePath.generic_string(), line, column, diag.severity, diag.message) << '\n';
+        out << std::format(
+                   "{}:{}:{}: {}: {}",
+                   filePath.generic_string(),
+                   line,
+                   column,
+                   diag.severity,
+                   diag.message
+               )
+            << '\n';
 
         if (!diag.endOfFile && line <= lines.size())
         {
@@ -115,13 +139,23 @@ static void writeCompilerDiagnostics(FileWriter &out,
     }
 }
 
-static void processFile(const fs::path &filePath, std::atomic<size_t> &totalTokens, std::mutex &printMutex, bool enableTiming, bool emitMoonComments, StatsAccumulator &stats)
+static void processFile(
+    const fs::path& filePath,
+    std::atomic<size_t>& totalTokens,
+    std::mutex& printMutex,
+    bool enableTiming,
+    bool emitMoonComments,
+    StatsAccumulator& stats
+)
 {
     Arena arena;
     const auto fileStart = std::chrono::high_resolution_clock::now();
 
     auto source = MappedFile::load(filePath);
-    if (!source) [[unlikely]] { return; }
+    if (!source) [[unlikely]]
+    {
+        return;
+    }
 
     const auto sourceName = filePath.stem().native();
     std::error_code ec;
@@ -145,20 +179,32 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
         FileWriter tokensOut(lexerFileDir / (sourceName + ".outlextokens"));
         FileWriter errorsOut(lexerFileDir / (sourceName + ".outlexerrors"));
         FileWriter flaciOut(lexerFileDir / (sourceName + ".outlextokensflaci"));
-        if (!tokensOut || !errorsOut || !flaciOut) { return; }
+        if (!tokensOut || !errorsOut || !flaciOut)
+        {
+            return;
+        }
 
         size_t currentLine{};
         bool firstInLineToken{true};
         bool firstInLineFlaci{true};
-        lexer.forEachToken([&](Token *token) -> void {
-            writeToken(tokensOut, flaciOut, errorsOut, token, filePath.native(), currentLine, firstInLineToken, firstInLineFlaci);
+        lexer.forEachToken([&](Token* token) -> void {
+            writeToken(
+                tokensOut,
+                flaciOut,
+                errorsOut,
+                token,
+                filePath.native(),
+                currentLine,
+                firstInLineToken,
+                firstInLineFlaci
+            );
             ++tokenCount;
         });
         tokensOut << '\n';
     });
     totalTokens.fetch_add(tokenCount, std::memory_order_relaxed);
 
-    ASTNode *astRoot = nullptr;
+    ASTNode* astRoot = nullptr;
     std::vector<ParseError> parserErrors;
     std::unordered_map<size_t, std::string> sourceComments;
     auto parseDuration = timeit([&]() -> void {
@@ -199,7 +245,8 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
         SemanticAnalyzer analyzer(astRoot, arena);
 
         semanticDuration = timeit([&]() {
-            const fs::path semanticFileBase = getOutputDirectory(filePath, "Semantic") / sourceName / sourceName;
+            const fs::path semanticFileBase =
+                getOutputDirectory(filePath, "Semantic") / sourceName / sourceName;
             fs::create_directories(semanticFileBase.parent_path(), ec);
 
             auto symPath = semanticFileBase;
@@ -207,50 +254,82 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
             SymbolTableWriter symWriter(symPath);
             symWriter.write(analyzer.symbolTable());
 
-            sortedErrors = std::vector<SemanticError>(analyzer.errors().begin(), analyzer.errors().end());
-            std::ranges::sort(sortedErrors, [](const SemanticError &lhs, const SemanticError &rhs) -> bool {
-                if (lhs.line != rhs.line) { return lhs.line < rhs.line; }
-                if (lhs.column != rhs.column) { return lhs.column < rhs.column; }
-                if (lhs.severity != rhs.severity) { return lhs.severity < rhs.severity; }
-                if (lhs.kind != rhs.kind) { return lhs.kind < rhs.kind; }
-                return lhs.message < rhs.message;
-            });
+            sortedErrors =
+                std::vector<SemanticError>(analyzer.errors().begin(), analyzer.errors().end());
+            std::ranges::sort(
+                sortedErrors, [](const SemanticError& lhs, const SemanticError& rhs) -> bool {
+                    if (lhs.line != rhs.line)
+                    {
+                        return lhs.line < rhs.line;
+                    }
+                    if (lhs.column != rhs.column)
+                    {
+                        return lhs.column < rhs.column;
+                    }
+                    if (lhs.severity != rhs.severity)
+                    {
+                        return lhs.severity < rhs.severity;
+                    }
+                    if (lhs.kind != rhs.kind)
+                    {
+                        return lhs.kind < rhs.kind;
+                    }
+                    return lhs.message < rhs.message;
+                }
+            );
 
             auto errPath = semanticFileBase;
             errPath += ".outsemanticerrors";
             FileWriter semErrors(errPath);
-            for (const SemanticError &err : sortedErrors)
+            for (const SemanticError& err : sortedErrors)
             {
-                semErrors << std::format("[{}:{}] {}: {}", err.line, err.column, enumName(err.severity), err.message) << '\n';
+                semErrors << std::format(
+                                 "[{}:{}] {}: {}",
+                                 err.line,
+                                 err.column,
+                                 enumName(err.severity),
+                                 err.message
+                             )
+                          << '\n';
             }
         });
 
         if (!analyzer.hasErrors())
         {
             codegenDuration = timeit([&]() {
-                const fs::path codegenFileBase = getOutputDirectory(filePath, "Codegen") / sourceName / sourceName;
+                const fs::path codegenFileBase =
+                    getOutputDirectory(filePath, "Codegen") / sourceName / sourceName;
                 fs::create_directories(codegenFileBase.parent_path(), ec);
 
-                CodeGenerator generator(astRoot, analyzer.symbolTable(), emitMoonComments, sourceComments);
+                CodeGenerator generator(
+                    astRoot, analyzer.symbolTable(), emitMoonComments, sourceComments
+                );
                 auto moonPath = codegenFileBase.parent_path() / (sourceName + ".moon");
                 generator.writeToFile(moonPath);
-                codegenErrors = std::vector<CodegenError>(generator.errors().begin(), generator.errors().end());
+                codegenErrors =
+                    std::vector<CodegenError>(generator.errors().begin(), generator.errors().end());
 
                 auto codegenErrPath = codegenFileBase;
                 codegenErrPath += ".outcodegenerrors";
                 FileWriter codegenErrsFile(codegenErrPath);
                 if (codegenErrsFile)
                 {
-                    for (const CodegenError &err : codegenErrors)
+                    for (const CodegenError& err : codegenErrors)
                     {
-                        codegenErrsFile << std::format("{}: {}",  codegen_error_literals::enumName(err.severity), err.message) << '\n';
+                        codegenErrsFile << std::format(
+                                               "{}: {}",
+                                               codegen_error_literals::enumName(err.severity),
+                                               err.message
+                                           )
+                                        << '\n';
                     }
                 }
             });
         }
     }
 
-    const fs::path compilerFileBase = getOutputDirectory(filePath, "Compiler") / sourceName / sourceName;
+    const fs::path compilerFileBase =
+        getOutputDirectory(filePath, "Compiler") / sourceName / sourceName;
     fs::create_directories(compilerFileBase.parent_path(), ec);
     auto diagPath = compilerFileBase;
     diagPath += ".outdiagnostics";
@@ -262,90 +341,114 @@ static void processFile(const fs::path &filePath, std::atomic<size_t> &totalToke
             std::vector<CompilerDiagnostic> diagnostics;
             diagnostics.reserve(parserErrors.size() + sortedErrors.size() + codegenErrors.size());
 
-            for (const ParseError &err : parserErrors)
+            for (const ParseError& err : parserErrors)
             {
-                diagnostics.push_back(CompilerDiagnostic{
-                    .line = err.line,
-                    .column = err.column,
-                    .length = err.length,
-                    .severity = "error",
-                    .message = std::format("syntax error: {}{}",
-                                           err.message,
-                                           err.endOfFile ? "" : std::format(" (found '{}')", err.found)),
-                    .endOfFile = err.endOfFile
-                });
+                diagnostics.push_back(
+                    CompilerDiagnostic{
+                        .line = err.line,
+                        .column = err.column,
+                        .length = err.length,
+                        .severity = "error",
+                        .message = std::format(
+                            "syntax error: {}{}",
+                            err.message,
+                            err.endOfFile ? "" : std::format(" (found '{}')", err.found)
+                        ),
+                        .endOfFile = err.endOfFile}
+                );
             }
 
-            for (const SemanticError &err : sortedErrors)
+            for (const SemanticError& err : sortedErrors)
             {
-                diagnostics.push_back(CompilerDiagnostic{
-                    .line = err.line,
-                    .column = err.column,
-                    .length = err.length,
-                    .severity = std::string(enumName(err.severity)),
-                    .message = std::string(err.message),
-                    .endOfFile = false
-                });
+                diagnostics.push_back(
+                    CompilerDiagnostic{
+                        .line = err.line,
+                        .column = err.column,
+                        .length = err.length,
+                        .severity = std::string(enumName(err.severity)),
+                        .message = std::string(err.message),
+                        .endOfFile = false}
+                );
             }
 
-            for (const CodegenError &err : codegenErrors)
+            for (const CodegenError& err : codegenErrors)
             {
-                diagnostics.push_back(CompilerDiagnostic{
-                    .line = 0,
-                    .column = 1,
-                    .length = 0,
-                    .severity = std::string(codegen_error_literals::enumName(err.severity)),
-                    .message = std::string(err.message),
-                    .endOfFile = true
-                });
+                diagnostics.push_back(
+                    CompilerDiagnostic{
+                        .line = 0,
+                        .column = 1,
+                        .length = 0,
+                        .severity = std::string(codegen_error_literals::enumName(err.severity)),
+                        .message = std::string(err.message),
+                        .endOfFile = true}
+                );
             }
 
-            writeCompilerDiagnostics(compilerErrors, filePath, source->getData(), std::move(diagnostics));
+            writeCompilerDiagnostics(
+                compilerErrors, filePath, source->getData(), std::move(diagnostics)
+            );
         }
     });
 
     if (enableTiming)
     {
         const auto fileEnd = std::chrono::high_resolution_clock::now();
-        const auto totalDuration = std::chrono::duration_cast<std::chrono::microseconds>(fileEnd - fileStart);
+        const auto totalDuration =
+            std::chrono::duration_cast<std::chrono::microseconds>(fileEnd - fileStart);
 
-        const auto lex_ms   = static_cast<double>(lexDuration.count()) / 1000.0;
+        const auto lex_ms = static_cast<double>(lexDuration.count()) / 1000.0;
         const auto parse_ms = static_cast<double>(parseDuration.count()) / 1000.0;
-        const auto sem_ms   = static_cast<double>(semanticDuration.count()) / 1000.0;
-        const auto gen_ms   = static_cast<double>(codegenDuration.count()) / 1000.0;
+        const auto sem_ms = static_cast<double>(semanticDuration.count()) / 1000.0;
+        const auto gen_ms = static_cast<double>(codegenDuration.count()) / 1000.0;
         const auto diags_ms = static_cast<double>(diagsDuration.count()) / 1000.0;
         const auto total_ms = static_cast<double>(totalDuration.count()) / 1000.0;
 
         std::scoped_lock lock(printMutex);
-        std::print("[{:7.2f}ms] {:>7} tok | lex {:6.2f}ms | parse {:6.2f}ms | sem {:6.2f}ms | gen {:6.2f}ms | diag {:6.2f}ms -> {}\n",
-                   total_ms, tokenCount,
-                   lex_ms, parse_ms, sem_ms, gen_ms, diags_ms,
-                   filePath.stem().native());
+        std::print(
+            "[{:7.2f}ms] {:>7} tok | lex {:6.2f}ms | parse {:6.2f}ms | sem {:6.2f}ms | gen "
+            "{:6.2f}ms | diag {:6.2f}ms -> {}\n",
+            total_ms,
+            tokenCount,
+            lex_ms,
+            parse_ms,
+            sem_ms,
+            gen_ms,
+            diags_ms,
+            filePath.stem().native()
+        );
     }
 
     stats.merge(arena);
 }
 
-[[nodiscard]] static auto collectFiles(const fs::path &dirPath) -> std::vector<fs::path>
+[[nodiscard]] static auto collectFiles(
+    const fs::path& dirPath
+) -> std::vector<fs::path>
 {
-    return fs::recursive_directory_iterator(dirPath)
-        | std::views::filter([](const fs::directory_entry &e) -> bool {
-            return e.is_regular_file() && e.path().extension() == ".src";
-          })
-        | std::views::transform([](const fs::directory_entry &e) -> fs::path { return e.path(); })
-        | std::ranges::to<std::vector>();
+    return fs::recursive_directory_iterator(dirPath) |
+           std::views::filter([](const fs::directory_entry& e) -> bool {
+               return e.is_regular_file() && e.path().extension() == ".src";
+           }) |
+           std::views::transform([](const fs::directory_entry& e) -> fs::path {
+               return e.path();
+           }) |
+           std::ranges::to<std::vector>();
 }
 
-static void sortByFileSizeDesc(std::vector<fs::path> &files)
+static void sortByFileSizeDesc(
+    std::vector<fs::path>& files
+)
 {
-    std::ranges::sort(files, [](const fs::path &a, const fs::path &b) {
+    std::ranges::sort(files, [](const fs::path& a, const fs::path& b) {
         std::error_code eca;
         std::error_code ecb;
         return fs::file_size(a, eca) > fs::file_size(b, ecb);
     });
 }
 
-auto main(int argc, char *argv[]) -> int
+auto main(
+    int argc, char* argv[]
+) -> int
 {
     std::atomic<size_t> totalTokens{};
     std::mutex printMutex;
@@ -407,7 +510,7 @@ auto main(int argc, char *argv[]) -> int
     }
 
     std::vector<fs::path> allFiles;
-    for (const auto &path : pathsToProcess)
+    for (const auto& path : pathsToProcess)
     {
         if (fs::is_directory(path))
         {
@@ -427,18 +530,31 @@ auto main(int argc, char *argv[]) -> int
 
     sortByFileSizeDesc(allFiles);
 
-    const auto start = (enableTiming && processingBatch) ? std::chrono::high_resolution_clock::now() : std::chrono::high_resolution_clock::time_point{};
+    const auto start = (enableTiming && processingBatch)
+                           ? std::chrono::high_resolution_clock::now()
+                           : std::chrono::high_resolution_clock::time_point{};
 
     if (allFiles.size() == 1)
     {
-        processFile(allFiles.front(), totalTokens, printMutex, enableTiming, emitMoonComments, stats);
+        processFile(
+            allFiles.front(), totalTokens, printMutex, enableTiming, emitMoonComments, stats
+        );
     }
     else
     {
         ThreadPool pool;
-        std::ranges::for_each(allFiles, [&](const fs::path &filePath)
-        -> void {
-            pool.submit(std::bind_front(processFile, filePath, std::ref(totalTokens), std::ref(printMutex), enableTiming, emitMoonComments, std::ref(stats)));
+        std::ranges::for_each(allFiles, [&](const fs::path& filePath) -> void {
+            pool.submit(
+                std::bind_front(
+                    processFile,
+                    filePath,
+                    std::ref(totalTokens),
+                    std::ref(printMutex),
+                    enableTiming,
+                    emitMoonComments,
+                    std::ref(stats)
+                )
+            );
         });
     }
 
@@ -446,8 +562,11 @@ auto main(int argc, char *argv[]) -> int
     {
         const auto end = std::chrono::high_resolution_clock::now();
         const auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-        std::print("\nTotal: {} tokens in {:.2f} seconds\n",
-                   totalTokens.load(), static_cast<double>(duration.count()) / 1000.0);
+        std::print(
+            "\nTotal: {} tokens in {:.2f} seconds\n",
+            totalTokens.load(),
+            static_cast<double>(duration.count()) / 1000.0
+        );
     }
 
 #ifdef ARENA_STATS

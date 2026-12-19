@@ -42,52 +42,53 @@ class DataMemberNode;
 
 class ASTVisitor
 {
-    public:
-        ASTVisitor()                                      = default;
-        virtual ~ASTVisitor()                             = default;
-        ASTVisitor(const ASTVisitor&)                     = delete;
-        auto operator=(const ASTVisitor&) -> ASTVisitor & = delete;
-        ASTVisitor(ASTVisitor&&)                          = delete;
-        auto operator=(ASTVisitor&&) -> ASTVisitor &      = delete;
+public:
 
-        virtual void visit(ASTNode         &node);
-        virtual void visit(ProgNode        &node);
-        virtual void visit(ClassListNode   &node);
-        virtual void visit(ClassDeclNode   &node);
-        virtual void visit(FuncDefListNode &node);
-        virtual void visit(FuncDefNode     &node);
-        virtual void visit(FuncDeclNode    &node);
-        virtual void visit(ScopeSpecNode   &node);
-        virtual void visit(FParamListNode  &node);
-        virtual void visit(FParamNode      &node);
-        virtual void visit(AParamsNode     &node);
-        virtual void visit(StatBlockNode   &node);
-        virtual void visit(VarDeclNode     &node);
-        virtual void visit(TypeNode        &node);
-        virtual void visit(IdNode          &node);
-        virtual void visit(DimListNode     &node);
-        virtual void visit(DimNode         &node);
-        virtual void visit(AssignStatNode  &node);
-        virtual void visit(IfStatNode      &node);
-        virtual void visit(WhileStatNode   &node);
-        virtual void visit(GetStatNode     &node);
-        virtual void visit(PutStatNode     &node);
-        virtual void visit(ReturnStatNode  &node);
-        virtual void visit(FCallNode       &node);
-        virtual void visit(AddOpNode       &node);
-        virtual void visit(MultOpNode      &node);
-        virtual void visit(RelExprNode     &node);
-        virtual void visit(RelOpNode       &node);
-        virtual void visit(NotNode         &node);
-        virtual void visit(SignNode        &node);
-        virtual void visit(IntLitNode      &node);
-        virtual void visit(FloatLitNode    &node);
-        virtual void visit(IndexListNode   &node);
-        virtual void visit(DotNode         &node);
-        virtual void visit(MembListNode    &node);
-        virtual void visit(MembDeclNode    &node);
-        virtual void visit(InherListNode   &node);
-        virtual void visit(DataMemberNode  &node);
+    ASTVisitor() = default;
+    virtual ~ASTVisitor() = default;
+    ASTVisitor(const ASTVisitor&) = delete;
+    auto operator=(const ASTVisitor&) -> ASTVisitor& = delete;
+    ASTVisitor(ASTVisitor&&) = delete;
+    auto operator=(ASTVisitor&&) -> ASTVisitor& = delete;
+
+    virtual void visit(ASTNode& node);
+    virtual void visit(ProgNode& node);
+    virtual void visit(ClassListNode& node);
+    virtual void visit(ClassDeclNode& node);
+    virtual void visit(FuncDefListNode& node);
+    virtual void visit(FuncDefNode& node);
+    virtual void visit(FuncDeclNode& node);
+    virtual void visit(ScopeSpecNode& node);
+    virtual void visit(FParamListNode& node);
+    virtual void visit(FParamNode& node);
+    virtual void visit(AParamsNode& node);
+    virtual void visit(StatBlockNode& node);
+    virtual void visit(VarDeclNode& node);
+    virtual void visit(TypeNode& node);
+    virtual void visit(IdNode& node);
+    virtual void visit(DimListNode& node);
+    virtual void visit(DimNode& node);
+    virtual void visit(AssignStatNode& node);
+    virtual void visit(IfStatNode& node);
+    virtual void visit(WhileStatNode& node);
+    virtual void visit(GetStatNode& node);
+    virtual void visit(PutStatNode& node);
+    virtual void visit(ReturnStatNode& node);
+    virtual void visit(FCallNode& node);
+    virtual void visit(AddOpNode& node);
+    virtual void visit(MultOpNode& node);
+    virtual void visit(RelExprNode& node);
+    virtual void visit(RelOpNode& node);
+    virtual void visit(NotNode& node);
+    virtual void visit(SignNode& node);
+    virtual void visit(IntLitNode& node);
+    virtual void visit(FloatLitNode& node);
+    virtual void visit(IndexListNode& node);
+    virtual void visit(DotNode& node);
+    virtual void visit(MembListNode& node);
+    virtual void visit(MembDeclNode& node);
+    virtual void visit(InherListNode& node);
+    virtual void visit(DataMemberNode& node);
 };
 
 #endif /* COMPILER_AST_ASTVISITOR_HPP_ */

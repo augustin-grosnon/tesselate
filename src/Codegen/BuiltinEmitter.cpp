@@ -1,11 +1,15 @@
 #include "Codegen/BuiltinEmitter.hpp"
+
 #include "Codegen/CodeGenerator.hpp"
+
 #include <format>
 #include <string_view>
 
-void BuiltinEmitter::emitUsed(CodeGenerator &codeGen)
+void BuiltinEmitter::emitUsed(
+    CodeGenerator& codeGen
+)
 {
-    for (auto &func : builtins_)
+    for (auto& func : builtins_)
     {
         if (func.used)
         {
@@ -16,13 +20,15 @@ void BuiltinEmitter::emitUsed(CodeGenerator &codeGen)
 
 void BuiltinEmitter::reset()
 {
-    for (auto &builtin : builtins_)
+    for (auto& builtin : builtins_)
     {
         builtin.used = false;
     }
 }
 
-void BuiltinEmitter::emitPutStr(CodeGenerator &codeGen)
+void BuiltinEmitter::emitPutStr(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: print string");
     codeGen.emitText("");
@@ -39,7 +45,9 @@ void BuiltinEmitter::emitPutStr(CodeGenerator &codeGen)
     codeGen.emitText("          jr   r15");
 }
 
-void BuiltinEmitter::emitIntStr(CodeGenerator &codeGen)
+void BuiltinEmitter::emitIntStr(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: integer to string");
     codeGen.emitText("");
@@ -74,16 +82,22 @@ void BuiltinEmitter::emitIntStr(CodeGenerator &codeGen)
     codeGen.emitText("          jr   r15");
 }
 
-void BuiltinEmitter::emitErrorLiteral(CodeGenerator &codeGen, std::string_view message)
+void BuiltinEmitter::emitErrorLiteral(
+    CodeGenerator& codeGen, std::string_view message
+)
 {
     for (const char c : message)
     {
-        codeGen.emitText(std::format("          addi r1,r0,{}", static_cast<int>(static_cast<unsigned char>(c))));
+        codeGen.emitText(
+            std::format("          addi r1,r0,{}", static_cast<int>(static_cast<unsigned char>(c)))
+        );
         codeGen.emitText("          putc r1");
     }
 }
 
-void BuiltinEmitter::emitInvalidInput(CodeGenerator &codeGen)
+void BuiltinEmitter::emitInvalidInput(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: runtime error for invalid input and halt");
     codeGen.emitText("");
@@ -92,7 +106,9 @@ void BuiltinEmitter::emitInvalidInput(CodeGenerator &codeGen)
     codeGen.emitText("          hlt");
 }
 
-void BuiltinEmitter::emitIndexOutOfBounds(CodeGenerator &codeGen)
+void BuiltinEmitter::emitIndexOutOfBounds(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: runtime error for index out of bounds and halt");
     codeGen.emitText("");
@@ -101,7 +117,9 @@ void BuiltinEmitter::emitIndexOutOfBounds(CodeGenerator &codeGen)
     codeGen.emitText("          hlt");
 }
 
-void BuiltinEmitter::emitDivisionByZero(CodeGenerator &codeGen)
+void BuiltinEmitter::emitDivisionByZero(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: runtime error for division by zero and halt");
     codeGen.emitText("");
@@ -110,7 +128,9 @@ void BuiltinEmitter::emitDivisionByZero(CodeGenerator &codeGen)
     codeGen.emitText("          hlt");
 }
 
-void BuiltinEmitter::emitGetInt(CodeGenerator &codeGen)
+void BuiltinEmitter::emitGetInt(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: strict integer input");
     codeGen.emitText("");
@@ -120,7 +140,9 @@ void BuiltinEmitter::emitGetInt(CodeGenerator &codeGen)
     codeGen.emitText("          addi r5,r0,0");
     codeGen.emitText("          addi r6,r0,0");
     codeGen.emitText("getint1");
-    codeGen.emitIntentComment("Stop on line terminators and reject malformed sign/character sequences");
+    codeGen.emitIntentComment(
+        "Stop on line terminators and reject malformed sign/character sequences"
+    );
     codeGen.emitText("          getc r3");
     codeGen.emitText("          ceqi r4,r3,10");
     codeGen.emitText("          bnz  r4,getint_done");
@@ -165,15 +187,18 @@ void BuiltinEmitter::emitGetInt(CodeGenerator &codeGen)
     codeGen.emitText("          jr   r15");
     codeGen.emitText("getint_fail");
     codeGen.emitText("          jl   r15,invalid_input");
-
 }
 
-void BuiltinEmitter::emitGetFloat(CodeGenerator &codeGen)
+void BuiltinEmitter::emitGetFloat(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: strict decimal float input");
     codeGen.emitText("");
     codeGen.emitText("getfloat");
-    codeGen.emitIntentComment("Delegate parsing to the float64 input helper and reject malformed input");
+    codeGen.emitIntentComment(
+        "Delegate parsing to the float64 input helper and reject malformed input"
+    );
     codeGen.emitText("          sw   -36(r14),r15");
     codeGen.emitText("          jl   r15,getfloat64");
     codeGen.emitText("          ceqi r2,r12,0");
@@ -184,12 +209,16 @@ void BuiltinEmitter::emitGetFloat(CodeGenerator &codeGen)
     codeGen.emitText("          jr   r15");
 }
 
-void BuiltinEmitter::emitGetFloat64(CodeGenerator &codeGen)
+void BuiltinEmitter::emitGetFloat64(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: decimal float64 input");
     codeGen.emitText("");
     codeGen.emitText("getfloat64");
-    codeGen.emitIntentComment("Read an optional sign, integer part, and fractional part from stdin");
+    codeGen.emitIntentComment(
+        "Read an optional sign, integer part, and fractional part from stdin"
+    );
     codeGen.emitText("          add  r10,r15,r0");
     codeGen.emitText("          addi r1,r0,0");
     codeGen.emitText("          addi r2,r0,0");
@@ -243,7 +272,9 @@ void BuiltinEmitter::emitGetFloat64(CodeGenerator &codeGen)
     codeGen.emitText("          addi r6,r0,1");
     codeGen.emitText("          j    getfloat64_read");
     codeGen.emitText("getfloat64_done");
-    codeGen.emitIntentComment("Normalize the parsed mantissa and exponent into the staged float representation");
+    codeGen.emitIntentComment(
+        "Normalize the parsed mantissa and exponent into the staged float representation"
+    );
     codeGen.emitText("          ceqi r4,r5,0");
     codeGen.emitText("          bnz  r4,getfloat64_fail");
     codeGen.emitText("          ceqi r4,r8,0");
@@ -271,12 +302,16 @@ void BuiltinEmitter::emitGetFloat64(CodeGenerator &codeGen)
     codeGen.emitText("          jl   r15,invalid_input");
 }
 
-void BuiltinEmitter::emitPutFloat64(CodeGenerator &codeGen)
+void BuiltinEmitter::emitPutFloat64(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: decimal float64 output with full precision");
     codeGen.emitText("");
     codeGen.emitText("putfloat64");
-    codeGen.emitIntentComment("Preserve the caller state that the print helper reuses as scratch registers");
+    codeGen.emitIntentComment(
+        "Preserve the caller state that the print helper reuses as scratch registers"
+    );
     codeGen.emitText("          add  r10,r15,r0");
     codeGen.emitText("          sw   -32(r14),r11");
     codeGen.emitText("          lw   r4,-8(r14)");
@@ -297,7 +332,9 @@ void BuiltinEmitter::emitPutFloat64(CodeGenerator &codeGen)
     codeGen.emitText("putfloat64_scale_nonneg");
     codeGen.emitText("          ceqi r3,r6,0");
     codeGen.emitText("          bnz  r3,putfloat64_print_int");
-    codeGen.emitIntentComment("Print the integer part first, then emit all fractional digits with zero padding");
+    codeGen.emitIntentComment(
+        "Print the integer part first, then emit all fractional digits with zero padding"
+    );
     codeGen.emitText("          addi r5,r0,1");
     codeGen.emitText("          lw   r6,-36(r14)");
     codeGen.emitText("putfloat64_pow_loop");
@@ -352,7 +389,9 @@ void BuiltinEmitter::emitPutFloat64(CodeGenerator &codeGen)
     codeGen.emitText("          jr   r10");
 }
 
-void BuiltinEmitter::emitFloatAdd64(CodeGenerator &codeGen)
+void BuiltinEmitter::emitFloatAdd64(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: staged float64 addition");
     codeGen.emitText("");
@@ -419,7 +458,9 @@ void BuiltinEmitter::emitFloatAdd64(CodeGenerator &codeGen)
     codeGen.emitText("          jr   r10");
 }
 
-void BuiltinEmitter::emitFloatSub64(CodeGenerator &codeGen)
+void BuiltinEmitter::emitFloatSub64(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: staged float64 subtraction");
     codeGen.emitText("");
@@ -431,7 +472,9 @@ void BuiltinEmitter::emitFloatSub64(CodeGenerator &codeGen)
     codeGen.emitText("          jr   r15");
 }
 
-void BuiltinEmitter::emitFloatMul64(CodeGenerator &codeGen)
+void BuiltinEmitter::emitFloatMul64(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: staged float64 multiplication");
     codeGen.emitText("");
@@ -456,7 +499,9 @@ void BuiltinEmitter::emitFloatMul64(CodeGenerator &codeGen)
     codeGen.emitText("          jr   r10");
 }
 
-void BuiltinEmitter::emitFloatDiv64(CodeGenerator &codeGen)
+void BuiltinEmitter::emitFloatDiv64(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: staged float64 division");
     codeGen.emitText("");
@@ -503,7 +548,9 @@ void BuiltinEmitter::emitFloatDiv64(CodeGenerator &codeGen)
     codeGen.emitText("          jr   r10");
 }
 
-void BuiltinEmitter::emitFloatCmp64(CodeGenerator &codeGen)
+void BuiltinEmitter::emitFloatCmp64(
+    CodeGenerator& codeGen
+)
 {
     codeGen.emitIntentComment("Runtime helper: staged float64 comparison");
     codeGen.emitText("");

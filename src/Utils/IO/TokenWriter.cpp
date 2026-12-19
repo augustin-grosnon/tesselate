@@ -1,48 +1,70 @@
-#include "Utils/Enum/Enum.hpp"
+#include "Utils/IO/TokenWriter.hpp"
+
 #include "Lexer/LexerErrorDescriptions.hpp"
 #include "Lexer/Token.hpp"
 #include "Lexer/TokenHelpers.hpp" // IWYU pragma: keep
+#include "Utils/Enum/Enum.hpp"
 #include "Utils/IO/FileWriter.hpp"
-#include "Utils/IO/TokenWriter.hpp"
 #include "Utils/Str/Str.hpp"
+
 #include <cstring>
 #include <span>
 #include <string_view>
 
-auto needsEscaping(TokenType type) noexcept -> bool
+auto needsEscaping(
+    TokenType type
+) noexcept -> bool
 {
     return type == TokenType::BlockComment or type == TokenType::UnterminatedBlockComment;
 }
 
-void appendEscapedText(FileWriter &out, std::span<const char> text, bool escapeNeeded)
+void appendEscapedText(
+    FileWriter& out, std::span<const char> text, bool escapeNeeded
+)
 {
-    if (text.empty()) { return; }
-
-    if (escapeNeeded)
+    if (text.empty())
     {
-        utils::str::appendEscaped(out, std::string_view{text.data(), text.size()}, utils::str::EscapeMode::Newlines);
         return;
     }
 
-    const char *begin = text.data();
-    const char *end   = begin + text.size();
-    const char *it    = begin;
+    if (escapeNeeded)
+    {
+        utils::str::appendEscaped(
+            out, std::string_view{text.data(), text.size()}, utils::str::EscapeMode::Newlines
+        );
+        return;
+    }
+
+    const char* begin = text.data();
+    const char* end = begin + text.size();
+    const char* it = begin;
     while (it < end)
     {
-        const char *cret = static_cast<const char*>(std::memchr(it, '\r', static_cast<size_t>(end - it)));
+        const char* cret =
+            static_cast<const char*>(std::memchr(it, '\r', static_cast<size_t>(end - it)));
         if (cret == nullptr)
         {
             out << std::string_view{it, static_cast<size_t>(end - it)};
             break;
         }
-        if (cret > it) { out << std::string_view{it, static_cast<size_t>(cret - it)}; }
+        if (cret > it)
+        {
+            out << std::string_view{it, static_cast<size_t>(cret - it)};
+        }
         it = cret + 1;
     }
 }
 
-void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsOut,
-                const Token *token, std::string_view filePath, size_t &currentLine,
-                bool &firstInLineToken, bool &firstInLineFlaci)
+void writeToken(
+    FileWriter& tokensOut,
+    FileWriter& flaciOut,
+    FileWriter& errorsOut,
+    const Token* token,
+    std::string_view filePath,
+    size_t& currentLine,
+    bool& firstInLineToken,
+    bool& firstInLineFlaci
+)
 {
     auto tokenStr = utils::enums::name(token->type);
     bool escapeNeeded = needsEscaping(token->type);
@@ -71,7 +93,7 @@ void writeToken(FileWriter &tokensOut, FileWriter &flaciOut, FileWriter &errorsO
     }
 
     tokensOut << '[' << tokenStr << ", ";
-    appendEscapedText(tokensOut, { token->lexeme }, escapeNeeded);
+    appendEscapedText(tokensOut, {token->lexeme}, escapeNeeded);
     tokensOut << ", " << token->line << ':' << token->column << ']';
     firstInLineToken = false;
 

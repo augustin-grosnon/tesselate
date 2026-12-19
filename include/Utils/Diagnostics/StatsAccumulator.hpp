@@ -5,23 +5,27 @@
 
 #ifdef ARENA_STATS
 
-#include <mutex>
 #include <iosfwd>
+#include <mutex>
 
 struct StatsAccumulator
 {
     std::mutex mutex;
     Arena::Stats total{};
 
-    void merge(const Arena &arena) noexcept;
-    void print(std::ostream &out) const;
+    void merge(const Arena& arena) noexcept;
+    void print(std::ostream& out) const;
 };
 
 #else
 
 struct StatsAccumulator
 {
-    void merge([[maybe_unused]] const Arena & /*arena*/) noexcept {}
+    void merge(
+        [[maybe_unused]] const Arena& /*arena*/
+    ) noexcept
+    {
+    }
 };
 
 #endif /* ARENA_STATS */

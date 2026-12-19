@@ -1,4 +1,5 @@
 #include "Utils/IO/MappedFile.hpp"
+
 #include <cassert>
 #include <cerrno>
 #include <cstring>
@@ -10,30 +11,52 @@
 #include <system_error>
 #include <unistd.h>
 
-MappedFile::MappedFile() : data_(nullptr), size_(0) {}
+MappedFile::MappedFile()
+    : data_(nullptr)
+    , size_(0)
+{
+}
 
-MappedFile::MappedFile(char *data, size_t size) : data_(data), size_(size) {}
+MappedFile::MappedFile(
+    char* data, size_t size
+)
+    : data_(data)
+    , size_(size)
+{
+}
 
 MappedFile::~MappedFile()
 {
-    assert(((data_ != nullptr) || size_ == 0) && "MappedFile must not track a non-zero size without mapped data");
+    assert(
+        ((data_ != nullptr) || size_ == 0) &&
+        "MappedFile must not track a non-zero size without mapped data"
+    );
     if ((data_ != nullptr) && data_ != MAP_FAILED)
     {
         munmap(data_, size_ + 1);
     }
 }
 
-MappedFile::MappedFile(MappedFile &&other) noexcept : data_(other.data_), size_(other.size_)
+MappedFile::MappedFile(
+    MappedFile&& other
+) noexcept
+    : data_(other.data_)
+    , size_(other.size_)
 {
     other.data_ = nullptr;
     other.size_ = 0;
 }
 
-auto MappedFile::operator=(MappedFile &&other) noexcept -> MappedFile &
+auto MappedFile::operator=(
+    MappedFile&& other
+) noexcept -> MappedFile&
 {
     if (this != &other)
     {
-        assert(((other.data_ != nullptr) || other.size_ == 0) && "MappedFile move source must not track a non-zero size without mapped data");
+        assert(
+            ((other.data_ != nullptr) || other.size_ == 0) &&
+            "MappedFile move source must not track a non-zero size without mapped data"
+        );
         if ((data_ != nullptr) && data_ != MAP_FAILED)
         {
             munmap(data_, size_ + 1);
@@ -46,13 +69,24 @@ auto MappedFile::operator=(MappedFile &&other) noexcept -> MappedFile &
     return *this;
 }
 
-MappedFile::operator bool() const { return (data_ != nullptr) && data_ != MAP_FAILED; }
+MappedFile::operator bool() const
+{
+    return (data_ != nullptr) && data_ != MAP_FAILED;
+}
 
-auto MappedFile::getData() const -> char * { return data_; }
+auto MappedFile::getData() const -> char*
+{
+    return data_;
+}
 
-auto MappedFile::getSize() const -> size_t { return size_; }
+auto MappedFile::getSize() const -> size_t
+{
+    return size_;
+}
 
-auto MappedFile::load(const std::filesystem::path &filePath) -> std::expected<MappedFile, std::error_code>
+auto MappedFile::load(
+    const std::filesystem::path& filePath
+) -> std::expected<MappedFile, std::error_code>
 {
     int fd = open(filePath.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0)
@@ -75,7 +109,8 @@ auto MappedFile::load(const std::filesystem::path &filePath) -> std::expected<Ma
         return std::unexpected(std::make_error_code(std::errc::invalid_argument));
     }
 
-    char *addr = static_cast<char*>(mmap(nullptr, size + 1, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0));
+    char* addr =
+        static_cast<char*>(mmap(nullptr, size + 1, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0));
     close(fd);
 
     if (addr == MAP_FAILED)

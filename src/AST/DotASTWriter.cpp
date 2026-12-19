@@ -1,17 +1,24 @@
 #include "AST/DotASTWriter.hpp"
+
 #include "AST/ASTNode.hpp"
 #include "Utils/Ranges/Filters.hpp"
 #include "Utils/Str/Str.hpp"
+
 #include <cstddef>
 #include <filesystem>
 #include <string_view>
 
-DotASTWriter::DotASTWriter(const std::filesystem::path &path)
-    : output_(path), nodeId_(0)
+DotASTWriter::DotASTWriter(
+    const std::filesystem::path& path
+)
+    : output_(path)
+    , nodeId_(0)
 {
 }
 
-void DotASTWriter::write(ASTNode *root)
+void DotASTWriter::write(
+    ASTNode* root
+)
 {
     if ((root != nullptr) && output_)
     {
@@ -34,12 +41,16 @@ void DotASTWriter::writeFooter()
     output_ << "}\n";
 }
 
-void DotASTWriter::appendEscaped(std::string_view text)
+void DotASTWriter::appendEscaped(
+    std::string_view text
+)
 {
     utils::str::appendEscaped(output_, text, utils::str::EscapeMode::DotLabel);
 }
 
-auto DotASTWriter::writeNode(std::string_view name, std::string_view data) -> int
+auto DotASTWriter::writeNode(
+    std::string_view name, std::string_view data
+) -> int
 {
     int currentId = nodeId_++;
     output_ << static_cast<size_t>(currentId) << "[label=\"";
@@ -53,7 +64,9 @@ auto DotASTWriter::writeNode(std::string_view name, std::string_view data) -> in
     return currentId;
 }
 
-void DotASTWriter::writeEdge(int parent, int child)
+void DotASTWriter::writeEdge(
+    int parent, int child
+)
 {
     output_ << static_cast<size_t>(parent);
     output_.append('-', '>');
@@ -61,7 +74,9 @@ void DotASTWriter::writeEdge(int parent, int child)
     output_.append(';', '\n');
 }
 
-void DotASTWriter::writeEmptyList(int parent)
+void DotASTWriter::writeEmptyList(
+    int parent
+)
 {
     nodeId_++;
     output_ << "none" << static_cast<size_t>(parent) << "[shape=point];\n"
@@ -69,17 +84,23 @@ void DotASTWriter::writeEmptyList(int parent)
     output_.append(';', '\n');
 }
 
-void DotASTWriter::visitChildren(ASTNode &node, int parentId)
+void DotASTWriter::visitChildren(
+    ASTNode& node, int parentId
+)
 {
     const auto children = node.getChildren();
 
-    if (children.empty() && (node.getType() == ASTNodeType::DimList || node.getType() == ASTNodeType::FParamList || node.getType() == ASTNodeType::AParams || node.getType() == ASTNodeType::ClassList || node.getType() == ASTNodeType::FuncDefList || node.getType() == ASTNodeType::InherList || node.getType() == ASTNodeType::IndexList))
+    if (children.empty() &&
+        (node.getType() == ASTNodeType::DimList || node.getType() == ASTNodeType::FParamList ||
+         node.getType() == ASTNodeType::AParams || node.getType() == ASTNodeType::ClassList ||
+         node.getType() == ASTNodeType::FuncDefList || node.getType() == ASTNodeType::InherList ||
+         node.getType() == ASTNodeType::IndexList))
     {
         writeEmptyList(parentId);
         return;
     }
 
-    for (auto *child : children | utils::ranges::nonNull)
+    for (auto* child : children | utils::ranges::nonNull)
     {
         int oldNodeId = nodeId_;
         child->accept(*this);
@@ -87,7 +108,9 @@ void DotASTWriter::visitChildren(ASTNode &node, int parentId)
     }
 }
 
-void DotASTWriter::visit(ASTNode &node)
+void DotASTWriter::visit(
+    ASTNode& node
+)
 {
     int identifier = writeNode(node.getName(), node.getData());
     visitChildren(node, identifier);

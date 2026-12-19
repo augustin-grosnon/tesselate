@@ -17,40 +17,50 @@
 
 class ThreadPool
 {
-    public:
-        explicit ThreadPool(std::size_t threadCount = std::max(std::size_t{1}, std::size_t{std::thread::hardware_concurrency()}));
+public:
 
-        ~ThreadPool();
+    explicit ThreadPool(
+        std::size_t threadCount =
+            std::max(std::size_t{1}, std::size_t{std::thread::hardware_concurrency()})
+    );
 
-        ThreadPool(const ThreadPool &)                     = delete;
-        auto operator=(const ThreadPool &) -> ThreadPool & = delete;
-        ThreadPool(ThreadPool &&)                          = delete;
-        auto operator=(ThreadPool &&) -> ThreadPool &      = delete;
+    ~ThreadPool();
 
-        template <std::invocable Task>
-        void submit(Task &&task)
+    ThreadPool(const ThreadPool&) = delete;
+    auto operator=(const ThreadPool&) -> ThreadPool& = delete;
+    ThreadPool(ThreadPool&&) = delete;
+    auto operator=(ThreadPool&&) -> ThreadPool& = delete;
+
+    template <std::invocable Task>
+    void submit(
+        Task&& task
+    )
+    {
+        static_assert(
+            std::is_move_constructible_v<std::decay_t<Task>>,
+            "Task must be move-constructible to be stored in the queue"
+        );
+        assert(!workers_.empty() && "ThreadPool must have workers before tasks are submitted");
         {
-            static_assert(std::is_move_constructible_v<std::decay_t<Task>>, "Task must be move-constructible to be stored in the queue");
-            assert(!workers_.empty() && "ThreadPool must have workers before tasks are submitted");
-            {
-                std::scoped_lock lock(mutex_);
-                tasks_.emplace(std::forward<Task>(task));
-                ++pending_;
-            }
-            taskReady_.notify_one();
+            std::scoped_lock lock(mutex_);
+            tasks_.emplace(std::forward<Task>(task));
+            ++pending_;
         }
+        taskReady_.notify_one();
+    }
 
-        void waitAll();
+    void waitAll();
 
-    private:
-        void workerLoop(std::stop_token stop);
+private:
 
-        std::vector<std::jthread>                   workers_;
-        std::queue<std::move_only_function<void()>> tasks_;
-        mutable std::mutex                          mutex_;
-        std::condition_variable                     taskReady_;
-        std::condition_variable                     idle_;
-        std::size_t                                 pending_{};
+    void workerLoop(std::stop_token stop);
+
+    std::vector<std::jthread> workers_;
+    std::queue<std::move_only_function<void()>> tasks_;
+    mutable std::mutex mutex_;
+    std::condition_variable taskReady_;
+    std::condition_variable idle_;
+    std::size_t pending_{};
 };
 
 #endif /* COMPILER_UTILS_CONCURRENCY_THREADPOOL_HPP_ */
