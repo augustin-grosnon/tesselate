@@ -134,11 +134,11 @@ concept RangeOfRanges =
 
 template <typename C>
 concept AssignableContainer =
-    Container<C> && requires(C& c, typename C::value_type v) { c.push_back(std::move(v)); };
+    Container<C> && requires(C& c, C::value_type v) { c.push_back(std::move(v)); };
 
 template <typename C>
 concept InsertableContainer =
-    Container<C> && requires(C& c, typename C::value_type v) { c.insert(c.end(), std::move(v)); };
+    Container<C> && requires(C& c, C::value_type v) { c.insert(c.end(), std::move(v)); };
 
 template <typename Opt, typename T>
 concept OptionalOf =

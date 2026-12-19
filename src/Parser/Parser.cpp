@@ -1672,7 +1672,7 @@ auto Parser::IDSTATEMENTTAIL(
         );
 
         ASTNode* lvalue = idNode;
-        if (indices != nullptr && indices->getChildren().size() > 0)
+        if (indices != nullptr && !indices->getChildren().empty())
         {
             lvalue = make<DataMemberNode>(idNode, indices);
         }
@@ -1695,7 +1695,7 @@ auto Parser::IDSTATEMENTTAIL(
         auto* funcCall = make<FCallNode>(args);
 
         ASTNode* accessor = idNode;
-        if (indices != nullptr && indices->getChildren().size() > 0)
+        if (indices != nullptr && !indices->getChildren().empty())
         {
             accessor = make<DataMemberNode>(idNode, indices);
         }
@@ -1726,7 +1726,7 @@ auto Parser::IDSTATEMENTTAIL(
         auto* nextTail = IDSTATEMENTTAIL(nextIdNode, nextIndices);
 
         ASTNode* accessor = idNode;
-        if (indices != nullptr && indices->getChildren().size() > 0)
+        if (indices != nullptr && !indices->getChildren().empty())
         {
             accessor = make<DataMemberNode>(idNode, indices);
         }
@@ -1768,7 +1768,7 @@ auto Parser::IDSTATEMENTTAIL(
         if (nextTail != nullptr && nextTail->getType() == ASTNodeType::FCall)
         {
             ASTNode* memberAccess = nextIdNode;
-            if (nextIndices != nullptr && nextIndices->getChildren().size() > 0)
+            if (nextIndices != nullptr && !nextIndices->getChildren().empty())
             {
                 memberAccess = make<DataMemberNode>(nextIdNode, nextIndices);
             }
@@ -1779,7 +1779,7 @@ auto Parser::IDSTATEMENTTAIL(
         }
 
         ASTNode* memberAccess = nextIdNode;
-        if (nextIndices != nullptr && nextIndices->getChildren().size() > 0)
+        if (nextIndices != nullptr && !nextIndices->getChildren().empty())
         {
             memberAccess = make<DataMemberNode>(nextIdNode, nextIndices);
         }
@@ -2166,7 +2166,7 @@ auto Parser::FACTORTAIL() -> ASTNode*
 
     writeDerivation("FACTORTAIL -> INDICELIST");
     auto* list = INDICELIST();
-    if (list != nullptr && list->getChildren().size() > 0)
+    if (list != nullptr && !list->getChildren().empty())
     {
         return list;
     }

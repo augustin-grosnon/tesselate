@@ -111,7 +111,7 @@ inline constexpr auto onlyFalse =
 
 inline constexpr auto distinct = makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) -> auto {
     return std::forward<R>(r) |
-           std::views::chunk_by([](const auto& a, const auto& b) { return a == b; }) |
+           std::views::chunk_by([](const auto& a, const auto& b) -> auto { return a == b; }) |
            std::views::transform([](auto&& chunk) -> decltype(auto) {
                return *std::ranges::begin(chunk);
            });

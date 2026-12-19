@@ -217,7 +217,7 @@ void SymbolTable::addReference(
     {
         return;
     }
-    sym->references.push_back({line, column, length, kind});
+    sym->references.push_back({.line = line, .column = column, .length = length, .kind = kind});
 }
 
 auto SymbolTable::getScopeAtLine(

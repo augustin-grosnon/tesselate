@@ -76,7 +76,7 @@ struct CompilerDiagnostic
     }
     if (lines.empty())
     {
-        lines.push_back({});
+        lines.emplace_back();
     }
     return lines;
 }
@@ -160,7 +160,7 @@ static void processFile(
     const auto sourceName = filePath.stem().native();
     std::error_code ec;
 
-    auto timeit = [](auto&& fn) {
+    auto timeit = [](auto&& fn) -> auto {
         auto start = std::chrono::high_resolution_clock::now();
         fn();
         auto end = std::chrono::high_resolution_clock::now();
@@ -168,7 +168,7 @@ static void processFile(
     };
 
     size_t tokenCount{};
-    auto lexDuration = timeit([&]() {
+    auto lexDuration = timeit([&]() -> void {
         Lexer lexer(source->getData(), arena);
 
         const fs::path lexerDir = getOutputDirectory(filePath, "Lexer");
@@ -244,7 +244,7 @@ static void processFile(
     {
         SemanticAnalyzer analyzer(astRoot, arena);
 
-        semanticDuration = timeit([&]() {
+        semanticDuration = timeit([&]() -> void {
             const fs::path semanticFileBase =
                 getOutputDirectory(filePath, "Semantic") / sourceName / sourceName;
             fs::create_directories(semanticFileBase.parent_path(), ec);
@@ -296,7 +296,7 @@ static void processFile(
 
         if (!analyzer.hasErrors())
         {
-            codegenDuration = timeit([&]() {
+            codegenDuration = timeit([&]() -> void {
                 const fs::path codegenFileBase =
                     getOutputDirectory(filePath, "Codegen") / sourceName / sourceName;
                 fs::create_directories(codegenFileBase.parent_path(), ec);
@@ -334,7 +334,7 @@ static void processFile(
     auto diagPath = compilerFileBase;
     diagPath += ".outdiagnostics";
 
-    diagsDuration = timeit([&]() {
+    diagsDuration = timeit([&]() -> void {
         FileWriter compilerErrors(diagPath);
         if (compilerErrors)
         {
@@ -439,7 +439,7 @@ static void sortByFileSizeDesc(
     std::vector<fs::path>& files
 )
 {
-    std::ranges::sort(files, [](const fs::path& a, const fs::path& b) {
+    std::ranges::sort(files, [](const fs::path& a, const fs::path& b) -> bool {
         std::error_code eca;
         std::error_code ecb;
         return fs::file_size(a, eca) > fs::file_size(b, ecb);

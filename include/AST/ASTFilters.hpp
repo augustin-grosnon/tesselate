@@ -29,21 +29,21 @@ namespace ast
 }
 
 inline constexpr auto withNonEmptyData =
-    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept {
+    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept -> auto {
         return std::forward<R>(r) | std::views::filter([](const ASTNode* n) noexcept -> bool {
                    return !n->getData().empty();
                });
     });
 
 inline constexpr auto withNonEmptyChildren =
-    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept {
+    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept -> auto {
         return std::forward<R>(r) | std::views::filter([](const ASTNode* n) noexcept -> bool {
                    return !n->getChildren().empty();
                });
     });
 
 inline constexpr auto nodeData =
-    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept {
+    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept -> auto {
         return std::forward<R>(r) |
                std::views::transform([](const ASTNode* n) noexcept -> std::string_view {
                    return n->getData();
@@ -51,7 +51,7 @@ inline constexpr auto nodeData =
     });
 
 inline constexpr auto nodeLine =
-    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept {
+    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept -> auto {
         return std::forward<R>(r) |
                std::views::transform([](const ASTNode* n) noexcept -> std::size_t {
                    return n->getLine();
@@ -59,7 +59,7 @@ inline constexpr auto nodeLine =
     });
 
 inline constexpr auto nodeColumn =
-    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept {
+    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept -> auto {
         return std::forward<R>(r) |
                std::views::transform([](const ASTNode* n) noexcept -> std::size_t {
                    return n->getColumn();
@@ -67,7 +67,7 @@ inline constexpr auto nodeColumn =
     });
 
 inline constexpr auto nodeType =
-    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept {
+    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept -> auto {
         return std::forward<R>(r) |
                std::views::transform([](const ASTNode* n) noexcept -> ASTNodeType {
                    return n->getType();
@@ -75,7 +75,7 @@ inline constexpr auto nodeType =
     });
 
 inline constexpr auto dimValue =
-    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept {
+    utils::ranges::makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) noexcept -> auto {
         return std::forward<R>(r) | std::views::transform([](const ASTNode* n) noexcept -> int {
                    const std::string_view d = n->getData();
                    return d.empty() ? 0 : utils::str::parseUInt(d);

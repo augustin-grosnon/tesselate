@@ -24,7 +24,15 @@ void SemanticErrorCollector::add(
     SemanticErrorSeverity severity
 )
 {
-    errors_.push_back({kind, severity, arena_.copyStr(message), line, column, length, {}});
+    errors_.push_back(
+        {.kind = kind,
+         .severity = severity,
+         .message = arena_.copyStr(message),
+         .line = line,
+         .column = column,
+         .length = length,
+         .related = {}}
+    );
 }
 
 void SemanticErrorCollector::addWithRelated(
@@ -38,7 +46,15 @@ void SemanticErrorCollector::addWithRelated(
 )
 {
     const auto relatedCopy = copyRelated(related);
-    errors_.push_back({kind, severity, arena_.copyStr(message), line, column, length, relatedCopy});
+    errors_.push_back(
+        {.kind = kind,
+         .severity = severity,
+         .message = arena_.copyStr(message),
+         .line = line,
+         .column = column,
+         .length = length,
+         .related = relatedCopy}
+    );
 }
 
 void SemanticErrorCollector::undeclaredVariable(

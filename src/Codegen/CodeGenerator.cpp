@@ -20,6 +20,7 @@
 #include <functional>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -76,9 +77,9 @@ auto CodeGenerator::firstConcreteSourceLine(
         }
 
         const auto& children = current->getChildren();
-        for (auto it = children.rbegin(); it != children.rend(); ++it)
+        for (auto it : std::views::reverse(children))
         {
-            stack.push_back(*it);
+            stack.push_back(it);
         }
     }
 
@@ -2898,7 +2899,7 @@ auto CodeGenerator::isAddressExpr(
     std::string_view label
 ) -> bool
 {
-    return label.find('(') != std::string_view::npos && label.find(')') != std::string_view::npos;
+    return label.contains('(') && label.contains(')');
 }
 
 void CodeGenerator::emitLoadSymbol(
@@ -3019,7 +3020,7 @@ auto CodeGenerator::typeOfObjectExpr(
     if (node.getType() == ASTNodeType::DataMember)
     {
         const auto children = node.getChildren();
-        if (children.size() >= 1 && children[0] != nullptr &&
+        if (!children.empty() && children[0] != nullptr &&
             children[0]->getType() == ASTNodeType::Id)
         {
             if (const VariableInfo* var = tryResolveVariable(children[0]->getData());
@@ -3072,7 +3073,7 @@ auto CodeGenerator::typeOfObjectExpr(
         if (children[1]->getType() == ASTNodeType::DataMember)
         {
             const auto dmChildren = children[1]->getChildren();
-            if (dmChildren.size() >= 1 && dmChildren[0] != nullptr &&
+            if (!dmChildren.empty() && dmChildren[0] != nullptr &&
                 dmChildren[0]->getType() == ASTNodeType::Id)
             {
                 if (const SymbolEntry* member = memberEntry(baseType, dmChildren[0]->getData());
@@ -3397,13 +3398,13 @@ auto CodeGenerator::tryResolveVariable(
     std::string_view name
 ) const -> const VariableInfo*
 {
-    for (auto it = functionStack_.rbegin(); it != functionStack_.rend(); ++it)
+    for (const auto& it : std::views::reverse(functionStack_))
     {
-        if (auto found = it->variables.find(std::string(name)); found != it->variables.end())
+        if (auto found = it.variables.find(std::string(name)); found != it.variables.end())
         {
             return &found->second;
         }
-        if (auto found = it->parameters.find(std::string(name)); found != it->parameters.end())
+        if (auto found = it.parameters.find(std::string(name)); found != it.parameters.end())
         {
             return &found->second;
         }
@@ -3724,7 +3725,7 @@ void CodeGenerator::collectClassLayoutMembers(
         }
     }
 
-    std::ranges::sort(ownMembers, [](const SymbolEntry* lhs, const SymbolEntry* rhs) {
+    std::ranges::sort(ownMembers, [](const SymbolEntry* lhs, const SymbolEntry* rhs) -> bool {
         if (lhs->line != rhs->line)
         {
             return lhs->line < rhs->line;
@@ -3789,9 +3790,11 @@ auto CodeGenerator::classInheritsFrom(
         return false;
     }
 
-    return std::ranges::any_of(candidateInfo->inherits, [this, baseClass](std::string_view parent) {
-        return parent == baseClass || classInheritsFrom(parent, baseClass);
-    });
+    return std::ranges::any_of(
+        candidateInfo->inherits, [this, baseClass](std::string_view parent) -> bool {
+            return parent == baseClass || classInheritsFrom(parent, baseClass);
+        }
+    );
 }
 
 auto CodeGenerator::isAssignableType(
@@ -3828,14 +3831,13 @@ auto CodeGenerator::functionSignatureKey(
     };
 
     std::string sig;
-    for (size_t i = 0; i < entry.parameters.size(); ++i)
+    for (const auto& param : entry.parameters)
     {
         if (!sig.empty())
         {
             sig += "_";
         }
 
-        const ParameterEntry& param = entry.parameters[i];
         sig += typeToken(param.type);
         if (!param.dimensions.empty())
         {
@@ -3989,7 +3991,7 @@ auto CodeGenerator::inferExprType(
         if (children[1]->getType() == ASTNodeType::DataMember)
         {
             const auto dmChildren = children[1]->getChildren();
-            if (dmChildren.size() >= 1 && dmChildren[0] != nullptr &&
+            if (!dmChildren.empty() && dmChildren[0] != nullptr &&
                 dmChildren[0]->getType() == ASTNodeType::Id)
             {
                 if (const SymbolEntry* member = memberEntry(objectType, dmChildren[0]->getData());
@@ -4212,14 +4214,14 @@ auto CodeGenerator::resolveFunctionCall(
         }
 
         std::unordered_set<std::string_view> visited;
-        std::function<void(const ClassEntry&)> collect = [&](const ClassEntry& cls) {
+        std::function<void(const ClassEntry&)> collect = [&](const ClassEntry& cls) -> void {
             if (visited.contains(cls.name))
             {
                 return;
             }
             visited.insert(cls.name);
 
-            const auto tryAddEntry = [&](const FunctionEntry* entry) {
+            const auto tryAddEntry = [&](const FunctionEntry* entry) -> void {
                 if (entry == nullptr)
                 {
                     return;
@@ -4632,12 +4634,12 @@ auto CodeGenerator::emitDynamicMethodCall(
 
     std::vector<std::string> callLabels;
     callLabels.reserve(dynamicTargets.size());
-    for (size_t i = 0; i < dynamicTargets.size(); ++i)
+    for (auto& dynamicTarget : dynamicTargets)
     {
         const std::string matchLabel = allocLabel("dyn_match");
         callLabels.push_back(matchLabel);
 
-        emitLoadImmediate("r9", dynamicTargets[i].first);
+        emitLoadImmediate("r9", dynamicTarget.first);
         emitText("          ceq  r10,r8,r9");
         emitText(std::format("          bnz  r10,{}", matchLabel));
     }
@@ -4805,10 +4807,11 @@ auto CodeGenerator::sanitizeLabel(
         ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     }
 
-    const bool registerLike = lowered.size() >= 2 && lowered[0] == 'r' &&
-                              std::all_of(lowered.begin() + 1, lowered.end(), [](unsigned char c) {
-                                  return std::isdigit(c) != 0;
-                              });
+    const bool registerLike =
+        lowered.size() >= 2 && lowered[0] == 'r' &&
+        std::all_of(lowered.begin() + 1, lowered.end(), [](unsigned char c) -> bool {
+            return std::isdigit(c) != 0;
+        });
 
     if (reserved.contains(lowered) || registerLike)
     {
