@@ -285,3 +285,21 @@ target_link_libraries(
         TesselateBackend
         TesselateOptions
 )
+
+enable_testing()
+
+find_package(
+    Python3
+    REQUIRED
+    COMPONENTS
+        Interpreter
+)
+
+add_test(
+    NAME programs
+    COMMAND
+        Python3::Interpreter
+        ${CMAKE_SOURCE_DIR}/tests/run.py
+        $<TARGET_FILE:tesselate>
+        ${CMAKE_SOURCE_DIR}/Test/Src
+)
