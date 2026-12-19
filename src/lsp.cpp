@@ -42,24 +42,6 @@ struct DriverOptions
 
 } // namespace
 
-[[nodiscard]] static auto isAdvisoryDiagnostic(
-    SemanticErrorKind kind
-) noexcept -> bool
-{
-    switch (kind)
-    {
-    case SemanticErrorKind::ShadowedInheritedMember:
-    case SemanticErrorKind::ClassVariableShadowsMethod:
-    case SemanticErrorKind::LocalVariableShadowsFunction:
-    case SemanticErrorKind::LocalVariableShadowsClassMember:
-    case SemanticErrorKind::OverloadedFunction:
-    case SemanticErrorKind::OverriddenInheritedMethod:
-        return true;
-    default:
-        return false;
-    }
-}
-
 static auto formatLexerErrorMessage(
     const Token* token
 ) -> std::string
@@ -333,7 +315,7 @@ static void outputSemanticErrorsArray(
     bool first = true;
     for (const SemanticError& err : analyzer.errors())
     {
-        if (!options.includeAdvisoryDiagnostics && isAdvisoryDiagnostic(err.kind))
+        if (!options.includeAdvisoryDiagnostics && isAdvisory(err.kind))
         {
             continue;
         }

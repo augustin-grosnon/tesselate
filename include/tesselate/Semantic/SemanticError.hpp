@@ -166,6 +166,24 @@ struct SemanticRelatedInfo
     size_t length = 0;
 };
 
+[[nodiscard]] constexpr auto isAdvisory(
+    SemanticErrorKind kind
+) noexcept -> bool
+{
+    switch (kind)
+    {
+    case SemanticErrorKind::ShadowedInheritedMember:
+    case SemanticErrorKind::ClassVariableShadowsMethod:
+    case SemanticErrorKind::LocalVariableShadowsFunction:
+    case SemanticErrorKind::LocalVariableShadowsClassMember:
+    case SemanticErrorKind::OverloadedFunction:
+    case SemanticErrorKind::OverriddenInheritedMethod:
+        return true;
+    default:
+        return false;
+    }
+}
+
 struct SemanticError
 {
     SemanticErrorKind kind = SemanticErrorKind::Unknown;

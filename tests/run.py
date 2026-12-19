@@ -39,7 +39,7 @@ def run_valid(compiler, source, workdir):
 
 def run_invalid(compiler, source, workdir):
     expected = header_block(source.read_text().splitlines(), "Expected errors") or []
-    compiled = subprocess.run([compiler, "-o", str(workdir / source.stem), str(source)], capture_output=True, text=True)
+    compiled = subprocess.run([compiler, "-Wall", "-o", str(workdir / source.stem), str(source)], capture_output=True, text=True)
     if compiled.returncode != 84:
         return f"compiler exited with {compiled.returncode}, expected 84"
     prefix = f"{source}:"

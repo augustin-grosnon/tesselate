@@ -72,6 +72,7 @@ struct Options
     Emit emit = Emit::Executable;
     int optimization = 2;
     bool warnings = true;
+    bool advisory = false;
 };
 
 struct Diagnostic
@@ -92,6 +93,7 @@ void usage()
         "                     llvm-mlir (LLVM dialect), tokens, ast, ast-dot or symbols\n"
         "  -O0, -O1, -O2, -O3 Optimization level (default: -O2)\n"
         "  -w                 Hide warnings\n"
+        "  -Wall              Also warn about overloading, overriding and shadowing\n"
         "  -h, --help         Show this help"
     );
 }
@@ -167,6 +169,10 @@ auto parseOptions(
         else if (argument == "-w")
         {
             options.warnings = false;
+        }
+        else if (argument == "-Wall")
+        {
+            options.advisory = true;
         }
         else if (argument.starts_with("-"))
         {
@@ -305,7 +311,7 @@ auto compile(
         for (const SemanticError& error : analyzer->errors())
         {
             const bool warning = error.severity != SemanticErrorSeverity::Error;
-            if (warning && !options.warnings)
+            if (warning && (!options.warnings || (isAdvisory(error.kind) && !options.advisory)))
             {
                 continue;
             }
