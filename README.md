@@ -1,12 +1,109 @@
-# Assignment 5 - Code Generation
+# Tesselate
 
-The report can be found in [Documents/Report.pdf](Documents/Report.pdf).
+A small object-oriented language that compiles to native executables through MLIR and LLVM.
 
-The grammar files are available in [Documents/Grammar](Documents/Grammar).
+```
+class Shape {
+    pub fn area() -> float {
+        return 0.0;
+    }
+}
 
-The test files are in [Test/Src](Test/Src) and pre-generated outputs are available in [Test/Output](Test/Output).
-A test case generator named `generate_test_cases.py` is also available, which will put generated test cases in [Test/Src/Performance](Test/Src/Performance).
+class Square : Shape {
+    pub side: float;
 
-A `CodeGenerationDriver` binary is available, and can be built using `make` on linux and mac. An additional `LSPDriver` binary is also built for use with the VS Code extension.
+    pub fn area() -> float {
+        return side * side;
+    }
+}
 
-A LSP-based Visual Studio Code extension is available at [.vscode/extensions/src-lsp](.vscode/extensions/src-lsp) where the `README.md` file give more details on how to set it up. It works most of the time but some issues can arise as it was added mostly for my own usage.
+fn describe(shape: Shape) {
+    print(shape.area());
+}
+
+fn main() {
+    let square: Square;
+
+    square.side = 1.5;
+    describe(square);
+    print(square);
+}
+```
+
+```
+$ tesselate shapes.tsl && ./shapes
+2.25
+Square{side=1.5}
+```
+
+## Language
+
+- `int` (64-bit) and `float` (double), fixed-size arrays with any number of dimensions.
+- Classes with fields and methods, multiple inheritance, and dynamic dispatch through object parameters and inside methods.
+- Overloaded functions and methods.
+- Objects are values. Assignment copies them, and a derived object assigned to a base variable is sliced. Objects and arrays are passed by reference.
+- `print` writes numbers, arrays and objects. `read` reads numbers. Out-of-bounds indexes, division by zero and invalid input stop the program with exit code 84.
+
+## How it works
+
+1. A hand-written lexer and a recursive descent parser with error recovery build the AST.
+2. Semantic analysis fills the symbol tables and checks types, overloads, inheritance and access.
+3. The AST is lowered to MLIR, with the `func`, `arith` and `cf` dialects for code, the LLVM dialect for memory, and a `tsl` dialect for what the language adds.
+4. A pass lowers `tsl`, then the standard passes reach the LLVM dialect, LLVM IR, an object file, and an executable linked with a small C runtime.
+
+The `tsl` dialect holds each class as a symbol with its id, layout, fields and resolved methods. `tsl.field_addr` gives the address of a field through a reference. When subclasses place the field at different offsets, which multiple inheritance causes, it picks the offset from the class id stored in the object. `tsl.dispatch` calls a method through a reference, through one dispatcher per method that switches on the class id.
+
+```
+tsl.class @Square {ancestors = [@Shape], fields = ["Square.side"], id = 2 : i64,
+                   layout = !llvm.struct<"class.Square", (i64, f64)>,
+                   methods = {"area()" = @"Square.area()"}}
+
+func.func @"describe(Shape)"(%arg0: !llvm.ptr) {
+  %0 = tsl.dispatch @Shape, "area()"(%arg0) : (!llvm.ptr) -> f64
+  tsl.write %0 : f64
+  tsl.newline
+  return
+}
+```
+
+## Build
+
+Requires Clang 22, CMake 3.25, Ninja, the LLVM 22 and MLIR 22 development packages, and Python 3 for the tests. On Fedora:
+
+```sh
+sudo dnf install clang llvm-devel mlir-devel cmake ninja-build
+./build.sh all
+./build.sh test
+```
+
+`./build.sh` also formats (`format`), lints (`lint`, `fix`) and builds with sanitizers (`--preset sanitizers`).
+
+## Use
+
+```sh
+build/release/tesselate program.tsl -o program
+```
+
+| Option | Effect |
+| --- | --- |
+| `-o <path>` | Output file |
+| `--emit=<kind>` | `exe` (default), `obj`, `llvm`, `mlir`, `llvm-mlir`, `tokens`, `ast`, `ast-dot`, `symbols` |
+| `-O0` to `-O3` | Optimization level, `-O2` by default |
+| `-Wall` | Also warn about overloading, overriding and shadowing |
+| `-w` | Hide warnings |
+
+Errors are reported as `file:line:column: error: message`, and the compiler then exits with code 84.
+
+The [VS Code extension](editors/vscode) shows diagnostics, highlighting, hover, completion, go to definition, references and rename.
+
+## Tests
+
+`tests/programs` holds 81 programs with their expected output and 11 invalid programs with their expected diagnostics. `./build.sh test` compiles and runs them all.
+
+## Credit
+
+The front end began as my project for COMP 442, Compiler Design, at Concordia University, in winter 2026. Since then the language has a new syntax and a rewritten parser, and the course's target virtual machine was replaced with MLIR and LLVM.
+
+## License
+
+[MIT](LICENSE)
