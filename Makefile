@@ -47,10 +47,10 @@ endif
 
 LDFLAGS = -flto -pthread
 
-INCLUDE_DIRS := Include
-SRC_DIRS     := Src Src/Lexer Src/Parser Src/Memory Src/Utils Src/Utils/IO \
-                Src/Utils/Concurrency Src/Utils/Diagnostics Src/AST \
-                Src/Semantic Src/Codegen
+INCLUDE_DIRS := include
+SRC_DIRS     := src src/Lexer src/Parser src/Memory src/Utils src/Utils/IO \
+                src/Utils/Concurrency src/Utils/Diagnostics src/AST \
+                src/Semantic src/Codegen
 
 BUILDDIR = build
 BENCHDIR = bench
@@ -60,7 +60,7 @@ INCLUDES = $(addprefix -I,$(INCLUDE_DIRS))
 SOURCES = $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.cpp))
 OBJECTS = $(patsubst %.cpp,$(BUILDDIR)/%.o,$(SOURCES))
 
-NONDRIVER_SOURCES = $(filter-out Src/Driver.cpp Src/LSPDriver.cpp,$(SOURCES))
+NONDRIVER_SOURCES = $(filter-out src/Driver.cpp src/LSPDriver.cpp,$(SOURCES))
 NONDRIVER_OBJECTS = $(patsubst %.cpp,$(BUILDDIR)/%.o,$(NONDRIVER_SOURCES))
 
 DEPFILES = $(OBJECTS:.o=.d)
@@ -91,15 +91,15 @@ $(BUILDDIR)/%.o: %.cpp dirs
 	@echo -e "$(YELLOW)[CXX]$(RESET) Compiling $<"
 	@$(CXX) $(CXXFLAGS) $(INCLUDES) -MMD -MP -c $< -o $@
 
-$(DRIVER_NAME): $(BUILDDIR)/Src/Driver.o $(NONDRIVER_OBJECTS)
+$(DRIVER_NAME): $(BUILDDIR)/src/Driver.o $(NONDRIVER_OBJECTS)
 	@echo -e "$(GREEN)[LINK]$(RESET) Linking $@"
 	@$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
 
-$(LSP_DRIVER_NAME): $(BUILDDIR)/Src/LSPDriver.o $(NONDRIVER_OBJECTS)
+$(LSP_DRIVER_NAME): $(BUILDDIR)/src/LSPDriver.o $(NONDRIVER_OBJECTS)
 	@echo -e "$(GREEN)[LINK]$(RESET) Linking $@"
 	@$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
 
-$(BENCHDIR)/%: $(BUILDDIR)/Src/Driver.o $(NONDRIVER_OBJECTS) dirs
+$(BENCHDIR)/%: $(BUILDDIR)/src/Driver.o $(NONDRIVER_OBJECTS) dirs
 	@echo -e "$(GREEN)[LINK]$(RESET) Linking $@"
 	@variant=$$(basename $@ | sed 's/$(DRIVER_NAME)-//'); \
 	BENCH_OBJDIR=$(BUILDDIR)/bench-$$variant; \
@@ -117,7 +117,7 @@ $(BENCHDIR)/%: $(BUILDDIR)/Src/Driver.o $(NONDRIVER_OBJECTS) dirs
 	if [ "$$variant" = "arena" ]; then flags="-DARENA_STATS"; fi; \
 	if [ "$$variant" = "sysalloc" ]; then flags="-DARENA_STATS -DARENA_USE_SYSTEM_ALLOC"; fi; \
 	if [ "$$variant" = "hashtable-std" ]; then flags="-DHASHTABLE_USE_STD"; fi; \
-	$(CXX) $(CXXFLAGS) $$flags $$OBJ_FILES $(BUILDDIR)/Src/Driver.o -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) $$flags $$OBJ_FILES $(BUILDDIR)/src/Driver.o -o $@ $(LDFLAGS)
 
 bench: $(BENCH_BINS)
 
