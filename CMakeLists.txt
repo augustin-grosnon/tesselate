@@ -3,13 +3,14 @@ cmake_minimum_required(VERSION 3.25)
 project(
     Tesselate
     VERSION 0.1.0
-    LANGUAGES CXX
+    LANGUAGES C CXX
 )
 
 find_program(CCACHE_PROGRAM ccache)
 
 if (CCACHE_PROGRAM)
-    set(CMAKE_CXX_TESSELATE_LAUNCHER "${CCACHE_PROGRAM}")
+    set(CMAKE_C_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+    set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
 endif()
 
 option(
@@ -35,6 +36,69 @@ option(
     "Use std::unordered_map instead of the custom hash table"
     OFF
 )
+
+find_package(MLIR REQUIRED CONFIG)
+
+list(
+    APPEND
+    CMAKE_MODULE_PATH
+    "${MLIR_CMAKE_DIR}"
+    "${LLVM_CMAKE_DIR}"
+)
+
+include(TableGen)
+include(AddLLVM)
+include(AddMLIR)
+
+add_subdirectory(include/tesselate/Dialect)
+
+add_library(
+    TesselateOptions
+    INTERFACE
+)
+
+target_compile_features(
+    TesselateOptions
+    INTERFACE
+        cxx_std_23
+)
+
+if (MSVC)
+    target_compile_options(
+        TesselateOptions
+        INTERFACE
+            /W4
+    )
+else()
+    target_compile_options(
+        TesselateOptions
+        INTERFACE
+            -Wall
+            -Wextra
+            -Wpedantic
+            -Wshadow
+            -Wconversion
+            -Wsign-conversion
+            -Wold-style-cast
+            -Woverloaded-virtual
+            -Wnon-virtual-dtor
+            -Wimplicit-fallthrough
+    )
+endif()
+
+if (TESSELATE_ENABLE_SANITIZERS)
+    target_compile_options(
+        TesselateOptions
+        INTERFACE
+            -fsanitize=address,undefined
+            -fno-omit-frame-pointer
+    )
+    target_link_options(
+        TesselateOptions
+        INTERFACE
+            -fsanitize=address,undefined
+    )
+endif()
 
 add_library(
     TesselateCore
@@ -81,18 +145,14 @@ target_include_directories(
         include
 )
 
-target_compile_features(
-    TesselateCore
-    PUBLIC
-        cxx_std_23
-)
-
 find_package(Threads REQUIRED)
 
 target_link_libraries(
     TesselateCore
     PUBLIC
         Threads::Threads
+    PRIVATE
+        TesselateOptions
 )
 
 if (TESSELATE_ARENA_STATS)
@@ -107,42 +167,40 @@ if (TESSELATE_STD_HASHTABLE)
     target_compile_definitions(TesselateCore PUBLIC HASHTABLE_USE_STD)
 endif()
 
-if (TESSELATE_ENABLE_SANITIZERS)
-    target_compile_options(
-        TesselateCore
-        PUBLIC
-            -fsanitize=address,undefined
-            -fno-omit-frame-pointer
-    )
-    target_link_options(
-        TesselateCore
-        PUBLIC
-            -fsanitize=address,undefined
-    )
-endif()
+add_library(
+    TesselateDialect
+    STATIC
+        src/Dialect/Tsl.cpp
+)
 
-if (MSVC)
-    target_compile_options(
-        TesselateCore
-        PUBLIC
-            /W4
-    )
-else()
-    target_compile_options(
-        TesselateCore
-        PUBLIC
-            -Wall
-            -Wextra
-            -Wpedantic
-            -Wshadow
-            -Wconversion
-            -Wsign-conversion
-            -Wold-style-cast
-            -Woverloaded-virtual
-            -Wnon-virtual-dtor
-            -Wimplicit-fallthrough
-    )
-endif()
+add_dependencies(
+    TesselateDialect
+    TesselateTslIncGen
+)
+
+target_include_directories(
+    TesselateDialect
+    PUBLIC
+        include
+)
+
+target_include_directories(
+    TesselateDialect
+    SYSTEM
+    PUBLIC
+        ${CMAKE_BINARY_DIR}/include
+        ${MLIR_INCLUDE_DIRS}
+        ${LLVM_INCLUDE_DIRS}
+)
+
+target_link_libraries(
+    TesselateDialect
+    PUBLIC
+        MLIR
+        LLVM
+    PRIVATE
+        TesselateOptions
+)
 
 add_executable(
     CodeGenerationDriver
@@ -153,6 +211,7 @@ target_link_libraries(
     CodeGenerationDriver
     PRIVATE
         TesselateCore
+        TesselateOptions
 )
 
 add_executable(
@@ -164,4 +223,5 @@ target_link_libraries(
     LSPDriver
     PRIVATE
         TesselateCore
+        TesselateOptions
 )
