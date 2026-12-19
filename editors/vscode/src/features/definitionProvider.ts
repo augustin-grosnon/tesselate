@@ -257,32 +257,13 @@ export class DefinitionProvider
             return true;
         }
 
-        if (/\b(inherits)\s*$/.test(before))
+        if (/\bclass\s+[a-zA-Z_][a-zA-Z0-9_]*\s*:\s*([a-zA-Z_][a-zA-Z0-9_]*\s*,\s*)*$/.test(before))
         {
             return true;
         }
 
-        if (/^\s*:/.test(after) || /^\s*::/.test(after))
-        {
-            return true;
-        }
-
-        const declarationPattern = /([a-zA-Z_][a-zA-Z0-9_]*)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*(\[|;|,|\)|:)/g;
         let match: RegExpExecArray | null;
-
-        while ((match = declarationPattern.exec(lineText)) !== null)
-        {
-            const typeName = match[1];
-            const typeStart = match.index;
-            const typeEnd = typeStart + typeName.length;
-
-            if (wordRange.start >= typeStart && wordRange.end <= typeEnd)
-            {
-                return true;
-            }
-        }
-
-        const returnTypePattern = /:\s*([a-zA-Z_][a-zA-Z0-9_]*)/g;
+        const returnTypePattern = /(?::|->)\s*([a-zA-Z_][a-zA-Z0-9_]*)/g;
         while ((match = returnTypePattern.exec(lineText)) !== null)
         {
             const returnType = match[1];

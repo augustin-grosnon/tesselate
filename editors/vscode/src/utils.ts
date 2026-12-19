@@ -6,10 +6,8 @@ export function findLSPDriverBinary(): string | null
 {
     const possiblePaths =
     [
-        path.join(__dirname, '../../../../../build/release/LSPDriver'),
-        path.join(__dirname, '../../../../../LSPDriver'),
-        path.join(__dirname, '../../../../LSPDriver'),
-        path.join(process.cwd(), 'LSPDriver')
+        path.join(__dirname, '../../../build/release/LSPDriver'),
+        path.join(process.cwd(), 'build/release/LSPDriver')
     ];
     for (const p of possiblePaths)
     {
@@ -24,16 +22,16 @@ export class Logger
 
     log(message: string)
     {
-        this.connection.console.log(`[SRC LSP] ${message}`);
+        this.connection.console.log(`[Tesselate] ${message}`);
     }
 
     error(message: string)
     {
-        this.connection.console.error(`[SRC LSP ERROR] ${message}`);
+        this.connection.console.error(`[Tesselate error] ${message}`);
     }
 
     warn(message: string)
     {
-        this.connection.console.warn(`[SRC LSP WARN] ${message}`);
+        this.connection.console.warn(`[Tesselate warning] ${message}`);
     }
 }

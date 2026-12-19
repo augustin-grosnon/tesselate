@@ -84,7 +84,7 @@ export class LSPDriverRunner
     {
         const tempDirPrefix = path.join(os.tmpdir(), 'lspdriver-');
         const tempDir = fs.mkdtempSync(tempDirPrefix);
-        const tmpFile = path.join(tempDir, 'document.src');
+        const tmpFile = path.join(tempDir, 'document.tsl');
         this.logger.log(`Writing temp file: ${tmpFile} (chars=${text.length})`);
 
         try

@@ -34,14 +34,14 @@ function resolveIncludeAdvisoryDiagnostics(settings: unknown): boolean
 {
     if (typeof settings === 'object' && settings !== null)
     {
-        const top = settings as { includeAdvisoryDiagnostics?: unknown; srcLanguageServer?: { includeAdvisoryDiagnostics?: unknown } };
+        const top = settings as { includeAdvisoryDiagnostics?: unknown; tesselate?: { includeAdvisoryDiagnostics?: unknown } };
         if (typeof top.includeAdvisoryDiagnostics === 'boolean')
         {
             return top.includeAdvisoryDiagnostics;
         }
-        if (typeof top.srcLanguageServer?.includeAdvisoryDiagnostics === 'boolean')
+        if (typeof top.tesselate?.includeAdvisoryDiagnostics === 'boolean')
         {
-            return top.srcLanguageServer.includeAdvisoryDiagnostics;
+            return top.tesselate.includeAdvisoryDiagnostics;
         }
     }
     return true;
@@ -129,7 +129,7 @@ function scheduleAnalyzeDocument(uri: string, document: TextDocument, reason: st
 
 connection.onInitialize((params: InitializeParams) =>
 {
-    logger.log('SRC Language Server initializing...');
+    logger.log('Tesselate language server starting');
 
     const lspDriverPath = findLSPDriverBinary();
     if (lspDriverPath)
@@ -210,7 +210,7 @@ connection.onDidChangeConfiguration(async (change) =>
 
 connection.onInitialized(() =>
 {
-    logger.log('SRC Language Server initialized and ready!');
+    logger.log('Tesselate language server ready');
 });
 
 documents.onDidOpen(async (change) =>

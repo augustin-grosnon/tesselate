@@ -37,7 +37,7 @@ export function activate(context: ExtensionContext)
 
     const clientOptions: LanguageClientOptions =
     {
-        documentSelector: [{ scheme: 'file', language: 'src' }],
+        documentSelector: [{ scheme: 'file', language: 'tesselate' }],
         initializationOptions:
         {
             includeAdvisoryDiagnostics
@@ -45,7 +45,7 @@ export function activate(context: ExtensionContext)
         synchronize:
         {
             configurationSection: 'srcLanguageServer',
-            fileEvents: workspace.createFileSystemWatcher('**/*.src')
+            fileEvents: workspace.createFileSystemWatcher('**/*.tsl')
         },
         outputChannel
     };

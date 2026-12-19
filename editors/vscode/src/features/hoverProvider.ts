@@ -154,7 +154,7 @@ export class HoverProvider
 
         if (classInfo.inherits && classInfo.inherits.length > 0)
         {
-            hoverText += ` inherits ${classInfo.inherits.join(', ')}`;
+            hoverText += ` : ${classInfo.inherits.join(', ')}`;
         }
 
         hoverText += `\nReferences: ${classInfo.referenceCount || 0}`;

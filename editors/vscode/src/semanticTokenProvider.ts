@@ -80,19 +80,17 @@ export class SemanticTokenProvider
             return 8;
         }
 
-        if (['intnum', 'floatnum'].includes(token.type))
+        if (['intlit', 'floatlit'].includes(token.type))
         {
             return 6;
         }
 
-        if (['if', 'then', 'else', 'while', 'do', 'end', 'return',
-             'public', 'private', 'local', 'inherits', 'and', 'or',
-             'not', 'read', 'write', 'main'].includes(token.type))
+        if (['if', 'else', 'while', 'return', 'pub', 'fn', 'let', 'read', 'print'].includes(token.type))
             {
             return 0;
         }
 
-        if (['integer', 'float', 'void'].includes(token.type))
+        if (['int', 'float'].includes(token.type))
         {
             return 1;
         }
@@ -102,8 +100,8 @@ export class SemanticTokenProvider
             return 0;
         }
 
-        if (['plus', 'minus', 'mult', 'div', 'eq', 'noteq',
-             'lt', 'gt', 'leq', 'geq', 'assign'].includes(token.type))
+        if (['plus', 'minus', 'mult', 'div', 'eq', 'neq', 'lt', 'gt', 'leq', 'geq', 'assign',
+             'and', 'or', 'not', 'arrow'].includes(token.type))
             {
             return 7;
         }
@@ -113,7 +111,7 @@ export class SemanticTokenProvider
             return 13;
         }
 
-        if (['dot', 'colon', 'doublecolon', 'openpar', 'closepar', 'openbrace', 'closebrace', 'opensquare', 'closesquare'].includes(token.type))
+        if (['dot', 'colon', 'lpar', 'rpar', 'lcubr', 'rcubr', 'lsqbr', 'rsqbr'].includes(token.type))
         {
             return 13;
         }
@@ -132,19 +130,9 @@ export class SemanticTokenProvider
         nextToken: Token | null
     ): number
     {
-        if (prevToken && ['class', 'inherits'].includes(prevToken.type))
+        if (prevToken && prevToken.type === 'class')
         {
             return 2;
-        }
-
-        if (nextToken && nextToken.lexeme === '::')
-        {
-            return 2;
-        }
-
-        if (prevToken && prevToken.lexeme === '::')
-        {
-            return 12;
         }
 
         const semanticSymbol = this.semanticAnalyzer?.getSymbol(token.lexeme, token.line);

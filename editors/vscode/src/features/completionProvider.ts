@@ -23,9 +23,7 @@ export class CompletionProvider
     {
         const keywords =
         [
-            'if', 'then', 'else', 'while', 'do', 'end', 'return',
-            'public', 'private', 'local', 'class', 'inherits',
-            'and', 'or', 'not', 'read', 'write', 'main'
+            'if', 'else', 'while', 'return', 'class', 'pub', 'fn', 'let', 'read', 'print'
         ];
 
         return keywords.map(keyword => ({
@@ -37,7 +35,7 @@ export class CompletionProvider
 
     private getTypeCompletions(): CompletionItem[]
     {
-        const types = ['integer', 'float', 'void'];
+        const types = ['int', 'float'];
 
         const typeCompletions: CompletionItem[] = types.map((type): CompletionItem => ({
             label: type,
@@ -107,7 +105,7 @@ export class CompletionProvider
             completions.push({
                 label: funcInfo.name,
                 kind: CompletionItemKind.Function,
-                detail: `${funcInfo.name}(${paramsList}): ${funcInfo.returnType}`,
+                detail: `fn ${funcInfo.name}(${paramsList})${funcInfo.returnType === 'void' ? '' : ` -> ${funcInfo.returnType}`}`,
                 insertText: `${funcInfo.name}($0)`,
                 insertTextFormat: 2
             });
@@ -122,7 +120,7 @@ export class CompletionProvider
 
         if (classInfo.inherits && classInfo.inherits.length > 0)
         {
-            doc += ` inherits ${classInfo.inherits.join(', ')}`;
+            doc += ` : ${classInfo.inherits.join(', ')}`;
         }
 
         return doc;

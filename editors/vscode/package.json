@@ -1,7 +1,8 @@
 {
-  "name": "src-language-server",
+  "name": "tesselate",
+  "displayName": "Tesselate",
   "version": "0.0.1",
-  "description": "Language server for .src files",
+  "description": "Tesselate language support: diagnostics, highlighting and navigation",
   "main": "./out/extension.js",
   "scripts": {
     "compile": "tsc -p ./",
@@ -21,20 +22,25 @@
     "typescript": "^4.9.0"
   },
   "activationEvents": [
-    "onLanguage:src"
+    "onLanguage:tesselate"
   ],
   "contributes": {
     "languages": [
       {
-        "id": "src",
-        "extensions": [".src"],
+        "id": "tesselate",
+        "aliases": [
+          "Tesselate"
+        ],
+        "extensions": [
+          ".tsl"
+        ],
         "configuration": "./language-configuration.json"
       }
     ],
     "configuration": {
-      "title": "SRC Language Server",
+      "title": "Tesselate",
       "properties": {
-        "srcLanguageServer.includeAdvisoryDiagnostics": {
+        "tesselate.includeAdvisoryDiagnostics": {
           "type": "boolean",
           "default": true,
           "description": "Include advisory diagnostics (shadowed inherited members, overloaded functions, and overridden inherited methods)."

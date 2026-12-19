@@ -8,37 +8,18 @@ function getLine(doc: TextDocument, line: number): string
     return doc.getText({ start: { line, character: 0 }, end: { line, character: Number.MAX_SAFE_INTEGER } });
 }
 
-function findLocalInsertLine(doc: TextDocument, fromLine: number): number
-{
-    for (let i = fromLine - 1; i >= 0; i--)
-    {
-        const text = getLine(doc, i).trim();
-        if (text === 'local') return i + 1;
-    }
-
-    let depth = 0;
-    for (let i = fromLine - 1; i >= 0; i--)
-    {
-        const text = getLine(doc, i).trim();
-        if (/\bend\b/.test(text)) { depth++; }
-        else if (/\bdo\b/.test(text))
-        {
-            if (depth === 0) return i;
-            depth--;
-        }
-    }
-    return fromLine;
-}
-
 function findFunctionDefLine(doc: TextDocument, fromLine: number): number
 {
-    for (let i = fromLine - 1; i >= 0; i--)
+    for (let i = fromLine; i >= 0; i--)
     {
-        const text = getLine(doc, i).trim();
-        if (text === 'main') return i;
-        if (text === 'local' && i > 0) return i - 1;
+        if (/^\s*(pub\s+)?fn\b/.test(getLine(doc, i))) return i;
     }
     return 0;
+}
+
+function findLocalInsertLine(doc: TextDocument, fromLine: number): number
+{
+    return findFunctionDefLine(doc, fromLine) + 1;
 }
 
 function lineIndent(doc: TextDocument, line: number): string
@@ -90,7 +71,7 @@ export class CodeActionProvider
             if (varName)
             {
                 const insertLine = findLocalInsertLine(document, diagnostic.range.start.line);
-                const indent = lineIndent(document, insertLine) || '    ';
+                const indent = lineIndent(document, insertLine - 1) + '    ';
                 actions.push({
                     title: `Declare variable '${varName}'`,
                     kind: CodeActionKind.QuickFix,
@@ -105,7 +86,7 @@ export class CodeActionProvider
                                     start: { line: insertLine, character: 0 },
                                     end: { line: insertLine, character: 0 }
                                 },
-                                newText: `${indent}integer ${varName};\n`
+                                newText: `${indent}let ${varName}: int;\n`
                             }]
                         }
                     }
@@ -119,7 +100,7 @@ export class CodeActionProvider
             if (match)
             {
                 const [, expectedType, actualType] = match;
-                if (expectedType === 'float' && actualType === 'integer')
+                if (expectedType === 'float' && actualType === 'int')
                 {
                     actions.push({
                         title: `Convert to float`,
@@ -185,7 +166,7 @@ export class CodeActionProvider
             const varName = 'extracted';
 
             const declInsertLine = findLocalInsertLine(document, range.start.line);
-            const declIndent = lineIndent(document, declInsertLine) || '    ';
+            const declIndent = lineIndent(document, declInsertLine - 1) + '    ';
 
             const edits: TextEdit[] = [
                 {
@@ -193,7 +174,7 @@ export class CodeActionProvider
                         start: { line: declInsertLine, character: 0 },
                         end: { line: declInsertLine, character: 0 }
                     },
-                    newText: `${declIndent}integer ${varName};\n`
+                    newText: `${declIndent}let ${varName}: int;\n`
                 },
                 {
                     range: {
@@ -230,7 +211,7 @@ export class CodeActionProvider
                 .join('\n');
 
             const methodName = 'extractedMethod';
-            const methodStub = `${methodName}() : void\n  local\n  do\n${indentedBody}  end\n\n`;
+            const methodStub = `fn ${methodName}() {\n${indentedBody}}\n\n`;
 
             const funcDefLine = findFunctionDefLine(document, range.start.line);
             const edits: TextEdit[] = [
