@@ -9,7 +9,6 @@ Performance
 .mypy_cache
 ast.png
 ast.svg
-.clangd
 compile_commands.json
 *.log
 .cache
