@@ -225,3 +225,23 @@ target_link_libraries(
         TesselateCore
         TesselateOptions
 )
+
+add_library(
+    tesselate_runtime
+    STATIC
+        runtime/runtime.c
+)
+
+target_compile_features(
+    tesselate_runtime
+    PRIVATE
+        c_std_11
+)
+
+target_compile_options(
+    tesselate_runtime
+    PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+)
