@@ -1,11 +1,11 @@
-#include "Utils/IO/TokenWriter.hpp"
+#include "tesselate/Utils/IO/TokenWriter.hpp"
 
-#include "Lexer/LexerErrorDescriptions.hpp"
-#include "Lexer/Token.hpp"
-#include "Lexer/TokenHelpers.hpp" // IWYU pragma: keep
-#include "Utils/Enum/Enum.hpp"
-#include "Utils/IO/FileWriter.hpp"
-#include "Utils/Str/Str.hpp"
+#include "tesselate/Lexer/LexerErrorDescriptions.hpp"
+#include "tesselate/Lexer/Token.hpp"
+#include "tesselate/Lexer/TokenHelpers.hpp" // IWYU pragma: keep
+#include "tesselate/Utils/Enum/Enum.hpp"
+#include "tesselate/Utils/IO/FileWriter.hpp"
+#include "tesselate/Utils/Str/Str.hpp"
 
 #include <cstring>
 #include <span>

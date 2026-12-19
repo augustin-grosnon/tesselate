@@ -1,7 +1,7 @@
-#include "AST/TextASTWriter.hpp"
+#include "tesselate/AST/TextASTWriter.hpp"
 
-#include "AST/ASTNode.hpp"
-#include "Utils/Ranges/Filters.hpp"
+#include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Utils/Ranges/Filters.hpp"
 
 #include <algorithm>
 #include <filesystem>

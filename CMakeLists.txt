@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(
-    Compiler
+    Tesselate
     VERSION 0.1.0
     LANGUAGES CXX
 )
@@ -9,40 +9,40 @@ project(
 find_program(CCACHE_PROGRAM ccache)
 
 if (CCACHE_PROGRAM)
-    set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+    set(CMAKE_CXX_TESSELATE_LAUNCHER "${CCACHE_PROGRAM}")
 endif()
 
 option(
-    COMPILER_ENABLE_SANITIZERS
+    TESSELATE_ENABLE_SANITIZERS
     "Build with AddressSanitizer and UBSan"
     OFF
 )
 
 option(
-    COMPILER_ARENA_STATS
+    TESSELATE_ARENA_STATS
     "Collect arena allocation statistics"
     OFF
 )
 
 option(
-    COMPILER_SYSTEM_ALLOC
+    TESSELATE_SYSTEM_ALLOC
     "Allocate with the system allocator instead of the arena"
     OFF
 )
 
 option(
-    COMPILER_STD_HASHTABLE
+    TESSELATE_STD_HASHTABLE
     "Use std::unordered_map instead of the custom hash table"
     OFF
 )
 
 add_library(
-    CompilerCore
+    TesselateCore
     STATIC
 )
 
 target_sources(
-    CompilerCore
+    TesselateCore
     PRIVATE
         src/AST/ASTNode.cpp
         src/AST/ASTVisitor.cpp
@@ -76,13 +76,13 @@ target_sources(
 )
 
 target_include_directories(
-    CompilerCore
+    TesselateCore
     PUBLIC
         include
 )
 
 target_compile_features(
-    CompilerCore
+    TesselateCore
     PUBLIC
         cxx_std_23
 )
@@ -90,32 +90,32 @@ target_compile_features(
 find_package(Threads REQUIRED)
 
 target_link_libraries(
-    CompilerCore
+    TesselateCore
     PUBLIC
         Threads::Threads
 )
 
-if (COMPILER_ARENA_STATS)
-    target_compile_definitions(CompilerCore PUBLIC ARENA_STATS)
+if (TESSELATE_ARENA_STATS)
+    target_compile_definitions(TesselateCore PUBLIC ARENA_STATS)
 endif()
 
-if (COMPILER_SYSTEM_ALLOC)
-    target_compile_definitions(CompilerCore PUBLIC ARENA_STATS ARENA_USE_SYSTEM_ALLOC)
+if (TESSELATE_SYSTEM_ALLOC)
+    target_compile_definitions(TesselateCore PUBLIC ARENA_STATS ARENA_USE_SYSTEM_ALLOC)
 endif()
 
-if (COMPILER_STD_HASHTABLE)
-    target_compile_definitions(CompilerCore PUBLIC HASHTABLE_USE_STD)
+if (TESSELATE_STD_HASHTABLE)
+    target_compile_definitions(TesselateCore PUBLIC HASHTABLE_USE_STD)
 endif()
 
-if (COMPILER_ENABLE_SANITIZERS)
+if (TESSELATE_ENABLE_SANITIZERS)
     target_compile_options(
-        CompilerCore
+        TesselateCore
         PUBLIC
             -fsanitize=address,undefined
             -fno-omit-frame-pointer
     )
     target_link_options(
-        CompilerCore
+        TesselateCore
         PUBLIC
             -fsanitize=address,undefined
     )
@@ -123,13 +123,13 @@ endif()
 
 if (MSVC)
     target_compile_options(
-        CompilerCore
+        TesselateCore
         PUBLIC
             /W4
     )
 else()
     target_compile_options(
-        CompilerCore
+        TesselateCore
         PUBLIC
             -Wall
             -Wextra
@@ -152,7 +152,7 @@ add_executable(
 target_link_libraries(
     CodeGenerationDriver
     PRIVATE
-        CompilerCore
+        TesselateCore
 )
 
 add_executable(
@@ -163,5 +163,5 @@ add_executable(
 target_link_libraries(
     LSPDriver
     PRIVATE
-        CompilerCore
+        TesselateCore
 )

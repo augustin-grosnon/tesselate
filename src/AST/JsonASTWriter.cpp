@@ -1,8 +1,8 @@
-#include "AST/JsonASTWriter.hpp"
+#include "tesselate/AST/JsonASTWriter.hpp"
 
-#include "AST/ASTNode.hpp"
-#include "Utils/Ranges/Filters.hpp"
-#include "Utils/Str/Str.hpp"
+#include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Utils/Ranges/Filters.hpp"
+#include "tesselate/Utils/Str/Str.hpp"
 
 #include <algorithm>
 #include <cstddef>

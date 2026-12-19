@@ -1,9 +1,9 @@
-#include "Parser/Parser.hpp"
+#include "tesselate/Parser/Parser.hpp"
 
-#include "AST/ASTNode.hpp"
-#include "Lexer/Lexer.hpp"
-#include "Lexer/Token.hpp"
-#include "Memory/Arena.hpp"
+#include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Lexer/Lexer.hpp"
+#include "tesselate/Lexer/Token.hpp"
+#include "tesselate/Memory/Arena.hpp"
 
 #include <algorithm>
 #include <cstddef>

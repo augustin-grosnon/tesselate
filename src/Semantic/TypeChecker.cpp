@@ -1,11 +1,11 @@
-#include "Semantic/TypeChecker.hpp"
+#include "tesselate/Semantic/TypeChecker.hpp"
 
-#include "AST/ASTFilters.hpp"
-#include "AST/ASTNode.hpp"
-#include "Semantic/SemanticError.hpp"
-#include "Semantic/SymbolTable.hpp"
-#include "Utils/Ranges/Algorithms.hpp"
-#include "Utils/Str/Str.hpp"
+#include "tesselate/AST/ASTFilters.hpp"
+#include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Semantic/SemanticError.hpp"
+#include "tesselate/Semantic/SymbolTable.hpp"
+#include "tesselate/Utils/Ranges/Algorithms.hpp"
+#include "tesselate/Utils/Str/Str.hpp"
 
 #include <algorithm>
 #include <array>

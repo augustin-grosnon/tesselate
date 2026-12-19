@@ -1,8 +1,8 @@
-#include "Lexer/Lexer.hpp"
+#include "tesselate/Lexer/Lexer.hpp"
 
-#include "Lexer/KeywordTable.hpp"
-#include "Lexer/Token.hpp"
-#include "Memory/Arena.hpp"
+#include "tesselate/Lexer/KeywordTable.hpp"
+#include "tesselate/Lexer/Token.hpp"
+#include "tesselate/Memory/Arena.hpp"
 
 #include <cassert>
 #include <cstddef>

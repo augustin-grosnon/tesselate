@@ -1,6 +1,6 @@
-#include "Codegen/BuiltinEmitter.hpp"
+#include "tesselate/Codegen/BuiltinEmitter.hpp"
 
-#include "Codegen/CodeGenerator.hpp"
+#include "tesselate/Codegen/CodeGenerator.hpp"
 
 #include <format>
 #include <string_view>

@@ -1,16 +1,16 @@
-#include "AST/ASTNode.hpp"
-#include "AST/JsonASTWriter.hpp"
-#include "Lexer/Lexer.hpp"
-#include "Lexer/LexerErrorDescriptions.hpp"
-#include "Lexer/Token.hpp"
-#include "Lexer/TokenHelpers.hpp" // IWYU pragma: keep
-#include "Memory/Arena.hpp"
-#include "Parser/Parser.hpp"
-#include "Semantic/SemanticAnalyzer.hpp"
-#include "Semantic/SemanticError.hpp"
-#include "Semantic/SymbolTable.hpp"
-#include "Utils/Enum/Enum.hpp"
-#include "Utils/Str/Str.hpp"
+#include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/AST/JsonASTWriter.hpp"
+#include "tesselate/Lexer/Lexer.hpp"
+#include "tesselate/Lexer/LexerErrorDescriptions.hpp"
+#include "tesselate/Lexer/Token.hpp"
+#include "tesselate/Lexer/TokenHelpers.hpp" // IWYU pragma: keep
+#include "tesselate/Memory/Arena.hpp"
+#include "tesselate/Parser/Parser.hpp"
+#include "tesselate/Semantic/SemanticAnalyzer.hpp"
+#include "tesselate/Semantic/SemanticError.hpp"
+#include "tesselate/Semantic/SymbolTable.hpp"
+#include "tesselate/Utils/Enum/Enum.hpp"
+#include "tesselate/Utils/Str/Str.hpp"
 
 #include <cstdio>
 #include <cstdlib>

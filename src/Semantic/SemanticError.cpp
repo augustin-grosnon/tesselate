@@ -1,6 +1,6 @@
-#include "Semantic/SemanticError.hpp"
+#include "tesselate/Semantic/SemanticError.hpp"
 
-#include "Memory/Arena.hpp"
+#include "tesselate/Memory/Arena.hpp"
 
 #include <algorithm>
 #include <cstddef>

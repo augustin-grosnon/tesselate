@@ -1,8 +1,8 @@
-#include "AST/DotASTWriter.hpp"
+#include "tesselate/AST/DotASTWriter.hpp"
 
-#include "AST/ASTNode.hpp"
-#include "Utils/Ranges/Filters.hpp"
-#include "Utils/Str/Str.hpp"
+#include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Utils/Ranges/Filters.hpp"
+#include "tesselate/Utils/Str/Str.hpp"
 
 #include <cstddef>
 #include <filesystem>

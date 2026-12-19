@@ -1,16 +1,16 @@
-#include "Semantic/SemanticAnalyzer.hpp"
+#include "tesselate/Semantic/SemanticAnalyzer.hpp"
 
-#include "AST/ASTFilters.hpp"
-#include "AST/ASTNode.hpp"
-#include "Memory/Arena.hpp"
-#include "Semantic/SemanticError.hpp"
-#include "Semantic/SymbolTable.hpp"
-#include "Semantic/TypeChecker.hpp"
-#include "Utils/Ranges/Algorithms.hpp"
-#include "Utils/Ranges/Collectors.hpp"
-#include "Utils/Ranges/Filters.hpp"
-#include "Utils/Ranges/Transforms.hpp"
-#include "Utils/Str/Str.hpp"
+#include "tesselate/AST/ASTFilters.hpp"
+#include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Memory/Arena.hpp"
+#include "tesselate/Semantic/SemanticError.hpp"
+#include "tesselate/Semantic/SymbolTable.hpp"
+#include "tesselate/Semantic/TypeChecker.hpp"
+#include "tesselate/Utils/Ranges/Algorithms.hpp"
+#include "tesselate/Utils/Ranges/Collectors.hpp"
+#include "tesselate/Utils/Ranges/Filters.hpp"
+#include "tesselate/Utils/Ranges/Transforms.hpp"
+#include "tesselate/Utils/Str/Str.hpp"
 
 #include <algorithm>
 #include <cstddef>

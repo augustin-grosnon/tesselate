@@ -1,4 +1,4 @@
-#include "Utils/Diagnostics/StatsAccumulator.hpp"
+#include "tesselate/Utils/Diagnostics/StatsAccumulator.hpp"
 
 #ifdef ARENA_STATS
 

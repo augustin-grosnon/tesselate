@@ -1,6 +1,6 @@
-#include "Semantic/SymbolTable.hpp"
+#include "tesselate/Semantic/SymbolTable.hpp"
 
-#include "Memory/Arena.hpp"
+#include "tesselate/Memory/Arena.hpp"
 
 #include <cassert>
 #include <cstddef>

@@ -1,13 +1,13 @@
-#include "Semantic/SymbolTableWriter.hpp"
+#include "tesselate/Semantic/SymbolTableWriter.hpp"
 
-#include "Semantic/SymbolFilters.hpp"
-#include "Semantic/SymbolTable.hpp"
-#include "Utils/Enum/Enum.hpp"
-#include "Utils/IO/FileWriter.hpp"
-#include "Utils/Ranges/Algorithms.hpp"
-#include "Utils/Ranges/Collectors.hpp"
-#include "Utils/Ranges/Filters.hpp"
-#include "Utils/Str/Str.hpp"
+#include "tesselate/Semantic/SymbolFilters.hpp"
+#include "tesselate/Semantic/SymbolTable.hpp"
+#include "tesselate/Utils/Enum/Enum.hpp"
+#include "tesselate/Utils/IO/FileWriter.hpp"
+#include "tesselate/Utils/Ranges/Algorithms.hpp"
+#include "tesselate/Utils/Ranges/Collectors.hpp"
+#include "tesselate/Utils/Ranges/Filters.hpp"
+#include "tesselate/Utils/Str/Str.hpp"
 
 #include <algorithm>
 #include <filesystem>

@@ -1,14 +1,14 @@
-#include "Codegen/CodeGenerator.hpp"
+#include "tesselate/Codegen/CodeGenerator.hpp"
 
-#include "AST/ASTFilters.hpp"
-#include "AST/ASTNode.hpp"
-#include "Codegen/BuiltinEmitter.hpp"
-#include "Codegen/CodeGenVisitor.hpp"
-#include "Codegen/CodegenError.hpp"
-#include "Codegen/CodegenExprText.hpp"
-#include "Semantic/SymbolTable.hpp"
-#include "Utils/IO/FileWriter.hpp"
-#include "Utils/Str/Str.hpp"
+#include "tesselate/AST/ASTFilters.hpp"
+#include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Codegen/BuiltinEmitter.hpp"
+#include "tesselate/Codegen/CodeGenVisitor.hpp"
+#include "tesselate/Codegen/CodegenError.hpp"
+#include "tesselate/Codegen/CodegenExprText.hpp"
+#include "tesselate/Semantic/SymbolTable.hpp"
+#include "tesselate/Utils/IO/FileWriter.hpp"
+#include "tesselate/Utils/Str/Str.hpp"
 
 #include <algorithm>
 #include <cctype>

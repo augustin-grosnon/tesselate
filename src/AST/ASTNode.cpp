@@ -1,6 +1,6 @@
-#include "AST/ASTNode.hpp"
+#include "tesselate/AST/ASTNode.hpp"
 
-#include "Memory/Arena.hpp"
+#include "tesselate/Memory/Arena.hpp"
 
 #include <cstddef>
 #include <string_view>

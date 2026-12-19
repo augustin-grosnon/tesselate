@@ -1,6 +1,6 @@
-#include "Memory/StringInterner.hpp"
+#include "tesselate/Memory/StringInterner.hpp"
 
-#include "Memory/Arena.hpp"
+#include "tesselate/Memory/Arena.hpp"
 
 #include <cassert>
 #include <cstddef>

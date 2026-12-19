@@ -1,8 +1,8 @@
-#include "Codegen/CodeGenVisitor.hpp"
+#include "tesselate/Codegen/CodeGenVisitor.hpp"
 
-#include "AST/ASTNode.hpp"
-#include "Codegen/CodeGenerator.hpp"
-#include "Codegen/CodegenExprText.hpp"
+#include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Codegen/CodeGenerator.hpp"
+#include "tesselate/Codegen/CodegenExprText.hpp"
 
 #include <format>
 #include <string>

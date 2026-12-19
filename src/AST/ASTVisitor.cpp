@@ -1,6 +1,6 @@
-#include "AST/ASTVisitor.hpp"
+#include "tesselate/AST/ASTVisitor.hpp"
 
-#include "AST/ASTNode.hpp"
+#include "tesselate/AST/ASTNode.hpp"
 
 void ASTVisitor::visit(
     ASTNode& node
