@@ -80,6 +80,9 @@ private:
     template <std::derived_from<ASTNode> NodeType> [[nodiscard]] auto makeNode() -> NodeType*;
 
     template <std::derived_from<ASTNode> NodeType>
+    [[nodiscard]] auto makeAt(const Token* token) -> NodeType*;
+
+    template <std::derived_from<ASTNode> NodeType>
     [[nodiscard]] auto makeLeaf(const Token* token) -> NodeType*;
 
     template <std::derived_from<ASTNode> NodeType>
@@ -129,6 +132,16 @@ private:
 template <std::derived_from<ASTNode> NodeType> auto Parser::makeNode() -> NodeType*
 {
     return arena_.create<NodeType>(arena_);
+}
+
+template <std::derived_from<ASTNode> NodeType>
+auto Parser::makeAt(
+    const Token* token
+) -> NodeType*
+{
+    auto* node = makeNode<NodeType>();
+    node->setLocation(token->line, token->column);
+    return node;
 }
 
 template <std::derived_from<ASTNode> NodeType>

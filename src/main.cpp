@@ -324,16 +324,22 @@ auto compile(
             return {d.line, d.column};
         }
     );
+    const auto repeated = std::ranges::unique(diagnostics, {}, [](const Diagnostic& d) -> auto {
+        return std::tie(d.line, d.column, d.severity, d.message);
+    });
+    diagnostics.erase(repeated.begin(), repeated.end());
+
     bool failed = false;
     for (const Diagnostic& diagnostic : diagnostics)
     {
         failed = failed || diagnostic.severity == "error";
+        const std::string position =
+            diagnostic.line == 0 ? "" : std::format("{}:{}:", diagnostic.line, diagnostic.column);
         std::println(
             stderr,
-            "{}:{}:{}: {}: {}",
+            "{}:{} {}: {}",
             options.input.string(),
-            diagnostic.line,
-            diagnostic.column,
+            position,
             diagnostic.severity,
             diagnostic.message
         );
