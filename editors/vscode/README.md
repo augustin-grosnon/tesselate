@@ -1,6 +1,6 @@
 # Tesselate for VS Code
 
-Diagnostics, highlighting, hover, completion, go to definition, references and rename for `.tsl` files. The extension runs the compiler's `LSPDriver` on each change.
+Diagnostics, highlighting, hover, completion, go to definition, references and rename for `.tsl` files. The extension runs `tesselate-lsp` on each change.
 
 ## Install
 

@@ -194,12 +194,12 @@ target_link_libraries(
 )
 
 add_executable(
-    LSPDriver
-    src/LSPDriver.cpp
+    tesselate-lsp
+    src/lsp.cpp
 )
 
 target_link_libraries(
-    LSPDriver
+    tesselate-lsp
     PRIVATE
         TesselateCore
         TesselateOptions

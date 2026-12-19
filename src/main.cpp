@@ -1,13 +1,17 @@
+#include "tesselate/AST/DotASTWriter.hpp"
+#include "tesselate/AST/TextASTWriter.hpp"
 #include "tesselate/Backend/Emitter.hpp"
 #include "tesselate/Backend/Lowering.hpp"
 #include "tesselate/Backend/MLIRGen.hpp"
 #include "tesselate/Lexer/Lexer.hpp"
 #include "tesselate/Lexer/LexerErrorDescriptions.hpp"
 #include "tesselate/Lexer/Token.hpp"
+#include "tesselate/Lexer/TokenHelpers.hpp"
 #include "tesselate/Memory/Arena.hpp"
 #include "tesselate/Parser/Parser.hpp"
 #include "tesselate/Semantic/SemanticAnalyzer.hpp"
 #include "tesselate/Semantic/SemanticError.hpp"
+#include "tesselate/Semantic/SymbolTableWriter.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -25,11 +29,13 @@
 #include <mlir/IR/MLIRContext.h>
 #include <mlir/IR/OwningOpRef.h>
 #include <mlir/Support/LLVM.h>
+#include <optional>
 #include <print>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -41,6 +47,10 @@ constexpr int failureExitCode = 84;
 
 enum class Emit : unsigned char
 {
+    Tokens,
+    Ast,
+    AstDot,
+    Symbols,
     Mlir,
     LowMlir,
     Llvm,
@@ -78,8 +88,8 @@ void usage()
         "Usage: tesselate [options] <file.tsl>\n\n"
         "Options:\n"
         "  -o <path>          Output file (default: the input name without extension)\n"
-        "  --emit=<kind>      exe, obj, llvm (LLVM IR), mlir (Tesselate dialect) or\n"
-        "                     llvm-mlir (LLVM dialect)\n"
+        "  --emit=<kind>      exe, obj, llvm (LLVM IR), mlir (Tesselate dialect),\n"
+        "                     llvm-mlir (LLVM dialect), tokens, ast, ast-dot or symbols\n"
         "  -O0, -O1, -O2, -O3 Optimization level (default: -O2)\n"
         "  -w                 Hide warnings\n"
         "  -h, --help         Show this help"
@@ -106,7 +116,23 @@ auto parseOptions(
         else if (argument.starts_with("--emit="))
         {
             const std::string_view kind = argument.substr(7);
-            if (kind == "mlir")
+            if (kind == "tokens")
+            {
+                options.emit = Emit::Tokens;
+            }
+            else if (kind == "ast")
+            {
+                options.emit = Emit::Ast;
+            }
+            else if (kind == "ast-dot")
+            {
+                options.emit = Emit::AstDot;
+            }
+            else if (kind == "symbols")
+            {
+                options.emit = Emit::Symbols;
+            }
+            else if (kind == "mlir")
             {
                 options.emit = Emit::Mlir;
             }
@@ -162,6 +188,10 @@ auto parseOptions(
         usage();
         return Parsed::Invalid;
     }
+    if (options.output.empty() && options.emit < Emit::Object)
+    {
+        options.output = "/dev/stdout";
+    }
     if (options.output.empty())
     {
         options.output = options.input.stem();
@@ -171,6 +201,26 @@ auto parseOptions(
         }
     }
     return Parsed::Run;
+}
+
+void writeTokens(
+    const std::string& source, Arena& arena, const fs::path& output
+)
+{
+    std::ofstream out(output);
+    Lexer lexer(source.c_str(), arena);
+    for (Token* token = lexer.nextToken(); token->type != TokenType::EndOfFile;
+         token = lexer.nextToken())
+    {
+        std::println(
+            out,
+            "{}:{} {} '{}'",
+            token->line,
+            token->column,
+            token_literals::TOKEN_STRINGS.at(std::to_underlying(token->type)),
+            token->lexeme
+        );
+    }
 }
 
 auto lexicalErrors(
@@ -212,6 +262,11 @@ auto compile(
     );
 
     Arena arena;
+    if (options.emit == Emit::Tokens)
+    {
+        writeTokens(source, arena, options.output);
+        return 0;
+    }
     std::vector<Diagnostic> diagnostics = lexicalErrors(source, arena);
 
     Lexer lexer(source.c_str(), arena);
@@ -230,11 +285,24 @@ auto compile(
         );
     }
 
-    const bool syntaxValid = diagnostics.empty();
-    if (syntaxValid)
+    if (options.emit == Emit::Ast)
     {
-        const SemanticAnalyzer analyzer(parser.getASTRoot(), arena);
-        for (const SemanticError& error : analyzer.errors())
+        TextASTWriter(options.output).write(parser.getASTRoot());
+    }
+    if (options.emit == Emit::AstDot)
+    {
+        DotASTWriter(options.output).write(parser.getASTRoot());
+    }
+
+    std::optional<SemanticAnalyzer> analyzer;
+    if (diagnostics.empty())
+    {
+        analyzer.emplace(parser.getASTRoot(), arena);
+        if (options.emit == Emit::Symbols)
+        {
+            SymbolTableWriter(options.output).write(analyzer->symbolTable());
+        }
+        for (const SemanticError& error : analyzer->errors())
         {
             const bool warning = error.severity != SemanticErrorSeverity::Error;
             if (warning && !options.warnings)
@@ -273,6 +341,10 @@ auto compile(
     if (failed)
     {
         return failureExitCode;
+    }
+    if (options.emit < Emit::Mlir)
+    {
+        return 0;
     }
 
     mlir::MLIRContext context;

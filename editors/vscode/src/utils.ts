@@ -6,8 +6,8 @@ export function findLSPDriverBinary(): string | null
 {
     const possiblePaths =
     [
-        path.join(__dirname, '../../../build/release/LSPDriver'),
-        path.join(process.cwd(), 'build/release/LSPDriver')
+        path.join(__dirname, '../../../build/release/tesselate-lsp'),
+        path.join(process.cwd(), 'build/release/tesselate-lsp')
     ];
     for (const p of possiblePaths)
     {
