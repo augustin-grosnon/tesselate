@@ -1,8 +1,7 @@
 #!/bin/bash
 
 echo "[1/3] Building C++ drivers..."
-make clean
-make
+./build.sh all
 if [ $? -ne 0 ]; then
     echo "ERROR: Build failed!"
     exit 1

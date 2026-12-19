@@ -6,6 +6,7 @@ export function findLSPDriverBinary(): string | null
 {
     const possiblePaths =
     [
+        path.join(__dirname, '../../../../../build/release/LSPDriver'),
         path.join(__dirname, '../../../../../LSPDriver'),
         path.join(__dirname, '../../../../LSPDriver'),
         path.join(process.cwd(), 'LSPDriver')
