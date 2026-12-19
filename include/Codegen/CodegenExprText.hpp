@@ -45,7 +45,7 @@ inline auto addOpToText(
     case AddOpKind::Minus:
         return "-";
     case AddOpKind::Or:
-        return "or";
+        return "||";
     default:
         return "?";
     }
@@ -62,7 +62,7 @@ inline auto multOpToText(
     case MultOpKind::Div:
         return "/";
     case MultOpKind::And:
-        return "and";
+        return "&&";
     default:
         return "?";
     }
@@ -307,9 +307,9 @@ inline auto describeExpr(
         const auto children = node.getChildren();
         if (!children.empty() && children[0] != nullptr)
         {
-            return std::format("not {}", describeExpr(*children[0], depth + 1));
+            return std::format("!{}", describeExpr(*children[0], depth + 1));
         }
-        return "not";
+        return "!";
     }
 
     case ASTNodeType::Sign: {

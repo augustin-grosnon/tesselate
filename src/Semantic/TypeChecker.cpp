@@ -254,7 +254,7 @@ auto TypeChecker::inferTypeImpl(
             std::max<size_t>(1, s.size())
         );
     }
-    return makeScalarTypeInfo("integer");
+    return makeScalarTypeInfo("int");
 }
 
 auto TypeChecker::inferTypeImpl(
@@ -314,7 +314,7 @@ auto TypeChecker::inferTypeImpl(
     const auto children = node.getChildren();
     if (children.size() < 3)
     {
-        return makeScalarTypeInfo("integer");
+        return makeScalarTypeInfo("int");
     }
 
     ASTNode* lhs = nullptr;
@@ -333,21 +333,21 @@ auto TypeChecker::inferTypeImpl(
 
     if (lhs == nullptr || rhs == nullptr)
     {
-        return makeScalarTypeInfo("integer");
+        return makeScalarTypeInfo("int");
     }
 
     auto leftType = inferType(*lhs);
     auto rightType = inferType(*rhs);
     if (!leftType || !rightType)
     {
-        return makeScalarTypeInfo("integer");
+        return makeScalarTypeInfo("int");
     }
 
     const auto [line, column] = resolveNodePosition(node);
     if (leftType->isArray || rightType->isArray)
     {
         errors_.typeMismatch(leftType->baseType, rightType->baseType, line, column, 1);
-        return makeScalarTypeInfo("integer");
+        return makeScalarTypeInfo("int");
     }
 
     if (leftType->baseType != rightType->baseType)
@@ -355,7 +355,7 @@ auto TypeChecker::inferTypeImpl(
         errors_.typeMismatch(leftType->baseType, rightType->baseType, line, column, 1);
     }
 
-    return makeScalarTypeInfo("integer");
+    return makeScalarTypeInfo("int");
 }
 
 auto TypeChecker::inferTypeImpl(
@@ -363,7 +363,7 @@ auto TypeChecker::inferTypeImpl(
 ) -> std::optional<TypeInfo>
 {
     (void)node;
-    return makeScalarTypeInfo("integer");
+    return makeScalarTypeInfo("int");
 }
 
 auto TypeChecker::inferTypeImpl(
@@ -371,7 +371,7 @@ auto TypeChecker::inferTypeImpl(
 ) -> std::optional<TypeInfo>
 {
     (void)node;
-    return makeScalarTypeInfo("integer");
+    return makeScalarTypeInfo("int");
 }
 
 auto TypeChecker::inferTypeImpl(
@@ -875,14 +875,14 @@ auto TypeChecker::isNumericType(
     std::string_view type
 ) noexcept -> bool
 {
-    return type == "integer" || type == "float";
+    return type == "int" || type == "float";
 }
 
 auto TypeChecker::isBuiltInType(
     std::string_view type
 ) noexcept -> bool
 {
-    return type == "integer" || type == "float" || type == "void";
+    return type == "int" || type == "float" || type == "void";
 }
 
 auto TypeChecker::typeExists(
@@ -1391,7 +1391,7 @@ void TypeChecker::validateArrayIndices(
         }
 
         const auto [line, column] = resolveNodePosition(*expr);
-        if (idxType->baseType != "integer" || idxType->isArray)
+        if (idxType->baseType != "int" || idxType->isArray)
         {
             errors_.invalidArrayIndexType(
                 idxType->baseType,

@@ -415,7 +415,7 @@ auto Parser::typeSpec() -> TypeSpec
     TypeSpec spec;
     if (const Token* token = accept(TokenType::Int))
     {
-        spec = {.token = token, .data = "integer", .dimensions = {}};
+        spec = {.token = token, .data = token->lexeme, .dimensions = {}};
     }
     else if (const Token* floatToken = accept(TokenType::Float))
     {
@@ -727,17 +727,13 @@ auto Parser::binary(
     {
     case TokenType::Plus:
     case TokenType::Minus:
-        node = makeLeaf<AddOpNode>(op);
-        break;
     case TokenType::OrOr:
-        node = makeLeaf<AddOpNode>(op, "or");
+        node = makeLeaf<AddOpNode>(op);
         break;
     case TokenType::Mult:
     case TokenType::Div:
-        node = makeLeaf<MultOpNode>(op);
-        break;
     case TokenType::AndAnd:
-        node = makeLeaf<MultOpNode>(op, "and");
+        node = makeLeaf<MultOpNode>(op);
         break;
     default:
         node = makeLeaf<RelOpNode>(op);

@@ -3429,7 +3429,7 @@ auto CodeGenerator::elementSizeOfType(
     std::string_view typeName
 ) const -> size_t
 {
-    if (typeName == "integer")
+    if (typeName == "int")
     {
         return 4;
     }
@@ -3638,7 +3638,7 @@ auto CodeGenerator::isScalarType(
     std::string_view typeName
 ) -> bool
 {
-    return typeName == "integer" || typeName == "float";
+    return typeName == "int" || typeName == "float";
 }
 
 auto CodeGenerator::memberOffset(
@@ -3816,7 +3816,7 @@ auto CodeGenerator::functionSignatureKey(
 ) -> std::string
 {
     auto typeToken = [&](std::string_view typeName) -> std::string {
-        if (typeName == "integer")
+        if (typeName == "int")
         {
             return "i";
         }
@@ -3870,7 +3870,7 @@ auto CodeGenerator::functionLabel(
     }
 
     auto typeToken = [&](std::string_view typeName) -> std::string {
-        if (typeName == "integer")
+        if (typeName == "int")
         {
             return "i";
         }
@@ -3917,7 +3917,7 @@ auto CodeGenerator::inferExprType(
     switch (node.getType())
     {
     case ASTNodeType::IntLit:
-        out.baseType = "integer";
+        out.baseType = "int";
         out.valid = true;
         return out;
 
@@ -4124,7 +4124,7 @@ auto CodeGenerator::inferExprType(
             }
         }
 
-        out.baseType = hasFloat ? "float" : "integer";
+        out.baseType = hasFloat ? "float" : "int";
         out.valid = true;
         return out;
     }
@@ -4132,7 +4132,7 @@ auto CodeGenerator::inferExprType(
     case ASTNodeType::RelOp:
     case ASTNodeType::RelExpr:
     case ASTNodeType::Not:
-        out.baseType = "integer";
+        out.baseType = "int";
         out.valid = true;
         return out;
 

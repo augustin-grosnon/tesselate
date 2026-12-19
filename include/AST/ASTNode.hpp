@@ -166,7 +166,7 @@ enum class VisibilityKind : uint8_t
     {
         return AddOpKind::Minus;
     }
-    if (sv == "or")
+    if (sv == "||")
     {
         return AddOpKind::Or;
     }
@@ -185,7 +185,7 @@ enum class VisibilityKind : uint8_t
     {
         return MultOpKind::Div;
     }
-    if (sv == "and")
+    if (sv == "&&")
     {
         return MultOpKind::And;
     }
@@ -242,7 +242,7 @@ enum class VisibilityKind : uint8_t
     std::string_view sv
 ) noexcept -> BuiltinTypeKind
 {
-    if (sv == "integer")
+    if (sv == "int")
     {
         return BuiltinTypeKind::Integer;
     }
@@ -283,7 +283,7 @@ enum class VisibilityKind : uint8_t
     case AddOpKind::Minus:
         return "-";
     case AddOpKind::Or:
-        return "or";
+        return "||";
     case AddOpKind::Unknown:
         return "";
     }
@@ -301,7 +301,7 @@ enum class VisibilityKind : uint8_t
     case MultOpKind::Div:
         return "/";
     case MultOpKind::And:
-        return "and";
+        return "&&";
     case MultOpKind::Unknown:
         return "";
     }
@@ -355,7 +355,7 @@ enum class VisibilityKind : uint8_t
     switch (typeKind)
     {
     case BuiltinTypeKind::Integer:
-        return "integer";
+        return "int";
     case BuiltinTypeKind::Float:
         return "float";
     case BuiltinTypeKind::Void:
