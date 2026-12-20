@@ -6,7 +6,8 @@
   "main": "./out/extension.js",
   "scripts": {
     "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./"
+    "watch": "tsc -watch -p ./",
+    "test": "tsc -p ./ && node --test test/*.test.js"
   },
   "engines": {
     "vscode": "^1.60.0"

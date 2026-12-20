@@ -1,0 +1,11 @@
+class Shape {
+    pub id: int;
+
+    pub fn area() -> float {
+        return 0.0;
+    }
+}
+
+fn describe(shape: Shape) {
+    print(shape.area());
+}

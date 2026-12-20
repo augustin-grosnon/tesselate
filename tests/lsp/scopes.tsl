@@ -1,0 +1,36 @@
+// Expected scopes:
+// Counter 9-22
+// Counter.step 12-21
+// if-else 14-18
+// if-then 14-16
+// main 24-36
+// while 30-33
+
+class Counter {
+    pub value: int;
+
+    pub fn step(by: int) -> int {
+        let next: int;
+        if by > 0 {
+            next = value + by;
+        } else {
+            next = value;
+        }
+
+        return next;
+    }
+}
+
+fn main() {
+    let c: Counter;
+    let i: int;
+
+    i = 0;
+    c.value = 1;
+    while i < 3 {
+        c.value = c.step(i);
+        i = i + 1;
+    }
+
+    print(c.value);
+}

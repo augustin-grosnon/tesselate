@@ -14,7 +14,7 @@ export class LSPDriverRunner
         const lspDriverPath = findLSPDriverBinary();
         if (!lspDriverPath)
         {
-            this.logger.error('LSPDriver binary not found. Run: make');
+            this.logger.error('tesselate-lsp not found. Run ./build.sh build at the repository root');
             return null;
         }
 

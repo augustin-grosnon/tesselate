@@ -1,0 +1,5 @@
+import main;
+
+fn helper(x: int) -> int {
+    return twice(x) + 1;
+}

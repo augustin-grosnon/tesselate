@@ -4,6 +4,10 @@ import { Connection } from 'vscode-languageserver/node';
 
 export function findLSPDriverBinary(): string | null
 {
+    if (process.env.TESSELATE_LSP)
+    {
+        return process.env.TESSELATE_LSP;
+    }
     const possiblePaths =
     [
         path.join(__dirname, '../../../build/release/tesselate-lsp'),

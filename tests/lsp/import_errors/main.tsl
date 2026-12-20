@@ -1,0 +1,10 @@
+// Expected diagnostics:
+// 5:8: error: Cannot find module 'shapes.round' at 'shapes/round.tsl'
+// 6:8: error: Imported module 'deep/broken.tsl' has errors
+
+import shapes.round;
+import chain;
+
+fn main() {
+    print(chained());
+}

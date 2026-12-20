@@ -1,0 +1,34 @@
+// Expected declarations:
+// class Shape geometry/base.tsl:1
+// class Square geometry/shapes.tsl:3
+// function Shape.area geometry/base.tsl:4
+// function Square.area geometry/shapes.tsl:6
+// function describe geometry/base.tsl:9
+// function helper helper.tsl:3
+// function main main.tsl:25
+// function square geometry/shapes.tsl:11
+// function twice main.tsl:21
+// Expected references:
+// n 31:5 33:11
+// s 29:5 30:5 32:11
+// Expected scopes:
+// main 25-34
+// twice 21-23
+
+import geometry.shapes;
+import helper;
+
+fn twice(x: int) -> int {
+    return x * 2;
+}
+
+fn main() {
+    let s: Square;
+    let n: int;
+
+    s = square(1.5);
+    s.id = 3;
+    n = helper(twice(2));
+    print(s.area());
+    print(n);
+}

@@ -1,0 +1,5 @@
+import deep.broken;
+
+fn chained() -> int {
+    return 1;
+}

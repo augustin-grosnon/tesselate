@@ -297,6 +297,26 @@ add_test(
 )
 
 add_test(
+    NAME language-server
+    COMMAND
+        Python3::Interpreter
+        ${CMAKE_SOURCE_DIR}/tests/lsp.py
+        $<TARGET_FILE:tesselate-lsp>
+        ${CMAKE_SOURCE_DIR}/tests
+)
+
+find_program(NPM_PROGRAM npm)
+
+if (NPM_PROGRAM AND EXISTS ${CMAKE_SOURCE_DIR}/editors/vscode/node_modules)
+    add_test(
+        NAME editor
+        COMMAND ${NPM_PROGRAM} test
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/editors/vscode
+    )
+    set_tests_properties(editor PROPERTIES ENVIRONMENT TESSELATE_LSP=$<TARGET_FILE:tesselate-lsp>)
+endif()
+
+add_test(
     NAME dialect-verifier
     COMMAND
         tsl-opt
