@@ -1,0 +1,25 @@
+// Expected output:
+// 12
+// 2.25
+// Square{id=0, side=1.5}
+
+import geometry.shapes;
+
+class Circle : Shape {
+    pub radius: float;
+
+    pub fn area() -> float {
+        return 3.0 * radius * radius;
+    }
+}
+
+fn main() {
+    let c: Circle;
+    let s: Square;
+
+    c.radius = 2.0;
+    s = square(1.5);
+    describe(c);
+    describe(s);
+    print(s);
+}

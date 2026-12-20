@@ -1,0 +1,10 @@
+// Expected errors:
+// main.tsl:6:1: error: Duplicate declaration of 'Shape'
+
+import shapes;
+
+class Shape {
+}
+
+fn main() {
+}

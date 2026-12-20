@@ -17,16 +17,12 @@ def header_block(lines, title):
     return block
 
 
-def run_valid(compiler, source, workdir):
-    lines = source.read_text().splitlines()
-    expected = header_block(lines, "Expected output")
+def compile_program(compiler, arguments, cwd):
+    return subprocess.run([compiler, *arguments], capture_output=True, text=True, cwd=cwd)
+
+
+def run_program(executable, lines, expected):
     stdin = "\n".join(header_block(lines, "Input") or []) + "\n"
-    executable = workdir / source.stem
-    compiled = subprocess.run([compiler, "-w", "-o", str(executable), str(source)], capture_output=True, text=True)
-    if compiled.returncode != 0:
-        return f"does not compile:\n{compiled.stderr.strip()}"
-    if expected is None:
-        return None
     try:
         ran = subprocess.run([str(executable)], input=stdin, capture_output=True, text=True, timeout=10)
     except subprocess.TimeoutExpired:
@@ -37,13 +33,10 @@ def run_valid(compiler, source, workdir):
     return None
 
 
-def run_invalid(compiler, source, workdir):
-    expected = header_block(source.read_text().splitlines(), "Expected errors") or []
-    compiled = subprocess.run([compiler, "-Wall", "-o", str(workdir / source.stem), str(source)], capture_output=True, text=True)
+def compare_errors(compiled, expected, normalize):
     if compiled.returncode != 84:
         return f"compiler exited with {compiled.returncode}, expected 84"
-    prefix = f"{source}:"
-    actual = [line[len(prefix):].strip() for line in compiled.stderr.splitlines() if line.startswith(prefix)]
+    actual = [line for line in (normalize(line) for line in compiled.stderr.splitlines()) if line]
     if actual != expected:
         missing = [line for line in expected if line not in actual]
         extra = [line for line in actual if line not in expected]
@@ -51,23 +44,85 @@ def run_invalid(compiler, source, workdir):
     return None
 
 
+def run_file(compiler, source, workdir, invalid):
+    lines = source.read_text().splitlines()
+    executable = workdir / source.stem
+    if invalid:
+        expected = header_block(lines, "Expected errors") or []
+        compiled = compile_program(compiler, ["-Wall", "-o", str(executable), str(source)], None)
+        prefix = f"{source}:"
+
+        def normalize(line):
+            if line.startswith(prefix):
+                return line[len(prefix):].strip()
+            return line.strip() if line.startswith("tesselate:") else ""
+
+        return compare_errors(compiled, expected, normalize)
+    compiled = compile_program(compiler, ["-w", "-o", str(executable), str(source)], None)
+    if compiled.returncode != 0:
+        return f"does not compile:\n{compiled.stderr.strip()}"
+    expected = header_block(lines, "Expected output")
+    return None if expected is None else run_program(executable, lines, expected)
+
+
+def run_directory(compiler, directory, workdir, invalid):
+    lines = (directory / "main.tsl").read_text().splitlines()
+    inputs = ["main.tsl"] + sorted(path.name for path in directory.glob("*.tsl") if path.name != "main.tsl")
+    executable = workdir / directory.name
+    if invalid:
+        expected = header_block(lines, "Expected errors") or []
+        compiled = compile_program(compiler, ["-Wall", "-o", str(executable), *inputs], directory)
+        root = f"{directory.resolve()}/"
+        return compare_errors(compiled, expected, lambda line: line.replace(root, "").strip())
+
+    compiled = compile_program(compiler, ["-w", "-o", str(executable), *inputs], directory)
+    if compiled.returncode != 0:
+        return f"does not compile:\n{compiled.stderr.strip()}"
+    expected = header_block(lines, "Expected output")
+    problem = run_program(executable, lines, expected)
+    if problem:
+        return problem
+
+    modules = []
+    for source in sorted(directory.rglob("*.tsl")):
+        name = "_".join(source.relative_to(directory).with_suffix("").parts)
+        module = workdir / f"{directory.name}.{name}.tslo"
+        relative = str(source.relative_to(directory))
+        compiled = compile_program(compiler, ["-c", "-w", "-o", str(module), relative], directory)
+        if compiled.returncode != 0:
+            return f"does not compile with -c:\n{compiled.stderr.strip()}"
+        modules.append(str(module))
+    linked = compile_program(compiler, ["-o", str(executable), *modules], directory)
+    if linked.returncode != 0:
+        return f"compiled modules do not link:\n{linked.stderr.strip()}"
+    problem = run_program(executable, lines, expected)
+    return f"from compiled modules, {problem}" if problem else None
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("compiler")
     parser.add_argument("programs", type=Path)
     args = parser.parse_args()
+    compiler = str(Path(args.compiler).resolve())
 
     failures = 0
     total = 0
     with tempfile.TemporaryDirectory() as directory:
         workdir = Path(directory)
-        for source in sorted(args.programs.glob("*/*.tsl")):
-            total += 1
-            invalid = source.parent.name.lower() == "invalid"
-            problem = (run_invalid if invalid else run_valid)(args.compiler, source, workdir)
-            if problem:
-                failures += 1
-                print(f"FAIL {source.parent.name}/{source.name}: {problem}")
+        for kind in ("valid", "invalid"):
+            invalid = kind == "invalid"
+            for entry in sorted((args.programs / kind).iterdir()):
+                if entry.is_dir():
+                    problem = run_directory(compiler, entry, workdir, invalid)
+                elif entry.suffix == ".tsl":
+                    problem = run_file(compiler, entry, workdir, invalid)
+                else:
+                    continue
+                total += 1
+                if problem:
+                    failures += 1
+                    print(f"FAIL {kind}/{entry.name}: {problem}")
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 

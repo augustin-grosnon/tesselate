@@ -95,6 +95,7 @@ struct Function
     ASTNode* body = nullptr;
     std::string key;
     std::string symbol;
+    bool imported = false;
 };
 
 struct Class

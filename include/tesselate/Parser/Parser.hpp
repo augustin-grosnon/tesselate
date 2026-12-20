@@ -24,6 +24,12 @@ struct ParseError
     bool endOfFile = false;
 };
 
+struct Import
+{
+    std::string module;
+    const Token* name = nullptr;
+};
+
 class Parser
 {
 public:
@@ -45,6 +51,16 @@ public:
     [[nodiscard]] auto lexicalErrors() const -> const std::vector<const Token*>&
     {
         return lexicalErrors_;
+    }
+
+    [[nodiscard]] auto imports() const -> const std::vector<Import>&
+    {
+        return imports_;
+    }
+
+    [[nodiscard]] auto hasMain() const -> bool
+    {
+        return hasMain_;
     }
 
     [[nodiscard]] auto getSourceComments() const -> const std::unordered_map<size_t, std::string>&
@@ -83,6 +99,8 @@ private:
     std::vector<std::string>* errorList_;
     std::vector<ParseError> parseErrors_;
     std::vector<const Token*> lexicalErrors_;
+    std::vector<Import> imports_;
+    bool hasMain_{false};
 
     template <std::derived_from<ASTNode> NodeType> [[nodiscard]] auto makeNode() -> NodeType*;
 
@@ -105,6 +123,7 @@ private:
     void skipUntil(std::initializer_list<TokenType> stops);
 
     [[nodiscard]] auto program() -> ASTNode*;
+    void importDeclaration();
     [[nodiscard]] auto classDeclaration(ASTNode* functions) -> ASTNode*;
     [[nodiscard]] auto inheritance() -> ASTNode*;
     [[nodiscard]] auto classMember(const Token* className, ASTNode* functions) -> ASTNode*;

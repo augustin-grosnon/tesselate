@@ -1,0 +1,7 @@
+// Expected errors:
+// main.tsl:4:8: error: Cannot find module 'shapes.round' at 'shapes/round.tsl'
+
+import shapes.round;
+
+fn main() {
+}

@@ -1,0 +1,10 @@
+// Expected errors:
+// tesselate: class Point has different definitions in main.tsl and second.tsl
+
+import first;
+
+fn main() {
+    let p: Point;
+
+    print(p);
+}

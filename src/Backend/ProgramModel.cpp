@@ -1,6 +1,7 @@
 #include "tesselate/Backend/ProgramModel.hpp"
 
 #include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Frontend/SourceMap.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -265,6 +266,7 @@ void ProgramModel::collectFunctions(
             );
         }
         function.body = child(*definition, ASTNodeType::StatBlock);
+        function.imported = isImportedLine(definition->getLine());
         function.key = signatureKey(function);
         function.symbol = function.owner.empty() ? function.key
                                                  : std::string(function.owner) + "." + function.key;

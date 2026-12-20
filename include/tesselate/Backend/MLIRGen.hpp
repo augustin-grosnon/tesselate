@@ -2,12 +2,12 @@
 #define TESSELATE_BACKEND_MLIRGEN_HPP
 
 #include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Frontend/SourceMap.hpp"
 #include "tesselate/Semantic/Resolution.hpp"
 
 #include <mlir/IR/BuiltinOps.h>
 #include <mlir/IR/MLIRContext.h>
 #include <mlir/IR/OwningOpRef.h>
-#include <string_view>
 
 namespace tesselate
 {
@@ -16,8 +16,11 @@ namespace tesselate
     mlir::MLIRContext& context,
     ASTNode& program,
     const Resolution& resolution,
-    std::string_view fileName
+    const SourceMap& sources,
+    bool hasMain
 ) -> mlir::OwningOpRef<mlir::ModuleOp>;
+
+void loadDialects(mlir::MLIRContext& context);
 
 } // namespace tesselate
 

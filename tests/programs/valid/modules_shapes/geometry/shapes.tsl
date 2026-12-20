@@ -1,0 +1,16 @@
+import base;
+
+class Square : Shape {
+    pub side: float;
+
+    pub fn area() -> float {
+        return side * side;
+    }
+}
+
+fn square(side: float) -> Square {
+    let result: Square;
+
+    result.side = side;
+    return result;
+}

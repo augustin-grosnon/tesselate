@@ -13,7 +13,7 @@ class Lexer
 {
 public:
 
-    Lexer(const char* source, Arena& arena);
+    Lexer(const char* source, Arena& arena, size_t firstLine = 1);
 
     [[nodiscard]] auto nextToken() -> Token*;
 
@@ -26,7 +26,7 @@ private:
 
     const char* start_;
     const char* current_;
-    size_t line_{1};
+    size_t line_;
     size_t column_{1};
     size_t startColumn_{1};
     Arena& arena_;

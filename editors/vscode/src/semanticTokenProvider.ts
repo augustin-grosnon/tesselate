@@ -85,7 +85,7 @@ export class SemanticTokenProvider
             return 6;
         }
 
-        if (['if', 'else', 'while', 'return', 'pub', 'fn', 'let', 'read', 'print'].includes(token.type))
+        if (['if', 'else', 'while', 'return', 'pub', 'fn', 'let', 'read', 'print', 'import'].includes(token.type))
             {
             return 0;
         }

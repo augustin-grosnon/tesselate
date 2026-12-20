@@ -1,0 +1,9 @@
+// Expected errors:
+// broken.tsl:2:5: error: Expected return type 'int', got 'void'
+// broken.tsl:2:12: error: Undeclared variable 'missing'
+
+import broken;
+
+fn main() {
+    print(value());
+}

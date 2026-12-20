@@ -108,6 +108,8 @@ target_sources(
         src/AST/JsonASTWriter.cpp
         src/AST/TextASTWriter.cpp
 
+        src/Frontend/Frontend.cpp
+
         src/Lexer/Lexer.cpp
 
         src/Memory/Arena.cpp
@@ -219,6 +221,7 @@ add_library(
     TesselateBackend
     STATIC
         src/Backend/Emitter.cpp
+        src/Backend/Linker.cpp
         src/Backend/Lowering.cpp
         src/Backend/MLIRGen.cpp
         src/Backend/ProgramModel.cpp

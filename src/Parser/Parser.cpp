@@ -12,6 +12,7 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -226,11 +227,27 @@ auto Parser::program() -> ASTNode*
     auto* functions = makeNode<FuncDefListNode>();
     ASTNode* mainBody = nullptr;
 
+    while (check(TokenType::Import))
+    {
+        const Token* start = peek();
+        const size_t errorCount = errorMark();
+        importDeclaration();
+        if (errorMark() != errorCount)
+        {
+            skipUntil({TokenType::Import, TokenType::Class, TokenType::Fn});
+        }
+        ensureProgress(start);
+    }
+
     while (!check(TokenType::EndOfFile))
     {
         const Token* start = peek();
         const size_t errorCount = errorMark();
-        if (check(TokenType::Class))
+        if (check(TokenType::Import))
+        {
+            syntaxError("Imports come before classes and functions", advance());
+        }
+        else if (check(TokenType::Class))
         {
             classes->addChild(classDeclaration(functions));
         }
@@ -246,10 +263,11 @@ auto Parser::program() -> ASTNode*
                 {
                     syntaxError("'main' returns nothing", peek());
                 }
-                if (mainBody != nullptr)
+                if (hasMain_)
                 {
                     syntaxError("'main' is defined twice", name);
                 }
+                hasMain_ = true;
                 mainBody = functionBody();
             }
             else if (name != nullptr)
@@ -276,13 +294,37 @@ auto Parser::program() -> ASTNode*
 
     if (mainBody == nullptr)
     {
-        syntaxError("Expected a 'main' function", peek());
         mainBody = makeNode<StatBlockNode>();
     }
 
     auto* program = makeNode<ProgNode>();
     program->addChildren(classes, functions, mainBody);
     return program;
+}
+
+void Parser::importDeclaration()
+{
+    advance();
+    const Token* first = expect(TokenType::Identifier, "Expected a module name after 'import'");
+    if (first == nullptr)
+    {
+        return;
+    }
+    std::string module(first->lexeme);
+    while (accept(TokenType::Dot) != nullptr)
+    {
+        const Token* part = expect(TokenType::Identifier, "Expected a module name after '.'");
+        if (part == nullptr)
+        {
+            return;
+        }
+        module += '.';
+        module += part->lexeme;
+    }
+    if (expect(TokenType::Semi, "Expected ';' after the module name") != nullptr)
+    {
+        imports_.push_back({.module = std::move(module), .name = first});
+    }
 }
 
 auto Parser::classDeclaration(

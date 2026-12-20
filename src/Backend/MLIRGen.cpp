@@ -3,6 +3,7 @@
 #include "tesselate/AST/ASTNode.hpp"
 #include "tesselate/Backend/ProgramModel.hpp"
 #include "tesselate/Dialect/Tsl.hpp"
+#include "tesselate/Frontend/SourceMap.hpp"
 #include "tesselate/Semantic/Resolution.hpp"
 
 #include <charconv>
@@ -87,18 +88,18 @@ public:
         mlir::MLIRContext& context,
         const ProgramModel& model,
         const Resolution& resolution,
-        std::string_view fileName
+        const SourceMap& sources
     )
         : context_(context)
         , builder_(&context)
         , model_(model)
-        , fileName_(fileName)
+        , sources_(sources)
         , resolution_(resolution)
     {
     }
 
     auto run(
-        ASTNode& program
+        ASTNode& program, bool hasMain
     ) -> mlir::OwningOpRef<mlir::ModuleOp>
     {
         module_ = mlir::ModuleOp::create(location(program));
@@ -108,9 +109,15 @@ public:
         emitClasses();
         for (const Function& function : model_.functions())
         {
-            emitFunction(function);
+            if (!function.imported)
+            {
+                emitFunction(function);
+            }
         }
-        emitMain(*children(program).back());
+        if (hasMain)
+        {
+            emitMain(*children(program).back());
+        }
         if (failed_ || mlir::failed(mlir::verify(*module_)))
         {
             module_->print(llvm::errs());
@@ -125,7 +132,7 @@ private:
     mlir::OpBuilder builder_;
     const ProgramModel& model_;
     std::map<std::string_view, mlir::LLVM::LLVMStructType, std::less<>> structTypes_;
-    std::string_view fileName_;
+    const SourceMap& sources_;
     const Resolution& resolution_;
     bool failed_ = false;
     mlir::OwningOpRef<mlir::ModuleOp> module_;
@@ -139,10 +146,11 @@ private:
         const ASTNode& node
     ) -> mlir::Location
     {
+        const SourceLocation place = sources_.locate(node.getLine());
         return mlir::FileLineColLoc::get(
             &context_,
-            fileName_,
-            static_cast<unsigned>(node.getLine()),
+            place.file,
+            static_cast<unsigned>(place.line),
             static_cast<unsigned>(node.getColumn())
         );
     }
@@ -245,20 +253,29 @@ private:
     {
         for (const std::string_view name : model_.classOrder())
         {
-            structTypes_.emplace(
-                name,
-                mlir::LLVM::LLVMStructType::getIdentified(&context_, "class." + std::string(name))
-            );
+            structType(name);
         }
-        for (const std::string_view name : model_.classOrder())
+    }
+
+    auto structType(
+        std::string_view name
+    ) -> mlir::LLVM::LLVMStructType
+    {
+        if (auto found = structTypes_.find(name); found != structTypes_.end())
         {
-            std::vector<mlir::Type> body{i64()};
-            for (const Field& field : model_.classNamed(name).layout)
-            {
-                body.push_back(storageType(field.type));
-            }
-            static_cast<void>(structTypes_.at(name).setBody(body, false));
+            return found->second;
         }
+        std::vector<mlir::Type> body{i64()};
+        for (const Field& field : model_.classNamed(name).layout)
+        {
+            if (field.type.kind == Type::Kind::Class)
+            {
+                structType(field.type.name);
+            }
+            body.push_back(storageType(field.type));
+        }
+        return structTypes_.emplace(name, mlir::LLVM::LLVMStructType::getLiteral(&context_, body))
+            .first->second;
     }
 
     void emitClasses()
@@ -355,9 +372,14 @@ private:
         }
         const mlir::OpBuilder::InsertionGuard guard(builder_);
         builder_.setInsertionPointToEnd(module_->getBody());
-        return mlir::func::FuncOp::create(
+        auto declaration = mlir::func::FuncOp::create(
             builder_, unknown(), function.symbol, functionType(function)
         );
+        if (function.imported)
+        {
+            declaration.setPrivate();
+        }
+        return declaration;
     }
 
     auto declareLocal(
@@ -1740,8 +1762,18 @@ auto generateModule(
     mlir::MLIRContext& context,
     ASTNode& program,
     const Resolution& resolution,
-    std::string_view fileName
+    const SourceMap& sources,
+    bool hasMain
 ) -> mlir::OwningOpRef<mlir::ModuleOp>
+{
+    loadDialects(context);
+    const ProgramModel model(program);
+    return Generator(context, model, resolution, sources).run(program, hasMain);
+}
+
+void loadDialects(
+    mlir::MLIRContext& context
+)
 {
     context.loadDialect<
         mlir::arith::ArithDialect,
@@ -1749,8 +1781,6 @@ auto generateModule(
         mlir::func::FuncDialect,
         mlir::LLVM::LLVMDialect,
         tsl::TslDialect>();
-    const ProgramModel model(program);
-    return Generator(context, model, resolution, fileName).run(program);
 }
 
 } // namespace tesselate

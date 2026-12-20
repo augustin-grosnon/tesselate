@@ -2,6 +2,7 @@
 
 #include "tesselate/AST/ASTFilters.hpp"
 #include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Frontend/SourceMap.hpp"
 #include "tesselate/Memory/Arena.hpp"
 #include "tesselate/Semantic/Resolution.hpp"
 #include "tesselate/Semantic/SemanticError.hpp"
@@ -19,6 +20,7 @@
 #include <ranges>
 #include <span>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -292,11 +294,8 @@ void SemanticAnalyzer::visit(
     symbolTable_.collectFunctionsByName(sig->name, candidates);
 
     const auto isEarlier = [&](const FunctionEntry& lhs, const FunctionEntry& rhs) -> bool {
-        if (lhs.line != rhs.line)
-        {
-            return lhs.line < rhs.line;
-        }
-        return lhs.column < rhs.column;
+        return std::tuple{declarationOrder(lhs.line), lhs.column} <
+               std::tuple{declarationOrder(rhs.line), rhs.column};
     };
 
     const FunctionEntry* duplicateMatch = nullptr;

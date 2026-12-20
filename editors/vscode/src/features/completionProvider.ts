@@ -23,7 +23,7 @@ export class CompletionProvider
     {
         const keywords =
         [
-            'if', 'else', 'while', 'return', 'class', 'pub', 'fn', 'let', 'read', 'print'
+            'if', 'else', 'while', 'return', 'class', 'pub', 'fn', 'let', 'read', 'print', 'import'
         ];
 
         return keywords.map(keyword => ({

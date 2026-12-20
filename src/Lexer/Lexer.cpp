@@ -32,10 +32,11 @@ static constexpr auto isAlnum(
 }
 
 Lexer::Lexer(
-    const char* source, Arena& arena
+    const char* source, Arena& arena, size_t firstLine
 )
     : start_(source)
     , current_(source)
+    , line_(firstLine)
     , arena_(arena)
 {
     assert(source != nullptr && "Lexer source buffer must not be null");

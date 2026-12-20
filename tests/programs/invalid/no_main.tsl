@@ -1,3 +1,5 @@
 // Expected errors:
-// error: Expected a 'main' function
+// tesselate: no module defines 'main'
 
+fn helper() {
+}

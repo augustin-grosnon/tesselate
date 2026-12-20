@@ -1,0 +1,10 @@
+// Expected errors:
+// 7:1: error: Imports come before classes and functions (found 'import')
+
+class Point {
+}
+
+import shapes;
+
+fn main() {
+}

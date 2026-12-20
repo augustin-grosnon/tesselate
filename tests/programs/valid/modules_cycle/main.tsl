@@ -1,0 +1,14 @@
+// Expected output:
+// 1
+// 0
+// 0
+// 1
+
+import even;
+
+fn main() {
+    print(isEven(4));
+    print(isEven(7));
+    print(isOdd(4));
+    print(isOdd(7));
+}

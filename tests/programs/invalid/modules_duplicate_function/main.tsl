@@ -1,0 +1,8 @@
+// Expected errors:
+// tesselate: function helper() is defined in both first.tsl and second.tsl
+
+import first;
+
+fn main() {
+    print(helper());
+}

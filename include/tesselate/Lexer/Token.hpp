@@ -56,6 +56,7 @@ enum class TokenType : uint8_t
     Read,
     Print,
     Return,
+    Import,
 
     InlineComment,
     BlockComment,

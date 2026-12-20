@@ -91,6 +91,10 @@ constexpr auto KeywordTable::lookup(
         {
             return TokenType::Return;
         }
+        if (sv == "import")
+        {
+            return TokenType::Import;
+        }
         break;
     default:
         break;
