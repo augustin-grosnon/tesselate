@@ -51,7 +51,7 @@ Square{side=1.5}
 1. A hand-written lexer and a recursive descent parser with error recovery build the AST.
 2. Semantic analysis fills the symbol tables, checks types, overloads, inheritance and access, and resolves every call, field and expression type.
 3. Each module is lowered to MLIR on its own, with the `func`, `arith` and `cf` dialects for code, the LLVM dialect for memory, and a `tsl` dialect for what the language adds.
-4. The linker merges the modules. A pass then lowers `tsl` with the whole class hierarchy known, and the standard passes reach the LLVM dialect, LLVM IR, an object file, and an executable linked with a small C runtime.
+4. The linker merges the modules. A pass then lowers `tsl` with the whole class hierarchy known, and the standard passes reach the LLVM dialect, LLVM IR, an object file, and an executable linked with a small C runtime. In a program with `main`, every other function is internal, so the optimizer removes the ones it inlined or never calls.
 
 The `tsl` dialect holds each class as a symbol with its layout, fields and resolved methods. Class ids are assigned when `tsl` is lowered, so modules compiled apart agree on them. `tsl.field_addr` gives the address of a field through a reference. When subclasses place the field at different offsets, which multiple inheritance causes, it picks the offset from the class id stored in the object. `tsl.dispatch` calls a method through a reference, through one dispatcher per method that switches on the class id.
 
@@ -79,7 +79,7 @@ sudo dnf install clang llvm-devel mlir-devel cmake ninja-build
 cmake --install build/release --prefix ~/.local
 ```
 
-`./build.sh` also formats (`format`), lints (`lint`, `fix`) and builds with sanitizers (`--preset sanitizers`).
+`./build.sh` also formats (`format`), lints (`lint`, `fix`) and builds with sanitizers (`--preset sanitizers`). `CLANG_TIDY` picks another clang-tidy for `lint`, such as the one matching your editor's clangd.
 
 ## Use
 
@@ -99,7 +99,7 @@ build/release/tesselate main.tslo shapes.tslo -o program
 | --- | --- |
 | `-o <path>` | Output file |
 | `-c` | Compile each source file to a module (`.tslo`) without linking |
-| `--emit=<kind>` | `exe` (default), `obj`, `llvm`, `mlir`, `llvm-mlir`, `tokens`, `ast`, `ast-dot`, `symbols` |
+| `--emit=<kind>` | `exe` (default), `obj`, `llvm`, `mlir`, `llvm-mlir`, `tokens`, `ast`, `ast-dot`, `symbols`, or `all` to keep every stage in files next to the output |
 | `-O0` to `-O3` | Optimization level, `-O2` by default |
 | `-Wall` | Also warn about overloading, overriding and shadowing |
 | `-w` | Hide warnings |
@@ -108,15 +108,15 @@ Errors are reported as `file:line:column: error: message`, and the compiler then
 
 `tsl-opt` runs the `tsl` dialect verifiers and the `lower-tsl` pass on MLIR files, like `mlir-opt`.
 
-The [VS Code extension](editors/vscode) shows diagnostics, highlighting, hover, completion, go to definition, references and rename.
+The [VS Code extension](editors/vscode) shows diagnostics, highlighting, hover, completion, go to definition, references and rename. Imported names get completion, hover and go to definition.
 
 ## Tests
 
-`tests/programs` holds 86 programs with their expected output and 20 invalid programs with their expected diagnostics. Each folder in it is a program of several modules, built from source and again from modules compiled apart. `tests/dialect` checks the dialect verifiers and the lowering with FileCheck. `./build.sh test` runs them all.
+`tests/programs` holds 86 programs with their expected output and 20 invalid programs with their expected diagnostics. Single files are built with `--emit=all`, so every stage is written. Each folder is a program of several modules, built from source and again from modules compiled apart. `tests/dialect` checks the dialect verifiers and the lowering with FileCheck. `./build.sh test` runs them all.
 
 ## Credit
 
-The front end began as my project for COMP 442, Compiler Design, at Concordia University, in winter 2026. Since then the language has a new syntax and a rewritten parser, and the course's target virtual machine was replaced with MLIR and LLVM.
+The front end began as my project for COMP 442, Compiler Design, taught by Joey Paquet at Concordia University, in winter 2026. Since then the language has a new syntax and a rewritten parser, and the course's target virtual machine was replaced with MLIR and LLVM.
 
 ## License
 
