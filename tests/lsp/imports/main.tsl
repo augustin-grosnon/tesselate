@@ -1,19 +1,41 @@
-// Expected declarations:
-// class Shape geometry/base.tsl:1
-// class Square geometry/shapes.tsl:3
-// function Shape.area geometry/base.tsl:4
-// function Square.area geometry/shapes.tsl:6
-// function describe geometry/base.tsl:9
-// function helper helper.tsl:3
-// function main main.tsl:25
-// function square geometry/shapes.tsl:11
-// function twice main.tsl:21
-// Expected references:
-// n 31:5 33:11
-// s 29:5 30:5 32:11
-// Expected scopes:
-// main 25-34
-// twice 21-23
+// Expected definition at 40:8:
+// geometry/shapes.tsl:1:1
+// Expected definition at 41:8:
+// helper.tsl:1:1
+// Expected definition at 48:12:
+// geometry/shapes.tsl:3:7
+// Expected definition at 51:9:
+// geometry/shapes.tsl:11:4
+// Expected definition at 52:7:
+// geometry/base.tsl:2:9
+// Expected definition at 53:9:
+// helper.tsl:3:4
+// Expected definition at 54:13:
+// geometry/shapes.tsl:6:12
+// Expected hover at 40:8:
+// import geometry.shapes
+// `geometry/shapes.tsl`
+// Expected hover at 53:9:
+// fn helper(x: int) -> int
+// From `helper.tsl`
+// Expected completion at 40:8:
+// geometry.base geometry.shapes helper
+// Expected completion at 52:7:
+// area id side
+// Expected completion at 48:12 includes:
+// Shape Square float int
+// Expected completion at 48:12 excludes:
+// n twice main
+// Expected references at 43:4:
+// main.tsl:43:4 main.tsl:53:16 helper.tsl:4:12
+// Expected references at 48:9:
+// main.tsl:48:9 main.tsl:51:5 main.tsl:52:5 main.tsl:54:11
+// Expected rename at 43:4:
+// main.tsl:43:4 main.tsl:53:16 helper.tsl:4:12
+// Expected signature at 53:22:
+// twice(x: int) -> int | parameter 0
+// Expected tokens:
+// 40:8 namespace 43:10 parameter 48:9 variable 48:12 class 51:9 function 52:7 property 54:13 method
 
 import geometry.shapes;
 import helper;

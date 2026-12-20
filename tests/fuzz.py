@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import random
 import subprocess
@@ -36,15 +37,41 @@ def insert_tokens(source, rng):
 MUTATIONS = (truncate, delete_spans, duplicate_line, insert_tokens)
 
 
-def problem(command, accepted, environment):
+def session(case, source, rng):
+    uri = case.resolve().as_uri()
+    lines = source.splitlines() or [""]
+    document = {"textDocument": {"uri": uri}}
+    messages = [
+        {"id": 0, "method": "initialize", "params": {"rootUri": case.parent.resolve().as_uri(), "capabilities": {}}},
+        {"method": "textDocument/didOpen", "params": {"textDocument": {**document["textDocument"], "text": source}}},
+        {"id": 1, "method": "textDocument/documentSymbol", "params": document},
+        {"id": 2, "method": "textDocument/semanticTokens/full", "params": document},
+    ]
+    methods = ("completion", "hover", "definition", "references", "rename", "prepareRename", "documentHighlight", "signatureHelp")
+    for index in range(3, 3 + 2 * len(methods)):
+        line = rng.randrange(len(lines))
+        position = {"line": line, "character": rng.randrange(len(lines[line]) + 1)}
+        params = {**document, "position": position, "newName": "renamed", "context": {"includeDeclaration": True}}
+        messages.append({"id": index, "method": f"textDocument/{methods[index % len(methods)]}", "params": params})
+    messages += [{"id": 99, "method": "shutdown"}, {"method": "exit"}]
+    stream = ""
+    for message in messages:
+        body = json.dumps({"jsonrpc": "2.0", **message})
+        stream += f"Content-Length: {len(body.encode())}\r\n\r\n{body}"
+    return stream
+
+
+def problem(command, accepted, environment, stdin=None):
     try:
-        ran = subprocess.run(command, capture_output=True, text=True, timeout=20, env=environment)
+        ran = subprocess.run(command, input=stdin, capture_output=True, text=True, timeout=20, env=environment)
     except subprocess.TimeoutExpired:
         return "timed out"
     if ran.returncode not in accepted or "Sanitizer" in ran.stderr or "runtime error" in ran.stderr:
         return "\n".join(filter(None, [f"exited with {ran.returncode}", ran.stderr.strip()[-600:]]))
     if "internal error" in ran.stderr:
         return ran.stderr.strip()
+    if '"code":-32603' in ran.stdout:
+        return ran.stdout[ran.stdout.index('"code":-32603') :][:300]
     return None
 
 
@@ -71,11 +98,11 @@ def main():
             source = rng.choice(MUTATIONS)(rng.choice(sources), rng)
             case.write_text(source)
             checks = (
-                ("tesselate", [compiler, "--emit=llvm", "-o", str(output), str(case)], (0, 84)),
-                ("tesselate-lsp", [server, str(case), "--path", str(case)], (0,)),
+                ("tesselate", [compiler, "--emit=llvm", "-o", str(output), str(case)], (0, 84), None),
+                ("tesselate-lsp", [server], (0,), session(case, source, rng)),
             )
-            for name, command, accepted in checks:
-                found = problem(command, accepted, environment)
+            for name, command, accepted, stdin in checks:
+                found = problem(command, accepted, environment, stdin)
                 if found:
                     failures += 1
                     args.failures.mkdir(parents=True, exist_ok=True)

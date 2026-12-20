@@ -1,10 +1,12 @@
-// Expected scopes:
-// Counter 9-22
-// Counter.step 12-21
-// if-else 14-18
-// if-then 14-16
-// main 24-36
-// while 30-33
+// Expected symbols:
+// Counter 11-24
+// Counter.value 12-12
+// Counter.step 14-23
+// main 26-38
+// Expected highlights at 27:9:
+// 27:9 text 31:5 read 33:9 read 33:19 read 37:11 read
+// Expected highlights at 33:11:
+// 12:9 text 17:20 read 19:20 read 31:7 write 33:11 write 37:13 read
 
 class Counter {
     pub value: int;

@@ -3,10 +3,8 @@
 
 #include "tesselate/Utils/Ranges/Concepts.hpp"
 
-#include <array>
 #include <concepts>
 #include <cstddef>
-#include <cstdio>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -67,7 +65,6 @@ enum class EscapeMode : unsigned char
 {
     Newlines,
     DotLabel,
-    Json,
 };
 
 [[nodiscard]] constexpr auto escapedChar(
@@ -129,36 +126,6 @@ enum class EscapeMode : unsigned char
             return "\\\\"sv;
         }
         break;
-    case EscapeMode::Json:
-        if (c == '"')
-        {
-            return "\\\""sv;
-        }
-        if (c == '\\')
-        {
-            return "\\\\"sv;
-        }
-        if (c == '\n')
-        {
-            return "\\n"sv;
-        }
-        if (c == '\r')
-        {
-            return "\\r"sv;
-        }
-        if (c == '\t')
-        {
-            return "\\t"sv;
-        }
-        if (c == '\b')
-        {
-            return "\\b"sv;
-        }
-        if (c == '\f')
-        {
-            return "\\f"sv;
-        }
-        break;
     }
     return {};
 }
@@ -198,35 +165,6 @@ void appendEscaped(
             out.append(escaped);
         }
         it = special + 1;
-    }
-}
-
-template <ranges::WriterLike W>
-void appendJsonEscaped(
-    W& out, std::string_view text
-)
-{
-    for (const char chr : text)
-    {
-        const std::string_view esc = escapedChar(chr, EscapeMode::Json);
-        if (!esc.empty())
-        {
-            out.append(esc);
-        }
-        else
-        {
-            const auto uchr = static_cast<unsigned char>(chr);
-            if (uchr < 0x20)
-            {
-                std::array<char, 7> buf{};
-                const int n = std::snprintf(buf.data(), sizeof(buf), "\\u%04x", uchr);
-                out.append(std::string_view{buf.data(), static_cast<std::size_t>(n)});
-            }
-            else
-            {
-                out.append(chr);
-            }
-        }
     }
 }
 
@@ -278,31 +216,6 @@ void appendJsonEscaped(
         }
     }
     return val;
-}
-
-[[nodiscard]] inline auto toEscapedJson(
-    std::string_view text
-) -> std::string
-{
-    struct StrSink
-    {
-        std::string buf;
-        void append(
-            std::string_view sv
-        )
-        {
-            buf += sv;
-        }
-        void append(
-            char c
-        )
-        {
-            buf += c;
-        }
-    };
-    StrSink sink;
-    appendJsonEscaped(sink, text);
-    return std::move(sink.buf);
 }
 
 [[nodiscard]] constexpr auto isQualified(

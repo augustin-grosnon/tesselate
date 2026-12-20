@@ -1,0 +1,73 @@
+// Expected diagnostics:
+// 57:12: warning: Overloading member function 'Square.corner'
+// 71:13: error: Class 'Square' has no member 'sied'
+// 72:11: error: Undeclared variable 'pt'
+// Expected completion at 66:7:
+// area corner origin side
+// Expected completion at 66:14:
+// x y
+// Expected completion at 67:23:
+// x y
+// Expected completion at 68:18:
+// x y
+// Expected completion at 45:16 includes:
+// Point Shape area origin secret2
+// Expected completion at 45:16 excludes:
+// pts s side
+// Expected hover at 51:7:
+// class Square : Shape
+// A square with a side.
+// Expected hover at 65:9:
+// let pts: Point[3]
+// Expected hover at 70:13:
+// pub fn Square.corner(i: int, j: int) -> Point
+// Expected signature at 67:20:
+// corner(i: int) -> Point | parameter 0
+// Expected signature at 70:22:
+// corner(i: int, j: int) -> Point | parameter 1
+// Expected definition at 69:13:
+// members.tsl:44:12
+// Expected fixes at 71:13:
+// Change to 'side'
+// Expected fixes at 72:11:
+// Change to 'pts'
+// Declare 'pt' as int
+
+class Point {
+    pub x: int;
+    pub y: int;
+    secret: int;
+}
+
+class Shape {
+    pub origin: Point;
+    pub fn area() -> int {
+        return secret2;
+    }
+    secret2: int;
+}
+
+// A square with a side.
+class Square : Shape {
+    pub side: int;
+    pub fn corner(i: int) -> Point {
+        let p: Point;
+        return p;
+    }
+    pub fn corner(i: int, j: int) -> Point {
+        let p: Point;
+        return p;
+    }
+}
+
+fn main() {
+    let s: Square;
+    let pts: Point[3];
+    s.origin.x = 1;
+    print(s.corner(1).y);
+    print(pts[0].x);
+    print(s.area());
+    print(s.corner(1, 2).x);
+    print(s.sied);
+    print(pt);
+}

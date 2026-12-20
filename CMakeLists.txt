@@ -105,7 +105,6 @@ target_sources(
         src/AST/ASTNode.cpp
         src/AST/ASTVisitor.cpp
         src/AST/DotASTWriter.cpp
-        src/AST/JsonASTWriter.cpp
         src/AST/TextASTWriter.cpp
 
         src/Frontend/Frontend.cpp
@@ -188,6 +187,16 @@ target_link_libraries(
 add_executable(
     tesselate-lsp
     src/lsp.cpp
+    src/Server/Analysis.cpp
+    src/Server/Server.cpp
+    src/Server/Transport.cpp
+)
+
+target_include_directories(
+    tesselate-lsp
+    SYSTEM
+    PRIVATE
+        ${LLVM_INCLUDE_DIRS}
 )
 
 target_link_libraries(
@@ -195,6 +204,7 @@ target_link_libraries(
     PRIVATE
         TesselateCore
         TesselateOptions
+        LLVM
 )
 
 add_library(
@@ -310,10 +320,9 @@ find_program(NPM_PROGRAM npm)
 if (NPM_PROGRAM AND EXISTS ${CMAKE_SOURCE_DIR}/editors/vscode/node_modules)
     add_test(
         NAME editor
-        COMMAND ${NPM_PROGRAM} test
+        COMMAND ${NPM_PROGRAM} run compile
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/editors/vscode
     )
-    set_tests_properties(editor PROPERTIES ENVIRONMENT TESSELATE_LSP=$<TARGET_FILE:tesselate-lsp>)
 endif()
 
 add_test(

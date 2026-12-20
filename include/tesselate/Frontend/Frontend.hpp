@@ -39,7 +39,7 @@ using SourceReader = std::function<std::optional<std::string>(const std::filesys
 struct LoadedFile
 {
     std::filesystem::path location;
-    std::string_view text;
+    const std::string& text;
     size_t firstLine = 1;
 };
 

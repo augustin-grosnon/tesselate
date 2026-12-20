@@ -1,6 +1,6 @@
 # Tesselate for VS Code
 
-Diagnostics, highlighting, hover, completion, go to definition, references and rename for `.tsl` files. The extension runs `tesselate-lsp` on each change.
+Runs `tesselate-lsp` for `.tsl` files.
 
 ## Install
 
@@ -12,4 +12,4 @@ npm run compile
 ln -s "$(pwd)" ~/.vscode/extensions/tesselate
 ```
 
-Reload VS Code, then open a `.tsl` file. Logs are in the Output panel, under Tesselate.
+Reload VS Code, then open a `.tsl` file. The extension looks for `build/release/tesselate-lsp` in the workspace and in this repository, then on `PATH`. Set `tesselate.serverPath` to use another binary.
