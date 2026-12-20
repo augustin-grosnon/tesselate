@@ -1,13 +1,13 @@
 // Expected errors:
-// 47:5: warning: Data member 'A::m' shadows method 'A::m'
+// 47:5: warning: Data member 'A.m' shadows method 'A.m'
 // 49:9: error: Expected return type 'float', got 'int'
-// 51:12: warning: Overloading member function 'A::m'
-// 54:12: error: 'A::declaredOnly' is declared but not defined
-// 55:12: error: 'A::declaredSig' is declared but not defined
+// 51:12: warning: Overloading member function 'A.m'
+// 54:12: error: 'A.declaredOnly' is declared but not defined
+// 55:12: error: 'A.declaredSig' is declared but not defined
 // 58:1: error: Duplicate declaration of 'A'
-// 59:12: error: 'A::k' is declared but not defined
-// 63:5: warning: Data member 'B::p' shadows inherited member from 'A'
-// 64:12: warning: Method 'B::m' overrides inherited method from 'A'
+// 59:12: error: 'A.k' is declared but not defined
+// 63:5: warning: Data member 'B.p' shadows inherited member from 'A'
+// 64:12: warning: Method 'B.m' overrides inherited method from 'A'
 // 68:9: warning: Unreachable code detected
 // 72:7: error: Circular inheritance detected in class 'C'
 // 76:7: error: Circular inheritance detected in class 'D'
@@ -17,7 +17,7 @@
 // 97:1: error: Class 'IN_F' inherits 'IN_E' more than once
 // 100:1: error: Class 'IN_G' cannot inherit itself
 // 104:9: error: Class 'IN_H' cannot contain itself as data member 'in_h'
-// 110:13: warning: Local variable 'SHADOW_C::p' shadows data member 'SHADOW_C::p'
+// 110:13: warning: Local variable 'SHADOW_C.p' shadows data member 'SHADOW_C.p'
 // 136:4: error: Duplicate declaration of 'f'
 // 139:4: warning: Overloading free function 'f'
 // 147:4: warning: Function 'noReturn' is missing a return statement

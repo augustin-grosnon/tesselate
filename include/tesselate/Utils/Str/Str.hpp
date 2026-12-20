@@ -258,9 +258,9 @@ void appendJsonEscaped(
 ) -> std::string
 {
     std::string result;
-    result.reserve(scope.size() + 2 + member.size());
+    result.reserve(scope.size() + 1 + member.size());
     result += scope;
-    result += "::";
+    result += '.';
     result += member;
     return result;
 }
@@ -309,19 +309,19 @@ void appendJsonEscaped(
     std::string_view name
 ) noexcept -> bool
 {
-    return name.contains("::");
+    return name.contains('.');
 }
 
 [[nodiscard]] constexpr auto splitQualified(
     std::string_view name
 ) noexcept -> std::optional<std::pair<std::string_view, std::string_view>>
 {
-    const auto pos = name.find("::");
+    const auto pos = name.find('.');
     if (pos == std::string_view::npos)
     {
         return std::nullopt;
     }
-    return std::pair{name.substr(0, pos), name.substr(pos + 2)};
+    return std::pair{name.substr(0, pos), name.substr(pos + 1)};
 }
 
 [[nodiscard]] inline auto splitBy(

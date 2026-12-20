@@ -1,7 +1,7 @@
 // Expected errors:
-// 7:12: warning: Method 'C1::method' overrides inherited method from 'C1_PARENT'
+// 7:12: warning: Method 'C1.method' overrides inherited method from 'C1_PARENT'
 // 8:15: error: Undeclared variable 'var'
-// 13:12: warning: Method 'C1_PARENT::method' overrides inherited method from 'C1_PARENT_2'
+// 13:12: warning: Method 'C1_PARENT.method' overrides inherited method from 'C1_PARENT_2'
 
 class C1 : C1_PARENT {
     pub fn method() {

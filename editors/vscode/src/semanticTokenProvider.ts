@@ -172,7 +172,7 @@ export class SemanticTokenProvider
         if (this.semanticAnalyzer?.getFunction(token.lexeme)) return 3;
         for (const funcInfo of this.semanticAnalyzer?.getAllFunctions().values() || [])
         {
-            if (funcInfo.name.endsWith(`::${token.lexeme}`))
+            if (funcInfo.name.endsWith(`.${token.lexeme}`))
             {
                 return 12;
             }

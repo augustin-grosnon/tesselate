@@ -17,7 +17,7 @@ export class DocumentSymbolProvider
 
         for (const [, func] of this.semanticAnalyzer.getAllFunctions())
         {
-            if (func.name.includes('::')) { continue; }
+            if (func.name.includes('.')) { continue; }
             symbols.push(this.createFunctionSymbol(func));
         }
 

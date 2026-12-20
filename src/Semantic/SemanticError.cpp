@@ -196,7 +196,7 @@ void SemanticErrorCollector::undefinedMethodDeclaration(
 )
 {
     add(SemanticErrorKind::UndefinedMethodDeclaration,
-        std::format("'{}::{}' is declared but not defined", className, method),
+        std::format("'{}.{}' is declared but not defined", className, method),
         line,
         column,
         method.size());
@@ -212,7 +212,7 @@ void SemanticErrorCollector::signatureMismatch(
 {
     add(SemanticErrorKind::SignatureMismatch,
         std::format(
-            "Definition of '{}::{}' does not match its declaration: {}", className, method, reason
+            "Definition of '{}.{}' does not match its declaration: {}", className, method, reason
         ),
         line,
         column,
@@ -296,7 +296,7 @@ void SemanticErrorCollector::shadowedInheritedMember(
 {
     add(SemanticErrorKind::ShadowedInheritedMember,
         std::format(
-            "Data member '{}::{}' shadows inherited member from '{}'",
+            "Data member '{}.{}' shadows inherited member from '{}'",
             className,
             member,
             inheritedFrom
@@ -313,7 +313,7 @@ void SemanticErrorCollector::classVariableShadowsMethod(
 {
     add(SemanticErrorKind::ClassVariableShadowsMethod,
         std::format(
-            "Data member '{}::{}' shadows method '{}::{}'", className, variable, className, variable
+            "Data member '{}.{}' shadows method '{}.{}'", className, variable, className, variable
         ),
         line,
         column,
@@ -339,7 +339,7 @@ void SemanticErrorCollector::localVariableShadowsClassMember(
 {
     add(SemanticErrorKind::LocalVariableShadowsClassMember,
         std::format(
-            "Local variable '{}::{}' shadows data member '{}::{}'",
+            "Local variable '{}.{}' shadows data member '{}.{}'",
             className,
             variable,
             className,
@@ -358,7 +358,7 @@ void SemanticErrorCollector::overloadedFunction(
     if (!ownerName.empty())
     {
         add(SemanticErrorKind::OverloadedFunction,
-            std::format("Overloading member function '{}::{}'", ownerName, functionName),
+            std::format("Overloading member function '{}.{}'", ownerName, functionName),
             line,
             column,
             functionName.size(),
@@ -384,7 +384,7 @@ void SemanticErrorCollector::overriddenInheritedMethod(
 {
     add(SemanticErrorKind::OverriddenInheritedMethod,
         std::format(
-            "Method '{}::{}' overrides inherited method from '{}'", className, method, inheritedFrom
+            "Method '{}.{}' overrides inherited method from '{}'", className, method, inheritedFrom
         ),
         line,
         column,

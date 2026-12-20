@@ -1,6 +1,6 @@
 // Expected errors:
-// 7:12: warning: Method 'C1::method' overrides inherited method from 'C1_PARENT'
-// 12:12: warning: Method 'C1_PARENT::method' overrides inherited method from 'C1_PARENT_2'
+// 7:12: warning: Method 'C1.method' overrides inherited method from 'C1_PARENT'
+// 12:12: warning: Method 'C1_PARENT.method' overrides inherited method from 'C1_PARENT_2'
 // 25:17: error: Class 'C1' has no member 'var'
 
 class C1 : C1_PARENT {

@@ -170,7 +170,8 @@ auto SymbolTableWriter::buildFunctionSignature(
                    return utils::str::withDimensions(p.type, p.dimensions);
                }
            ) +
-           "):" + std::string{entry.returnType};
+           ")" +
+           (entry.returnType == "void" ? std::string{} : " -> " + std::string{entry.returnType});
 }
 
 auto SymbolTableWriter::buildTypeStr(
@@ -349,9 +350,7 @@ void SymbolTableWriter::writeFunctionScope(
     const Scope& scope, const RowContext& ctx, int innerWidth
 )
 {
-    const std::string displayName = utils::str::isQualified(scope.name)
-                                        ? std::string(scope.name)
-                                        : utils::str::qualifiedName("", scope.name);
+    const std::string displayName(scope.name);
 
     writeSeparator(ctx, innerWidth);
     writeTableHeader(ctx, innerWidth, displayName);

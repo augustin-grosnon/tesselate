@@ -1,9 +1,9 @@
 // Expected errors:
-// 21:8: error: 'PRIV_TEST::compute' is declared but not defined
-// 28:12: error: 'ORPHAN_BASE::declared' is declared but not defined
-// 32:12: error: 'RETURN_MISMATCH::getVoid' is declared but not defined
-// 36:12: error: 'PARAM_COUNT_MISMATCH::run' is declared but not defined
-// 40:12: error: 'PARAM_TYPE_MISMATCH::process' is declared but not defined
+// 21:8: error: 'PRIV_TEST.compute' is declared but not defined
+// 28:12: error: 'ORPHAN_BASE.declared' is declared but not defined
+// 32:12: error: 'RETURN_MISMATCH.getVoid' is declared but not defined
+// 36:12: error: 'PARAM_COUNT_MISMATCH.run' is declared but not defined
+// 40:12: error: 'PARAM_TYPE_MISMATCH.process' is declared but not defined
 // 43:4: warning: Function 'missingReturn' is missing a return statement
 // 50:9: error: Undeclared variable 'phantom'
 // 54:11: error: Undeclared function 'doesNotExist'
