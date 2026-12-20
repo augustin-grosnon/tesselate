@@ -27,7 +27,7 @@ class ReturnStatNode;
 class FCallNode;
 class AddOpNode;
 class MultOpNode;
-class RelExprNode;
+class LogicOpNode;
 class RelOpNode;
 class NotNode;
 class SignNode;
@@ -77,7 +77,7 @@ public:
     virtual void visit(FCallNode& node);
     virtual void visit(AddOpNode& node);
     virtual void visit(MultOpNode& node);
-    virtual void visit(RelExprNode& node);
+    virtual void visit(LogicOpNode& node);
     virtual void visit(RelOpNode& node);
     virtual void visit(NotNode& node);
     virtual void visit(SignNode& node);

@@ -727,18 +727,19 @@ auto Parser::binary(
     {
     case TokenType::Plus:
     case TokenType::Minus:
-    case TokenType::OrOr:
         node = makeLeaf<AddOpNode>(op);
         break;
     case TokenType::Mult:
     case TokenType::Div:
-    case TokenType::AndAnd:
         node = makeLeaf<MultOpNode>(op);
+        break;
+    case TokenType::AndAnd:
+    case TokenType::OrOr:
+        node = makeLeaf<LogicOpNode>(op);
         break;
     default:
         node = makeLeaf<RelOpNode>(op);
-        node->addChildren(right, left);
-        return node;
+        break;
     }
     node->addChildren(left, right);
     return node;

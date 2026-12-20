@@ -165,6 +165,9 @@ void JsonASTWriter::writeNodeMetadata(
     case ASTNodeType::MultOp:
         writeStringField("multOpKind", enumName(node.getMultOp()));
         break;
+    case ASTNodeType::LogicOp:
+        writeStringField("logicOpKind", enumName(node.getLogicOp()));
+        break;
     case ASTNodeType::RelOp:
         writeStringField("relOpKind", enumName(node.getRelOp()));
         break;

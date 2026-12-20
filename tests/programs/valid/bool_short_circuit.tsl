@@ -1,6 +1,8 @@
 // Expected output:
-// 1
-// 2
+// 3
+// 4
+// 3
+// 0
 // 1
 
 fn touch(v: int) -> int {
@@ -14,5 +16,9 @@ fn main() {
 
     x = 0 && touch(1);
     y = 1 || touch(2);
+    x = x + (1 && touch(3));
+    y = y + (0 || touch(4));
     print(x + y);
+    print(!(1 && 2.5) || 0);
+    print(1 < 2 && 2 < 3 || 0);
 }

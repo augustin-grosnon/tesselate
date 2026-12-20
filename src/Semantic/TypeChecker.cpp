@@ -308,53 +308,10 @@ auto TypeChecker::inferTypeImpl(
 }
 
 auto TypeChecker::inferTypeImpl(
-    RelExprNode& node
+    LogicOpNode& node
 ) -> std::optional<TypeInfo>
 {
-    const auto children = node.getChildren();
-    if (children.size() < 3)
-    {
-        return makeScalarTypeInfo("int");
-    }
-
-    ASTNode* lhs = nullptr;
-    ASTNode* rhs = nullptr;
-
-    if (children[1] != nullptr && children[1]->getType() == ASTNodeType::RelOp)
-    {
-        lhs = children[0];
-        rhs = children[2];
-    }
-    else if (children[2] != nullptr && children[2]->getType() == ASTNodeType::RelOp)
-    {
-        lhs = children[0];
-        rhs = children[1];
-    }
-
-    if (lhs == nullptr || rhs == nullptr)
-    {
-        return makeScalarTypeInfo("int");
-    }
-
-    auto leftType = inferType(*lhs);
-    auto rightType = inferType(*rhs);
-    if (!leftType || !rightType)
-    {
-        return makeScalarTypeInfo("int");
-    }
-
-    const auto [line, column] = resolveNodePosition(node);
-    if (leftType->isArray || rightType->isArray)
-    {
-        errors_.typeMismatch(leftType->baseType, rightType->baseType, line, column, 1);
-        return makeScalarTypeInfo("int");
-    }
-
-    if (leftType->baseType != rightType->baseType)
-    {
-        errors_.typeMismatch(leftType->baseType, rightType->baseType, line, column, 1);
-    }
-
+    checkScalarOperands(node, enumName(node.getLogicOp()));
     return makeScalarTypeInfo("int");
 }
 
@@ -362,7 +319,7 @@ auto TypeChecker::inferTypeImpl(
     RelOpNode& node
 ) -> std::optional<TypeInfo>
 {
-    (void)node;
+    checkScalarOperands(node, enumName(node.getRelOp()));
     return makeScalarTypeInfo("int");
 }
 
@@ -370,7 +327,7 @@ auto TypeChecker::inferTypeImpl(
     NotNode& node
 ) -> std::optional<TypeInfo>
 {
-    (void)node;
+    checkScalarOperands(node, "!");
     return makeScalarTypeInfo("int");
 }
 
@@ -378,11 +335,28 @@ auto TypeChecker::inferTypeImpl(
     SignNode& node
 ) -> std::optional<TypeInfo>
 {
+    checkScalarOperands(node, enumName(node.getSign()));
     if (!node.getChildren().empty())
     {
         return inferType(*node.getChildren().front());
     }
     return std::nullopt;
+}
+
+void TypeChecker::checkScalarOperands(
+    ASTNode& node, std::string_view op
+)
+{
+    for (ASTNode* operand : node.getChildren())
+    {
+        const std::optional<TypeInfo> type = inferType(*operand);
+        if (type && (type->isArray || !isNumericType(type->baseType)))
+        {
+            const auto [line, column] = resolveNodePosition(node);
+            errors_.invalidOperandType(op, type->isArray ? "array" : type->baseType, line, column);
+            return;
+        }
+    }
 }
 
 auto TypeChecker::inferTypeImpl(

@@ -41,7 +41,7 @@ enum class ASTNodeType : uint8_t
     FCall,
     AddOp,
     MultOp,
-    RelExpr,
+    LogicOp,
     RelOp,
     Not,
     Sign,
@@ -77,7 +77,7 @@ inline constexpr auto NODE_TYPE_NAMES = std::array{
     "ScopeSpec"sv,  "FParamList"sv, "FParam"sv,    "AParams"sv,     "StatBlock"sv,  "VarDecl"sv,
     "Type"sv,       "Id"sv,         "DimList"sv,   "Dim"sv,         "AssignStat"sv, "IfStat"sv,
     "WhileStat"sv,  "GetStat"sv,    "PutStat"sv,   "ReturnStat"sv,  "FCall"sv,      "AddOp"sv,
-    "MultOp"sv,     "RelExpr"sv,    "RelOp"sv,     "Not"sv,         "Sign"sv,       "IntLit"sv,
+    "MultOp"sv,     "LogicOp"sv,    "RelOp"sv,     "Not"sv,         "Sign"sv,       "IntLit"sv,
     "FloatLit"sv,   "IndexList"sv,  "Dot"sv,       "MembList"sv,    "MembDecl"sv,   "InherList"sv,
     "DataMember"sv, "Unknown"sv};
 
@@ -114,14 +114,18 @@ enum class AddOpKind : uint8_t
 {
     Plus,
     Minus,
-    Or,
     Unknown
 };
 enum class MultOpKind : uint8_t
 {
     Mult,
     Div,
+    Unknown
+};
+enum class LogicOpKind : uint8_t
+{
     And,
+    Or,
     Unknown
 };
 enum class RelOpKind : uint8_t
@@ -166,10 +170,6 @@ enum class VisibilityKind : uint8_t
     {
         return AddOpKind::Minus;
     }
-    if (sv == "||")
-    {
-        return AddOpKind::Or;
-    }
     return AddOpKind::Unknown;
 }
 
@@ -185,11 +185,22 @@ enum class VisibilityKind : uint8_t
     {
         return MultOpKind::Div;
     }
+    return MultOpKind::Unknown;
+}
+
+[[nodiscard]] constexpr auto logicOpKindFromString(
+    std::string_view sv
+) noexcept -> LogicOpKind
+{
     if (sv == "&&")
     {
-        return MultOpKind::And;
+        return LogicOpKind::And;
     }
-    return MultOpKind::Unknown;
+    if (sv == "||")
+    {
+        return LogicOpKind::Or;
+    }
+    return LogicOpKind::Unknown;
 }
 
 [[nodiscard]] constexpr auto relOpKindFromString(
@@ -282,8 +293,6 @@ enum class VisibilityKind : uint8_t
         return "+";
     case AddOpKind::Minus:
         return "-";
-    case AddOpKind::Or:
-        return "||";
     case AddOpKind::Unknown:
         return "";
     }
@@ -300,9 +309,23 @@ enum class VisibilityKind : uint8_t
         return "*";
     case MultOpKind::Div:
         return "/";
-    case MultOpKind::And:
-        return "&&";
     case MultOpKind::Unknown:
+        return "";
+    }
+    return "";
+}
+
+[[nodiscard]] constexpr auto enumName(
+    LogicOpKind op
+) noexcept -> std::string_view
+{
+    switch (op)
+    {
+    case LogicOpKind::And:
+        return "&&";
+    case LogicOpKind::Or:
+        return "||";
+    case LogicOpKind::Unknown:
         return "";
     }
     return "";
@@ -425,6 +448,10 @@ public:
     [[nodiscard]] virtual auto getMultOp() const noexcept -> MultOpKind
     {
         return MultOpKind::Unknown;
+    }
+    [[nodiscard]] virtual auto getLogicOp() const noexcept -> LogicOpKind
+    {
+        return LogicOpKind::Unknown;
     }
     [[nodiscard]] virtual auto getRelOp() const noexcept -> RelOpKind
     {
@@ -751,11 +778,28 @@ private:
     MultOpKind op_ = MultOpKind::Unknown;
 };
 
-class RelExprNode : public ASTNodeBase<RelExprNode, ASTNodeType::RelExpr>
+class LogicOpNode : public ASTNodeBase<LogicOpNode, ASTNodeType::LogicOp>
 {
 public:
 
     using ASTNodeBase::ASTNodeBase;
+
+    void setData(
+        std::string_view sv
+    ) override
+    {
+        ASTNode::setData(sv);
+        op_ = logicOpKindFromString(sv);
+    }
+
+    [[nodiscard]] auto getLogicOp() const noexcept -> LogicOpKind override
+    {
+        return op_;
+    }
+
+private:
+
+    LogicOpKind op_ = LogicOpKind::Unknown;
 };
 
 class RelOpNode : public ASTNodeBase<RelOpNode, ASTNodeType::RelOp>

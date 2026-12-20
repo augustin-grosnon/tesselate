@@ -1608,6 +1608,8 @@ private:
         case ASTNodeType::MultOp:
         case ASTNodeType::RelOp:
             return binary(node);
+        case ASTNodeType::LogicOp:
+            return logical(node);
         case ASTNodeType::Not: {
             const mlir::Value isZero = mlir::arith::XOrIOp::create(
                 builder_,
@@ -1652,26 +1654,59 @@ private:
             .runtimeDimensions = {}};
     }
 
+    [[nodiscard]] auto logical(
+        const ASTNode& node
+    ) -> Expr
+    {
+        const bool conjunction = node.getLogicOp() == LogicOpKind::And;
+        const mlir::Value left = truth(evaluate(*children(node)[0]));
+        const mlir::Value decided = mlir::arith::ConstantOp::create(
+            builder_, unknown(), builder_.getBoolAttr(!conjunction)
+        );
+        mlir::Region* region = builder_.getInsertionBlock()->getParent();
+        auto* rightBlock = new mlir::Block();
+        auto* after = new mlir::Block();
+        after->addArgument(i1(), unknown());
+        region->push_back(rightBlock);
+        region->push_back(after);
+        if (conjunction)
+        {
+            mlir::cf::CondBranchOp::create(
+                builder_,
+                location(node),
+                left,
+                rightBlock,
+                mlir::ValueRange{},
+                after,
+                mlir::ValueRange{decided}
+            );
+        }
+        else
+        {
+            mlir::cf::CondBranchOp::create(
+                builder_,
+                location(node),
+                left,
+                after,
+                mlir::ValueRange{decided},
+                rightBlock,
+                mlir::ValueRange{}
+            );
+        }
+        builder_.setInsertionPointToStart(rightBlock);
+        const mlir::Value right = truth(evaluate(*children(node)[1]));
+        mlir::cf::BranchOp::create(builder_, unknown(), after, mlir::ValueRange{right});
+        builder_.setInsertionPointToStart(after);
+        return boolean(after->getArgument(0));
+    }
+
     [[nodiscard]] auto binary(
         const ASTNode& node
     ) -> Expr
     {
         const bool relational = node.getType() == ASTNodeType::RelOp;
-        const Expr left = evaluate(*children(node)[relational ? 1 : 0]);
-        const Expr right = evaluate(*children(node)[relational ? 0 : 1]);
-
-        if (node.getType() == ASTNodeType::AddOp && node.getAddOp() == AddOpKind::Or)
-        {
-            return boolean(
-                mlir::arith::OrIOp::create(builder_, unknown(), truth(left), truth(right))
-            );
-        }
-        if (node.getType() == ASTNodeType::MultOp && node.getMultOp() == MultOpKind::And)
-        {
-            return boolean(
-                mlir::arith::AndIOp::create(builder_, unknown(), truth(left), truth(right))
-            );
-        }
+        const Expr left = evaluate(*children(node)[0]);
+        const Expr right = evaluate(*children(node)[1]);
 
         const bool floating =
             left.type.kind == Type::Kind::Float || right.type.kind == Type::Kind::Float;

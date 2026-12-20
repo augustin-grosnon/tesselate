@@ -1,0 +1,33 @@
+// Expected errors:
+// 16:5: error: Expected return type 'int', got 'void'
+// 20:5: error: Expected return type 'void', got 'int'
+// 28:11: error: Invalid operand type 'P' for operator '<'
+// 29:11: error: Invalid operand type 'array' for operator '=='
+// 30:9: error: Invalid operand type 'P' for operator '!'
+// 31:5: error: Array dimension mismatch: expected 0, got 1
+// 31:9: error: Invalid operand type 'array' for operator '-'
+// 32:11: error: Invalid operand type 'P' for operator '&&'
+
+class P {
+    pub x: int;
+}
+
+fn give() -> int {
+    return;
+}
+
+fn none() {
+    return 1;
+}
+
+fn main() {
+    let p: P;
+    let a: int[3];
+    let r: int;
+
+    r = p < 1;
+    r = a == a;
+    r = !p;
+    r = -a;
+    r = p && 1;
+}

@@ -159,7 +159,7 @@ void ASTVisitor::visit(
     visit(static_cast<ASTNode&>(node));
 }
 void ASTVisitor::visit(
-    RelExprNode& node
+    LogicOpNode& node
 )
 {
     visit(static_cast<ASTNode&>(node));
