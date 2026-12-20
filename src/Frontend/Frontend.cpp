@@ -224,6 +224,13 @@ auto Frontend::imports() const -> std::vector<fs::path>
            std::ranges::to<std::vector>();
 }
 
+auto Frontend::location(
+    size_t line
+) const -> const fs::path&
+{
+    return files_.at(line / linesPerFile).location;
+}
+
 auto Frontend::diagnostics(
     const DiagnosticOptions& options
 ) const -> std::vector<Diagnostic>

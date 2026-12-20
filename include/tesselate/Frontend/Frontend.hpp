@@ -61,6 +61,7 @@ public:
     [[nodiscard]] auto sources() const -> const SourceMap&;
     [[nodiscard]] auto identity() const -> std::string;
     [[nodiscard]] auto imports() const -> std::vector<std::filesystem::path>;
+    [[nodiscard]] auto location(size_t line) const -> const std::filesystem::path&;
     [[nodiscard]] auto diagnostics(const DiagnosticOptions& options) const
         -> std::vector<Diagnostic>;
     [[nodiscard]] auto importDiagnostics(bool failedImports) const -> std::vector<Diagnostic>;
