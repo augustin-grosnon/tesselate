@@ -111,6 +111,16 @@ public:
         {
             return {};
         }
+        if (symbols_.lookup<mlir::func::FuncOp>("main") != nullptr)
+        {
+            for (auto function : result_->getOps<mlir::func::FuncOp>())
+            {
+                if (!function.isExternal() && function.getSymName() != "main")
+                {
+                    function.setPrivate();
+                }
+            }
+        }
         return std::move(result_);
     }
 

@@ -481,7 +481,17 @@ auto lowerToLLVMDialect(
     passes.addPass(mlir::createConvertControlFlowToLLVMPass());
     passes.addPass(mlir::createConvertFuncToLLVMPass());
     passes.addPass(mlir::createReconcileUnrealizedCastsPass());
-    return passes.run(module);
+    if (mlir::failed(passes.run(module)))
+    {
+        return mlir::failure();
+    }
+    module.walk([](mlir::LLVM::LLVMFuncOp function) -> void {
+        if (function.isPrivate() && !function.isExternal())
+        {
+            function.setLinkage(mlir::LLVM::Linkage::Internal);
+        }
+    });
+    return mlir::success();
 }
 
 } // namespace tesselate
