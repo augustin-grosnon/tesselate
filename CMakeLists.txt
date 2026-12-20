@@ -242,12 +242,6 @@ target_link_libraries(
         TesselateOptions
 )
 
-target_compile_definitions(
-    TesselateBackend
-    PRIVATE
-        TESSELATE_RUNTIME_LIBRARY="$<TARGET_FILE:tesselate_runtime>"
-)
-
 add_dependencies(
     TesselateBackend
     tesselate_runtime
@@ -263,6 +257,19 @@ target_link_libraries(
     PRIVATE
         TesselateBackend
         TesselateOptions
+)
+
+install(
+    TARGETS
+        tesselate
+        tesselate-lsp
+    RUNTIME DESTINATION bin
+)
+
+install(
+    TARGETS
+        tesselate_runtime
+    ARCHIVE DESTINATION lib
 )
 
 enable_testing()

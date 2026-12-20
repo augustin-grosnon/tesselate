@@ -27,32 +27,11 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace tesselate
 {
-
-namespace
-{
-
-auto hostMachine(
-    std::string& error
-) -> std::unique_ptr<llvm::TargetMachine>
-{
-    llvm::InitializeNativeTarget();
-    llvm::InitializeNativeTargetAsmPrinter();
-    const llvm::Triple triple(llvm::sys::getDefaultTargetTriple());
-    const llvm::Target* target = llvm::TargetRegistry::lookupTarget(triple, error);
-    if (target == nullptr)
-    {
-        return nullptr;
-    }
-    return std::unique_ptr<llvm::TargetMachine>(
-        target->createTargetMachine(triple, "generic", "", llvm::TargetOptions{}, llvm::Reloc::PIC_)
-    );
-}
-
-} // namespace
 
 auto translateToLLVMIR(
     mlir::ModuleOp module, llvm::LLVMContext& context
@@ -63,21 +42,57 @@ auto translateToLLVMIR(
     return mlir::translateModuleToLLVMIR(module, context, "tesselate");
 }
 
-void optimize(
-    llvm::Module& module, int level
+HostTarget::HostTarget(
+    std::unique_ptr<llvm::TargetMachine> machine
 )
+    : machine_(std::move(machine))
+{
+}
+
+auto HostTarget::create(
+    std::string& error
+) -> std::unique_ptr<HostTarget>
+{
+    llvm::InitializeNativeTarget();
+    llvm::InitializeNativeTargetAsmPrinter();
+    const llvm::Triple triple(llvm::sys::getDefaultTargetTriple());
+    const llvm::Target* target = llvm::TargetRegistry::lookupTarget(triple, error);
+    if (target == nullptr)
+    {
+        return nullptr;
+    }
+    std::unique_ptr<llvm::TargetMachine> machine(
+        target->createTargetMachine(triple, "generic", "", llvm::TargetOptions{}, llvm::Reloc::PIC_)
+    );
+    if (machine == nullptr)
+    {
+        error = "no target machine for " + triple.str();
+        return nullptr;
+    }
+    return std::unique_ptr<HostTarget>(new HostTarget(std::move(machine)));
+}
+
+void HostTarget::configure(
+    llvm::Module& module
+) const
+{
+    module.setTargetTriple(machine_->getTargetTriple());
+    module.setDataLayout(machine_->createDataLayout());
+}
+
+void HostTarget::optimize(
+    llvm::Module& module, int level
+) const
 {
     if (level == 0)
     {
         return;
     }
-    std::string error;
-    const std::unique_ptr<llvm::TargetMachine> machine = hostMachine(error);
     llvm::LoopAnalysisManager loops;
     llvm::FunctionAnalysisManager functions;
     llvm::CGSCCAnalysisManager graphs;
     llvm::ModuleAnalysisManager modules;
-    llvm::PassBuilder builder(machine.get());
+    llvm::PassBuilder builder(machine_.get());
     builder.registerModuleAnalyses(modules);
     builder.registerCGSCCAnalyses(graphs);
     builder.registerFunctionAnalyses(functions);
@@ -96,18 +111,10 @@ void optimize(
     passes.run(module, modules);
 }
 
-auto writeObjectFile(
+auto HostTarget::writeObjectFile(
     llvm::Module& module, const std::filesystem::path& path, std::string& error
-) -> bool
+) const -> bool
 {
-    const std::unique_ptr<llvm::TargetMachine> machine = hostMachine(error);
-    if (machine == nullptr)
-    {
-        return false;
-    }
-    module.setTargetTriple(machine->getTargetTriple());
-    module.setDataLayout(machine->createDataLayout());
-
     std::error_code code;
     llvm::raw_fd_ostream out(path.string(), code, llvm::sys::fs::OF_None);
     if (code)
@@ -116,7 +123,7 @@ auto writeObjectFile(
         return false;
     }
     llvm::legacy::PassManager passes;
-    if (machine->addPassesToEmitFile(passes, out, nullptr, llvm::CodeGenFileType::ObjectFile))
+    if (machine_->addPassesToEmitFile(passes, out, nullptr, llvm::CodeGenFileType::ObjectFile))
     {
         error = "the target cannot emit object files";
         return false;
@@ -126,8 +133,29 @@ auto writeObjectFile(
     return true;
 }
 
+auto findRuntimeLibrary(
+    const std::filesystem::path& compiler
+) -> std::optional<std::filesystem::path>
+{
+    constexpr const char* name = "libtesselate_runtime.a";
+    const std::filesystem::path directory = compiler.parent_path();
+    for (const std::filesystem::path& candidate :
+         {directory / name, directory.parent_path() / "lib" / name})
+    {
+        std::error_code ignored;
+        if (std::filesystem::is_regular_file(candidate, ignored))
+        {
+            return candidate;
+        }
+    }
+    return std::nullopt;
+}
+
 auto linkExecutable(
-    const std::filesystem::path& object, const std::filesystem::path& output, std::string& error
+    const std::filesystem::path& object,
+    const std::filesystem::path& runtime,
+    const std::filesystem::path& output,
+    std::string& error
 ) -> bool
 {
     const llvm::ErrorOr<std::string> linker = llvm::sys::findProgramByName("cc");
@@ -137,7 +165,7 @@ auto linkExecutable(
         return false;
     }
     const std::vector<std::string> arguments{
-        *linker, object.string(), TESSELATE_RUNTIME_LIBRARY, "-lm", "-o", output.string()};
+        *linker, object.string(), runtime.string(), "-lm", "-o", output.string()};
     const std::vector<llvm::StringRef> references(arguments.begin(), arguments.end());
     if (llvm::sys::ExecuteAndWait(*linker, references, std::nullopt, {}, 0, 0, &error) != 0)
     {

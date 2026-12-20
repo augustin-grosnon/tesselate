@@ -23,6 +23,7 @@
 #include <fstream>
 #include <iterator>
 #include <llvm/IR/LLVMContext.h>
+#include <llvm/Support/FileSystem.h>
 #include <llvm/Support/raw_ostream.h>
 #include <memory>
 #include <mlir/IR/BuiltinOps.h>
@@ -67,6 +68,7 @@ enum class Parsed : unsigned char
 
 struct Options
 {
+    fs::path compiler;
     fs::path input;
     fs::path output;
     Emit emit = Emit::Executable;
@@ -387,6 +389,14 @@ auto compile(
         return 0;
     }
 
+    std::string error;
+    const std::unique_ptr<tesselate::HostTarget> target = tesselate::HostTarget::create(error);
+    if (target == nullptr)
+    {
+        std::println(stderr, "tesselate: {}", error);
+        return failureExitCode;
+    }
+
     llvm::LLVMContext llvmContext;
     std::unique_ptr<llvm::Module> llvmModule = tesselate::translateToLLVMIR(*module, llvmContext);
     if (llvmModule == nullptr)
@@ -394,17 +404,30 @@ auto compile(
         std::println(stderr, "tesselate: internal error while translating to LLVM IR");
         return failureExitCode;
     }
-    tesselate::optimize(*llvmModule, options.optimization);
+    target->configure(*llvmModule);
+    target->optimize(*llvmModule, options.optimization);
     if (options.emit == Emit::Llvm)
     {
         llvmModule->print(llvm::outs(), nullptr);
         return 0;
     }
 
-    std::string error;
+    std::optional<fs::path> runtime;
+    if (options.emit == Emit::Executable)
+    {
+        runtime = tesselate::findRuntimeLibrary(options.compiler);
+        if (!runtime)
+        {
+            std::println(
+                stderr,
+                "tesselate: cannot find libtesselate_runtime.a next to the compiler or in ../lib"
+            );
+            return failureExitCode;
+        }
+    }
     const fs::path object =
         options.emit == Emit::Object ? options.output : fs::path(options.output).concat(".o");
-    if (!tesselate::writeObjectFile(*llvmModule, object, error))
+    if (!target->writeObjectFile(*llvmModule, object, error))
     {
         std::println(stderr, "tesselate: {}", error);
         return failureExitCode;
@@ -413,7 +436,7 @@ auto compile(
     {
         return 0;
     }
-    const bool linked = tesselate::linkExecutable(object, options.output, error);
+    const bool linked = tesselate::linkExecutable(object, *runtime, options.output, error);
     std::error_code ignored;
     fs::remove(object, ignored);
     if (!linked)
@@ -433,6 +456,8 @@ auto main(
     try
     {
         Options options;
+        options.compiler =
+            llvm::sys::fs::getMainExecutable(argv[0], reinterpret_cast<void*>(&usage));
         switch (parseOptions(argc, argv, options))
         {
         case Parsed::Run:
