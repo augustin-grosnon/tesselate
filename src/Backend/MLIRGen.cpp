@@ -667,14 +667,12 @@ private:
         mlir::Value address, const Type& type
     )
     {
-        const auto layout = mlir::DataLayout::closest(module_->getOperation());
-        const auto bytes = static_cast<int64_t>(layout.getTypeSize(storageType(type)));
         mlir::LLVM::MemsetOp::create(
             builder_,
             unknown(),
             address,
             mlir::arith::ConstantOp::create(builder_, unknown(), builder_.getI8IntegerAttr(0)),
-            constant(bytes),
+            sizeOf(type),
             false
         );
         if (type.kind != Type::Kind::Class)
@@ -1203,11 +1201,23 @@ private:
         mlir::Value destination, mlir::Value source, const Type& type
     )
     {
-        const auto layout = mlir::DataLayout::closest(module_->getOperation());
-        const auto bytes = static_cast<int64_t>(layout.getTypeSize(storageType(type)));
-        mlir::LLVM::MemcpyOp::create(
-            builder_, unknown(), destination, source, constant(bytes), false
+        mlir::LLVM::MemcpyOp::create(builder_, unknown(), destination, source, sizeOf(type), false);
+    }
+
+    [[nodiscard]] auto sizeOf(
+        const Type& type
+    ) -> mlir::Value
+    {
+        const mlir::Value null = mlir::LLVM::ZeroOp::create(builder_, unknown(), pointer());
+        const mlir::Value end = mlir::LLVM::GEPOp::create(
+            builder_,
+            unknown(),
+            pointer(),
+            storageType(type),
+            null,
+            llvm::ArrayRef<mlir::LLVM::GEPArg>{1}
         );
+        return mlir::LLVM::PtrToIntOp::create(builder_, unknown(), i64(), end);
     }
 
     void copyObject(
