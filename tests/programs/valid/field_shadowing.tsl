@@ -1,0 +1,34 @@
+// Expected output:
+// 2
+// 0
+// 1.5
+// 2
+
+class Base {
+    pub x: float;
+
+    pub fn baseX() -> float {
+        return x;
+    }
+}
+
+class Derived : Base {
+    pub x: int;
+
+    pub fn ownX() -> int {
+        return x;
+    }
+}
+
+fn main() {
+    let d: Derived;
+    let b: Base;
+
+    d.x = 2;
+    b = d;
+    b.x = 1.5;
+    print(d.ownX());
+    print(d.baseX());
+    print(b.baseX());
+    print(d.x);
+}

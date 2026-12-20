@@ -3,6 +3,7 @@
 #include "tesselate/AST/ASTNode.hpp"
 #include "tesselate/Backend/ProgramModel.hpp"
 #include "tesselate/Dialect/Tsl.hpp"
+#include "tesselate/Semantic/Resolution.hpp"
 
 #include <charconv>
 #include <cstddef>
@@ -85,14 +86,14 @@ public:
     Generator(
         mlir::MLIRContext& context,
         const ProgramModel& model,
-        const std::unordered_map<const ASTNode*, std::string>& callTargets,
+        const Resolution& resolution,
         std::string_view fileName
     )
         : context_(context)
         , builder_(&context)
         , model_(model)
         , fileName_(fileName)
-        , callTargets_(callTargets)
+        , resolution_(resolution)
     {
     }
 
@@ -125,7 +126,7 @@ private:
     const ProgramModel& model_;
     std::map<std::string_view, mlir::LLVM::LLVMStructType, std::less<>> structTypes_;
     std::string_view fileName_;
-    const std::unordered_map<const ASTNode*, std::string>& callTargets_;
+    const Resolution& resolution_;
     bool failed_ = false;
     mlir::OwningOpRef<mlir::ModuleOp> module_;
     std::vector<std::map<std::string_view, Variable, std::less<>>> scopes_;
@@ -1134,8 +1135,8 @@ private:
         const ASTNode& id
     ) -> Expr
     {
-        const std::string_view name = id.getData();
-        if (const Variable* variable = lookupVariable(name))
+        if (const Variable* variable =
+                resolution_.fields.contains(&id) ? nullptr : lookupVariable(id.getData()))
         {
             return Expr{
                 .value = variable->address,
@@ -1143,7 +1144,11 @@ private:
                 .reference = variable->reference,
                 .runtimeDimensions = variable->runtimeDimensions};
         }
-        const Field* field = model_.findField(model_.classNamed(current_->owner), name);
+        const Field* field = resolvedField(id, current_->owner);
+        if (field == nullptr)
+        {
+            return invalid();
+        }
         return Expr{
             .value = fieldAddress(self_, current_->owner, field->key, true),
             .type = field->type,
@@ -1235,9 +1240,11 @@ private:
         const Expr& object, const ASTNode& member
     ) -> Expr
     {
-        const ASTNode& name =
-            member.getType() == ASTNodeType::DataMember ? *children(member)[0] : member;
-        const Field* field = model_.findField(model_.classNamed(object.type.name), name.getData());
+        const Field* field = resolvedField(member, object.type.name);
+        if (field == nullptr)
+        {
+            return invalid();
+        }
         Expr place{
             .value = fieldAddress(object.value, object.type.name, field->key, object.reference),
             .type = field->type,
@@ -1269,7 +1276,66 @@ private:
         }
     }
 
+    void internalError(
+        const ASTNode& node, std::string_view what
+    )
+    {
+        mlir::emitError(location(node), "internal error: ") << what;
+        failed_ = true;
+    }
+
+    [[nodiscard]] auto typeOf(
+        const ASTNode& node
+    ) -> Type
+    {
+        const auto found = resolution_.types.find(&node);
+        if (found == resolution_.types.end())
+        {
+            internalError(node, "expression without a type");
+            return {.kind = Type::Kind::Int, .name = {}, .dimensions = {}};
+        }
+        Type type = ProgramModel::namedType(found->second.name);
+        for (const int size : found->second.dimensions)
+        {
+            type.dimensions.push_back(size == 0 ? unsizedDimension : size);
+        }
+        return type;
+    }
+
+    [[nodiscard]] auto resolvedField(
+        const ASTNode& node, std::string_view className
+    ) -> const Field*
+    {
+        const auto found = resolution_.fields.find(&node);
+        const Field* field = found == resolution_.fields.end()
+                                 ? nullptr
+                                 : ProgramModel::field(model_.classNamed(className), found->second);
+        if (field == nullptr)
+        {
+            internalError(node, "field without a resolved owner");
+        }
+        return field;
+    }
+
+    [[nodiscard]] auto invalid() -> Expr
+    {
+        return Expr{
+            .value = constant(0),
+            .type = {.kind = Type::Kind::Int, .name = {}, .dimensions = {}},
+            .reference = false,
+            .runtimeDimensions = {}};
+    }
+
     [[nodiscard]] auto evaluate(
+        const ASTNode& node
+    ) -> Expr
+    {
+        Expr value = compute(node);
+        value.type = typeOf(node);
+        return value;
+    }
+
+    [[nodiscard]] auto compute(
         const ASTNode& node
     ) -> Expr
     {
@@ -1340,11 +1406,7 @@ private:
                 .value = negated, .type = value.type, .reference = false, .runtimeDimensions = {}};
         }
         default:
-            return Expr{
-                .value = constant(0),
-                .type = {.kind = Type::Kind::Int, .name = {}, .dimensions = {}},
-                .reference = false,
-                .runtimeDimensions = {}};
+            return invalid();
         }
     }
 
@@ -1551,18 +1613,13 @@ private:
             arguments.push_back(evaluate(*argument));
         }
 
-        const auto resolved = callTargets_.find(&node);
+        const auto resolved = resolution_.calls.find(&node);
         const Function* target =
-            resolved == callTargets_.end() ? nullptr : model_.function(resolved->second);
+            resolved == resolution_.calls.end() ? nullptr : model_.function(resolved->second);
         if (target == nullptr)
         {
-            mlir::emitError(location(node), "internal error: call without a resolved target");
-            failed_ = true;
-            return Expr{
-                .value = constant(0),
-                .type = {.kind = Type::Kind::Int, .name = {}, .dimensions = {}},
-                .reference = false,
-                .runtimeDimensions = {}};
+            internalError(node, "call without a resolved target");
+            return invalid();
         }
 
         std::optional<Expr> object;
@@ -1677,7 +1734,7 @@ private:
 auto generateModule(
     mlir::MLIRContext& context,
     ASTNode& program,
-    const std::unordered_map<const ASTNode*, std::string>& callTargets,
+    const Resolution& resolution,
     std::string_view fileName
 ) -> mlir::OwningOpRef<mlir::ModuleOp>
 {
@@ -1688,7 +1745,7 @@ auto generateModule(
         mlir::LLVM::LLVMDialect,
         tsl::TslDialect>();
     const ProgramModel model(program);
-    return Generator(context, model, callTargets, fileName).run(program);
+    return Generator(context, model, resolution, fileName).run(program);
 }
 
 } // namespace tesselate

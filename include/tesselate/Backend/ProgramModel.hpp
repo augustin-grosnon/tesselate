@@ -119,6 +119,7 @@ public:
     auto operator=(ProgramModel&&) -> ProgramModel& = delete;
     ~ProgramModel() = default;
 
+    [[nodiscard]] static auto namedType(std::string_view name) -> Type;
     [[nodiscard]] static auto parseType(const ASTNode* typeNode, const ASTNode* dimensions) -> Type;
 
     [[nodiscard]] auto classNamed(std::string_view name) const -> const Class&;
@@ -128,7 +129,7 @@ public:
     [[nodiscard]] auto methodKeys() const -> std::set<std::string, std::less<>>;
     [[nodiscard]] auto resolveMethod(const Class& info, std::string_view key) const
         -> const Function*;
-    [[nodiscard]] auto findField(const Class& info, std::string_view name) const -> const Field*;
+    [[nodiscard]] static auto field(const Class& info, std::string_view key) -> const Field*;
 
 private:
 

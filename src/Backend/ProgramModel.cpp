@@ -2,6 +2,7 @@
 
 #include "tesselate/AST/ASTNode.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -55,29 +56,30 @@ ProgramModel::ProgramModel(
     collectFunctions(program);
 }
 
+auto ProgramModel::namedType(
+    std::string_view name
+) -> Type
+{
+    if (name == "int")
+    {
+        return {.kind = Type::Kind::Int, .name = {}, .dimensions = {}};
+    }
+    if (name == "float")
+    {
+        return {.kind = Type::Kind::Float, .name = {}, .dimensions = {}};
+    }
+    if (name == "void" || name.empty())
+    {
+        return {.kind = Type::Kind::Void, .name = {}, .dimensions = {}};
+    }
+    return {.kind = Type::Kind::Class, .name = name, .dimensions = {}};
+}
+
 auto ProgramModel::parseType(
     const ASTNode* typeNode, const ASTNode* dimensions
 ) -> Type
 {
-    Type type;
-    const std::string_view name = typeNode != nullptr ? typeNode->getData() : "void";
-    if (name == "int")
-    {
-        type.kind = Type::Kind::Int;
-    }
-    else if (name == "float")
-    {
-        type.kind = Type::Kind::Float;
-    }
-    else if (name == "void" || name.empty())
-    {
-        type.kind = Type::Kind::Void;
-    }
-    else
-    {
-        type.kind = Type::Kind::Class;
-        type.name = name;
-    }
+    Type type = namedType(typeNode != nullptr ? typeNode->getData() : "void");
     if (dimensions != nullptr)
     {
         for (const ASTNode* dimension : children(*dimensions))
@@ -156,28 +158,12 @@ auto ProgramModel::resolveMethod(
     return nullptr;
 }
 
-auto ProgramModel::findField(
-    const Class& info, std::string_view name
-) const -> const Field*
+auto ProgramModel::field(
+    const Class& info, std::string_view key
+) -> const Field*
 {
-    for (const Field& field : info.ownFields)
-    {
-        if (field.name == name)
-        {
-            return &field;
-        }
-    }
-    for (const std::string_view base : info.bases)
-    {
-        if (auto found = classes_.find(base); found != classes_.end())
-        {
-            if (const Field* field = findField(found->second, name))
-            {
-                return field;
-            }
-        }
-    }
-    return nullptr;
+    const auto found = std::ranges::find(info.layout, key, &Field::key);
+    return found == info.layout.end() ? nullptr : &*found;
 }
 
 void ProgramModel::collectClasses(

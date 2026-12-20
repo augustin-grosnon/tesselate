@@ -3,6 +3,7 @@
 #include "tesselate/AST/ASTFilters.hpp"
 #include "tesselate/AST/ASTNode.hpp"
 #include "tesselate/Memory/Arena.hpp"
+#include "tesselate/Semantic/Resolution.hpp"
 #include "tesselate/Semantic/SemanticError.hpp"
 #include "tesselate/Semantic/SymbolTable.hpp"
 #include "tesselate/Semantic/TypeChecker.hpp"
@@ -17,7 +18,6 @@
 #include <optional>
 #include <ranges>
 #include <span>
-#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -34,10 +34,9 @@ auto SemanticAnalyzer::symbolTable() const noexcept -> const SymbolTable&
     return symbolTable_;
 }
 
-auto SemanticAnalyzer::callTargets() const noexcept
-    -> const std::unordered_map<const ASTNode*, std::string>&
+auto SemanticAnalyzer::resolution() const noexcept -> const Resolution&
 {
-    return typeChecker_.callTargets();
+    return typeChecker_.resolution();
 }
 
 auto SemanticAnalyzer::symbolTable() noexcept -> SymbolTable&
@@ -1098,15 +1097,6 @@ void SemanticAnalyzer::addClassMembersRecursive(
     }
     visited.insert(classInfo->name);
 
-    for (const std::string_view parentName : classInfo->inherits)
-    {
-        const ClassEntry* parent = symbolTable_.lookupClass(parentName);
-        if (parent != nullptr)
-        {
-            addClassMembersRecursive(parent, currentScope, visited);
-        }
-    }
-
     for (auto [memberName, memberSym] : classInfo->members)
     {
         if (SymbolTable::lookupSymbolInScope(memberName, currentScope) != nullptr)
@@ -1126,6 +1116,15 @@ void SemanticAnalyzer::addClassMembersRecursive(
         sym->visibility = memberSym->visibility;
         sym->classOwner = classInfo->name;
         symbolTable_.addSymbol(sym);
+    }
+
+    for (const std::string_view parentName : classInfo->inherits)
+    {
+        const ClassEntry* parent = symbolTable_.lookupClass(parentName);
+        if (parent != nullptr)
+        {
+            addClassMembersRecursive(parent, currentScope, visited);
+        }
     }
 }
 

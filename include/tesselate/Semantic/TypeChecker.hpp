@@ -2,6 +2,7 @@
 #define TESSELATE_SEMANTIC_TYPECHECKER_HPP
 
 #include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Semantic/Resolution.hpp"
 #include "tesselate/Semantic/SemanticError.hpp"
 #include "tesselate/Semantic/SymbolTable.hpp"
 
@@ -90,10 +91,9 @@ public:
     TypeChecker(TypeChecker&&) = delete;
     auto operator=(TypeChecker&&) -> TypeChecker& = delete;
 
-    [[nodiscard]] auto callTargets() const noexcept
-        -> const std::unordered_map<const ASTNode*, std::string>&
+    [[nodiscard]] auto resolution() const noexcept -> const Resolution&
     {
-        return callTargets_;
+        return resolution_;
     }
 
     void setCurrentClassContext(std::string_view className);
@@ -125,7 +125,9 @@ public:
 
 private:
 
-    std::unordered_map<const ASTNode*, std::string> callTargets_;
+    Resolution resolution_;
+
+    void recordField(const ASTNode& node, std::string_view owner, std::string_view name);
 
     void recordCall(
         const ASTNode& call,

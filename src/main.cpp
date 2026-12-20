@@ -359,7 +359,7 @@ auto compile(
     }
     mlir::MLIRContext context;
     mlir::OwningOpRef<mlir::ModuleOp> module = tesselate::generateModule(
-        context, *parser.getASTRoot(), analyzer->callTargets(), options.input.string()
+        context, *parser.getASTRoot(), analyzer->resolution(), options.input.string()
     );
     if (!module)
     {

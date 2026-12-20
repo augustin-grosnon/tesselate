@@ -2,6 +2,7 @@
 
 #include "tesselate/AST/ASTFilters.hpp"
 #include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Semantic/Resolution.hpp"
 #include "tesselate/Semantic/SemanticError.hpp"
 #include "tesselate/Semantic/SymbolTable.hpp"
 #include "tesselate/Utils/Ranges/Algorithms.hpp"
@@ -207,8 +208,16 @@ auto TypeChecker::inferType(
         idx < inferTypeDispatchTable_.size() &&
         "TypeChecker dispatch index must stay within the dispatch table bounds"
     );
-    return (idx < inferTypeDispatchTable_.size()) ? inferTypeDispatchTable_[idx](*this, node)
-                                                  : inferTypeUnknown(*this, node);
+    std::optional<TypeInfo> type = (idx < inferTypeDispatchTable_.size())
+                                       ? inferTypeDispatchTable_[idx](*this, node)
+                                       : inferTypeUnknown(*this, node);
+    if (type)
+    {
+        resolution_.types.insert_or_assign(
+            &node, ResolvedType{.name = type->baseType, .dimensions = type->dimensions}
+        );
+    }
+    return type;
 }
 
 auto TypeChecker::inferTypeUnknown(
@@ -427,8 +436,11 @@ auto TypeChecker::inferIdentifierType(
         return std::nullopt;
     }
 
-    TypeInfo info = makeTypeInfo(*sym);
-    return info;
+    if (sym->kind == SymbolKind::Property)
+    {
+        recordField(node, sym->classOwner, name);
+    }
+    return makeTypeInfo(*sym);
 }
 
 auto TypeChecker::inferArithmeticType(
@@ -552,7 +564,14 @@ void TypeChecker::recordCall(
     std::span<const ParameterEntry> parameters
 )
 {
-    callTargets_[&call] = callableSymbol(owner, name, parameters);
+    resolution_.calls.insert_or_assign(&call, callableSymbol(owner, name, parameters));
+}
+
+void TypeChecker::recordField(
+    const ASTNode& node, std::string_view owner, std::string_view name
+)
+{
+    resolution_.fields.insert_or_assign(&node, std::format("{}.{}", owner, name));
 }
 
 auto TypeChecker::argumentsMatchParameters(
@@ -1380,6 +1399,7 @@ auto TypeChecker::resolveClassMemberType(
         memberSym != nullptr)
     {
         checkMemberVisibility(memberSym, nullptr, memberName, memberOwner, memberNode);
+        recordField(memberNode, memberOwner, memberName);
         if (memberNode.getType() == ASTNodeType::DataMember)
         {
             const auto memberChildren = memberNode.getChildren();
