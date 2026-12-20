@@ -245,8 +245,11 @@ auto lexicalErrors(
                     .line = token->line,
                     .column = token->column,
                     .severity = "error",
-                    .message =
-                        std::format("{} '{}'", getErrorDescription(token->type), token->lexeme)}
+                    .message = token->type == TokenType::UnterminatedBlockComment
+                                   ? std::string(getErrorDescription(token->type))
+                                   : std::format(
+                                         "{} '{}'", getErrorDescription(token->type), token->lexeme
+                                     )}
             );
         }
     }

@@ -1,0 +1,48 @@
+// Expected errors:
+// 18:5: error: Expected ';' after the field (found 'pub')
+// 20:1: error: Expected a method name after 'fn' (found '}')
+// 22:20: error: Expected ':' after the parameter name (found ')')
+// 23:21: error: Expected an expression (found ';')
+// 24:14: error: Comparisons cannot be chained (found '<')
+// 27:11: error: Expected an expression (found '{')
+// 30:12: error: Expected ')' after the value (found ';')
+// 32:1: error: Expected ';' after the returned value (found '}')
+// 36:13: error: Expected ';' after the assignment (found '2')
+// 37:10: error: 'read' needs a variable (found 'f')
+// 38:7: error: Expected a name (found ';')
+// 41:9: error: Variables are declared at the top level of a function (found 'let')
+// 45:4: error: 'main' is defined twice (found 'main')
+
+class Point {
+    pub x: int
+    pub y: int;
+    fn
+}
+
+fn broken(a: int, b) -> int {
+    let c: int = a +;
+    if a < b < c {
+        return a;
+    }
+    while {
+        a = a - 1;
+    }
+    print(a;
+    return a
+}
+
+fn main() {
+    let p: Point;
+    p.x = 1 2;
+    read(f());
+    p.;
+    let late: int;
+    if p.x > 0 {
+        let inner: int;
+    }
+}
+
+fn main() {
+}
+
+garbage here

@@ -2,6 +2,7 @@
 
 #include "tesselate/AST/ASTNode.hpp"
 #include "tesselate/Lexer/Lexer.hpp"
+#include "tesselate/Lexer/LexerErrorDescriptions.hpp"
 #include "tesselate/Lexer/Token.hpp"
 #include "tesselate/Memory/Arena.hpp"
 
@@ -134,6 +135,11 @@ void Parser::syntaxError(
     std::string_view message, const Token* token
 )
 {
+    if (isErrorToken(token->type))
+    {
+        ++lexicalErrorsSeen_;
+        return;
+    }
     if (token == lastErrorToken_)
     {
         return;
@@ -177,8 +183,24 @@ void Parser::skipUntil(
     }
 }
 
+void Parser::ensureProgress(
+    const Token* start
+)
+{
+    if (peek() == start && !check(TokenType::EndOfFile))
+    {
+        advance();
+    }
+}
+
 void Parser::recover()
 {
+    if (previous_ != nullptr &&
+        (previous_->type == TokenType::Semi || previous_->type == TokenType::CloseCubr) &&
+        lastErrorToken_ != peek())
+    {
+        return;
+    }
     skipUntil(
         {TokenType::Semi,
          TokenType::CloseCubr,
@@ -202,7 +224,8 @@ auto Parser::program() -> ASTNode*
 
     while (!check(TokenType::EndOfFile))
     {
-        const size_t errorCount = parseErrors_.size();
+        const Token* start = peek();
+        const size_t errorCount = errorMark();
         if (check(TokenType::Class))
         {
             classes->addChild(classDeclaration(functions));
@@ -240,10 +263,11 @@ auto Parser::program() -> ASTNode*
             syntaxError("Expected 'class' or 'fn'", peek());
             advance();
         }
-        if (parseErrors_.size() != errorCount)
+        if (errorMark() != errorCount)
         {
             skipUntil({TokenType::Class, TokenType::Fn});
         }
+        ensureProgress(start);
     }
 
     if (mainBody == nullptr)
@@ -278,9 +302,10 @@ auto Parser::classDeclaration(
     {
         while (!check(TokenType::CloseCubr) && !check(TokenType::EndOfFile))
         {
-            const size_t errorCount = parseErrors_.size();
+            const Token* start = peek();
+            const size_t errorCount = errorMark();
             members->addChild(classMember(name, functions));
-            if (parseErrors_.size() != errorCount)
+            if (errorMark() != errorCount)
             {
                 skipUntil({TokenType::Pub, TokenType::Fn, TokenType::CloseCubr, TokenType::Class});
                 if (check(TokenType::Class))
@@ -288,6 +313,7 @@ auto Parser::classDeclaration(
                     break;
                 }
             }
+            ensureProgress(start);
         }
         expect(TokenType::CloseCubr, "Expected '}' after the class members");
     }
@@ -503,7 +529,8 @@ auto Parser::functionBody() -> ASTNode*
     std::vector<ASTNode*> statements;
     while (!check(TokenType::CloseCubr) && !check(TokenType::EndOfFile))
     {
-        const size_t errorCount = parseErrors_.size();
+        const Token* start = peek();
+        const size_t errorCount = errorMark();
         if (check(TokenType::Let))
         {
             localVariable(locals, statements);
@@ -512,10 +539,11 @@ auto Parser::functionBody() -> ASTNode*
         {
             statements.push_back(statement());
         }
-        if (parseErrors_.size() != errorCount)
+        if (errorMark() != errorCount)
         {
             recover();
         }
+        ensureProgress(start);
     }
     expect(TokenType::CloseCubr, "Expected '}' to end the function body");
 
@@ -561,19 +589,23 @@ auto Parser::block() -> ASTNode*
     }
     while (!check(TokenType::CloseCubr) && !check(TokenType::EndOfFile))
     {
-        const size_t errorCount = parseErrors_.size();
+        const Token* start = peek();
+        const size_t errorCount = errorMark();
         if (check(TokenType::Let))
         {
             syntaxError("Variables are declared at the top level of a function", peek());
+            skipUntil({TokenType::Semi, TokenType::CloseCubr});
+            accept(TokenType::Semi);
         }
         else
         {
             body->addChild(statement());
         }
-        if (parseErrors_.size() != errorCount)
+        if (errorMark() != errorCount)
         {
             recover();
         }
+        ensureProgress(start);
     }
     expect(TokenType::CloseCubr, "Expected '}' to end the block");
     return body;
@@ -791,6 +823,11 @@ auto Parser::postfix() -> ASTNode*
         return node;
     }
     default:
+        if (isErrorToken(token->type))
+        {
+            syntaxError("Expected an expression", token);
+            return makeLeaf<IntLitNode>(advance(), "0");
+        }
         syntaxError("Expected an expression", token);
         return nullptr;
     }

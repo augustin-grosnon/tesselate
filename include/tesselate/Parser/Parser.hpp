@@ -74,6 +74,7 @@ private:
     Token* current_{nullptr};
     Token* previous_{nullptr};
     const Token* lastErrorToken_{nullptr};
+    size_t lexicalErrorsSeen_{0};
     std::vector<std::string>* errorList_;
     std::vector<ParseError> parseErrors_;
 
@@ -111,6 +112,12 @@ private:
     [[nodiscard]] auto functionBody() -> ASTNode*;
     void localVariable(std::vector<ASTNode*>& locals, std::vector<ASTNode*>& statements);
     void recover();
+
+    [[nodiscard]] auto errorMark() const -> size_t
+    {
+        return parseErrors_.size() + lexicalErrorsSeen_;
+    }
+    void ensureProgress(const Token* start);
 
     [[nodiscard]] auto block() -> ASTNode*;
     [[nodiscard]] auto statement() -> ASTNode*;

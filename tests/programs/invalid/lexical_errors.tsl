@@ -1,0 +1,21 @@
+// Expected errors:
+// 12:18: error: Invalid number (leading zero in integer) '007'
+// 13:20: error: Invalid number (no digit after decimal point) '1.'
+// 14:20: error: Invalid number (no digit after exponent) '2e'
+// 15:18: error: Invalid number (alphabetic character in number) '12ab'
+// 16:20: error: Invalid character '#'
+// 17:20: error: Invalid character '&'
+// 18:20: error: Invalid character '|'
+// 21:1: error: Unterminated block comment
+
+fn main() {
+    let a: int = 007;
+    let b: float = 1.;
+    let c: float = 2e;
+    let d: int = 12ab;
+    let e: int = 4 # 2;
+    let f: int = 1 & 2;
+    let g: int = 1 | 2;
+}
+
+/* this comment never ends
