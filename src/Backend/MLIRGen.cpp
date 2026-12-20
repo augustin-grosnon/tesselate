@@ -1776,11 +1776,26 @@ private:
                           )
                       );
             trapIf(isZero, "tsl_division_error");
-            result = floating
-                         ? mlir::Value(mlir::arith::DivFOp::create(builder_, unknown(), a, b))
-                         : mlir::Value(mlir::arith::DivSIOp::create(builder_, unknown(), a, b));
+            result = floating ? mlir::Value(mlir::arith::DivFOp::create(builder_, unknown(), a, b))
+                              : integerDivision(a, b);
         }
         return Expr{.value = result, .type = type, .reference = false, .runtimeDimensions = {}};
+    }
+
+    [[nodiscard]] auto integerDivision(
+        mlir::Value dividend, mlir::Value divisor
+    ) -> mlir::Value
+    {
+        const mlir::Value byMinusOne = mlir::arith::CmpIOp::create(
+            builder_, unknown(), mlir::arith::CmpIPredicate::eq, divisor, constant(-1)
+        );
+        const mlir::Value safeDivisor =
+            mlir::arith::SelectOp::create(builder_, unknown(), byMinusOne, constant(1), divisor);
+        const mlir::Value quotient =
+            mlir::arith::DivSIOp::create(builder_, unknown(), dividend, safeDivisor);
+        const mlir::Value negated =
+            mlir::arith::SubIOp::create(builder_, unknown(), constant(0), dividend);
+        return mlir::arith::SelectOp::create(builder_, unknown(), byMinusOne, negated, quotient);
     }
 
     [[nodiscard]] auto compare(

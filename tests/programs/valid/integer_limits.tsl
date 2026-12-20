@@ -1,0 +1,21 @@
+// Expected output:
+// -9223372036854775807
+// -9223372036854775808
+// -9223372036854775808
+// 9223372036854775807
+// 3
+// -3
+
+fn main() {
+    let big: int = 9223372036854775807;
+    let small: int;
+
+    small = -big;
+    print(small);
+    small = small - 1;
+    print(small);
+    print(small / -1);
+    print(small - 1);
+    print(7 / 2);
+    print(-7 / 2);
+}
