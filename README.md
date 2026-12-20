@@ -42,21 +42,22 @@ Square{side=1.5}
 - Classes with fields and methods, multiple inheritance, and dynamic dispatch through object parameters and inside methods.
 - Overloaded functions and methods.
 - `&&` and `||` short-circuit. `return;` leaves a function that returns nothing.
+- Modules. `import geometry.shapes;` reads `geometry/shapes.tsl` next to the importing file and brings in what it declares, including what it imports itself.
 - Objects are values. Assignment copies them, and a derived object assigned to a base variable is sliced. Objects and arrays are passed by reference.
 - `print` writes numbers, arrays and objects. `read` reads numbers. Out-of-bounds indexes, division by zero and invalid input stop the program with exit code 84.
 
 ## How it works
 
 1. A hand-written lexer and a recursive descent parser with error recovery build the AST.
-2. Semantic analysis fills the symbol tables, checks types, overloads, inheritance and access, and resolves the target of every call.
-3. The AST is lowered to MLIR, with the `func`, `arith` and `cf` dialects for code, the LLVM dialect for memory, and a `tsl` dialect for what the language adds.
-4. A pass lowers `tsl`, then the standard passes reach the LLVM dialect, LLVM IR, an object file, and an executable linked with a small C runtime.
+2. Semantic analysis fills the symbol tables, checks types, overloads, inheritance and access, and resolves every call, field and expression type.
+3. Each module is lowered to MLIR on its own, with the `func`, `arith` and `cf` dialects for code, the LLVM dialect for memory, and a `tsl` dialect for what the language adds.
+4. The linker merges the modules. A pass then lowers `tsl` with the whole class hierarchy known, and the standard passes reach the LLVM dialect, LLVM IR, an object file, and an executable linked with a small C runtime.
 
-The `tsl` dialect holds each class as a symbol with its id, layout, fields and resolved methods. `tsl.field_addr` gives the address of a field through a reference. When subclasses place the field at different offsets, which multiple inheritance causes, it picks the offset from the class id stored in the object. `tsl.dispatch` calls a method through a reference, through one dispatcher per method that switches on the class id.
+The `tsl` dialect holds each class as a symbol with its layout, fields and resolved methods. Class ids are assigned when `tsl` is lowered, so modules compiled apart agree on them. `tsl.field_addr` gives the address of a field through a reference. When subclasses place the field at different offsets, which multiple inheritance causes, it picks the offset from the class id stored in the object. `tsl.dispatch` calls a method through a reference, through one dispatcher per method that switches on the class id.
 
 ```
-tsl.class @Square {ancestors = [@Shape], fields = ["Square.side"], id = 2 : i64,
-                   layout = !llvm.struct<"class.Square", (i64, f64)>,
+tsl.class @Square {ancestors = [@Shape], fields = ["Square.side"],
+                   layout = !llvm.struct<(i64, f64)>,
                    methods = {"area()" = @"Square.area()"}}
 
 func.func @"describe(Shape)"(%arg0: !llvm.ptr) {
@@ -86,9 +87,18 @@ cmake --install build/release --prefix ~/.local
 build/release/tesselate program.tsl -o program
 ```
 
+A program built from `main.tsl` includes every module it imports. Modules can also be compiled apart and linked later.
+
+```sh
+build/release/tesselate -c geometry/shapes.tsl
+build/release/tesselate -c main.tsl
+build/release/tesselate main.tslo shapes.tslo -o program
+```
+
 | Option | Effect |
 | --- | --- |
 | `-o <path>` | Output file |
+| `-c` | Compile each source file to a module (`.tslo`) without linking |
 | `--emit=<kind>` | `exe` (default), `obj`, `llvm`, `mlir`, `llvm-mlir`, `tokens`, `ast`, `ast-dot`, `symbols` |
 | `-O0` to `-O3` | Optimization level, `-O2` by default |
 | `-Wall` | Also warn about overloading, overriding and shadowing |
@@ -102,7 +112,7 @@ The [VS Code extension](editors/vscode) shows diagnostics, highlighting, hover, 
 
 ## Tests
 
-`tests/programs` holds 83 programs with their expected output and 14 invalid programs with their expected diagnostics. `tests/dialect` checks the dialect verifiers and the lowering with FileCheck. `./build.sh test` runs them all.
+`tests/programs` holds 86 programs with their expected output and 20 invalid programs with their expected diagnostics. Each folder in it is a program of several modules, built from source and again from modules compiled apart. `tests/dialect` checks the dialect verifiers and the lowering with FileCheck. `./build.sh test` runs them all.
 
 ## Credit
 
