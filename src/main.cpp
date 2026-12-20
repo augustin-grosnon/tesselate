@@ -231,31 +231,17 @@ void writeTokens(
     }
 }
 
-auto lexicalErrors(
-    const std::string& source, Arena& arena
-) -> std::vector<Diagnostic>
+auto lexicalDiagnostic(
+    const Token& token
+) -> Diagnostic
 {
-    std::vector<Diagnostic> diagnostics;
-    Lexer lexer(source.c_str(), arena);
-    for (Token* token = lexer.nextToken(); token->type != TokenType::EndOfFile;
-         token = lexer.nextToken())
-    {
-        if (isErrorToken(token->type))
-        {
-            diagnostics.push_back(
-                Diagnostic{
-                    .line = token->line,
-                    .column = token->column,
-                    .severity = "error",
-                    .message = token->type == TokenType::UnterminatedBlockComment
-                                   ? std::string(getErrorDescription(token->type))
-                                   : std::format(
-                                         "{} '{}'", getErrorDescription(token->type), token->lexeme
-                                     )}
-            );
-        }
-    }
-    return diagnostics;
+    return Diagnostic{
+        .line = token.line,
+        .column = token.column,
+        .severity = "error",
+        .message = token.type == TokenType::UnterminatedBlockComment
+                       ? std::string(getErrorDescription(token.type))
+                       : std::format("{} '{}'", getErrorDescription(token.type), token.lexeme)};
 }
 
 auto compile(
@@ -278,11 +264,14 @@ auto compile(
         writeTokens(source, arena, options.output);
         return 0;
     }
-    std::vector<Diagnostic> diagnostics = lexicalErrors(source, arena);
-
     Lexer lexer(source.c_str(), arena);
     Parser parser(lexer, arena);
     parser.parse();
+    std::vector<Diagnostic> diagnostics;
+    for (const Token* token : parser.lexicalErrors())
+    {
+        diagnostics.push_back(lexicalDiagnostic(*token));
+    }
     for (const ParseError& error : parser.parseErrors())
     {
         diagnostics.push_back(

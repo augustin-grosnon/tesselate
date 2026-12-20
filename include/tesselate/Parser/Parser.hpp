@@ -42,6 +42,11 @@ public:
         return parseErrors_;
     }
 
+    [[nodiscard]] auto lexicalErrors() const -> const std::vector<const Token*>&
+    {
+        return lexicalErrors_;
+    }
+
     [[nodiscard]] auto getSourceComments() const -> const std::unordered_map<size_t, std::string>&
     {
         return lexer_.getSourceComments();
@@ -77,6 +82,7 @@ private:
     size_t lexicalErrorsSeen_{0};
     std::vector<std::string>* errorList_;
     std::vector<ParseError> parseErrors_;
+    std::vector<const Token*> lexicalErrors_;
 
     template <std::derived_from<ASTNode> NodeType> [[nodiscard]] auto makeNode() -> NodeType*;
 

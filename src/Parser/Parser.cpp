@@ -83,6 +83,10 @@ auto Parser::peek() -> Token*
         {
             current_ = nullptr;
         }
+        else if (isErrorToken(current_->type))
+        {
+            lexicalErrors_.push_back(current_);
+        }
     }
     return current_;
 }
