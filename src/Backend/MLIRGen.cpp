@@ -1030,7 +1030,7 @@ private:
             tsl::NewlineOp::create(builder_, location(statement));
             break;
         case ASTNodeType::ReturnStat:
-            emitReturn(*children(statement)[0]);
+            emitReturn(statement);
             break;
         case ASTNodeType::StatBlock:
             emitStatements(statement);
@@ -1117,30 +1117,35 @@ private:
     }
 
     void emitReturn(
-        ASTNode& value
+        ASTNode& statement
     )
     {
-        const Expr result = evaluate(value);
+        const mlir::Location here = location(statement);
+        std::optional<Expr> result;
+        if (!children(statement).empty())
+        {
+            result = evaluate(*children(statement)[0]);
+        }
         if (current_ == nullptr)
         {
             const mlir::Value zero =
                 mlir::arith::ConstantOp::create(builder_, unknown(), builder_.getI32IntegerAttr(0));
-            mlir::func::ReturnOp::create(builder_, location(value), mlir::ValueRange{zero});
+            mlir::func::ReturnOp::create(builder_, here, mlir::ValueRange{zero});
         }
-        else if (current_->result.isObject())
+        else if (result && current_->result.isObject())
         {
-            copyObject(resultSlot_, current_->result, result);
-            mlir::func::ReturnOp::create(builder_, location(value));
+            copyObject(resultSlot_, current_->result, *result);
+            mlir::func::ReturnOp::create(builder_, here);
         }
-        else if (current_->result.isScalar())
+        else if (result && current_->result.isScalar())
         {
             mlir::func::ReturnOp::create(
-                builder_, location(value), mlir::ValueRange{convert(result, current_->result.kind)}
+                builder_, here, mlir::ValueRange{convert(*result, current_->result.kind)}
             );
         }
         else
         {
-            mlir::func::ReturnOp::create(builder_, location(value));
+            mlir::func::ReturnOp::create(builder_, here);
         }
         startUnreachableBlock();
     }

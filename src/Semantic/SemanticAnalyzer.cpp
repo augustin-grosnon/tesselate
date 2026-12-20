@@ -687,7 +687,7 @@ void SemanticAnalyzer::visitMainBody(
 {
     auto* mainEntry = arena_.create<FunctionEntry>();
     mainEntry->name = interner_.intern("main");
-    mainEntry->returnType = interner_.intern("");
+    mainEntry->returnType = interner_.intern("void");
     mainEntry->parameters = {};
     mainEntry->line = node.getLine();
     mainEntry->column = node.getColumn();

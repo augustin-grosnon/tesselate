@@ -669,10 +669,13 @@ auto Parser::printStatement() -> ASTNode*
 auto Parser::returnStatement() -> ASTNode*
 {
     const Token* keyword = advance();
-    ASTNode* value = expression();
-    expect(TokenType::Semi, "Expected ';' after the returned value");
     auto* statement = makeAt<ReturnStatNode>(keyword);
-    statement->addChild(value);
+    if (accept(TokenType::Semi) != nullptr)
+    {
+        return statement;
+    }
+    statement->addChild(expression());
+    expect(TokenType::Semi, "Expected ';' after the returned value");
     return statement;
 }
 
