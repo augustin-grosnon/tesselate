@@ -1,6 +1,6 @@
-tsl.class @A {ancestors = [], fields = ["A.x"], id = 1 : i64, layout = !llvm.struct<"class.A", (i64, i64)>, methods = {"speak()" = @"A.speak()"}}
-tsl.class @B {ancestors = [], fields = ["B.y"], id = 2 : i64, layout = !llvm.struct<"class.B", (i64, i64)>, methods = {}}
-tsl.class @C {ancestors = [@A, @B], fields = ["A.x", "B.y", "C.z"], id = 3 : i64, layout = !llvm.struct<"class.C", (i64, i64, i64, i64)>, methods = {"speak()" = @"C.speak()"}}
+tsl.class @A {ancestors = [], fields = ["A.x"], layout = !llvm.struct<"class.A", (i64, i64)>, methods = {"speak()" = @"A.speak()"}}
+tsl.class @B {ancestors = [], fields = ["B.y"], layout = !llvm.struct<"class.B", (i64, i64)>, methods = {}}
+tsl.class @C {ancestors = [@A, @B], fields = ["A.x", "B.y", "C.z"], layout = !llvm.struct<"class.C", (i64, i64, i64, i64)>, methods = {"speak()" = @"C.speak()"}}
 
 func.func @"A.speak()"(%self: !llvm.ptr) -> i64 {
   %0 = arith.constant 1 : i64
@@ -20,6 +20,13 @@ func.func @"C.speak()"(%self: !llvm.ptr) -> i64 {
 func.func @first(%object: !llvm.ptr) -> !llvm.ptr {
   %0 = tsl.field_addr %object, @A, "A.x" : !llvm.ptr -> !llvm.ptr
   return %0 : !llvm.ptr
+}
+
+// CHECK-LABEL: func.func @id
+// CHECK: arith.constant 3 : i64
+func.func @id() -> i64 {
+  %0 = tsl.class_id @C
+  return %0 : i64
 }
 
 // CHECK-LABEL: func.func @second

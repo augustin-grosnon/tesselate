@@ -192,6 +192,31 @@ struct LowerRead : mlir::OpRewritePattern<tsl::ReadOp>
     }
 };
 
+struct LowerClassId : mlir::OpRewritePattern<tsl::ClassIdOp>
+{
+    LowerClassId(
+        mlir::MLIRContext* context, const Classes& classes
+    )
+        : OpRewritePattern(context)
+        , classes_(classes)
+    {
+    }
+
+    auto matchAndRewrite(
+        tsl::ClassIdOp op, mlir::PatternRewriter& rewriter
+    ) const -> mlir::LogicalResult override
+    {
+        rewriter.replaceOpWithNewOp<mlir::arith::ConstantOp>(
+            op, rewriter.getI64IntegerAttr(classes_.at(op.getClassName().str()).id)
+        );
+        return mlir::success();
+    }
+
+private:
+
+    const Classes& classes_;
+};
+
 struct LowerFieldAddr : mlir::OpRewritePattern<tsl::FieldAddrOp>
 {
     LowerFieldAddr(
@@ -392,7 +417,6 @@ protected:
         module.walk([&](tsl::ClassOp op) -> void {
             ClassInfo info;
             info.name = op.getSymName().str();
-            info.id = static_cast<int64_t>(op.getId());
             info.layout = op.getLayout();
             for (mlir::Attribute field : op.getFields())
             {
@@ -414,10 +438,15 @@ protected:
             classes.emplace(info.name, std::move(info));
             declarations.push_back(op);
         });
+        int64_t nextId = 1;
+        for (auto& [name, info] : classes)
+        {
+            info.id = nextId++;
+        }
 
         mlir::RewritePatternSet patterns(&getContext());
         patterns.add<LowerWrite, LowerWriteText, LowerNewline, LowerRead>(&getContext());
-        patterns.add<LowerFieldAddr, LowerDispatch>(&getContext(), classes);
+        patterns.add<LowerClassId, LowerFieldAddr, LowerDispatch>(&getContext(), classes);
         if (mlir::failed(mlir::applyPatternsGreedily(module, std::move(patterns))))
         {
             signalPassFailure();

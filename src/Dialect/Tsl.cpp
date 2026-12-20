@@ -59,6 +59,13 @@ auto ClassOp::verify() -> mlir::LogicalResult
     return mlir::success();
 }
 
+auto ClassIdOp::verifySymbolUses(
+    mlir::SymbolTableCollection& symbolTable
+) -> mlir::LogicalResult
+{
+    return mlir::success(static_cast<bool>(lookupClass(*this, symbolTable, getClassNameAttr())));
+}
+
 auto FieldAddrOp::verifySymbolUses(
     mlir::SymbolTableCollection& symbolTable
 ) -> mlir::LogicalResult

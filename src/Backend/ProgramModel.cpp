@@ -170,12 +170,10 @@ void ProgramModel::collectClasses(
     const ASTNode& program
 )
 {
-    int64_t nextId = 1;
     for (const ASTNode* declaration : children(*children(program)[0]))
     {
         Class info;
         info.name = child(*declaration, ASTNodeType::Id)->getData();
-        info.id = nextId++;
         if (const ASTNode* bases = child(*declaration, ASTNodeType::InherList))
         {
             for (const ASTNode* base : children(*bases))

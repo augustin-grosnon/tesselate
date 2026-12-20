@@ -293,7 +293,6 @@ private:
                 builder_,
                 unknown(),
                 builder_.getStringAttr(info.name),
-                builder_.getI64IntegerAttr(info.id),
                 mlir::TypeAttr::get(structTypes_.at(info.name)),
                 builder_.getArrayAttr(fields),
                 builder_.getDictionaryAttr(methods),
@@ -417,7 +416,13 @@ private:
         builder_.setInsertionPointToStart(function.addEntryBlock());
         const mlir::Value self = function.getArgument(0);
         mlir::LLVM::StoreOp::create(
-            builder_, unknown(), constant(info.id), staticFieldAddress(self, info, 0)
+            builder_,
+            unknown(),
+            tsl::ClassIdOp::create(
+                builder_, unknown(), i64(), mlir::FlatSymbolRefAttr::get(&context_, info.name)
+            )
+                .getId(),
+            staticFieldAddress(self, info, 0)
         );
         for (size_t i = 0; i < info.layout.size(); ++i)
         {

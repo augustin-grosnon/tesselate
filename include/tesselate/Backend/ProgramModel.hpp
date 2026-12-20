@@ -100,7 +100,6 @@ struct Function
 struct Class
 {
     std::string_view name;
-    int64_t id = 0;
     std::vector<std::string_view> bases;
     std::vector<Field> ownFields;
     std::vector<Field> layout;

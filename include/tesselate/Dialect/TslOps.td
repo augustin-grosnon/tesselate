@@ -19,16 +19,16 @@ class Tsl_Op<string mnemonic, list<Trait> traits = []>
 def Tsl_Scalar : AnyTypeOf<[I64, F64]>;
 
 def Tsl_ClassOp : Tsl_Op<"class", [Symbol]> {
-  let summary = "Describes a class: its id, layout, fields and methods";
+  let summary = "Describes a class: its layout, fields and methods";
   let description = [{
-    Element 0 of `layout` holds the class id. Element `i + 1` holds the field
+    Element 0 of `layout` holds the class id, which lowering assigns once the
+    whole program is known. Element `i + 1` holds the field
     named `fields[i]`, written `Owner.name`. `methods` maps each method key to
     the function that runs it for this class, inherited ones included.
     `ancestors` lists every class this one derives from.
   }];
   let arguments = (ins
     SymbolNameAttr:$sym_name,
-    I64Attr:$id,
     TypeAttr:$layout,
     StrArrayAttr:$fields,
     DictionaryAttr:$methods,
@@ -36,6 +36,14 @@ def Tsl_ClassOp : Tsl_Op<"class", [Symbol]> {
   );
   let assemblyFormat = "$sym_name attr-dict";
   let hasVerifier = 1;
+}
+
+def Tsl_ClassIdOp : Tsl_Op<"class_id",
+    [Pure, DeclareOpInterfaceMethods<SymbolUserOpInterface>]> {
+  let summary = "The id that objects of a class hold in their header";
+  let arguments = (ins FlatSymbolRefAttr:$class_name);
+  let results = (outs I64:$id);
+  let assemblyFormat = "$class_name attr-dict";
 }
 
 def Tsl_FieldAddrOp : Tsl_Op<"field_addr",
