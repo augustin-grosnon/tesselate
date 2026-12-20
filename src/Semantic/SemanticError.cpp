@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <format>
 #include <span>
+#include <string>
 #include <string_view>
 
 SemanticErrorCollector::SemanticErrorCollector(

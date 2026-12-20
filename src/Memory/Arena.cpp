@@ -162,10 +162,10 @@ void Arena::callDtorsUntil(
         assert(
             dtors_ != nullptr && "Arena destructor list must be valid while unwinding destructors"
         );
-        Dtor* d = std::exchange(dtors_, dtors_->next);
+        const Dtor* d = std::exchange(dtors_, dtors_->next);
         d->call(d->object);
 #ifdef ARENA_USE_SYSTEM_ALLOC
-        std::free(d);
+        std::free(const_cast<Dtor*>(d));
 #endif
     }
 }
