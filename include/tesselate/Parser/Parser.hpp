@@ -118,6 +118,7 @@ private:
     [[nodiscard]] auto checkOneOf(std::initializer_list<TokenType> types) -> bool;
     auto accept(TokenType type) -> Token*;
     auto expect(TokenType type, std::string_view message) -> Token*;
+    void closeBlock(ASTNode* node, std::string_view message);
     void syntaxError(std::string_view message, const Token* token);
     void skipUntil(std::initializer_list<TokenType> stops);
 

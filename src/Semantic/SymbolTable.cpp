@@ -235,26 +235,12 @@ auto SymbolTable::getScopeAtLine(
     };
 
     Scope* result = globalScope_;
-    const Scope* current = globalScope_;
-
-    while (true)
+    for (Scope* scope : allScopes_)
     {
-        assert(current != nullptr && "SymbolTable scope walk must not encounter a null scope");
-        Scope* next = nullptr;
-        for (Scope* child : current->children)
+        if (scope != nullptr && contains(scope) && scope->startLine >= result->startLine)
         {
-            if (contains(child))
-            {
-                next = child;
-                break;
-            }
+            result = scope;
         }
-        if (next == nullptr)
-        {
-            break;
-        }
-        result = next;
-        current = next;
     }
 
     scopeCacheLine_ = line;

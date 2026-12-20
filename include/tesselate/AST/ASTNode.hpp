@@ -442,6 +442,18 @@ public:
         return column_;
     }
 
+    [[nodiscard]] auto getEndLine() const -> size_t
+    {
+        return endLine_;
+    }
+
+    void setEndLine(
+        size_t line
+    )
+    {
+        endLine_ = line;
+    }
+
     [[nodiscard]] virtual auto getAddOp() const noexcept -> AddOpKind
     {
         return AddOpKind::Unknown;
@@ -492,6 +504,7 @@ protected:
     Arena& arena_;
     size_t line_ = 0;
     size_t column_ = 0;
+    size_t endLine_ = 0;
 };
 
 static_assert(std::is_abstract_v<ASTNode>, "ASTNode must be an abstract class");

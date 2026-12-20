@@ -253,6 +253,7 @@ auto Parser::program() -> ASTNode*
                 }
                 hasMain_ = true;
                 mainBody = functionBody();
+                mainBody->setLocation(name->line, name->column);
             }
             else if (name != nullptr)
             {
@@ -345,7 +346,7 @@ auto Parser::classDeclaration(
             }
             ensureProgress(start);
         }
-        expect(TokenType::CloseCubr, "Expected '}' after the class members");
+        closeBlock(declaration, "Expected '}' after the class members");
     }
     declaration->addChild(members);
     return declaration;
@@ -547,6 +548,18 @@ auto Parser::variable(
     return declaration;
 }
 
+void Parser::closeBlock(
+    ASTNode* node, std::string_view message
+)
+{
+    const Token* close = expect(TokenType::CloseCubr, message);
+    if (close == nullptr)
+    {
+        close = previous_;
+    }
+    node->setEndLine(close != nullptr ? close->line : node->getLine());
+}
+
 auto Parser::functionBody() -> ASTNode*
 {
     auto* body = makeNode<StatBlockNode>();
@@ -575,7 +588,7 @@ auto Parser::functionBody() -> ASTNode*
         }
         ensureProgress(start);
     }
-    expect(TokenType::CloseCubr, "Expected '}' to end the function body");
+    closeBlock(body, "Expected '}' to end the function body");
 
     for (ASTNode* local : locals)
     {
@@ -637,7 +650,7 @@ auto Parser::block() -> ASTNode*
         }
         ensureProgress(start);
     }
-    expect(TokenType::CloseCubr, "Expected '}' to end the block");
+    closeBlock(body, "Expected '}' to end the block");
     return body;
 }
 

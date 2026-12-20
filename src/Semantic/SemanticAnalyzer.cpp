@@ -26,6 +26,26 @@
 #include <utility>
 #include <vector>
 
+namespace
+{
+
+auto lastLine(
+    const ASTNode& node
+) -> size_t
+{
+    size_t line = std::max(node.getLine(), node.getEndLine());
+    for (const ASTNode* child : node.getChildren())
+    {
+        if (child != nullptr)
+        {
+            line = std::max(line, lastLine(*child));
+        }
+    }
+    return line;
+}
+
+} // namespace
+
 auto SemanticAnalyzer::errors() const noexcept -> std::span<const SemanticError>
 {
     return errorCollector_.errors();
@@ -256,7 +276,7 @@ void SemanticAnalyzer::visit(
         processClassMemberList(*membList, *classInfo);
     }
 
-    symbolTable_.exitScope(node.getLine());
+    symbolTable_.exitScope(lastLine(node));
     processingDuplicateClassDecl_ = previousDuplicateDeclState;
     if (!isDuplicateDecl)
     {
@@ -369,7 +389,7 @@ void SemanticAnalyzer::visit(
     }
 
     typeChecker_.clearCurrentClassContext();
-    symbolTable_.exitScope(node.getLine());
+    symbolTable_.exitScope(lastLine(node));
     currentFunction_ = {};
     currentFunctionSignature_ = nullptr;
 }
@@ -471,14 +491,14 @@ void SemanticAnalyzer::visit(
     {
         symbolTable_.enterScope("if-then", ScopeKind::Block, node.getLine());
         children[1]->accept(*this);
-        symbolTable_.exitScope();
+        symbolTable_.exitScope(lastLine(*children[1]));
     }
 
     if (children.size() > 2 && children[2] != nullptr)
     {
         symbolTable_.enterScope("if-else", ScopeKind::Block, node.getLine());
         children[2]->accept(*this);
-        symbolTable_.exitScope();
+        symbolTable_.exitScope(lastLine(*children[2]));
     }
 }
 
@@ -501,7 +521,7 @@ void SemanticAnalyzer::visit(
     {
         symbolTable_.enterScope("while", ScopeKind::Block, node.getLine());
         children[1]->accept(*this);
-        symbolTable_.exitScope();
+        symbolTable_.exitScope(lastLine(*children[1]));
     }
 }
 
@@ -644,7 +664,7 @@ void SemanticAnalyzer::visitMainBody(
     currentFunction_ = "main";
     currentFunctionSignature_ = mainEntry;
     node.accept(*this);
-    symbolTable_.exitScope(node.getLine());
+    symbolTable_.exitScope(lastLine(node));
     currentFunction_ = {};
     currentFunctionSignature_ = nullptr;
 }
