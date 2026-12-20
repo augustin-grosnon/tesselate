@@ -2,7 +2,6 @@
 
 #include "tesselate/Memory/Arena.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <format>
 #include <span>

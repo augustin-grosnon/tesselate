@@ -37,7 +37,7 @@ private:
     int fd_;
     static constexpr size_t BUF_SIZE = 1 << 20;
     std::unique_ptr<char[]> buf_;
-    size_t pos_;
+    size_t pos_{0};
 };
 
 #endif // TESSELATE_UTILS_IO_FILEWRITER_HPP

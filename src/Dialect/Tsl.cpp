@@ -1,5 +1,11 @@
 #include "tesselate/Dialect/Tsl.hpp"
 
+#include <mlir/Dialect/LLVMIR/LLVMTypes.h>
+#include <mlir/IR/Attributes.h>
+#include <mlir/IR/BuiltinAttributes.h>
+#include <mlir/IR/Operation.h>
+#include <mlir/IR/SymbolTable.h>
+#include <mlir/Support/LLVM.h>
 #include <tesselate/Dialect/TslDialect.cpp.inc>
 
 #define GET_OP_CLASSES
@@ -20,10 +26,10 @@ namespace
 {
 
 auto lookupClass(
-    mlir::Operation* user, mlir::SymbolTableCollection& symbols, mlir::FlatSymbolRefAttr name
+    mlir::Operation* user, mlir::SymbolTableCollection& symbolTable, mlir::FlatSymbolRefAttr name
 ) -> ClassOp
 {
-    auto found = symbols.lookupNearestSymbolFrom<ClassOp>(user, name);
+    auto found = symbolTable.lookupNearestSymbolFrom<ClassOp>(user, name);
     if (!found)
     {
         user->emitOpError() << "refers to unknown class " << name;
@@ -54,10 +60,10 @@ auto ClassOp::verify() -> mlir::LogicalResult
 }
 
 auto FieldAddrOp::verifySymbolUses(
-    mlir::SymbolTableCollection& symbols
+    mlir::SymbolTableCollection& symbolTable
 ) -> mlir::LogicalResult
 {
-    ClassOp owner = lookupClass(*this, symbols, getClassNameAttr());
+    ClassOp owner = lookupClass(*this, symbolTable, getClassNameAttr());
     if (!owner)
     {
         return mlir::failure();
@@ -73,10 +79,10 @@ auto FieldAddrOp::verifySymbolUses(
 }
 
 auto DispatchOp::verifySymbolUses(
-    mlir::SymbolTableCollection& symbols
+    mlir::SymbolTableCollection& symbolTable
 ) -> mlir::LogicalResult
 {
-    ClassOp owner = lookupClass(*this, symbols, getClassNameAttr());
+    ClassOp owner = lookupClass(*this, symbolTable, getClassNameAttr());
     if (!owner)
     {
         return mlir::failure();

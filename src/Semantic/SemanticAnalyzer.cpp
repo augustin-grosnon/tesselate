@@ -14,11 +14,12 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <format>
 #include <optional>
 #include <ranges>
 #include <span>
+#include <string>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -642,7 +643,7 @@ void SemanticAnalyzer::visit(
         return;
     }
 
-    ClassEntry* classInfo = symbolTable_.lookupClass(recvSym->type);
+    const ClassEntry* classInfo = symbolTable_.lookupClass(recvSym->type);
     if (classInfo == nullptr)
     {
         return;

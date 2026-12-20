@@ -13,7 +13,7 @@ FileWriter::FileWriter(
     const std::filesystem::path& path
 )
     : fd_(::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644))
-    , pos_(0)
+
 {
     if (fd_ >= 0)
     {

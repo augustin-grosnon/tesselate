@@ -2,7 +2,7 @@
 #include "tesselate/Dialect/Tsl.hpp"
 
 #include <mlir/Dialect/Arith/IR/Arith.h>
-#include <mlir/Dialect/ControlFlow/IR/ControlFlowOps.h>
+#include <mlir/Dialect/ControlFlow/IR/ControlFlow.h>
 #include <mlir/Dialect/Func/IR/FuncOps.h>
 #include <mlir/Dialect/LLVMIR/LLVMDialect.h>
 #include <mlir/IR/DialectRegistry.h>
@@ -20,5 +20,7 @@ auto main(
         mlir::LLVM::LLVMDialect,
         tesselate::tsl::TslDialect>();
     tesselate::registerLowerTslPass();
-    return mlir::asMainReturnCode(mlir::MlirOptMain(argc, argv, "Tesselate dialect tool", registry));
+    return mlir::asMainReturnCode(
+        mlir::MlirOptMain(argc, argv, "Tesselate dialect tool", registry)
+    );
 }

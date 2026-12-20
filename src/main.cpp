@@ -353,6 +353,10 @@ auto compile(
         return 0;
     }
 
+    if (!analyzer)
+    {
+        return failureExitCode;
+    }
     mlir::MLIRContext context;
     mlir::OwningOpRef<mlir::ModuleOp> module = tesselate::generateModule(
         context, *parser.getASTRoot(), analyzer->callTargets(), options.input.string()
@@ -401,19 +405,6 @@ auto compile(
         return 0;
     }
 
-    std::optional<fs::path> runtime;
-    if (options.emit == Emit::Executable)
-    {
-        runtime = tesselate::findRuntimeLibrary(options.compiler);
-        if (!runtime)
-        {
-            std::println(
-                stderr,
-                "tesselate: cannot find libtesselate_runtime.a next to the compiler or in ../lib"
-            );
-            return failureExitCode;
-        }
-    }
     const fs::path object =
         options.emit == Emit::Object ? options.output : fs::path(options.output).concat(".o");
     if (!target->writeObjectFile(*llvmModule, object, error))
@@ -424,6 +415,15 @@ auto compile(
     if (options.emit == Emit::Object)
     {
         return 0;
+    }
+    const std::optional<fs::path> runtime = tesselate::findRuntimeLibrary(options.compiler);
+    if (!runtime)
+    {
+        std::println(
+            stderr,
+            "tesselate: cannot find libtesselate_runtime.a next to the compiler or in ../lib"
+        );
+        return failureExitCode;
     }
     const bool linked = tesselate::linkExecutable(object, *runtime, options.output, error);
     std::error_code ignored;

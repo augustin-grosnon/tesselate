@@ -7,7 +7,7 @@ readonly BUILD_ROOT="${ROOT_DIR}/build"
 readonly CACHE_ROOT="${ROOT_DIR}/.cache"
 readonly PRESETS=(release debug sanitizers)
 readonly LINT_PRESET="debug"
-readonly SOURCE_DIRS=(include src)
+readonly SOURCE_DIRS=(include src tools)
 
 preset="release"
 clean=false
@@ -154,12 +154,12 @@ lint()
     local -a options=(
         run-clang-tidy -quiet
         -p "$BUILD_ROOT/$preset"
-        "-header-filter=^$ROOT_DIR/(include|src)/.*"
+        "-header-filter=^$ROOT_DIR/(include|src|tools)/.*"
     )
     "$apply_fixes" && options+=(-fix '-warnings-as-errors=-*')
     [[ -t 1 ]] && options+=(-use-color=1)
     local status=0
-    run "${options[@]}" "^$ROOT_DIR/src/.*" || status=1
+    run "${options[@]}" "^$ROOT_DIR/(src|tools)/.*" || status=1
     if "$apply_fixes"; then
         format_sources || status=1
     else
