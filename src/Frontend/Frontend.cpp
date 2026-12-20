@@ -231,6 +231,13 @@ auto Frontend::location(
     return files_.at(line / linesPerFile).location;
 }
 
+auto Frontend::importLocation(
+    const Import& import
+) const -> fs::path
+{
+    return files_.front().location.parent_path() / modulePath(import.module);
+}
+
 auto Frontend::diagnostics(
     const DiagnosticOptions& options
 ) const -> std::vector<Diagnostic>

@@ -56,6 +56,9 @@ test('go to definition reaches local and imported declarations', async () =>
     assert.equal(target(30, 'id'), 'imports/geometry/base.tsl:2');
     assert.equal(target(32, 'area'), 'imports/geometry/shapes.tsl:6');
     assert.equal(target(32, 's'), 'imports/main.tsl:26');
+    assert.equal(target(18, 'geometry'), 'imports/geometry/shapes.tsl:1');
+    assert.equal(target(18, 'shapes'), 'imports/geometry/shapes.tsl:1');
+    assert.equal(target(19, 'helper'), 'imports/helper.tsl:1');
 });
 
 test('hover describes imported functions and inherited fields', async () =>
@@ -105,10 +108,11 @@ test('document symbols list only the open file', async () =>
 
 test('import errors reach the editor', async () =>
 {
-    const { analyzer } = await open('import_errors/main.tsl');
+    const { document, analyzer } = await open('import_errors/main.tsl');
+    assert.equal(new DefinitionProvider(analyzer).provideDefinition(position(document, 8, 'round'), document), null);
     const messages = analyzer.getErrors().map((error) => `${error.line}:${error.column}: ${error.message}`);
     assert.deepEqual(messages, [
-        "5:8: Cannot find module 'shapes.round' at 'shapes/round.tsl'",
-        "6:8: Imported module 'deep/broken.tsl' has errors",
+        "8:8: Cannot find module 'shapes.round' at 'shapes/round.tsl'",
+        "9:8: Imported module 'deep/broken.tsl' has errors",
     ]);
 });

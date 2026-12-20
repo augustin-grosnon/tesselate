@@ -7,7 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-SECTIONS = ("diagnostics", "declarations", "references", "scopes")
+SECTIONS = ("diagnostics", "declarations", "imports", "references", "scopes")
 
 
 def header_blocks(path):
@@ -69,6 +69,14 @@ def references(output, names):
     return sorted(found)
 
 
+def imports(output, root):
+    found = []
+    for entry in output["imports"]:
+        file = Path(entry["file"]).relative_to(root.parent.resolve()).as_posix() if "file" in entry else "missing"
+        found.append(f"{entry['module']} {entry['line']}:{entry['column']} {file}")
+    return sorted(found)
+
+
 def scopes(output):
     return sorted(f"{scope['name']} {scope['startLine']}-{scope['endLine']}" for scope in output["scopes"] if scope["id"] != 0)
 
@@ -79,6 +87,7 @@ def check_case(server, root):
     actual = {
         "diagnostics": [f"{line}:{column}: {severity}: {message}" for line, column, severity, message in diagnostics(output)],
         "declarations": declarations(output, root),
+        "imports": imports(output, root),
         "references": references(output, {line.split()[0] for line in expected.get("references", [])}),
         "scopes": scopes(output),
     }

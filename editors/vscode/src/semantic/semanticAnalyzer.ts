@@ -1,4 +1,4 @@
-import { ClassInfo, FunctionSignature, ParameterInfo, LSPDriverOutput, ClassRaw, FunctionRaw, ScopeRaw, SymbolRaw, ParameterRaw, SymbolInfo } from '../types';
+import { ClassInfo, FunctionSignature, ParameterInfo, LSPDriverOutput, ClassRaw, FunctionRaw, ScopeRaw, SymbolRaw, ParameterRaw, SymbolInfo, ImportRaw } from '../types';
 import { SymbolTable, Symbol, Scope } from './symbolTable';
 import { SemanticErrorBuilder, SemanticError, SemanticErrorKind, SemanticErrorSeverity } from './semanticErrors';
 import { Logger } from '../utils';
@@ -239,6 +239,11 @@ export class SemanticAnalyzer
             this.symbolTable.addSymbol(symbol, scope);
             this.logger?.log(`[SemanticAnalyzer] Registered '${sym.name}' in scope '${scope.name}'`);
         }
+    }
+
+    getImports(): ImportRaw[]
+    {
+        return this.lspOutput.imports ?? [];
     }
 
     getSymbolTable(): SymbolTable

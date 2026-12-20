@@ -35,6 +35,16 @@ export interface LSPDriverOutput
     symbols?: SymbolRaw[];
     classes?: ClassRaw[];
     functions?: FunctionRaw[];
+    imports?: ImportRaw[];
+}
+
+export interface ImportRaw
+{
+    module: string;
+    line: number;
+    column: number;
+    length: number;
+    file?: string;
 }
 
 export interface ScopeRaw

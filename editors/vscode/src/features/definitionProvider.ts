@@ -24,6 +24,14 @@ export class DefinitionProvider
 
         if (line >= lines.length) return null;
 
+        const imported = this.semanticAnalyzer.getImports().find((entry) =>
+            entry.line === line + 1 && character >= entry.column - 1 && character <= entry.column - 1 + entry.length);
+        if (imported)
+        {
+            this.logger?.log(`[DefinitionProvider] Import hit: ${imported.module}`);
+            return imported.file ? this.toLocation(params.textDocument.uri, { line: 1, column: 1, file: imported.file }, 0) : null;
+        }
+
         const lineText = lines[line];
         const wordRange = this.getWordRangeAtPosition(lineText, character);
         if (!wordRange)

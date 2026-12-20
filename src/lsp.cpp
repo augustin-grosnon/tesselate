@@ -536,6 +536,35 @@ static void outputFunctionObject(
     std::cout << "}";
 }
 
+static void outputImportsArray(
+    const Frontend& frontend
+)
+{
+    std::cout << "\"imports\":[";
+    bool first = true;
+    for (const Import& import : frontend.rootParser().imports())
+    {
+        outputCommaIfNeeded(first);
+        std::cout << std::format(
+            R"({{"module":"{}","line":{},"column":{},"length":{})",
+            utils::str::toEscapedJson(import.module),
+            import.name->line,
+            import.name->column,
+            import.module.size()
+        );
+        const fs::path location = frontend.importLocation(import);
+        std::error_code ignored;
+        if (fs::is_regular_file(location, ignored))
+        {
+            std::cout << std::format(
+                R"(,"file":"{}")", utils::str::toEscapedJson(fs::absolute(location).string())
+            );
+        }
+        std::cout << "}";
+    }
+    std::cout << "]";
+}
+
 static void outputFunctionsArray(
     const SemanticAnalyzer& analyzer, const Frontend& frontend
 )
@@ -594,6 +623,8 @@ static void outputJSON(
     outputClassesArray(analyzer, frontend);
     std::cout << ",";
     outputFunctionsArray(analyzer, frontend);
+    std::cout << ",";
+    outputImportsArray(frontend);
     std::cout << "}\n";
 }
 
