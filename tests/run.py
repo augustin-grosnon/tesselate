@@ -4,6 +4,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+STAGES = (".tokens", ".ast", ".dot", ".symbols", ".mlir", ".llvm.mlir", ".ll", ".o")
+
 
 def header_block(lines, title):
     stripped = [line.strip() for line in lines]
@@ -58,9 +60,13 @@ def run_file(compiler, source, workdir, invalid):
             return line.strip() if line.startswith("tesselate:") else ""
 
         return compare_errors(compiled, expected, normalize)
-    compiled = compile_program(compiler, ["-w", "-o", str(executable), str(source)], None)
+    compiled = compile_program(compiler, ["-w", "--emit=all", "-o", str(executable), str(source)], None)
     if compiled.returncode != 0:
         return f"does not compile:\n{compiled.stderr.strip()}"
+    outputs = {stage: executable.with_name(executable.name + stage) for stage in STAGES}
+    missing = [stage for stage, path in outputs.items() if not path.is_file() or not path.stat().st_size]
+    if missing:
+        return "--emit=all wrote no " + ", ".join(missing)
     expected = header_block(lines, "Expected output")
     return None if expected is None else run_program(executable, lines, expected)
 

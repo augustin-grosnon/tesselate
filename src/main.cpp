@@ -59,6 +59,7 @@ enum class Emit : unsigned char
     Llvm,
     Object,
     Executable,
+    All,
 };
 
 enum class Parsed : unsigned char
@@ -89,7 +90,8 @@ void usage()
         "  -o <path>          Output file (default: the first input name without extension)\n"
         "  -c                 Compile each source file to a module (.tslo) without linking\n"
         "  --emit=<kind>      exe, obj, llvm (LLVM IR), mlir (Tesselate dialect),\n"
-        "                     llvm-mlir (LLVM dialect), tokens, ast, ast-dot or symbols\n"
+        "                     llvm-mlir (LLVM dialect), tokens, ast, ast-dot, symbols,\n"
+        "                     or all to keep every stage in files next to the output\n"
         "  -O0, -O1, -O2, -O3 Optimization level (default: -O2)\n"
         "  -w                 Hide warnings\n"
         "  -Wall              Also warn about overloading, overriding and shadowing\n"
@@ -101,7 +103,7 @@ auto parseEmit(
     std::string_view kind
 ) -> std::optional<Emit>
 {
-    static constexpr std::array<std::pair<std::string_view, Emit>, 9> kinds{
+    static constexpr std::array<std::pair<std::string_view, Emit>, 10> kinds{
         {
             {"tokens", Emit::Tokens},
             {"ast", Emit::Ast},
@@ -112,6 +114,7 @@ auto parseEmit(
             {"llvm", Emit::Llvm},
             {"obj", Emit::Object},
             {"exe", Emit::Executable},
+            {"all", Emit::All},
         },
     };
     for (const auto& [name, emit] : kinds)
@@ -280,10 +283,9 @@ void report(
 }
 
 auto writeTokens(
-    const Options& options
+    const fs::path& input, const fs::path& output
 ) -> int
 {
-    const fs::path& input = options.inputs.front();
     std::ifstream file(input);
     if (!file)
     {
@@ -294,7 +296,7 @@ auto writeTokens(
         (std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>()
     );
     Arena arena;
-    std::ofstream out(options.output);
+    std::ofstream out(output);
     Lexer lexer(source.c_str(), arena);
     for (Token* token = lexer.nextToken(); token->type != TokenType::EndOfFile;
          token = lexer.nextToken())
@@ -317,7 +319,7 @@ auto dump(
 {
     if (options.emit == Emit::Tokens)
     {
-        return writeTokens(options);
+        return writeTokens(options.inputs.front(), options.output);
     }
     const fs::path& input = options.inputs.front();
     Arena arena;
@@ -342,6 +344,48 @@ auto dump(
     const DiagnosticOptions shown = diagnosticOptions(options, true);
     report(frontend, shown);
     return frontend.succeeded(shown) ? 0 : failureExitCode;
+}
+
+auto withExtension(
+    const fs::path& base, std::string_view extension
+) -> fs::path
+{
+    return fs::path(base).concat(extension);
+}
+
+auto writeStages(
+    const fs::path& input, const fs::path& base
+) -> int
+{
+    Arena arena;
+    const Frontend frontend(input, arena);
+    if (!frontend.opened())
+    {
+        return 0;
+    }
+    TextASTWriter(withExtension(base, ".ast")).write(frontend.rootParser().getASTRoot());
+    DotASTWriter(withExtension(base, ".dot")).write(frontend.rootParser().getASTRoot());
+    if (frontend.analyzer() != nullptr)
+    {
+        SymbolTableWriter(withExtension(base, ".symbols"))
+            .write(frontend.analyzer()->symbolTable());
+    }
+    return writeTokens(input, withExtension(base, ".tokens"));
+}
+
+auto stageOutput(
+    const Options& options, Emit stage, std::string_view extension
+) -> std::optional<fs::path>
+{
+    if (options.emit == stage)
+    {
+        return options.output;
+    }
+    if (options.emit == Emit::All)
+    {
+        return withExtension(options.output, extension);
+    }
+    return std::nullopt;
 }
 
 auto compileModule(
@@ -482,7 +526,8 @@ auto loadProgram(
     {
         std::println(stderr, "tesselate: {}", error);
     }
-    if (program && options.emit == Emit::Executable && (*program).lookupSymbol("main") == nullptr)
+    if (program && (options.emit == Emit::Executable || options.emit == Emit::All) &&
+        (*program).lookupSymbol("main") == nullptr)
     {
         std::println(stderr, "tesselate: no module defines 'main'");
         return {};
@@ -494,6 +539,17 @@ auto build(
     const Options& options
 ) -> int
 {
+    if (options.emit == Emit::All)
+    {
+        for (const fs::path& input : options.inputs)
+        {
+            if (!isModuleFile(input) &&
+                writeStages(input, options.output.parent_path() / input.stem()) != 0)
+            {
+                return failureExitCode;
+            }
+        }
+    }
     mlir::MLIRContext context;
     tesselate::loadDialects(context);
     mlir::OwningOpRef<mlir::ModuleOp> module = loadProgram(options, context);
@@ -501,22 +557,29 @@ auto build(
     {
         return failureExitCode;
     }
+    const auto printModule = [&](llvm::raw_ostream& out) -> void { module->print(out); };
+    if (const auto path = stageOutput(options, Emit::Mlir, ".mlir");
+        path && writeText(*path, printModule) != 0)
+    {
+        return failureExitCode;
+    }
     if (options.emit == Emit::Mlir)
     {
-        return writeText(options.output, [&](llvm::raw_ostream& out) -> void {
-            module->print(out);
-        });
+        return 0;
     }
     if (mlir::failed(tesselate::lowerToLLVMDialect(*module)))
     {
         std::println(stderr, "tesselate: internal error while lowering to LLVM");
         return failureExitCode;
     }
+    if (const auto path = stageOutput(options, Emit::LowMlir, ".llvm.mlir");
+        path && writeText(*path, printModule) != 0)
+    {
+        return failureExitCode;
+    }
     if (options.emit == Emit::LowMlir)
     {
-        return writeText(options.output, [&](llvm::raw_ostream& out) -> void {
-            module->print(out);
-        });
+        return 0;
     }
 
     std::string error;
@@ -536,11 +599,16 @@ auto build(
     }
     target->configure(*llvmModule);
     target->optimize(*llvmModule, options.optimization);
+    if (const auto path = stageOutput(options, Emit::Llvm, ".ll");
+        path && writeText(*path, [&](llvm::raw_ostream& out) -> void {
+                    llvmModule->print(out, nullptr);
+                }) != 0)
+    {
+        return failureExitCode;
+    }
     if (options.emit == Emit::Llvm)
     {
-        return writeText(options.output, [&](llvm::raw_ostream& out) -> void {
-            llvmModule->print(out, nullptr);
-        });
+        return 0;
     }
 
     const fs::path object =
@@ -564,8 +632,11 @@ auto build(
         return failureExitCode;
     }
     const bool linked = tesselate::linkExecutable(object, *runtime, options.output, error);
-    std::error_code ignored;
-    fs::remove(object, ignored);
+    if (options.emit != Emit::All)
+    {
+        std::error_code ignored;
+        fs::remove(object, ignored);
+    }
     if (!linked)
     {
         std::println(stderr, "tesselate: {}", error);
