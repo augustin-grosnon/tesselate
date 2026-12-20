@@ -394,11 +394,26 @@ void SemanticErrorCollector::arrayDimensionMismatch(
     size_t expected, size_t actual, size_t line, size_t column, size_t length
 )
 {
-    add(SemanticErrorKind::ArrayDimensionMismatch,
-        std::format("Array dimension mismatch: expected {}, got {}", expected, actual),
-        line,
-        column,
-        length);
+    const auto dimensions = [](size_t count) -> std::string {
+        return std::format("{} dimension{}", count, count == 1 ? "" : "s");
+    };
+    std::string message;
+    if (expected == 0)
+    {
+        message = std::format("Expected a single value, got an array with {}", dimensions(actual));
+    }
+    else if (actual == 0)
+    {
+        message =
+            std::format("Expected an array with {}, got a single value", dimensions(expected));
+    }
+    else
+    {
+        message = std::format(
+            "Expected an array with {}, got {}", dimensions(expected), dimensions(actual)
+        );
+    }
+    add(SemanticErrorKind::ArrayDimensionMismatch, message, line, column, length);
 }
 
 void SemanticErrorCollector::nonArrayIndexed(

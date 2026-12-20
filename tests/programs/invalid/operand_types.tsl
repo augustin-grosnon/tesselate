@@ -4,7 +4,7 @@
 // 28:11: error: Invalid operand type 'P' for operator '<'
 // 29:11: error: Invalid operand type 'array' for operator '=='
 // 30:9: error: Invalid operand type 'P' for operator '!'
-// 31:5: error: Array dimension mismatch: expected 0, got 1
+// 31:5: error: Expected a single value, got an array with 1 dimension
 // 31:9: error: Invalid operand type 'array' for operator '-'
 // 32:11: error: Invalid operand type 'P' for operator '&&'
 

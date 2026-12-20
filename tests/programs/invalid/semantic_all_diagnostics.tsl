@@ -29,7 +29,7 @@
 // 165:9: error: Array index out of bounds at dimension 1: maximum valid index is 1, got 42
 // 165:13: error: Array index out of bounds at dimension 2: maximum valid index is 3, got 42
 // 166:9: error: Array index must be integer, got 'float'
-// 167:5: error: Array dimension mismatch: expected 1, got 0
+// 167:5: error: Expected an array with 1 dimension, got a single value
 // 168:5: error: Cannot index non-array type 'int'
 // 169:7: error: 'p' is not a method in class 'A'
 // 170:7: error: Class 'A' has no member 'unknown'
@@ -40,7 +40,7 @@
 // 175:5: error: Undeclared function 'undefined'
 // 176:5: error: Expected 1 argument(s), got 3
 // 177:7: error: Argument 'v': expected type 'int', got 'float'
-// 178:7: error: Array dimension mismatch: expected 2, got 1
+// 178:7: error: Expected an array with 2 dimensions, got 1 dimension
 
 class A {
     p: int;
