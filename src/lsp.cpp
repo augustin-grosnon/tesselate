@@ -263,12 +263,23 @@ static void outputAstField(
 }
 
 static void outputSemanticErrorsArray(
-    const SemanticAnalyzer& analyzer, const DriverOptions& options
+    const Frontend& frontend, const DriverOptions& options
 )
 {
     std::cout << "\"semanticErrors\":[";
     bool first = true;
-    for (const SemanticError& err : analyzer.errors())
+    for (const Diagnostic& diagnostic : frontend.importDiagnostics(true))
+    {
+        outputCommaIfNeeded(first);
+        std::cout << std::format(
+            R"({{"kind":"ImportError","severity":"error","message":"{}","line":{},"column":{},"length":{}}})",
+            utils::str::toEscapedJson(diagnostic.message),
+            diagnostic.line,
+            diagnostic.column,
+            diagnostic.length
+        );
+    }
+    for (const SemanticError& err : frontend.analyzer()->errors())
     {
         if (isImportedLine(err.line) ||
             (!options.includeAdvisoryDiagnostics && isAdvisory(err.kind)))
@@ -574,7 +585,7 @@ static void outputJSON(
     std::cout << ",";
     outputAstField(ast);
     std::cout << ",";
-    outputSemanticErrorsArray(analyzer, options);
+    outputSemanticErrorsArray(frontend, options);
     std::cout << ",";
     outputScopesArray(analyzer);
     std::cout << ",";

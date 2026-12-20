@@ -20,6 +20,7 @@ struct Diagnostic
 {
     size_t line = 0;
     size_t column = 0;
+    size_t length = 0;
     bool error = true;
     std::string message;
 };
@@ -62,6 +63,7 @@ public:
     [[nodiscard]] auto imports() const -> std::vector<std::filesystem::path>;
     [[nodiscard]] auto diagnostics(const DiagnosticOptions& options) const
         -> std::vector<Diagnostic>;
+    [[nodiscard]] auto importDiagnostics(bool failedImports) const -> std::vector<Diagnostic>;
     [[nodiscard]] auto succeeded(const DiagnosticOptions& options) const -> bool;
 
 private:
@@ -74,6 +76,7 @@ private:
         std::string text;
         std::unique_ptr<Lexer> lexer;
         std::unique_ptr<Parser> parser;
+        const Import* rootImport = nullptr;
         bool failed = false;
     };
 

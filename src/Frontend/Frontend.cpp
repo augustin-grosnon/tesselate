@@ -123,6 +123,7 @@ void Frontend::loadImports(
         }
         if (load(location, files_[index].path.parent_path() / relative, location))
         {
+            files_.back().rootImport = index == 0 ? &import : files_[index].rootImport;
             continue;
         }
         if (index == 0)
@@ -131,9 +132,10 @@ void Frontend::loadImports(
                 Diagnostic{
                     .line = import.name->line,
                     .column = import.name->column,
+                    .length = import.module.size(),
                     .error = true,
                     .message = std::format(
-                        "Cannot find module '{}' at '{}'", import.module, location.string()
+                        "Cannot find module '{}' at '{}'", import.module, relative.string()
                     ),
                 }
             );
@@ -226,7 +228,7 @@ auto Frontend::diagnostics(
     const DiagnosticOptions& options
 ) const -> std::vector<Diagnostic>
 {
-    std::vector<Diagnostic> found = rootDiagnostics_;
+    std::vector<Diagnostic> found = importDiagnostics(options.failedImports);
     const Parser& parser = rootParser();
     for (const Token* token : parser.lexicalErrors())
     {
@@ -265,21 +267,6 @@ auto Frontend::diagnostics(
             );
         }
     }
-    if (options.failedImports)
-    {
-        for (const File& file : files_ | std::views::drop(1) | std::views::filter(&File::failed))
-        {
-            found.push_back(
-                Diagnostic{
-                    .line = 0,
-                    .column = 0,
-                    .error = true,
-                    .message = std::format("Imported module '{}' has errors", file.path.string()),
-                }
-            );
-        }
-    }
-
     std::ranges::stable_sort(found, {}, [](const Diagnostic& d) -> std::tuple<size_t, size_t> {
         return {d.line, d.column};
     });
@@ -287,6 +274,33 @@ auto Frontend::diagnostics(
         return std::tie(d.line, d.column, d.error, d.message);
     });
     found.erase(repeated.begin(), repeated.end());
+    return found;
+}
+
+auto Frontend::importDiagnostics(
+    bool failedImports
+) const -> std::vector<Diagnostic>
+{
+    std::vector<Diagnostic> found = rootDiagnostics_;
+    if (!failedImports)
+    {
+        return found;
+    }
+    for (const File& file : files_ | std::views::drop(1) | std::views::filter(&File::failed))
+    {
+        found.push_back(
+            Diagnostic{
+                .line = file.rootImport->name->line,
+                .column = file.rootImport->name->column,
+                .length = file.rootImport->module.size(),
+                .error = true,
+                .message = std::format(
+                    "Imported module '{}' has errors",
+                    file.path.lexically_relative(files_.front().path.parent_path()).string()
+                ),
+            }
+        );
+    }
     return found;
 }
 
