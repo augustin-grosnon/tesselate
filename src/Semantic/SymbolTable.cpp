@@ -2,6 +2,7 @@
 
 #include "tesselate/Memory/Arena.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <span>
@@ -215,6 +216,18 @@ void SymbolTable::addReference(
     SymbolEntry* sym = lookupSymbol(name, line);
     if (sym == nullptr)
     {
+        return;
+    }
+    const auto existing =
+        std::ranges::find_if(sym->references, [&](const ReferenceEntry& r) -> bool {
+            return r.line == line && r.column == column;
+        });
+    if (existing != sym->references.end())
+    {
+        if (kind == ReferenceEntry::Kind::Write)
+        {
+            existing->kind = kind;
+        }
         return;
     }
     sym->references.push_back({.line = line, .column = column, .length = length, .kind = kind});

@@ -19,6 +19,7 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <unordered_map>
@@ -92,6 +93,7 @@ void SemanticAnalyzer::analyze(
     checkUndefinedMemberMethodDeclarations();
     checkCircularInheritance();
     checkCircularClassDependencies();
+    countCalls();
 }
 
 auto SemanticAnalyzer::findInheritedMemberOwner(
@@ -593,7 +595,6 @@ void SemanticAnalyzer::visit(
     const ASTNode* idChild = node.findFirstChild(ASTNodeType::Id);
     if (idChild != nullptr && !idChild->getData().empty())
     {
-        incrementFunctionReference(idChild->getData());
         const auto [callLine, callCol] = resolvePosition(idChild, &node);
         symbolTable_.addReference(
             idChild->getData(),
@@ -1293,15 +1294,30 @@ void SemanticAnalyzer::incrementClassReference(
     }
 }
 
-void SemanticAnalyzer::incrementFunctionReference(
-    std::string_view funcName
-)
+void SemanticAnalyzer::countCalls()
 {
-    FunctionEntry* entry = symbolTable_.lookupFunction(funcName);
-    if (entry != nullptr)
+    std::unordered_map<std::string_view, size_t> calls;
+    for (const auto& [node, symbol] : typeChecker_.resolution().calls)
     {
-        ++entry->referenceCount;
-        return;
+        ++calls[symbol];
+    }
+    const auto count = [&calls](FunctionEntry* function) -> void {
+        if (function == nullptr)
+        {
+            return;
+        }
+        const std::string symbol = callableSymbol({}, function->name, function->parameters);
+        const auto found = calls.find(symbol);
+        function->referenceCount = found == calls.end() ? 0 : found->second;
+    };
+    std::ranges::for_each(symbolTable_.allFunctions(), count);
+    for (ClassEntry* const classInfo : symbolTable_.allClasses() | utils::ranges::nonNull)
+    {
+        for (const auto [name, method] : classInfo->methods)
+        {
+            count(method);
+        }
+        std::ranges::for_each(classInfo->overloadedMethods, count);
     }
 }
 

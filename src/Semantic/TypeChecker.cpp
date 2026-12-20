@@ -435,6 +435,9 @@ auto TypeChecker::inferIdentifierType(
         errors_.undeclaredVariable(name, line, column);
         return std::nullopt;
     }
+    symbolTable_.addReference(
+        name, node.getLine(), node.getColumn(), name.size(), ReferenceEntry::Kind::Read
+    );
 
     if (sym->kind == SymbolKind::Property)
     {

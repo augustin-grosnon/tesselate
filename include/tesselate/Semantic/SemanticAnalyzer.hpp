@@ -114,7 +114,7 @@ private:
     ) const -> bool;
 
     void incrementClassReference(std::string_view className);
-    void incrementFunctionReference(std::string_view funcName);
+    void countCalls();
     [[nodiscard]] auto findInheritedMemberOwner(
         const ClassEntry& classInfo,
         std::string_view memberName,
