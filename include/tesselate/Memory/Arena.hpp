@@ -10,10 +10,6 @@
 #include <type_traits>
 #include <vector>
 
-#ifdef ARENA_STATS
-#include <iosfwd>
-#endif
-
 class Arena final
 {
     struct alignas(
@@ -43,19 +39,6 @@ class Arena final
 
 public:
 
-    struct alignas(
-        32
-    ) Mark
-    {
-        Block* block;
-        size_t used;
-        size_t bytesAllocated;
-        Dtor* dtors;
-    };
-    static_assert(
-        sizeof(Mark) % alignof(Mark) == 0, "Mark size must be a multiple of its alignment"
-    );
-
     explicit Arena(size_t blockSize = defaultBlockSize_);
     ~Arena();
     Arena(const Arena&) = delete;
@@ -82,7 +65,6 @@ public:
         return result;
     }
 
-    [[nodiscard]] auto bytesAllocated() const noexcept -> size_t;
     [[nodiscard]] auto resource() noexcept -> std::pmr::memory_resource*;
     [[nodiscard]] auto copyStr(std::string_view sv) -> std::string_view;
 
@@ -113,23 +95,6 @@ public:
         return copySpan<T>(std::span<const T>{vec});
     }
 
-#ifdef ARENA_STATS
-    struct Stats
-    {
-        size_t totalBytesRequested = 0;
-        size_t totalBytesConsumed = 0;
-        size_t allocationCount = 0;
-        size_t blockCount = 0;
-        size_t blockAllocCount = 0;
-        size_t peakBytesAllocated = 0;
-        size_t dtorCount = 0;
-        size_t liveBytes = 0;
-        size_t blockSize = 0;
-    };
-
-    [[nodiscard]] auto getStats() const -> Stats;
-#endif
-
 private:
 
     class PmrAdapter final : public std::pmr::memory_resource
@@ -155,9 +120,7 @@ private:
 
     Block* head_{nullptr};
     Block* tail_{nullptr};
-    Block* current_{nullptr};
     size_t blockSize_;
-    size_t bytesAllocated_{0};
     Dtor* dtors_{nullptr};
     PmrAdapter pmrAdapter_;
 
@@ -171,10 +134,6 @@ private:
     static constexpr auto alignUp(size_t value, size_t alignment) noexcept -> size_t;
 
     static constexpr size_t defaultBlockSize_ = static_cast<size_t>(256 * 1024);
-
-#ifdef ARENA_STATS
-    Stats stats_;
-#endif
 
 #ifdef ARENA_USE_SYSTEM_ALLOC
     struct SysAlloc

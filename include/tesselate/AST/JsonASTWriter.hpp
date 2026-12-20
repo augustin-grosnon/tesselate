@@ -31,7 +31,6 @@ private:
     [[maybe_unused]] bool isFirstChild_{true};
 
     void writeIndent();
-    void writeNodeStart(std::string_view name, std::string_view data = {});
     void writeNodeStart(std::string_view name, std::string_view data, size_t line, size_t column);
     void writeNodeEnd();
     void visitChildren(ASTNode& node);

@@ -76,11 +76,6 @@ SymbolTableWriter::SymbolTableWriter(
 {
 }
 
-SymbolTableWriter::operator bool() const
-{
-    return static_cast<bool>(output_);
-}
-
 void SymbolTableWriter::appendPad(
     std::string_view text, int width
 )

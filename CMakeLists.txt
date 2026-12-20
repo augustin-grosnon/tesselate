@@ -20,12 +20,6 @@ option(
 )
 
 option(
-    TESSELATE_ARENA_STATS
-    "Collect arena allocation statistics"
-    OFF
-)
-
-option(
     TESSELATE_SYSTEM_ALLOC
     "Allocate with the system allocator instead of the arena"
     OFF
@@ -146,12 +140,8 @@ target_link_libraries(
         TesselateOptions
 )
 
-if (TESSELATE_ARENA_STATS)
-    target_compile_definitions(TesselateCore PUBLIC ARENA_STATS)
-endif()
-
 if (TESSELATE_SYSTEM_ALLOC)
-    target_compile_definitions(TesselateCore PUBLIC ARENA_STATS ARENA_USE_SYSTEM_ALLOC)
+    target_compile_definitions(TesselateCore PUBLIC ARENA_USE_SYSTEM_ALLOC)
 endif()
 
 if (TESSELATE_STD_HASHTABLE)

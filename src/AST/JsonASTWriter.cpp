@@ -44,27 +44,6 @@ void JsonASTWriter::appendJsonEscaped(
 }
 
 void JsonASTWriter::writeNodeStart(
-    std::string_view name, std::string_view data
-)
-{
-    writeIndent();
-    output_ << "{\n";
-    ++depth_;
-
-    writeIndent();
-    output_ << R"("type": ")" << name << '"';
-
-    if (!data.empty())
-    {
-        output_ << ",\n";
-        writeIndent();
-        output_ << R"("data": ")";
-        appendJsonEscaped(data);
-        output_ << '"';
-    }
-}
-
-void JsonASTWriter::writeNodeStart(
     std::string_view name, std::string_view data, size_t line, size_t column
 )
 {

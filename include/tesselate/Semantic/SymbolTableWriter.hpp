@@ -22,7 +22,6 @@ public:
     SymbolTableWriter(SymbolTableWriter&&) = delete;
     auto operator=(SymbolTableWriter&&) -> SymbolTableWriter& = delete;
 
-    explicit operator bool() const;
     void write(const SymbolTable& table);
 
 private:
