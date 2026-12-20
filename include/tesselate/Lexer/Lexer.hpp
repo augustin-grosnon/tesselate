@@ -1,7 +1,6 @@
 #ifndef TESSELATE_LEXER_LEXER_HPP
 #define TESSELATE_LEXER_LEXER_HPP
 
-#include "tesselate/Lexer/KeywordTable.hpp"
 #include "tesselate/Lexer/Token.hpp"
 #include "tesselate/Memory/Arena.hpp"
 

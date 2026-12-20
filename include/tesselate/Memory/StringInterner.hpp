@@ -3,7 +3,6 @@
 
 #include "tesselate/Memory/Arena.hpp"
 
-#include <cstddef>
 #include <string_view>
 #include <unordered_set>
 

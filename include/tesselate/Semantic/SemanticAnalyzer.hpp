@@ -5,6 +5,7 @@
 #include "tesselate/AST/ASTVisitor.hpp"
 #include "tesselate/Memory/Arena.hpp"
 #include "tesselate/Memory/StringInterner.hpp"
+#include "tesselate/Semantic/Resolution.hpp"
 #include "tesselate/Semantic/SemanticError.hpp"
 #include "tesselate/Semantic/SymbolTable.hpp"
 #include "tesselate/Semantic/TypeChecker.hpp"

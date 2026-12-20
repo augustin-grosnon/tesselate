@@ -4,7 +4,6 @@
 #include "tesselate/Utils/Ranges/Concepts.hpp"
 
 #include <ranges>
-#include <type_traits>
 #include <utility>
 
 namespace utils::ranges
