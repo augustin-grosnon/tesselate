@@ -231,6 +231,7 @@ add_library(
         src/Backend/Emitter.cpp
         src/Backend/Lowering.cpp
         src/Backend/MLIRGen.cpp
+        src/Backend/ProgramModel.cpp
 )
 
 target_link_libraries(

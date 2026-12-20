@@ -1,6 +1,7 @@
 #include "tesselate/Backend/MLIRGen.hpp"
 
 #include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Backend/ProgramModel.hpp"
 #include "tesselate/Dialect/Tsl.hpp"
 
 #include <charconv>
@@ -23,6 +24,7 @@
 #include <mlir/IR/BuiltinAttributes.h>
 #include <mlir/IR/BuiltinOps.h>
 #include <mlir/IR/BuiltinTypes.h>
+#include <mlir/IR/Diagnostics.h>
 #include <mlir/IR/MLIRContext.h>
 #include <mlir/IR/OpDefinition.h>
 #include <mlir/IR/OwningOpRef.h>
@@ -45,98 +47,6 @@ namespace tesselate
 
 namespace
 {
-
-constexpr int64_t unsizedDimension = -1;
-
-struct Type
-{
-    enum class Kind : uint8_t
-    {
-        Int,
-        Float,
-        Class,
-        Void
-    };
-
-    Kind kind = Kind::Void;
-    std::string_view name;
-    std::vector<int64_t> dimensions;
-
-    [[nodiscard]] auto isArray() const -> bool
-    {
-        return !dimensions.empty();
-    }
-
-    [[nodiscard]] auto isObject() const -> bool
-    {
-        return kind == Kind::Class && !isArray();
-    }
-
-    [[nodiscard]] auto isScalar() const -> bool
-    {
-        return (kind == Kind::Int || kind == Kind::Float) && !isArray();
-    }
-
-    [[nodiscard]] auto element() const -> Type
-    {
-        return {.kind = kind, .name = name, .dimensions = {}};
-    }
-
-    [[nodiscard]] auto token() const -> std::string
-    {
-        std::string text;
-        switch (kind)
-        {
-        case Kind::Int:
-            text = "int";
-            break;
-        case Kind::Float:
-            text = "float";
-            break;
-        case Kind::Class:
-            text = std::string(name);
-            break;
-        case Kind::Void:
-            text = "void";
-            break;
-        }
-        for (size_t i = 0; i < dimensions.size(); ++i)
-        {
-            text += "[]";
-        }
-        return text;
-    }
-};
-
-struct Field
-{
-    std::string key;
-    std::string_view name;
-    Type type;
-};
-
-struct Function
-{
-    std::string_view name;
-    std::string_view owner;
-    Type result;
-    std::vector<std::pair<std::string_view, Type>> parameters;
-    ASTNode* body = nullptr;
-    std::string key;
-    std::string symbol;
-};
-
-struct Class
-{
-    std::string_view name;
-    int64_t id = 0;
-    std::vector<std::string_view> bases;
-    std::vector<Field> ownFields;
-    std::vector<Field> layout;
-    std::vector<Function*> methods;
-    std::set<std::string_view> ancestors;
-    mlir::LLVM::LLVMStructType structType;
-};
 
 struct Variable
 {
@@ -174,11 +84,13 @@ public:
 
     Generator(
         mlir::MLIRContext& context,
+        const ProgramModel& model,
         const std::unordered_map<const ASTNode*, std::string>& callTargets,
         std::string_view fileName
     )
         : context_(context)
         , builder_(&context)
+        , model_(model)
         , fileName_(fileName)
         , callTargets_(callTargets)
     {
@@ -191,10 +103,9 @@ public:
         module_ = mlir::ModuleOp::create(location(program));
         builder_.setInsertionPointToEnd(module_->getBody());
         declareRuntime();
-        collectClasses(program);
-        collectFunctions(program);
+        createStructTypes();
         emitClasses();
-        for (auto& function : functions_)
+        for (const Function& function : model_.functions())
         {
             emitFunction(function);
         }
@@ -211,21 +122,17 @@ private:
 
     mlir::MLIRContext& context_;
     mlir::OpBuilder builder_;
+    const ProgramModel& model_;
+    std::map<std::string_view, mlir::LLVM::LLVMStructType, std::less<>> structTypes_;
     std::string_view fileName_;
     const std::unordered_map<const ASTNode*, std::string>& callTargets_;
-    std::unordered_map<std::string, const Function*> functionsBySymbol_;
     bool failed_ = false;
     mlir::OwningOpRef<mlir::ModuleOp> module_;
-    std::map<std::string_view, Class, std::less<>> classes_;
-    std::vector<std::string_view> classOrder_;
-    std::vector<Function> functions_;
-    std::unordered_map<ASTNode*, size_t> definitionIndex_;
     std::vector<std::map<std::string_view, Variable, std::less<>>> scopes_;
     const Function* current_ = nullptr;
     mlir::Value self_;
     mlir::Value resultSlot_;
     mlir::Block* entry_ = nullptr;
-    std::set<std::string, std::less<>> helpers_;
 
     [[nodiscard]] auto location(
         const ASTNode& node
@@ -295,45 +202,6 @@ private:
         }
     }
 
-    [[nodiscard]] static auto parseType(
-        const ASTNode* typeNode, const ASTNode* dimensions
-    ) -> Type
-    {
-        Type type;
-        const std::string_view name = typeNode != nullptr ? typeNode->getData() : "void";
-        if (name == "int")
-        {
-            type.kind = Type::Kind::Int;
-        }
-        else if (name == "float")
-        {
-            type.kind = Type::Kind::Float;
-        }
-        else if (name == "void" || name.empty())
-        {
-            type.kind = Type::Kind::Void;
-        }
-        else
-        {
-            type.kind = Type::Kind::Class;
-            type.name = name;
-        }
-        if (dimensions != nullptr)
-        {
-            for (const ASTNode* dimension : children(*dimensions))
-            {
-                int64_t size = unsizedDimension;
-                const std::string_view text = dimension->getData();
-                if (!text.empty())
-                {
-                    std::from_chars(text.data(), text.data() + text.size(), size);
-                }
-                type.dimensions.push_back(size);
-            }
-        }
-        return type;
-    }
-
     [[nodiscard]] auto storageType(
         const Type& type
     ) -> mlir::Type
@@ -348,7 +216,7 @@ private:
             element = f64();
             break;
         case Type::Kind::Class:
-            element = classes_.at(type.name).structType;
+            element = structTypes_.at(type.name);
             break;
         case Type::Kind::Void:
             return {};
@@ -372,188 +240,32 @@ private:
         return storageType(type.element());
     }
 
-    void collectClasses(
-        ASTNode& program
-    )
+    void createStructTypes()
     {
-        int64_t nextId = 1;
-        for (ASTNode const* declaration : children(*children(program)[0]))
+        for (const std::string_view name : model_.classOrder())
         {
-            Class info;
-            info.name = child(*declaration, ASTNodeType::Id)->getData();
-            info.id = nextId++;
-            if (const ASTNode* bases = child(*declaration, ASTNodeType::InherList))
-            {
-                for (const ASTNode* base : children(*bases))
-                {
-                    info.bases.push_back(base->getData());
-                }
-            }
-            for (const ASTNode* member : children(*child(*declaration, ASTNodeType::MembList)))
-            {
-                const ASTNode* variable = child(*member, ASTNodeType::VarDecl);
-                if (variable == nullptr)
-                {
-                    continue;
-                }
-                const std::string_view name = child(*variable, ASTNodeType::Id)->getData();
-                info.ownFields.push_back(
-                    Field{
-                        .key = std::string(info.name) + "." + std::string(name),
-                        .name = name,
-                        .type = parseType(
-                            child(*variable, ASTNodeType::Type),
-                            child(*variable, ASTNodeType::DimList)
-                        )}
-                );
-            }
-            info.structType = mlir::LLVM::LLVMStructType::getIdentified(
-                &context_, "class." + std::string(info.name)
+            structTypes_.emplace(
+                name,
+                mlir::LLVM::LLVMStructType::getIdentified(&context_, "class." + std::string(name))
             );
-            classOrder_.push_back(info.name);
-            classes_.emplace(info.name, std::move(info));
         }
-
-        for (const std::string_view name : classOrder_)
+        for (const std::string_view name : model_.classOrder())
         {
-            computeLayout(classes_.at(name));
-        }
-        for (const std::string_view name : classOrder_)
-        {
-            Class& info = classes_.at(name);
             std::vector<mlir::Type> body{i64()};
-            for (const Field& field : info.layout)
+            for (const Field& field : model_.classNamed(name).layout)
             {
                 body.push_back(storageType(field.type));
             }
-            static_cast<void>(info.structType.setBody(body, false));
+            static_cast<void>(structTypes_.at(name).setBody(body, false));
         }
-    }
-
-    void computeLayout(
-        Class& info
-    )
-    {
-        if (!info.layout.empty() || !info.ancestors.empty())
-        {
-            return;
-        }
-        std::set<std::string, std::less<>> seen;
-        for (const std::string_view baseName : info.bases)
-        {
-            auto found = classes_.find(baseName);
-            if (found == classes_.end())
-            {
-                continue;
-            }
-            Class& base = found->second;
-            computeLayout(base);
-            info.ancestors.insert(base.name);
-            info.ancestors.insert(base.ancestors.begin(), base.ancestors.end());
-            for (const Field& field : base.layout)
-            {
-                if (seen.insert(field.key).second)
-                {
-                    info.layout.push_back(field);
-                }
-            }
-        }
-        for (const Field& field : info.ownFields)
-        {
-            info.layout.push_back(field);
-        }
-    }
-
-    [[nodiscard]] static auto signatureKey(
-        const Function& function
-    ) -> std::string
-    {
-        std::string key = std::string(function.name) + "(";
-        for (size_t i = 0; i < function.parameters.size(); ++i)
-        {
-            key += (i == 0 ? "" : ",") + function.parameters[i].second.token();
-        }
-        return key + ")";
-    }
-
-    void collectFunctions(
-        ASTNode& program
-    )
-    {
-        for (ASTNode const* definition : children(*children(program)[1]))
-        {
-            Function function;
-            function.result = parseType(child(*definition, ASTNodeType::Type), nullptr);
-            const ASTNode* scope = child(*definition, ASTNodeType::ScopeSpec);
-            if (!children(*scope).empty())
-            {
-                function.owner = children(*scope)[0]->getData();
-            }
-            function.name = children(*definition)[2]->getData();
-            for (const ASTNode* parameter : children(*child(*definition, ASTNodeType::FParamList)))
-            {
-                function.parameters.emplace_back(
-                    child(*parameter, ASTNodeType::Id)->getData(),
-                    parseType(
-                        child(*parameter, ASTNodeType::Type),
-                        child(*parameter, ASTNodeType::DimList)
-                    )
-                );
-            }
-            function.body = child(*definition, ASTNodeType::StatBlock);
-            function.key = signatureKey(function);
-            function.symbol = function.owner.empty()
-                                  ? function.key
-                                  : std::string(function.owner) + "." + function.key;
-            functions_.push_back(std::move(function));
-        }
-        for (Function& function : functions_)
-        {
-            functionsBySymbol_.emplace(function.symbol, &function);
-            if (!function.owner.empty())
-            {
-                classes_.at(function.owner).methods.push_back(&function);
-            }
-        }
-    }
-
-    [[nodiscard]] auto resolveMethod(
-        const Class& info, std::string_view key
-    ) const -> const Function*
-    {
-        for (const Function* method : info.methods)
-        {
-            if (method->key == key)
-            {
-                return method;
-            }
-        }
-        for (const std::string_view base : info.bases)
-        {
-            if (auto found = classes_.find(base); found != classes_.end())
-            {
-                if (const Function* method = resolveMethod(found->second, key))
-                {
-                    return method;
-                }
-            }
-        }
-        return nullptr;
     }
 
     void emitClasses()
     {
-        std::set<std::string, std::less<>> keys;
-        for (const Function& function : functions_)
+        const std::set<std::string, std::less<>> keys = model_.methodKeys();
+        for (const std::string_view name : model_.classOrder())
         {
-            if (!function.owner.empty())
-            {
-                keys.insert(function.key);
-            }
-        }
-        for (const std::string_view name : classOrder_)
-        {
-            const Class& info = classes_.at(name);
+            const Class& info = model_.classNamed(name);
             std::vector<mlir::Attribute> fields;
             fields.reserve(info.layout.size());
             for (const Field& field : info.layout)
@@ -563,7 +275,7 @@ private:
             std::vector<mlir::NamedAttribute> methods;
             for (const std::string& key : keys)
             {
-                if (const Function* method = resolveMethod(info, key))
+                if (const Function* method = model_.resolveMethod(info, key))
                 {
                     methods.push_back(builder_.getNamedAttr(
                         key, mlir::FlatSymbolRefAttr::get(&context_, method->symbol)
@@ -581,7 +293,7 @@ private:
                 unknown(),
                 builder_.getStringAttr(info.name),
                 builder_.getI64IntegerAttr(info.id),
-                mlir::TypeAttr::get(info.structType),
+                mlir::TypeAttr::get(structTypes_.at(info.name)),
                 builder_.getArrayAttr(fields),
                 builder_.getDictionaryAttr(methods),
                 builder_.getArrayAttr(ancestors)
@@ -694,7 +406,7 @@ private:
         {
             return existing;
         }
-        const Class& info = classes_.at(className);
+        const Class& info = model_.classNamed(className);
         const mlir::OpBuilder::InsertionGuard guard(builder_);
         builder_.setInsertionPointToEnd(module_->getBody());
         auto function = mlir::func::FuncOp::create(
@@ -737,41 +449,17 @@ private:
             builder_,
             unknown(),
             pointer(),
-            info.structType,
+            structTypes_.at(info.name),
             object,
             llvm::ArrayRef<mlir::LLVM::GEPArg>{0, static_cast<int32_t>(index)}
         );
-    }
-
-    [[nodiscard]] auto findField(
-        const Class& info, std::string_view name
-    ) const -> const Field*
-    {
-        for (const Field& field : info.ownFields)
-        {
-            if (field.name == name)
-            {
-                return &field;
-            }
-        }
-        for (const std::string_view base : info.bases)
-        {
-            if (auto found = classes_.find(base); found != classes_.end())
-            {
-                if (const Field* field = findField(found->second, name))
-                {
-                    return field;
-                }
-            }
-        }
-        return nullptr;
     }
 
     [[nodiscard]] auto fieldAddress(
         mlir::Value object, std::string_view className, const std::string& key, bool reference
     ) -> mlir::Value
     {
-        const Class& info = classes_.at(className);
+        const Class& info = model_.classNamed(className);
         if (!reference)
         {
             for (size_t i = 0; i < info.layout.size(); ++i)
@@ -864,7 +552,7 @@ private:
     }
 
     void emitFunction(
-        Function& function
+        const Function& function
     )
     {
         if (function.body == nullptr)
@@ -972,7 +660,7 @@ private:
         {
             if (statement->getType() == ASTNodeType::VarDecl)
             {
-                const Type type = parseType(
+                const Type type = ProgramModel::parseType(
                     child(*statement, ASTNodeType::Type), child(*statement, ASTNodeType::DimList)
                 );
                 const Variable local =
@@ -1227,7 +915,7 @@ private:
         bool destinationReference = false
     )
     {
-        const Class& info = classes_.at(type.name);
+        const Class& info = model_.classNamed(type.name);
         for (const Field& field : info.layout)
         {
             const mlir::Value to =
@@ -1364,7 +1052,7 @@ private:
         {
             return existing;
         }
-        const Class& info = classes_.at(className);
+        const Class& info = model_.classNamed(className);
         const mlir::OpBuilder::InsertionGuard guard(builder_);
         builder_.setInsertionPointToEnd(module_->getBody());
         auto function = mlir::func::FuncOp::create(
@@ -1455,7 +1143,7 @@ private:
                 .reference = variable->reference,
                 .runtimeDimensions = variable->runtimeDimensions};
         }
-        const Field* field = findField(classes_.at(current_->owner), name);
+        const Field* field = model_.findField(model_.classNamed(current_->owner), name);
         return Expr{
             .value = fieldAddress(self_, current_->owner, field->key, true),
             .type = field->type,
@@ -1549,7 +1237,7 @@ private:
     {
         const ASTNode& name =
             member.getType() == ASTNodeType::DataMember ? *children(member)[0] : member;
-        const Field* field = findField(classes_.at(object.type.name), name.getData());
+        const Field* field = model_.findField(model_.classNamed(object.type.name), name.getData());
         Expr place{
             .value = fieldAddress(object.value, object.type.name, field->key, object.reference),
             .type = field->type,
@@ -1864,10 +1552,9 @@ private:
         }
 
         const auto resolved = callTargets_.find(&node);
-        const auto found = resolved == callTargets_.end()
-                               ? functionsBySymbol_.end()
-                               : functionsBySymbol_.find(resolved->second);
-        if (found == functionsBySymbol_.end())
+        const Function* target =
+            resolved == callTargets_.end() ? nullptr : model_.function(resolved->second);
+        if (target == nullptr)
         {
             mlir::emitError(location(node), "internal error: call without a resolved target");
             failed_ = true;
@@ -1877,7 +1564,6 @@ private:
                 .reference = false,
                 .runtimeDimensions = {}};
         }
-        const Function* target = found->second;
 
         std::optional<Expr> object;
         if (receiver != nullptr)
@@ -2001,7 +1687,8 @@ auto generateModule(
         mlir::func::FuncDialect,
         mlir::LLVM::LLVMDialect,
         tsl::TslDialect>();
-    return Generator(context, callTargets, fileName).run(program);
+    const ProgramModel model(program);
+    return Generator(context, model, callTargets, fileName).run(program);
 }
 
 } // namespace tesselate
