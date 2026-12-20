@@ -242,10 +242,6 @@ public:
     [[nodiscard]] auto allFunctions() const noexcept -> std::span<FunctionEntry* const>;
     [[nodiscard]] auto allScopes() const noexcept -> std::span<Scope* const>;
 
-    [[nodiscard]] auto arena() noexcept -> Arena&;
-
-    void reset();
-
 private:
 
     Arena& arena_;

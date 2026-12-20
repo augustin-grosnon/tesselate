@@ -31,8 +31,3 @@ auto StringInterner::intern(
     );
     return *inserted;
 }
-
-auto StringInterner::size() const noexcept -> std::size_t
-{
-    return table_.size();
-}

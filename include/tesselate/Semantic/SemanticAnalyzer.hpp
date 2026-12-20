@@ -31,14 +31,12 @@ public:
     [[nodiscard]] auto errors() const noexcept -> std::span<const SemanticError>;
     [[nodiscard]] auto symbolTable() const noexcept -> const SymbolTable&;
     [[nodiscard]] auto symbolTable() noexcept -> SymbolTable&;
-    [[nodiscard]] auto hasErrors() const noexcept -> bool;
 
     void visit(ASTNode& node) override;
     void visit(ProgNode& node) override;
     void visit(ClassDeclNode& node) override;
     void visit(FuncDefListNode& node) override;
     void visit(FuncDefNode& node) override;
-    void visit(FuncDeclNode& node) override;
     void visit(VarDeclNode& node) override;
     void visit(StatBlockNode& node) override;
     void visit(IdNode& node) override;
@@ -80,7 +78,6 @@ private:
     void processClassMemberList(const ASTNode& membList, ClassEntry& classInfo);
     void processMemberVarDecl(ASTNode& memberNode, Visibility vis, ClassEntry& classInfo);
     void processMemberMethodDecl(ASTNode& memberNode, Visibility vis, ClassEntry& classInfo);
-    void validateMethodDefinition(const FunctionEntry& sig, ASTNode& node);
     void registerFunctionParameters(const FunctionEntry& sig);
     void setupMethodContext(const FunctionEntry& sig, std::string_view ownerClass);
     void addClassMembersToCurrentScope(std::string_view className);
@@ -117,7 +114,6 @@ private:
 
     void incrementClassReference(std::string_view className);
     void incrementFunctionReference(std::string_view funcName);
-    void incrementMethodReference(ClassEntry& classInfo, std::string_view methodName);
     [[nodiscard]] auto findInheritedMemberOwner(
         const ClassEntry& classInfo,
         std::string_view memberName,

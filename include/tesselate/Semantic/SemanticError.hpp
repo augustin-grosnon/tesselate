@@ -254,18 +254,8 @@ public:
     void privateMemberAccess(
         std::string_view member, std::string_view className, size_t line, size_t column
     );
-    void orphanMethodDefinition(
-        std::string_view method, std::string_view className, size_t line, size_t column
-    );
     void undefinedMethodDeclaration(
         std::string_view method, std::string_view className, size_t line, size_t column
-    );
-    void signatureMismatch(
-        std::string_view method,
-        std::string_view className,
-        std::string_view reason,
-        size_t line,
-        size_t column
     );
     void selfInheritance(std::string_view className, size_t line, size_t column);
     void duplicateInheritance(
@@ -320,10 +310,6 @@ public:
     void unreachableCode(size_t line, size_t column, size_t length);
 
     [[nodiscard]] auto errors() const noexcept -> std::span<const SemanticError>;
-    [[nodiscard]] auto hasErrors() const noexcept -> bool;
-    [[nodiscard]] auto errorCount() const noexcept -> size_t;
-    [[nodiscard]] auto warningCount() const noexcept -> size_t;
-    void clear();
 
 private:
 

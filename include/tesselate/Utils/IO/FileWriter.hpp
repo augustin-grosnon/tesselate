@@ -10,7 +10,6 @@ class FileWriter
 {
 public:
 
-    FileWriter();
     explicit FileWriter(const std::filesystem::path& path);
     ~FileWriter();
 
@@ -20,12 +19,10 @@ public:
     auto operator=(FileWriter&&) -> FileWriter& = delete;
 
     explicit operator bool() const;
-    void open(const std::filesystem::path& path);
 
     auto operator<<(std::string_view sv) -> FileWriter&;
     auto operator<<(char c) -> FileWriter&;
     auto operator<<(size_t n) -> FileWriter&;
-    auto operator<<(int n) -> FileWriter&;
     auto operator<<(const char* s) -> FileWriter&;
 
     void append(const char* ptr, size_t n);

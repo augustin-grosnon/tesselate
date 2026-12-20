@@ -5,9 +5,7 @@
 #include "tesselate/Lexer/Token.hpp"
 #include "tesselate/Memory/Arena.hpp"
 
-#include <concepts>
 #include <cstddef>
-#include <iterator>
 #include <string>
 #include <unordered_map>
 
@@ -15,49 +13,9 @@ class Lexer
 {
 public:
 
-    class Iterator
-    {
-    public:
-
-        using iterator_category = std::input_iterator_tag;
-        using value_type = Token*;
-        using difference_type = std::ptrdiff_t;
-        using pointer = Token**;
-        using reference = Token*;
-
-        Iterator(Lexer* lexer, Token* token);
-
-        auto operator*() const noexcept -> Token*;
-        auto operator->() const noexcept -> Token*;
-
-        auto operator++() -> Iterator&;
-        auto operator!=(const Iterator& other) const noexcept -> bool;
-
-    private:
-
-        Lexer* lexer_;
-        Token* current_;
-    };
-
     Lexer(const char* source, Arena& arena);
 
     [[nodiscard]] auto nextToken() -> Token*;
-
-    // Stops before the end-of-file token, unlike forEachToken.
-    [[nodiscard]] auto begin() -> Iterator;
-    [[nodiscard]] auto end() noexcept -> Iterator;
-
-    template <std::invocable<Token*> Fn>
-    void forEachToken(
-        Fn callback
-    )
-    {
-        for (Token* token = nextToken(); token->type != TokenType::EndOfFile; token = nextToken())
-        {
-            callback(token);
-        }
-        callback(&endToken_);
-    }
 
     [[nodiscard]] auto getSourceComments() const -> const std::unordered_map<size_t, std::string>&
     {
@@ -72,8 +30,6 @@ private:
     size_t column_{1};
     size_t startColumn_{1};
     Arena& arena_;
-    [[no_unique_address]] [[maybe_unused]] KeywordTable keywords_;
-    Token endToken_;
     std::unordered_map<size_t, std::string> sourceComments_;
 
     inline auto advance(size_t n = 1) noexcept -> char;

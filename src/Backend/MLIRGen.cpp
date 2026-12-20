@@ -243,11 +243,6 @@ private:
         return builder_.getI1Type();
     }
 
-    [[nodiscard]] auto i8() -> mlir::Type
-    {
-        return builder_.getI8Type();
-    }
-
     [[nodiscard]] auto i64() -> mlir::Type
     {
         return builder_.getI64Type();

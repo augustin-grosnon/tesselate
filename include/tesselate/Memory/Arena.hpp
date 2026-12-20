@@ -82,11 +82,7 @@ public:
         return result;
     }
 
-    void reset();
-
     [[nodiscard]] auto bytesAllocated() const noexcept -> size_t;
-    [[nodiscard]] auto mark() const noexcept -> Mark;
-    void rollback(const Mark& m);
     [[nodiscard]] auto resource() noexcept -> std::pmr::memory_resource*;
     [[nodiscard]] auto copyStr(std::string_view sv) -> std::string_view;
 

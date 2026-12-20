@@ -108,8 +108,6 @@ public:
         const TypeInfo& arrayType, size_t indexCount, size_t line, size_t column, size_t length
     ) -> std::optional<TypeInfo>;
 
-    [[nodiscard]] static auto
-    isTypeCompatible(std::string_view expected, std::string_view actual) noexcept -> bool;
     [[nodiscard]] static auto isNumericType(std::string_view type) noexcept -> bool;
     [[nodiscard]] static auto isBuiltInType(std::string_view type) noexcept -> bool;
     [[nodiscard]] auto typeExists(std::string_view type) const noexcept -> bool;
@@ -204,13 +202,6 @@ private:
         size_t errorLength
     );
 
-    [[nodiscard]] auto resolveStandaloneMethodCall(
-        const ASTNode& dotNode,
-        std::string_view methodName,
-        const ASTNode* argListNode,
-        size_t errorLine,
-        size_t errorColumn
-    ) -> std::optional<TypeInfo>;
     auto resolveOverloadedFunctionCandidate(
         std::span<const FunctionEntry* const> candidates,
         const ASTNode* argListNode,

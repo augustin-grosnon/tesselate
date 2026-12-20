@@ -286,27 +286,3 @@ auto SymbolTable::allScopes() const noexcept -> std::span<Scope* const>
 {
     return allScopes_;
 }
-
-auto SymbolTable::arena() noexcept -> Arena&
-{
-    return arena_;
-}
-
-void SymbolTable::reset()
-{
-    classes_.clear();
-    functions_.clear();
-    overloadedFunctions_.clear();
-    classIndex_.clear();
-    functionIndex_.clear();
-    allScopes_.clear();
-    scopeCacheLine_ = 0;
-    scopeCache_ = nullptr;
-    globalScope_ = makeScope("global", ScopeKind::Global, 0);
-    currentScope_ = globalScope_;
-    assert(globalScope_ != nullptr && "SymbolTable reset must recreate the global scope");
-    assert(
-        currentScope_ == globalScope_ &&
-        "SymbolTable reset must restore the current scope to global"
-    );
-}

@@ -9,12 +9,6 @@
 #include <string_view>
 #include <unistd.h>
 
-FileWriter::FileWriter()
-    : fd_(-1)
-    , pos_(0)
-{
-}
-
 FileWriter::FileWriter(
     const std::filesystem::path& path
 )
@@ -25,26 +19,6 @@ FileWriter::FileWriter(
     {
         buf_ = std::make_unique<char[]>(BUF_SIZE);
     }
-}
-
-void FileWriter::open(
-    const std::filesystem::path& path
-)
-{
-    if (fd_ >= 0)
-    {
-        flush();
-        ::close(fd_);
-        fd_ = -1;
-    }
-    fd_ = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
-    if (fd_ >= 0 && !buf_)
-    {
-        buf_ = std::make_unique<char[]>(BUF_SIZE);
-    }
-    assert(
-        (fd_ < 0 || buf_ != nullptr) && "FileWriter must allocate its buffer when opening succeeds"
-    );
 }
 
 auto FileWriter::operator<<(
@@ -68,15 +42,6 @@ auto FileWriter::operator<<(
 ) -> FileWriter&
 {
     appendInt(n);
-    return *this;
-}
-
-auto FileWriter::operator<<(
-    int n
-) -> FileWriter&
-{
-    assert(n >= 0 && "FileWriter integer output only supports non-negative values");
-    appendInt(static_cast<size_t>(n));
     return *this;
 }
 

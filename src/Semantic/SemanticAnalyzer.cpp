@@ -38,11 +38,6 @@ auto SemanticAnalyzer::symbolTable() noexcept -> SymbolTable&
     return symbolTable_;
 }
 
-auto SemanticAnalyzer::hasErrors() const noexcept -> bool
-{
-    return errorCollector_.hasErrors();
-}
-
 SemanticAnalyzer::SemanticAnalyzer(
     ASTNode* root, Arena& arena
 )
@@ -362,11 +357,6 @@ void SemanticAnalyzer::visit(
 
     validateFunctionSignatureTypes(*sig, node);
 
-    if (currentClass_.empty())
-    {
-        validateMethodDefinition(*sig, node);
-    }
-
     currentFunction_ = sig->name;
     currentFunctionSignature_ = sig;
     hasReturnStatement_ = false;
@@ -398,27 +388,6 @@ void SemanticAnalyzer::visit(
     symbolTable_.exitScope(node.getLine());
     currentFunction_ = {};
     currentFunctionSignature_ = nullptr;
-}
-
-void SemanticAnalyzer::visit(
-    FuncDeclNode& node
-)
-{
-    FunctionEntry* sig = extractFunctionSignature(node);
-    if (sig == nullptr || currentClass_.empty())
-    {
-        return;
-    }
-
-    validateFunctionSignatureTypes(*sig, node);
-
-    ClassEntry* classInfo = symbolTable_.lookupClass(currentClass_);
-    if (classInfo == nullptr)
-    {
-        return;
-    }
-
-    classInfo->methods.emplace(sig->name, sig);
 }
 
 void SemanticAnalyzer::visit(
@@ -672,13 +641,6 @@ void SemanticAnalyzer::visit(
     {
         return;
     }
-
-    const bool isMethodCall = children.size() > 2 && children[2]->getType() == ASTNodeType::FCall;
-    if (isMethodCall)
-    {
-        incrementFunctionReference(utils::str::qualifiedName(recvSym->type, member->getData()));
-        incrementMethodReference(*classInfo, member->getData());
-    }
 }
 
 void SemanticAnalyzer::visitMainBody(
@@ -925,128 +887,6 @@ void SemanticAnalyzer::processMemberMethodDecl(
 #else
     classInfo.methods.emplace(method->name, method);
 #endif // HASHTABLE_USE_STD
-}
-
-void SemanticAnalyzer::validateMethodDefinition(
-    const FunctionEntry& sig, ASTNode& node
-)
-{
-    const std::string_view funcName = sig.name;
-    const auto parts = utils::str::splitQualified(funcName);
-    if (!parts)
-    {
-        return;
-    }
-    const auto [defClass, shortName] = *parts;
-    ClassEntry* owner = symbolTable_.lookupClass(defClass);
-
-    if (owner == nullptr)
-    {
-        const auto [line, col] = resolvePosition(&node);
-        errorCollector_.undeclaredClass(defClass, line, col);
-        return;
-    }
-
-    std::vector<const FunctionEntry*> declaredCandidates;
-    if (auto it = owner->methods.find(shortName);
-        it != owner->methods.end() && (*it).second != nullptr)
-    {
-        declaredCandidates.push_back((*it).second);
-    }
-    else if (
-        auto qit = owner->methods.find(funcName);
-        qit != owner->methods.end() && (*qit).second != nullptr)
-    {
-        declaredCandidates.push_back((*qit).second);
-    }
-
-    for (const FunctionEntry* candidate : owner->overloadedMethods)
-    {
-        if (candidate != nullptr && candidate->name == shortName)
-        {
-            declaredCandidates.push_back(candidate);
-        }
-    }
-
-    if (declaredCandidates.empty())
-    {
-        errorCollector_.orphanMethodDefinition(shortName, defClass, sig.line, sig.column);
-        return;
-    }
-
-    const FunctionEntry* declared = nullptr;
-    for (const FunctionEntry* candidate : declaredCandidates)
-    {
-        if (candidate != nullptr && functionSignaturesMatch(*candidate, sig))
-        {
-            declared = candidate;
-            break;
-        }
-    }
-
-    if (declared == nullptr)
-    {
-        errorCollector_.signatureMismatch(
-            shortName,
-            defClass,
-            "no matching declaration found for this overload",
-            sig.line,
-            sig.column
-        );
-        return;
-    }
-
-    if (declared->returnType != sig.returnType)
-    {
-        errorCollector_.signatureMismatch(
-            shortName,
-            defClass,
-            std::format(
-                "return type declared as '{}', definition has '{}'",
-                declared->returnType,
-                sig.returnType
-            ),
-            sig.line,
-            sig.column
-        );
-    }
-
-    if (declared->parameters.size() != sig.parameters.size())
-    {
-        errorCollector_.signatureMismatch(
-            shortName,
-            defClass,
-            std::format(
-                "declared with {} parameter(s), definition has {}",
-                declared->parameters.size(),
-                sig.parameters.size()
-            ),
-            sig.line,
-            sig.column
-        );
-        return;
-    }
-
-    for (auto&& [idx, params] :
-         std::views::enumerate(std::views::zip(declared->parameters, sig.parameters)))
-    {
-        const auto& [decPar, sigPar] = params;
-        if (decPar.type != sigPar.type)
-        {
-            errorCollector_.signatureMismatch(
-                shortName,
-                defClass,
-                std::format(
-                    "parameter {}: declared as '{}', definition has '{}'",
-                    idx + 1,
-                    decPar.type,
-                    sigPar.type
-                ),
-                sig.line,
-                sig.column
-            );
-        }
-    }
 }
 
 void SemanticAnalyzer::registerFunctionParameters(
@@ -1461,36 +1301,6 @@ void SemanticAnalyzer::incrementFunctionReference(
     {
         ++entry->referenceCount;
         return;
-    }
-
-    const auto parts = utils::str::splitQualified(funcName);
-    if (!parts)
-    {
-        return;
-    }
-    const auto [className, methodName] = *parts;
-    ClassEntry* classInfo = symbolTable_.lookupClass(className);
-    if (classInfo == nullptr)
-    {
-        return;
-    }
-    incrementMethodReference(*classInfo, methodName);
-}
-
-void SemanticAnalyzer::incrementMethodReference(
-    ClassEntry& classInfo, std::string_view methodName
-)
-{
-    auto it = classInfo.methods.find(methodName);
-    if (it == classInfo.methods.end())
-    {
-        const std::string_view qualName =
-            interner_.intern(utils::str::qualifiedName(classInfo.name, methodName));
-        it = classInfo.methods.find(qualName);
-    }
-    if (it != classInfo.methods.end())
-    {
-        ++(*it).second->referenceCount;
     }
 }
 

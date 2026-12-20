@@ -37,8 +37,6 @@ Lexer::Lexer(
     : start_(source)
     , current_(source)
     , arena_(arena)
-    , keywords_()
-    , endToken_{.type = TokenType::EndOfFile, .lexeme = std::string_view{}, .line = 0, .column = 0}
 {
     assert(source != nullptr && "Lexer source buffer must not be null");
 }
@@ -442,52 +440,4 @@ auto Lexer::nextToken() -> Token*
             return makeToken(TokenType::InvalidChar, current_ - 1, 1);
         }
     }
-}
-
-Lexer::Iterator::Iterator(
-    Lexer* lexer, Token* token
-)
-    : lexer_(lexer)
-    , current_(token)
-{
-}
-
-auto Lexer::Iterator::operator*() const noexcept -> Token*
-{
-    return current_;
-}
-
-auto Lexer::Iterator::operator->() const noexcept -> Token*
-{
-    return current_;
-}
-
-auto Lexer::Iterator::operator++() -> Lexer::Iterator&
-{
-    assert(current_ != nullptr && "Lexer iterator must always reference a token");
-    if ((current_ != nullptr) && current_->type != TokenType::EndOfFile)
-    {
-        assert(lexer_ != nullptr && "Lexer iterator requires a valid lexer before increment");
-        current_ = lexer_->nextToken();
-    }
-    return *this;
-}
-
-auto Lexer::Iterator::operator!=(
-    const Iterator& other
-) const noexcept -> bool
-{
-    assert(current_ != nullptr && "Lexer iterator lhs token must not be null");
-    assert(other.current_ != nullptr && "Lexer iterator rhs token must not be null");
-    return current_->type != other.current_->type;
-}
-
-auto Lexer::begin() -> Lexer::Iterator
-{
-    return {this, nextToken()};
-}
-
-auto Lexer::end() noexcept -> Lexer::Iterator
-{
-    return {this, &endToken_};
 }

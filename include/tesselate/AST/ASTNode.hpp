@@ -477,8 +477,6 @@ public:
 
     template <typename... Args> auto addChildren(Args*... children) -> ASTNode*;
 
-    auto withData(std::string_view data) -> ASTNode*;
-
     virtual void setData(std::string_view data);
 
     auto setLocation(size_t line, size_t column) -> ASTNode*;

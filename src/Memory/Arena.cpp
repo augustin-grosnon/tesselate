@@ -207,37 +207,6 @@ auto Arena::allocate(
     return allocateRaw(size, alignment);
 }
 
-void Arena::reset()
-{
-#ifdef ARENA_LOG
-    std::cerr << std::format("[ARENA RESET] bytesAllocated={}\n", bytesAllocated_);
-#endif
-
-    callAndClearDtors();
-
-#ifdef ARENA_USE_SYSTEM_ALLOC
-    freeSysAllocs();
-#else
-    assert(head_ != nullptr && "Arena reset requires an initialized block list");
-    for (Block* block = head_; block != nullptr; block = block->next)
-    {
-        block->used = 0;
-    }
-    current_ = head_;
-#endif
-
-    bytesAllocated_ = 0;
-
-#ifdef ARENA_STATS
-    stats_.blockCount = 0;
-    for (Block* b = head_; b != nullptr; b = b->next)
-    {
-        ++stats_.blockCount;
-    }
-    stats_.dtorCount = 0;
-#endif
-}
-
 auto Arena::bytesAllocated() const noexcept -> size_t
 {
     return bytesAllocated_;
@@ -291,37 +260,6 @@ void Arena::callDtorsUntil(
 void Arena::callAndClearDtors()
 {
     callDtorsUntil(nullptr);
-}
-
-auto Arena::mark() const noexcept -> Arena::Mark
-{
-    return {
-        .block = current_,
-        .used = (current_ != nullptr ? current_->used : 0),
-        .bytesAllocated = bytesAllocated_,
-        .dtors = dtors_,
-    };
-}
-
-void Arena::rollback(
-    [[maybe_unused]] const Arena::Mark& m
-)
-{
-#ifndef ARENA_USE_SYSTEM_ALLOC
-    callDtorsUntil(m.dtors);
-
-    if (m.block != nullptr)
-    {
-        m.block->used = m.used;
-        for (Block* b = m.block->next; b != nullptr; b = b->next)
-        {
-            b->used = 0;
-        }
-        current_ = m.block;
-    }
-
-    bytesAllocated_ = m.bytesAllocated;
-#endif
 }
 
 auto Arena::resource() noexcept -> std::pmr::memory_resource*

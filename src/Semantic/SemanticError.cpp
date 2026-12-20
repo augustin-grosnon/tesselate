@@ -180,40 +180,12 @@ void SemanticErrorCollector::privateMemberAccess(
         member.size());
 }
 
-void SemanticErrorCollector::orphanMethodDefinition(
-    std::string_view method, std::string_view className, size_t line, size_t column
-)
-{
-    add(SemanticErrorKind::OrphanMethodDefinition,
-        std::format("'{}' is not declared in class '{}'", method, className),
-        line,
-        column,
-        method.size());
-}
-
 void SemanticErrorCollector::undefinedMethodDeclaration(
     std::string_view method, std::string_view className, size_t line, size_t column
 )
 {
     add(SemanticErrorKind::UndefinedMethodDeclaration,
         std::format("'{}.{}' is declared but not defined", className, method),
-        line,
-        column,
-        method.size());
-}
-
-void SemanticErrorCollector::signatureMismatch(
-    std::string_view method,
-    std::string_view className,
-    std::string_view reason,
-    size_t line,
-    size_t column
-)
-{
-    add(SemanticErrorKind::SignatureMismatch,
-        std::format(
-            "Definition of '{}.{}' does not match its declaration: {}", className, method, reason
-        ),
         line,
         column,
         method.size());
@@ -479,28 +451,4 @@ void SemanticErrorCollector::unreachableCode(
 auto SemanticErrorCollector::errors() const noexcept -> std::span<const SemanticError>
 {
     return errors_;
-}
-
-auto SemanticErrorCollector::hasErrors() const noexcept -> bool
-{
-    return std::ranges::contains(errors_, SemanticErrorSeverity::Error, &SemanticError::severity);
-}
-
-auto SemanticErrorCollector::errorCount() const noexcept -> size_t
-{
-    return static_cast<size_t>(
-        std::ranges::count(errors_, SemanticErrorSeverity::Error, &SemanticError::severity)
-    );
-}
-
-auto SemanticErrorCollector::warningCount() const noexcept -> size_t
-{
-    return static_cast<size_t>(
-        std::ranges::count(errors_, SemanticErrorSeverity::Warning, &SemanticError::severity)
-    );
-}
-
-void SemanticErrorCollector::clear()
-{
-    errors_.clear();
 }
