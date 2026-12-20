@@ -35,7 +35,18 @@ class Frontend
 {
 public:
 
-    Frontend(const std::filesystem::path& file, Arena& arena, std::filesystem::path location = {});
+    enum class Analysis : unsigned char
+    {
+        WhenClean,
+        Always
+    };
+
+    Frontend(
+        const std::filesystem::path& file,
+        Arena& arena,
+        std::filesystem::path location = {},
+        Analysis analysis = Analysis::WhenClean
+    );
     Frontend(const Frontend&) = delete;
     auto operator=(const Frontend&) -> Frontend& = delete;
     Frontend(Frontend&&) = delete;
@@ -73,7 +84,11 @@ private:
     ASTNode* program_ = nullptr;
     std::optional<SemanticAnalyzer> analyzer_;
 
-    auto load(const std::filesystem::path& path, std::filesystem::path location) -> bool;
+    auto load(
+        const std::filesystem::path& source,
+        const std::filesystem::path& path,
+        std::filesystem::path location
+    ) -> bool;
     void loadImports(size_t index);
     void merge();
     void markFailedImports();

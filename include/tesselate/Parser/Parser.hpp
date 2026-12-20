@@ -34,7 +34,7 @@ class Parser
 {
 public:
 
-    Parser(Lexer& lexer, Arena& arena, std::vector<std::string>* errorList = nullptr);
+    Parser(Lexer& lexer, Arena& arena);
 
     void parse();
 
@@ -96,7 +96,6 @@ private:
     Token* previous_{nullptr};
     const Token* lastErrorToken_{nullptr};
     size_t lexicalErrorsSeen_{0};
-    std::vector<std::string>* errorList_;
     std::vector<ParseError> parseErrors_;
     std::vector<const Token*> lexicalErrors_;
     std::vector<Import> imports_;

@@ -1,5 +1,7 @@
 #include "tesselate/AST/ASTNode.hpp"
 #include "tesselate/AST/JsonASTWriter.hpp"
+#include "tesselate/Frontend/Frontend.hpp"
+#include "tesselate/Frontend/SourceMap.hpp"
 #include "tesselate/Lexer/Lexer.hpp"
 #include "tesselate/Lexer/LexerErrorDescriptions.hpp"
 #include "tesselate/Lexer/Token.hpp"
@@ -38,6 +40,7 @@ namespace
 struct DriverOptions
 {
     bool includeAdvisoryDiagnostics = true;
+    fs::path location;
 };
 
 } // namespace
@@ -61,67 +64,6 @@ static auto formatLexerErrorMessage(
     }
 
     return std::format(R"({}: \"{}\")", description, utils::str::toEscapedJson(token->lexeme));
-}
-
-static auto parseSyntaxError(
-    const std::string& errorLine, size_t& line, size_t& column, size_t& size, std::string& message
-) -> bool
-{
-    const char* ptr = errorLine.c_str();
-
-    if (std::strncmp(ptr, "Syntax error at line ", 21) != 0)
-    {
-        message = errorLine;
-        line = 0;
-        column = 0;
-        size = 0;
-        return false;
-    }
-
-    ptr += 21;
-
-    char* end = nullptr;
-    line = std::strtoul(ptr, &end, 10);
-    if (end == ptr)
-    {
-        return false;
-    }
-    ptr = end;
-
-    if (std::strncmp(ptr, ", column ", 9) != 0)
-    {
-        return false;
-    }
-    ptr += 9;
-
-    column = std::strtoul(ptr, &end, 10);
-    if (end == ptr)
-    {
-        return false;
-    }
-    ptr = end;
-
-    if (std::strncmp(ptr, ", size ", 7) != 0)
-    {
-        return false;
-    }
-    ptr += 7;
-
-    size = std::strtoul(ptr, &end, 10);
-    if (end == ptr)
-    {
-        return false;
-    }
-    ptr = end;
-
-    if (std::strncmp(ptr, ": ", 2) != 0)
-    {
-        return false;
-    }
-    ptr += 2;
-
-    message = ptr;
-    return true;
 }
 
 static void outputCommaIfNeeded(
@@ -243,35 +185,33 @@ static void outputLexingErrorsArray(
 }
 
 static void outputSyntaxErrorsArray(
-    const std::vector<std::string>& errorList
+    std::span<const ParseError> errors
 )
 {
     std::cout << "\"syntaxErrors\":[";
-    for (const auto [idx, line] : std::views::enumerate(errorList))
+    bool first = true;
+    for (const ParseError& error : errors)
     {
-        if (idx != 0)
-        {
-            std::cout << ",";
-        }
-        size_t errorLine = 0;
-        size_t errorColumn = 0;
-        size_t errorSize = 0;
-        std::string errorMessage;
-
-        if (parseSyntaxError(line, errorLine, errorColumn, errorSize, errorMessage))
+        outputCommaIfNeeded(first);
+        if (error.endOfFile)
         {
             std::cout << std::format(
-                R"({{"message":"{}","line":{},"column":{},"length":{}}})",
-                utils::str::toEscapedJson(errorMessage),
-                errorLine,
-                errorColumn,
-                errorSize
+                R"({{"message":"{}"}})",
+                utils::str::toEscapedJson(
+                    std::format("Syntax error at end of file: {}", error.message)
+                )
             );
+            continue;
         }
-        else
-        {
-            std::cout << std::format(R"({{"message":"{}"}})", utils::str::toEscapedJson(line));
-        }
+        std::cout << std::format(
+            R"({{"message":"{}","line":{},"column":{},"length":{}}})",
+            utils::str::toEscapedJson(
+                std::format("{} (found: \"{}\")", error.message, error.found)
+            ),
+            error.line,
+            error.column,
+            error.length
+        );
     }
     std::cout << "]";
 }
@@ -315,7 +255,8 @@ static void outputSemanticErrorsArray(
     bool first = true;
     for (const SemanticError& err : analyzer.errors())
     {
-        if (!options.includeAdvisoryDiagnostics && isAdvisory(err.kind))
+        if (isImportedLine(err.line) ||
+            (!options.includeAdvisoryDiagnostics && isAdvisory(err.kind)))
         {
             continue;
         }
@@ -353,7 +294,7 @@ static void outputScopesArray(
     bool first = true;
     for (const auto [idx, scope] : std::views::enumerate(scopes))
     {
-        if (scope == nullptr)
+        if (scope == nullptr || isImportedLine(scope->startLine))
         {
             continue;
         }
@@ -385,13 +326,13 @@ static void outputSymbolsArray(
     bool first = true;
     for (const auto [scopeId, scope] : std::views::enumerate(scopes))
     {
-        if (scope == nullptr)
+        if (scope == nullptr || isImportedLine(scope->startLine))
         {
             continue;
         }
         for (const auto [symName, sym] : scope->symbols)
         {
-            if (sym == nullptr)
+            if (sym == nullptr || isImportedLine(sym->line))
             {
                 continue;
             }
@@ -538,7 +479,7 @@ static void outputClassesArray(
     bool first = true;
     for (const ClassEntry* cls : analyzer.symbolTable().allClasses())
     {
-        if (cls == nullptr)
+        if (cls == nullptr || isImportedLine(cls->line))
         {
             continue;
         }
@@ -573,7 +514,7 @@ static void outputFunctionsArray(
     bool first = true;
     for (const FunctionEntry* func : analyzer.symbolTable().allFunctions())
     {
-        if (func == nullptr)
+        if (func == nullptr || isImportedLine(func->line))
         {
             continue;
         }
@@ -584,7 +525,7 @@ static void outputFunctionsArray(
 }
 
 static void outputJSON(
-    const std::string& source, const DriverOptions& options
+    const fs::path& file, const std::string& source, const DriverOptions& options
 )
 {
     Arena arena;
@@ -600,20 +541,17 @@ static void outputJSON(
         }
     }
 
-    Lexer parserLexer(source.c_str(), arena);
-    std::vector<std::string> errorList;
-    Parser parser(parserLexer, arena, &errorList);
-    parser.parse();
+    const Frontend frontend(file, arena, options.location, Frontend::Analysis::Always);
+    const Parser& parser = frontend.rootParser();
     ASTNode* ast = parser.getASTRoot();
-
-    const SemanticAnalyzer analyzer(ast, arena);
+    const SemanticAnalyzer& analyzer = *frontend.analyzer();
 
     std::cout << "{";
     outputTokensArray(tokens);
     std::cout << ",";
     outputLexingErrorsArray(tokens);
     std::cout << ",";
-    outputSyntaxErrorsArray(errorList);
+    outputSyntaxErrorsArray(parser.parseErrors());
     std::cout << ",";
     outputAstField(ast);
     std::cout << ",";
@@ -640,7 +578,7 @@ auto run(
     {
         std::println(
             stderr,
-            R"({{"error":"Usage: {} <file.src> [--suppress-advisory-diagnostics]"}})",
+            R"({{"error":"Usage: {} <file.tsl> [--path <document path>] [--suppress-advisory-diagnostics]"}})",
             argv[0]
         );
         return 1;
@@ -653,6 +591,11 @@ auto run(
         if (arg == "--suppress-advisory-diagnostics")
         {
             options.includeAdvisoryDiagnostics = false;
+            continue;
+        }
+        if (arg == "--path" && i + 1 < argc)
+        {
+            options.location = argv[++i];
             continue;
         }
 
@@ -670,7 +613,7 @@ auto run(
     const std::string source(
         (std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>()
     );
-    outputJSON(source, options);
+    outputJSON(argv[1], source, options);
     return 0;
 }
 

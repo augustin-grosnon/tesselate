@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <format>
 #include <initializer_list>
 #include <string>
 #include <string_view>
@@ -62,11 +61,10 @@ constexpr int relationalPrecedence = 3;
 } // namespace
 
 Parser::Parser(
-    Lexer& lexer, Arena& arena, std::vector<std::string>* errorList
+    Lexer& lexer, Arena& arena
 )
     : lexer_(lexer)
     , arena_(arena)
-    , errorList_(errorList)
 {
 }
 
@@ -161,21 +159,6 @@ void Parser::syntaxError(
             .found = std::string(token->lexeme),
             .endOfFile = endOfFile}
     );
-
-    if (errorList_ != nullptr)
-    {
-        errorList_->push_back(
-            endOfFile ? std::format("Syntax error at end of file: {}", message)
-                      : std::format(
-                            "Syntax error at line {}, column {}, size {}: {} (found: \"{}\")",
-                            token->line,
-                            token->column,
-                            token->lexeme.size(),
-                            message,
-                            token->lexeme
-                        )
-        );
-    }
 }
 
 void Parser::skipUntil(

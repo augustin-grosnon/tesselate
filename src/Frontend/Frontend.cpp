@@ -57,7 +57,7 @@ auto modulePath(
 } // namespace
 
 Frontend::Frontend(
-    const fs::path& file, Arena& arena, fs::path location
+    const fs::path& file, Arena& arena, fs::path location, Analysis analysis
 )
     : arena_(arena)
 {
@@ -65,7 +65,7 @@ Frontend::Frontend(
     {
         location = file;
     }
-    if (!load(file, std::move(location)))
+    if (!load(file, file, std::move(location)))
     {
         return;
     }
@@ -75,7 +75,7 @@ Frontend::Frontend(
     }
     merge();
     const bool clean = std::ranges::none_of(files_, &File::failed) && rootDiagnostics_.empty();
-    if (clean)
+    if (clean || analysis == Analysis::Always)
     {
         analyzer_.emplace(program_, arena_);
         markFailedImports();
@@ -83,10 +83,10 @@ Frontend::Frontend(
 }
 
 auto Frontend::load(
-    const fs::path& path, fs::path location
+    const fs::path& source, const fs::path& path, fs::path location
 ) -> bool
 {
-    std::ifstream stream(path);
+    std::ifstream stream(source);
     if (!stream)
     {
         return false;
@@ -120,7 +120,7 @@ void Frontend::loadImports(
         {
             continue;
         }
-        if (load(files_[index].path.parent_path() / relative, location))
+        if (load(location, files_[index].path.parent_path() / relative, location))
         {
             continue;
         }

@@ -4,6 +4,7 @@ import
     TextDocumentSyncKind, InitializeResult, SemanticTokensParams
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
+import { fileURLToPath } from 'url';
 
 import { Logger, findLSPDriverBinary } from './utils';
 import { LSPDriverRunner } from './lspDriverRunner';
@@ -268,7 +269,8 @@ async function analyzeDocument(uri: string, document: TextDocument): Promise<Doc
     }
 
     logger.log(`[CACHE MISS] Running fresh analysis for ${uri} (v${requestedVersion})`);
-    const lspDriverOutput = await lspDriverRunner.runOnText(document.getText(), includeAdvisoryDiagnostics);
+    const documentPath = uri.startsWith('file:') ? fileURLToPath(uri) : undefined;
+    const lspDriverOutput = await lspDriverRunner.runOnText(document.getText(), documentPath, includeAdvisoryDiagnostics);
 
     const currentDocument = documents.get(uri);
     const currentVersion = currentDocument?.version;
