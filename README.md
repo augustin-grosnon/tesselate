@@ -38,16 +38,17 @@ Square{side=1.5}
 
 ## Language
 
-- `int` (64-bit) and `float` (double), fixed-size arrays with any number of dimensions.
+- `int` (64-bit, wraps on overflow) and `float` (double), fixed-size arrays with any number of dimensions.
 - Classes with fields and methods, multiple inheritance, and dynamic dispatch through object parameters and inside methods.
 - Overloaded functions and methods.
+- `&&` and `||` short-circuit. `return;` leaves a function that returns nothing.
 - Objects are values. Assignment copies them, and a derived object assigned to a base variable is sliced. Objects and arrays are passed by reference.
 - `print` writes numbers, arrays and objects. `read` reads numbers. Out-of-bounds indexes, division by zero and invalid input stop the program with exit code 84.
 
 ## How it works
 
 1. A hand-written lexer and a recursive descent parser with error recovery build the AST.
-2. Semantic analysis fills the symbol tables and checks types, overloads, inheritance and access.
+2. Semantic analysis fills the symbol tables, checks types, overloads, inheritance and access, and resolves the target of every call.
 3. The AST is lowered to MLIR, with the `func`, `arith` and `cf` dialects for code, the LLVM dialect for memory, and a `tsl` dialect for what the language adds.
 4. A pass lowers `tsl`, then the standard passes reach the LLVM dialect, LLVM IR, an object file, and an executable linked with a small C runtime.
 
@@ -74,6 +75,7 @@ Requires Clang 22, CMake 3.25, Ninja, the LLVM 22 and MLIR 22 development packag
 sudo dnf install clang llvm-devel mlir-devel cmake ninja-build
 ./build.sh all
 ./build.sh test
+cmake --install build/release --prefix ~/.local
 ```
 
 `./build.sh` also formats (`format`), lints (`lint`, `fix`) and builds with sanitizers (`--preset sanitizers`).
@@ -94,11 +96,13 @@ build/release/tesselate program.tsl -o program
 
 Errors are reported as `file:line:column: error: message`, and the compiler then exits with code 84.
 
+`tsl-opt` runs the `tsl` dialect verifiers and the `lower-tsl` pass on MLIR files, like `mlir-opt`.
+
 The [VS Code extension](editors/vscode) shows diagnostics, highlighting, hover, completion, go to definition, references and rename.
 
 ## Tests
 
-`tests/programs` holds 81 programs with their expected output and 11 invalid programs with their expected diagnostics. `./build.sh test` compiles and runs them all.
+`tests/programs` holds 83 programs with their expected output and 14 invalid programs with their expected diagnostics. `tests/dialect` checks the dialect verifiers and the lowering with FileCheck. `./build.sh test` runs them all.
 
 ## Credit
 
