@@ -24,6 +24,7 @@
 #include <mlir/IR/Block.h>
 #include <mlir/IR/Builders.h>
 #include <mlir/IR/BuiltinOps.h>
+#include <mlir/IR/DialectRegistry.h>
 #include <mlir/IR/PatternMatch.h>
 #include <mlir/IR/Value.h>
 #include <mlir/Pass/Pass.h>
@@ -356,6 +357,29 @@ private:
 
 class LowerTslPass : public mlir::PassWrapper<LowerTslPass, mlir::OperationPass<mlir::ModuleOp>>
 {
+public:
+
+    [[nodiscard]] auto getArgument() const -> llvm::StringRef override
+    {
+        return "lower-tsl";
+    }
+
+    [[nodiscard]] auto getDescription() const -> llvm::StringRef override
+    {
+        return "Lower the tsl dialect to the LLVM dialect and runtime calls";
+    }
+
+    void getDependentDialects(
+        mlir::DialectRegistry& registry
+    ) const override
+    {
+        registry.insert<
+            mlir::arith::ArithDialect,
+            mlir::cf::ControlFlowDialect,
+            mlir::func::FuncDialect,
+            mlir::LLVM::LLVMDialect>();
+    }
+
 protected:
 
     void runOnOperation() override
@@ -406,12 +430,22 @@ protected:
 
 } // namespace
 
+auto createLowerTslPass() -> std::unique_ptr<mlir::Pass>
+{
+    return std::make_unique<LowerTslPass>();
+}
+
+void registerLowerTslPass()
+{
+    mlir::PassRegistration<LowerTslPass>();
+}
+
 auto lowerToLLVMDialect(
     mlir::ModuleOp module
 ) -> mlir::LogicalResult
 {
     mlir::PassManager passes(module.getContext());
-    passes.addPass(std::make_unique<LowerTslPass>());
+    passes.addPass(createLowerTslPass());
     passes.addPass(mlir::createArithToLLVMConversionPass());
     passes.addPass(mlir::createConvertControlFlowToLLVMPass());
     passes.addPass(mlir::createConvertFuncToLLVMPass());

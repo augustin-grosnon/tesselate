@@ -259,6 +259,18 @@ target_link_libraries(
         TesselateOptions
 )
 
+add_executable(
+    tsl-opt
+    tools/tsl-opt.cpp
+)
+
+target_link_libraries(
+    tsl-opt
+    PRIVATE
+        TesselateBackend
+        TesselateOptions
+)
+
 install(
     TARGETS
         tesselate
@@ -289,3 +301,23 @@ add_test(
         $<TARGET_FILE:tesselate>
         ${CMAKE_SOURCE_DIR}/tests/programs
 )
+
+add_test(
+    NAME dialect-verifier
+    COMMAND
+        tsl-opt
+        --verify-diagnostics
+        --split-input-file
+        ${CMAKE_SOURCE_DIR}/tests/dialect/invalid.mlir
+)
+
+find_program(FILECHECK_PROGRAM NAMES FileCheck FileCheck-22)
+
+if (FILECHECK_PROGRAM)
+    add_test(
+        NAME dialect-lowering
+        COMMAND
+            sh -c "$<TARGET_FILE:tsl-opt> --lower-tsl $0 | ${FILECHECK_PROGRAM} $0"
+            ${CMAKE_SOURCE_DIR}/tests/dialect/lowering.mlir
+    )
+endif()

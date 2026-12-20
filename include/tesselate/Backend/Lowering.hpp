@@ -1,11 +1,17 @@
 #ifndef TESSELATE_BACKEND_LOWERING_HPP
 #define TESSELATE_BACKEND_LOWERING_HPP
 
+#include <memory>
 #include <mlir/IR/BuiltinOps.h>
+#include <mlir/Pass/Pass.h>
 #include <mlir/Support/LogicalResult.h>
 
 namespace tesselate
 {
+
+[[nodiscard]] auto createLowerTslPass() -> std::unique_ptr<mlir::Pass>;
+
+void registerLowerTslPass();
 
 [[nodiscard]] auto lowerToLLVMDialect(mlir::ModuleOp module) -> mlir::LogicalResult;
 

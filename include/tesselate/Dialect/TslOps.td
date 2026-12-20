@@ -35,9 +35,11 @@ def Tsl_ClassOp : Tsl_Op<"class", [Symbol]> {
     SymbolRefArrayAttr:$ancestors
   );
   let assemblyFormat = "$sym_name attr-dict";
+  let hasVerifier = 1;
 }
 
-def Tsl_FieldAddrOp : Tsl_Op<"field_addr", [Pure]> {
+def Tsl_FieldAddrOp : Tsl_Op<"field_addr",
+    [Pure, DeclareOpInterfaceMethods<SymbolUserOpInterface>]> {
   let summary = "Address of a field through a reference to a class or a subclass";
   let arguments = (ins
     LLVM_AnyPointer:$object,
@@ -48,7 +50,8 @@ def Tsl_FieldAddrOp : Tsl_Op<"field_addr", [Pure]> {
   let assemblyFormat = "$object `,` $class_name `,` $field attr-dict `:` type($object) `->` type($address)";
 }
 
-def Tsl_DispatchOp : Tsl_Op<"dispatch"> {
+def Tsl_DispatchOp : Tsl_Op<"dispatch",
+    [DeclareOpInterfaceMethods<SymbolUserOpInterface>]> {
   let summary = "Calls the method that the runtime class of the receiver defines";
   let arguments = (ins
     FlatSymbolRefAttr:$class_name,
