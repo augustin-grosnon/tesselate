@@ -1,4 +1,4 @@
-import { ClassInfo, FunctionSignature, ParameterInfo, LSPDriverOutput, ClassRaw, FunctionRaw, ScopeRaw, SymbolRaw, ParameterRaw } from '../types';
+import { ClassInfo, FunctionSignature, ParameterInfo, LSPDriverOutput, ClassRaw, FunctionRaw, ScopeRaw, SymbolRaw, ParameterRaw, SymbolInfo } from '../types';
 import { SymbolTable, Symbol, Scope } from './symbolTable';
 import { SemanticErrorBuilder, SemanticError, SemanticErrorKind, SemanticErrorSeverity } from './semanticErrors';
 import { Logger } from '../utils';
@@ -62,7 +62,8 @@ export class SemanticAnalyzer
                 line: rawMethod.line,
                 column: rawMethod.column,
                 referenceCount: rawMethod.referenceCount,
-                visibility: rawMethod.visibility as 'public' | 'private'
+                visibility: rawMethod.visibility as 'public' | 'private',
+                file: cls.file
             };
 
             if (!methodOverloads.has(rawMethod.name))
@@ -97,14 +98,16 @@ export class SemanticAnalyzer
                     length: m.length,
                     isArray: m.isArray,
                     dimensions: m.dimensions,
-                    visibility: m.visibility as 'public' | 'private'
+                    visibility: m.visibility as 'public' | 'private',
+                    file: cls.file
                 }
             ])),
             methods: canonicalMethods,
             methodOverloads,
             line: cls.line,
             column: cls.column,
-            referenceCount: cls.referenceCount
+            referenceCount: cls.referenceCount,
+            file: cls.file
         };
 
         this.symbolTable.addClass(cls.name, classInfo);
@@ -120,7 +123,8 @@ export class SemanticAnalyzer
             line: func.line,
             column: func.column,
             referenceCount: func.referenceCount,
-            visibility: func.visibility as 'public' | 'private'
+            visibility: func.visibility as 'public' | 'private',
+            file: func.file
         };
 
         this.symbolTable.addFunction(func.name, sig);
@@ -228,7 +232,8 @@ export class SemanticAnalyzer
                     column: ref.column,
                     length: ref.length,
                     kind: ref.kind
-                }))
+                })),
+                file: sym.file
             };
 
             this.symbolTable.addSymbol(symbol, scope);
@@ -271,13 +276,14 @@ export class SemanticAnalyzer
         return this.symbolTable.getFunctionsByName(name);
     }
 
-    getClassMethods(className: string, methodName: string): FunctionSignature[]
+    getClassMethods(className: string, methodName: string, visited = new Set<string>()): FunctionSignature[]
     {
         const classInfo = this.symbolTable.getClass(className);
-        if (!classInfo)
+        if (!classInfo || visited.has(className))
         {
             return [];
         }
+        visited.add(className);
 
         const overloads = classInfo.methodOverloads?.get(methodName);
         if (overloads && overloads.length > 0)
@@ -286,7 +292,46 @@ export class SemanticAnalyzer
         }
 
         const method = classInfo.methods.get(methodName);
-        return method ? [method] : [];
+        if (method)
+        {
+            return [method];
+        }
+
+        for (const parent of classInfo.inherits ?? [])
+        {
+            const inherited = this.getClassMethods(parent, methodName, visited);
+            if (inherited.length > 0)
+            {
+                return inherited;
+            }
+        }
+        return [];
+    }
+
+    getClassMember(className: string, memberName: string, visited = new Set<string>()): SymbolInfo | undefined
+    {
+        const classInfo = this.symbolTable.getClass(className);
+        if (!classInfo || visited.has(className))
+        {
+            return undefined;
+        }
+        visited.add(className);
+
+        const member = classInfo.members.get(memberName);
+        if (member)
+        {
+            return member;
+        }
+
+        for (const parent of classInfo.inherits ?? [])
+        {
+            const inherited = this.getClassMember(parent, memberName, visited);
+            if (inherited)
+            {
+                return inherited;
+            }
+        }
+        return undefined;
     }
 
     getAllSymbols(): Symbol[]

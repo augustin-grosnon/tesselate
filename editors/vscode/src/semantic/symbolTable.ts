@@ -29,6 +29,7 @@ export interface Symbol
     visibility?: 'public' | 'private';
     isInherited?: boolean;
     references: Reference[];
+    file?: string;
 }
 
 export interface Reference
@@ -313,6 +314,6 @@ export class SymbolTable
             })
             .join(',');
 
-        return `${signature.name}(${params}):${signature.returnType}@${signature.line}:${signature.column}`;
+        return `${signature.name}(${params}):${signature.returnType}@${signature.file ?? ''}:${signature.line}:${signature.column}`;
     }
 }

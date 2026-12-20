@@ -22,7 +22,7 @@ export class RenameProvider
         if (!word) return null;
 
         const symbol = this.semanticAnalyzer.getSymbol(word, line);
-        if (!symbol) return null;
+        if (!symbol || symbol.file) return null;
 
         const edits: TextEdit[] = [];
 
@@ -68,7 +68,7 @@ export class RenameProvider
         if (!word) return null;
 
         const symbol = this.semanticAnalyzer.getSymbol(word, line + 1);
-        if (!symbol) return null;
+        if (!symbol || symbol.file) return null;
 
         const wordStart = lineText.substring(0, character + 1).lastIndexOf(word);
 

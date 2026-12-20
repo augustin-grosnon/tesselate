@@ -1,4 +1,5 @@
 import { Location, DefinitionParams } from 'vscode-languageserver/node';
+import { pathToFileURL } from 'url';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { SemanticAnalyzer } from '../semantic/semanticAnalyzer';
 import { Logger } from '../utils';
@@ -32,157 +33,66 @@ export class DefinitionProvider
         }
 
         const word = wordRange.word;
+        const uri = params.textDocument.uri;
         this.logger?.log(`[DefinitionProvider] Resolve definition for '${word}' at L${line + 1}:${character + 1}`);
-
-        const qualifiedMatch = this.getQualifiedMethodAtPosition(lineText, character);
-        if (qualifiedMatch)
-        {
-            if (qualifiedMatch.overClass)
-            {
-                const classInfo = this.semanticAnalyzer.getClass(qualifiedMatch.className);
-                if (classInfo)
-                {
-                    this.logger?.log(`[DefinitionProvider] Qualified class hit: ${qualifiedMatch.className}`);
-                    return this.toLocation(
-                        params.textDocument.uri,
-                        classInfo.line,
-                        classInfo.column,
-                        qualifiedMatch.className.length
-                    );
-                }
-            }
-
-            if (qualifiedMatch.overMethod)
-            {
-                const declaration = this.resolveClassMethodDeclaration(qualifiedMatch.className, qualifiedMatch.methodName);
-                if (declaration)
-                {
-                    this.logger?.log(`[DefinitionProvider] Qualified method -> class declaration: ${qualifiedMatch.className}::${qualifiedMatch.methodName}`);
-                    return this.toLocation(params.textDocument.uri, declaration.line, declaration.column, qualifiedMatch.methodName.length);
-                }
-            }
-        }
 
         const memberAccess = this.getMemberAccessAtPosition(lineText, character);
         if (memberAccess)
         {
-            const receiverSymbol = this.semanticAnalyzer.getSymbol(memberAccess.receiver, line + 1);
-            const receiverType = receiverSymbol?.type;
+            const receiverType = this.semanticAnalyzer.getSymbol(memberAccess.receiver, line + 1)?.type;
             if (receiverType)
             {
-                if (memberAccess.isMethodCall)
+                const target = memberAccess.isMethodCall
+                    ? this.semanticAnalyzer.getClassMethods(receiverType, memberAccess.memberName)[0]
+                    : this.semanticAnalyzer.getClassMember(receiverType, memberAccess.memberName);
+                if (target)
                 {
-                    const implementation = this.semanticAnalyzer.getFunction(`${receiverType}::${memberAccess.memberName}`);
-                    if (implementation)
-                    {
-                        this.logger?.log(`[DefinitionProvider] Member method -> implementation: ${receiverType}::${memberAccess.memberName}`);
-                        return this.toLocation(params.textDocument.uri, implementation.line, implementation.column, memberAccess.memberName.length);
-                    }
-
-                    const declaration = this.resolveClassMethodDeclaration(receiverType, memberAccess.memberName);
-                    if (declaration)
-                    {
-                        this.logger?.log(`[DefinitionProvider] Member method -> declaration: ${receiverType}::${memberAccess.memberName}`);
-                        return this.toLocation(params.textDocument.uri, declaration.line, declaration.column, memberAccess.memberName.length);
-                    }
-                }
-                else
-                {
-                    const classInfo = this.semanticAnalyzer.getClass(receiverType);
-                    const member = classInfo?.members.get(memberAccess.memberName);
-                    if (member)
-                    {
-                        this.logger?.log(`[DefinitionProvider] Member property -> class field: ${receiverType}.${memberAccess.memberName}`);
-                        return this.toLocation(params.textDocument.uri, member.line, member.column, memberAccess.memberName.length);
-                    }
+                    this.logger?.log(`[DefinitionProvider] Member hit: ${receiverType}.${memberAccess.memberName}`);
+                    return this.toLocation(uri, target, memberAccess.memberName.length);
                 }
             }
         }
 
-        const methodDeclMatch = this.getMethodDeclarationAtPosition(lineText, character);
-        if (methodDeclMatch)
+        const methodCall = this.getMethodNameAtPosition(lineText, character);
+        if (methodCall)
         {
             const enclosingClass = this.findEnclosingClassName(lines, line);
-            if (enclosingClass)
+            const method = enclosingClass ? this.semanticAnalyzer.getClassMethods(enclosingClass, methodCall)[0] : undefined;
+            if (method)
             {
-                const implementation = this.semanticAnalyzer.getFunction(`${enclosingClass}::${methodDeclMatch}`);
-                if (implementation)
-                {
-                    this.logger?.log(`[DefinitionProvider] Class declaration method -> implementation: ${enclosingClass}::${methodDeclMatch}`);
-                    return this.toLocation(params.textDocument.uri, implementation.line, implementation.column, methodDeclMatch.length);
-                }
+                this.logger?.log(`[DefinitionProvider] Method hit: ${enclosingClass}.${methodCall}`);
+                return this.toLocation(uri, method, methodCall.length);
             }
         }
 
-        if (this.isClassTypeContext(lineText, wordRange))
+        const classInfo = this.semanticAnalyzer.getClass(word);
+        if (classInfo && this.isClassTypeContext(lineText, wordRange))
         {
-            const classInfo = this.semanticAnalyzer.getClass(word);
-            if (classInfo)
-            {
-                this.logger?.log(`[DefinitionProvider] Class type context hit: ${word}`);
-                return this.toLocation(
-                    params.textDocument.uri,
-                    classInfo.line,
-                    classInfo.column,
-                    word.length
-                );
-            }
+            this.logger?.log(`[DefinitionProvider] Class type context hit: ${word}`);
+            return this.toLocation(uri, classInfo, word.length);
         }
 
         const symbolInfo = this.semanticAnalyzer.getSymbol(word, line + 1);
         if (symbolInfo)
         {
             this.logger?.log(`[DefinitionProvider] Symbol hit: ${symbolInfo.name} (${symbolInfo.kind}) at L${symbolInfo.line}`);
-            return this.toLocation(params.textDocument.uri, symbolInfo.line, symbolInfo.column, symbolInfo.length);
+            return this.toLocation(uri, symbolInfo, symbolInfo.length);
         }
 
-        const classInfo = this.semanticAnalyzer.getClass(word);
         if (classInfo)
         {
             this.logger?.log(`[DefinitionProvider] Class fallback hit: ${word}`);
-            return this.toLocation(
-                params.textDocument.uri,
-                classInfo.line,
-                classInfo.column,
-                word.length
-            );
+            return this.toLocation(uri, classInfo, word.length);
         }
 
         const funcInfo = this.semanticAnalyzer.getFunction(word);
         if (funcInfo)
         {
             this.logger?.log(`[DefinitionProvider] Function hit: ${funcInfo.name}`);
-            return this.toLocation(params.textDocument.uri, funcInfo.line, funcInfo.column, word.length);
+            return this.toLocation(uri, funcInfo, word.length);
         }
 
         this.logger?.log(`[DefinitionProvider] No definition match for '${word}' at L${line + 1}`);
-
-        return null;
-    }
-
-    private getQualifiedMethodAtPosition(lineText: string, character: number): { className: string; methodName: string; overClass: boolean; overMethod: boolean } | null
-    {
-        const qualifiedPattern = /([a-zA-Z_][a-zA-Z0-9_]*)\s*::\s*([a-zA-Z_][a-zA-Z0-9_]*)/g;
-        let match: RegExpExecArray | null;
-
-        while ((match = qualifiedPattern.exec(lineText)) !== null)
-        {
-            const className = match[1];
-            const methodName = match[2];
-
-            const classStart = match.index;
-            const classEnd = classStart + className.length;
-            const methodStart = match.index + match[0].lastIndexOf(methodName);
-            const methodEnd = methodStart + methodName.length;
-
-            const overClass = character >= classStart && character <= classEnd;
-            const overMethod = character >= methodStart && character <= methodEnd;
-
-            if (overClass || overMethod)
-            {
-                return { className, methodName, overClass, overMethod };
-            }
-        }
 
         return null;
     }
@@ -210,10 +120,10 @@ export class DefinitionProvider
         return null;
     }
 
-    private getMethodDeclarationAtPosition(lineText: string, character: number): string | null
+    private getMethodNameAtPosition(lineText: string, character: number): string | null
     {
         const methodPattern = /([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/g;
-        const excluded = new Set(['if', 'while', 'read', 'write', 'return', 'do', 'main']);
+        const excluded = new Set(['if', 'while', 'read', 'print', 'return', 'main']);
         let match: RegExpExecArray | null;
 
         while ((match = methodPattern.exec(lineText)) !== null)
@@ -233,12 +143,6 @@ export class DefinitionProvider
         }
 
         return null;
-    }
-
-    private resolveClassMethodDeclaration(className: string, methodName: string)
-    {
-        const overloads = this.semanticAnalyzer.getClassMethods(className, methodName);
-        return overloads.length > 0 ? overloads[0] : null;
     }
 
     private isClassTypeContext(lineText: string, wordRange: WordRange): boolean
@@ -281,41 +185,51 @@ export class DefinitionProvider
 
     private findEnclosingClassName(lines: string[], lineIndex: number): string | null
     {
-        const classStack: string[] = [];
+        const classes: { name: string; depth: number }[] = [];
         let pendingClass: string | null = null;
+        let depth = 0;
 
         for (let i = 0; i <= lineIndex; i++)
         {
-            const line = lines[i];
-            const classMatch = line.match(/\bclass\s+([a-zA-Z_][a-zA-Z0-9_]*)\b/);
+            const classMatch = lines[i].match(/\bclass\s+([a-zA-Z_][a-zA-Z0-9_]*)\b/);
             if (classMatch)
             {
                 pendingClass = classMatch[1];
             }
 
-            if (line.includes('{') && pendingClass)
+            for (const char of lines[i])
             {
-                classStack.push(pendingClass);
-                pendingClass = null;
-            }
-
-            if (line.includes('};') && classStack.length > 0)
-            {
-                classStack.pop();
+                if (char === '{')
+                {
+                    depth++;
+                    if (pendingClass)
+                    {
+                        classes.push({ name: pendingClass, depth });
+                        pendingClass = null;
+                    }
+                }
+                else if (char === '}')
+                {
+                    if (classes.length > 0 && classes[classes.length - 1].depth === depth)
+                    {
+                        classes.pop();
+                    }
+                    depth--;
+                }
             }
         }
 
-        return classStack.length > 0 ? classStack[classStack.length - 1] : null;
+        return classes.length > 0 ? classes[classes.length - 1].name : null;
     }
 
-    private toLocation(uri: string, line: number, column: number, length: number): Location
+    private toLocation(documentUri: string, target: { line: number; column: number; file?: string }, length: number): Location
     {
         return {
-            uri,
+            uri: target.file ? pathToFileURL(target.file).href : documentUri,
             range:
             {
-                start: { line: line - 1, character: column - 1 },
-                end: { line: line - 1, character: column - 1 + length }
+                start: { line: target.line - 1, character: target.column - 1 },
+                end: { line: target.line - 1, character: target.column - 1 + length }
             }
         };
     }

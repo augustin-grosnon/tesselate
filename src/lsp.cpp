@@ -77,6 +77,19 @@ static void outputCommaIfNeeded(
     first = false;
 }
 
+static void outputFileField(
+    const SourceMap& sources, size_t line
+)
+{
+    if (isImportedLine(line))
+    {
+        std::cout << std::format(
+            R"(,"file":"{}")",
+            utils::str::toEscapedJson(fs::absolute(sources.locate(line).file).string())
+        );
+    }
+}
+
 static void outputDimensionsArray(
     std::span<const int> dimensions
 )
@@ -106,7 +119,7 @@ static void outputParamsArray(
             R"({{"name":"{}","type":"{}","line":{},"column":{},)",
             utils::str::toEscapedJson(param.name),
             utils::str::toEscapedJson(param.type),
-            param.line,
+            localLine(param.line),
             param.column
         );
         outputDimensionsArray(param.dimensions);
@@ -120,12 +133,14 @@ static void outputReferencesArray(
 )
 {
     std::cout << "\"references\":[";
-    for (const auto [idx, ref] : std::views::enumerate(refs))
+    bool first = true;
+    for (const ReferenceEntry& ref : refs)
     {
-        if (idx != 0)
+        if (isImportedLine(ref.line))
         {
-            std::cout << ",";
+            continue;
         }
+        outputCommaIfNeeded(first);
         std::cout << std::format(
             R"({{"line":{},"column":{},"length":{},"kind":"{}"}})",
             ref.line,
@@ -318,7 +333,7 @@ static void outputScopesArray(
 }
 
 static void outputSymbolsArray(
-    const SemanticAnalyzer& analyzer
+    const SemanticAnalyzer& analyzer, const SourceMap& sources
 )
 {
     const auto scopes = analyzer.symbolTable().allScopes();
@@ -332,7 +347,7 @@ static void outputSymbolsArray(
         }
         for (const auto [symName, sym] : scope->symbols)
         {
-            if (sym == nullptr || isImportedLine(sym->line))
+            if (sym == nullptr)
             {
                 continue;
             }
@@ -343,7 +358,7 @@ static void outputSymbolsArray(
                 utils::str::toEscapedJson(sym->type),
                 utils::str::toEscapedJson(utils::enums::name(sym->kind)),
                 utils::str::toEscapedJson(utils::enums::name(sym->visibility)),
-                sym->line,
+                localLine(sym->line),
                 sym->column,
                 sym->length,
                 utils::str::toEscapedJson(scope->name),
@@ -375,6 +390,7 @@ static void outputSymbolsArray(
                 );
             }
 
+            outputFileField(sources, sym->line);
             std::cout << "}";
         }
     }
@@ -390,7 +406,7 @@ static void outputClassMemberObject(
         utils::str::toEscapedJson(memberName),
         utils::str::toEscapedJson(memberSym.type),
         utils::str::toEscapedJson(utils::enums::name(memberSym.visibility)),
-        memberSym.line,
+        localLine(memberSym.line),
         memberSym.column,
         memberSym.length,
         memberSym.isArray ? "true" : "false"
@@ -408,7 +424,7 @@ static void outputClassMethodObject(
         utils::str::toEscapedJson(methodName),
         utils::str::toEscapedJson(method.returnType),
         utils::str::toEscapedJson(utils::enums::name(method.visibility)),
-        method.line,
+        localLine(method.line),
         method.column,
         method.referenceCount
     );
@@ -417,13 +433,13 @@ static void outputClassMethodObject(
 }
 
 static void outputClassObject(
-    const ClassEntry& cls
+    const ClassEntry& cls, const SourceMap& sources
 )
 {
     std::cout << std::format(
         R"({{"name":"{}","line":{},"column":{},"referenceCount":{},"inherits":[)",
         utils::str::toEscapedJson(cls.name),
-        cls.line,
+        localLine(cls.line),
         cls.column,
         cls.referenceCount
     );
@@ -468,58 +484,61 @@ static void outputClassObject(
         outputClassMethodObject(*method, method->name);
     }
 
-    std::cout << "]}";
+    std::cout << "]";
+    outputFileField(sources, cls.line);
+    std::cout << "}";
 }
 
 static void outputClassesArray(
-    const SemanticAnalyzer& analyzer
+    const SemanticAnalyzer& analyzer, const SourceMap& sources
 )
 {
     std::cout << "\"classes\":[";
     bool first = true;
     for (const ClassEntry* cls : analyzer.symbolTable().allClasses())
     {
-        if (cls == nullptr || isImportedLine(cls->line))
+        if (cls == nullptr)
         {
             continue;
         }
         outputCommaIfNeeded(first);
-        outputClassObject(*cls);
+        outputClassObject(*cls, sources);
     }
     std::cout << "]";
 }
 
 static void outputFunctionObject(
-    const FunctionEntry& func
+    const FunctionEntry& func, const SourceMap& sources
 )
 {
     std::cout << std::format(
         R"({{"name":"{}","returnType":"{}","line":{},"column":{},"visibility":"{}","referenceCount":{},)",
         utils::str::toEscapedJson(func.name),
         utils::str::toEscapedJson(func.returnType),
-        func.line,
+        localLine(func.line),
         func.column,
         utils::str::toEscapedJson(utils::enums::name(func.visibility)),
         func.referenceCount
     );
     outputParamsArray(func.parameters);
+    outputFileField(sources, func.line);
     std::cout << "}";
 }
 
 static void outputFunctionsArray(
-    const SemanticAnalyzer& analyzer
+    const SemanticAnalyzer& analyzer, const SourceMap& sources
 )
 {
     std::cout << "\"functions\":[";
     bool first = true;
     for (const FunctionEntry* func : analyzer.symbolTable().allFunctions())
     {
-        if (func == nullptr || isImportedLine(func->line))
+        if (func == nullptr)
         {
             continue;
         }
         outputCommaIfNeeded(first);
-        outputFunctionObject(*func);
+        outputFunctionObject(*func, sources);
     }
     std::cout << "]";
 }
@@ -559,11 +578,11 @@ static void outputJSON(
     std::cout << ",";
     outputScopesArray(analyzer);
     std::cout << ",";
-    outputSymbolsArray(analyzer);
+    outputSymbolsArray(analyzer, frontend.sources());
     std::cout << ",";
-    outputClassesArray(analyzer);
+    outputClassesArray(analyzer, frontend.sources());
     std::cout << ",";
-    outputFunctionsArray(analyzer);
+    outputFunctionsArray(analyzer, frontend.sources());
     std::cout << "}\n";
 }
 

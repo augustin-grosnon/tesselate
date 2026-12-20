@@ -30,11 +30,11 @@ export class HoverProvider
             return null;
         }
 
-        const methodInfos = this.resolveMethodHover(lineText, character, line + 1);
-        if (methodInfos.length > 0)
+        const memberHover = this.resolveMemberHover(lineText, character, line + 1);
+        if (memberHover)
         {
-            this.logger?.log(`[HoverProvider] Method hover resolved: ${methodInfos[0].name} (${methodInfos.length} overload(s))`);
-            return this.createFunctionHover(methodInfos, 'method');
+            this.logger?.log(`[HoverProvider] Member hover resolved for '${word}'`);
+            return memberHover;
         }
 
         const symbolInfo = this.semanticAnalyzer.getSymbol(word, line + 1);
@@ -198,7 +198,7 @@ export class HoverProvider
                 return paramStr;
             }).join(', ');
 
-            return `(${kind}) ${funcInfo.name}(${params}): ${funcInfo.returnType}\\nReferences: ${funcInfo.referenceCount || 0}`;
+            return `(${kind}) ${funcInfo.name}(${params}): ${funcInfo.returnType}\nReferences: ${funcInfo.referenceCount || 0}`;
         };
 
         const hoverText = funcInfos.map(renderSignature).join('\n\n');
@@ -212,7 +212,7 @@ export class HoverProvider
         };
     }
 
-    private resolveMethodHover(lineText: string, character: number, line: number): any[]
+    private resolveMemberHover(lineText: string, character: number, line: number): Hover | null
     {
         const dotPattern = /([a-zA-Z_][a-zA-Z0-9_]*)\s*\.\s*([a-zA-Z_][a-zA-Z0-9_]*)/g;
         let match: RegExpExecArray | null;
@@ -220,37 +220,34 @@ export class HoverProvider
         while ((match = dotPattern.exec(lineText)) !== null)
         {
             const receiver = match[1];
-            const methodName = match[2];
-            const methodStart = match.index + match[0].lastIndexOf(methodName);
-            const methodEnd = methodStart + methodName.length;
+            const memberName = match[2];
+            const memberStart = match.index + match[0].lastIndexOf(memberName);
+            const memberEnd = memberStart + memberName.length;
 
-            if (character < methodStart || character > methodEnd)
+            if (character < memberStart || character > memberEnd)
             {
                 continue;
             }
 
-            const receiverSymbol = this.semanticAnalyzer.getSymbol(receiver, line);
-            const receiverType = receiverSymbol?.type;
+            const receiverType = this.semanticAnalyzer.getSymbol(receiver, line)?.type;
             if (!receiverType)
             {
                 continue;
             }
 
-            const classInfo = this.semanticAnalyzer.getClass(receiverType);
-            const classMethods = classInfo ? this.semanticAnalyzer.getClassMethods(receiverType, methodName) : [];
-            if (classMethods.length > 0)
+            const methods = this.semanticAnalyzer.getClassMethods(receiverType, memberName);
+            if (methods.length > 0)
             {
-                return classMethods;
+                return this.createFunctionHover(methods, 'method');
             }
 
-            const definedMethods = this.semanticAnalyzer.getFunctions(`${receiverType}::${methodName}`);
-            if (definedMethods.length > 0)
+            const member = this.semanticAnalyzer.getClassMember(receiverType, memberName);
+            if (member)
             {
-                return definedMethods;
+                return this.createSymbolHover(member);
             }
         }
 
-        return [];
+        return null;
     }
-
 }

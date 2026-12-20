@@ -12,12 +12,13 @@ export class DocumentSymbolProvider
 
         for (const [, cls] of this.semanticAnalyzer.getAllClasses())
         {
+            if (cls.file) { continue; }
             symbols.push(this.createClassSymbol(cls));
         }
 
         for (const [, func] of this.semanticAnalyzer.getAllFunctions())
         {
-            if (func.name.includes('.')) { continue; }
+            if (func.name.includes('.') || func.file) { continue; }
             symbols.push(this.createFunctionSymbol(func));
         }
 

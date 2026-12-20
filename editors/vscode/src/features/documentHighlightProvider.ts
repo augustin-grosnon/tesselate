@@ -25,14 +25,17 @@ export class DocumentHighlightProvider
 
         const highlights: DocumentHighlight[] = [];
 
-        highlights.push({
+        if (!symbol.file)
+        {
+            highlights.push({
             range:
             {
                 start: { line: symbol.line - 1, character: symbol.column - 1 },
                 end: { line: symbol.line - 1, character: symbol.column - 1 + symbol.length }
             },
             kind: DocumentHighlightKind.Write
-        });
+            });
+        }
 
         for (const ref of symbol.references)
         {

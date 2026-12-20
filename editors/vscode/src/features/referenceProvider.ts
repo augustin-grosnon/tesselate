@@ -1,4 +1,5 @@
 import { Location, ReferenceParams } from 'vscode-languageserver/node';
+import { pathToFileURL } from 'url';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { Token } from '../types';
 import { SemanticAnalyzer } from '../semantic/semanticAnalyzer';
@@ -32,7 +33,7 @@ export class ReferenceProvider
         if (params.context.includeDeclaration)
         {
             locations.push({
-                uri: params.textDocument.uri,
+                uri: symbol.file ? pathToFileURL(symbol.file).href : params.textDocument.uri,
                 range:
                 {
                     start: { line: symbol.line - 1, character: symbol.column - 1 },

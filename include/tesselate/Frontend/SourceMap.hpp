@@ -16,6 +16,13 @@ inline constexpr size_t linesPerFile = size_t{1} << 20U;
     return line >= linesPerFile;
 }
 
+[[nodiscard]] constexpr auto localLine(
+    size_t line
+) noexcept -> size_t
+{
+    return line % linesPerFile;
+}
+
 [[nodiscard]] constexpr auto declarationOrder(
     size_t line
 ) noexcept -> std::pair<bool, size_t>
@@ -46,7 +53,7 @@ public:
         size_t line
     ) const -> SourceLocation
     {
-        return {.file = files_.at(line / linesPerFile), .line = line % linesPerFile};
+        return {.file = files_.at(line / linesPerFile), .line = localLine(line)};
     }
 
     [[nodiscard]] auto file(

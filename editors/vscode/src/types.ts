@@ -58,6 +58,7 @@ export interface SymbolInfo
     scope?: string;
     parent?: string;
     visibility?: 'public' | 'private';
+    file?: string;
 }
 
 export interface FunctionSignature
@@ -69,6 +70,7 @@ export interface FunctionSignature
     column: number;
     referenceCount?: number;
     visibility?: 'public' | 'private';
+    file?: string;
 }
 
 export interface ParameterInfo
@@ -90,6 +92,7 @@ export interface ClassInfo
     line: number;
     column: number;
     referenceCount?: number;
+    file?: string;
 }
 
 export interface ScopeInfo
@@ -159,6 +162,7 @@ export interface ClassRaw
     inherits: string[];
     members: ClassMemberRaw[];
     methods: ClassMethodRaw[];
+    file?: string;
 }
 
 export interface FunctionRaw
@@ -170,6 +174,7 @@ export interface FunctionRaw
     visibility: string;
     referenceCount: number;
     params: ParameterRaw[];
+    file?: string;
 }
 
 export interface SymbolRaw
@@ -192,4 +197,5 @@ export interface SymbolRaw
     params?: ParameterRaw[];
     classOwner?: string;
     references?: ReferenceRaw[];
+    file?: string;
 }
