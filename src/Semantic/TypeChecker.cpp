@@ -510,6 +510,7 @@ auto TypeChecker::inferFunctionCallType(
     {
         returnType = scopeSym->returnType;
         parameters = scopeSym->parameters;
+        recordCall(node, scopeSym->classOwner, funcName, parameters);
     }
     else
     {
@@ -530,11 +531,28 @@ auto TypeChecker::inferFunctionCallType(
         }
         returnType = funcEntry->returnType;
         parameters = funcEntry->parameters;
+        const auto parts = utils::str::splitQualified(funcEntry->name);
+        recordCall(
+            node,
+            parts ? parts->first : std::string_view{},
+            parts ? parts->second : funcEntry->name,
+            parameters
+        );
     }
 
     validateArgumentList(parameters, argListNode, nameLine, nameColumn, funcName.size());
 
     return makeScalarTypeInfo(returnType);
+}
+
+void TypeChecker::recordCall(
+    const ASTNode& call,
+    std::string_view owner,
+    std::string_view name,
+    std::span<const ParameterEntry> parameters
+)
+{
+    callTargets_[&call] = callableSymbol(owner, name, parameters);
 }
 
 auto TypeChecker::argumentsMatchParameters(
@@ -1361,6 +1379,13 @@ auto TypeChecker::resolveClassMemberType(
         }
 
         checkMemberVisibility(nullptr, methodEntry, memberName, methodOwner, memberNode);
+        const auto parts = utils::str::splitQualified(methodEntry->name);
+        recordCall(
+            *callNode,
+            parts ? parts->first : methodOwner,
+            parts ? parts->second : memberName,
+            methodEntry->parameters
+        );
 
         validateArgumentList(
             methodEntry->parameters, argList, memberLine, memberCol, memberName.size()

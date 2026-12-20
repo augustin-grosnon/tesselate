@@ -10,8 +10,10 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <type_traits>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -88,6 +90,12 @@ public:
     TypeChecker(TypeChecker&&) = delete;
     auto operator=(TypeChecker&&) -> TypeChecker& = delete;
 
+    [[nodiscard]] auto callTargets() const noexcept
+        -> const std::unordered_map<const ASTNode*, std::string>&
+    {
+        return callTargets_;
+    }
+
     void setCurrentClassContext(std::string_view className);
     void clearCurrentClassContext();
 
@@ -116,6 +124,15 @@ public:
         -> bool;
 
 private:
+
+    std::unordered_map<const ASTNode*, std::string> callTargets_;
+
+    void recordCall(
+        const ASTNode& call,
+        std::string_view owner,
+        std::string_view name,
+        std::span<const ParameterEntry> parameters
+    );
 
     struct FloatParseResult
     {

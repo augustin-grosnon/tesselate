@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <vector>
@@ -148,6 +149,34 @@ struct ReferenceEntry
         return "declaration"sv;
     }
     return "read"sv;
+}
+
+[[nodiscard]] inline auto callableSymbol(
+    std::string_view owner, std::string_view name, std::span<const ParameterEntry> parameters
+) -> std::string
+{
+    std::string symbol;
+    if (!owner.empty())
+    {
+        symbol += owner;
+        symbol += '.';
+    }
+    symbol += name;
+    symbol += '(';
+    for (size_t i = 0; i < parameters.size(); ++i)
+    {
+        if (i > 0)
+        {
+            symbol += ',';
+        }
+        symbol += parameters[i].type;
+        for (size_t d = 0; d < parameters[i].dimensions.size(); ++d)
+        {
+            symbol += "[]";
+        }
+    }
+    symbol += ')';
+    return symbol;
 }
 
 struct SymbolEntry

@@ -30,6 +30,8 @@ public:
 
     [[nodiscard]] auto errors() const noexcept -> std::span<const SemanticError>;
     [[nodiscard]] auto symbolTable() const noexcept -> const SymbolTable&;
+    [[nodiscard]] auto callTargets() const noexcept
+        -> const std::unordered_map<const ASTNode*, std::string>&;
     [[nodiscard]] auto symbolTable() noexcept -> SymbolTable&;
 
     void visit(ASTNode& node) override;

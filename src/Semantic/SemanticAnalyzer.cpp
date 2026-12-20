@@ -33,6 +33,12 @@ auto SemanticAnalyzer::symbolTable() const noexcept -> const SymbolTable&
     return symbolTable_;
 }
 
+auto SemanticAnalyzer::callTargets() const noexcept
+    -> const std::unordered_map<const ASTNode*, std::string>&
+{
+    return typeChecker_.callTargets();
+}
+
 auto SemanticAnalyzer::symbolTable() noexcept -> SymbolTable&
 {
     return symbolTable_;

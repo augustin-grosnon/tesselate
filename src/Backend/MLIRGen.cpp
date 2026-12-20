@@ -173,11 +173,14 @@ class Generator
 public:
 
     Generator(
-        mlir::MLIRContext& context, std::string_view fileName
+        mlir::MLIRContext& context,
+        const std::unordered_map<const ASTNode*, std::string>& callTargets,
+        std::string_view fileName
     )
         : context_(context)
         , builder_(&context)
         , fileName_(fileName)
+        , callTargets_(callTargets)
     {
     }
 
@@ -196,7 +199,7 @@ public:
             emitFunction(function);
         }
         emitMain(*children(program).back());
-        if (mlir::failed(mlir::verify(*module_)))
+        if (failed_ || mlir::failed(mlir::verify(*module_)))
         {
             module_->print(llvm::errs());
             return {};
@@ -209,6 +212,9 @@ private:
     mlir::MLIRContext& context_;
     mlir::OpBuilder builder_;
     std::string_view fileName_;
+    const std::unordered_map<const ASTNode*, std::string>& callTargets_;
+    std::unordered_map<std::string, const Function*> functionsBySymbol_;
+    bool failed_ = false;
     mlir::OwningOpRef<mlir::ModuleOp> module_;
     std::map<std::string_view, Class, std::less<>> classes_;
     std::vector<std::string_view> classOrder_;
@@ -503,6 +509,7 @@ private:
         }
         for (Function& function : functions_)
         {
+            functionsBySymbol_.emplace(function.symbol, &function);
             if (!function.owner.empty())
             {
                 classes_.at(function.owner).methods.push_back(&function);
@@ -1821,129 +1828,44 @@ private:
         return mlir::arith::CmpIOp::create(builder_, unknown(), predicate, a, b);
     }
 
-    [[nodiscard]] auto assignable(
-        const Type& parameter, const Expr& argument
-    ) const -> int
-    {
-        if (parameter.dimensions.size() != argument.type.dimensions.size())
-        {
-            return -1;
-        }
-        if (parameter.kind == argument.type.kind && parameter.name == argument.type.name)
-        {
-            return 2;
-        }
-        if (parameter.kind == Type::Kind::Class && argument.type.kind == Type::Kind::Class &&
-            !parameter.isArray())
-        {
-            return classes_.at(argument.type.name).ancestors.contains(parameter.name) ? 1 : -1;
-        }
-        if (parameter.isScalar() && argument.type.isScalar())
-        {
-            return 0;
-        }
-        return -1;
-    }
-
-    [[nodiscard]] auto pickOverload(
-        const std::vector<const Function*>& candidates, const std::vector<Expr>& arguments
-    ) const -> const Function*
-    {
-        const Function* best = nullptr;
-        int bestScore = -1;
-        for (const Function* candidate : candidates)
-        {
-            if (candidate->parameters.size() != arguments.size())
-            {
-                continue;
-            }
-            int score = 0;
-            for (size_t i = 0; i < arguments.size() && score >= 0; ++i)
-            {
-                const int matched = assignable(candidate->parameters[i].second, arguments[i]);
-                score = matched < 0 ? -1 : score + matched;
-            }
-            if (score > bestScore)
-            {
-                best = candidate;
-                bestScore = score;
-            }
-        }
-        return best;
-    }
-
-    void collectMethods(
-        const Class& info,
-        std::string_view name,
-        std::vector<const Function*>& out,
-        std::set<std::string, std::less<>>& keys
-    ) const
-    {
-        for (const Function* method : info.methods)
-        {
-            if (method->name == name && keys.insert(method->key).second)
-            {
-                out.push_back(method);
-            }
-        }
-        for (const std::string_view base : info.bases)
-        {
-            if (auto found = classes_.find(base); found != classes_.end())
-            {
-                collectMethods(found->second, name, out, keys);
-            }
-        }
-    }
-
     [[nodiscard]] auto call(
         const ASTNode& node, const Expr* receiver
     ) -> Expr
     {
-        const std::string_view name = children(node)[1]->getData();
         std::vector<Expr> arguments;
         for (const ASTNode* argument : children(*children(node)[0]))
         {
             arguments.push_back(evaluate(*argument));
         }
 
+        const auto resolved = callTargets_.find(&node);
+        const auto found = resolved == callTargets_.end()
+                               ? functionsBySymbol_.end()
+                               : functionsBySymbol_.find(resolved->second);
+        if (found == functionsBySymbol_.end())
+        {
+            mlir::emitError(location(node), "internal error: call without a resolved target");
+            failed_ = true;
+            return Expr{
+                .value = constant(0),
+                .type = {.kind = Type::Kind::Int, .name = {}, .dimensions = {}},
+                .reference = false,
+                .runtimeDimensions = {}};
+        }
+        const Function* target = found->second;
+
         std::optional<Expr> object;
         if (receiver != nullptr)
         {
             object = *receiver;
         }
-        std::vector<const Function*> candidates;
-        std::set<std::string, std::less<>> keys;
-        if (object)
+        else if (!target->owner.empty())
         {
-            collectMethods(classes_.at(object->type.name), name, candidates, keys);
-        }
-        else if (current_ != nullptr && !current_->owner.empty())
-        {
-            collectMethods(classes_.at(current_->owner), name, candidates, keys);
-            if (!candidates.empty())
-            {
-                object = Expr{
-                    .value = self_,
-                    .type = {.kind = Type::Kind::Class, .name = current_->owner, .dimensions = {}},
-                    .reference = true,
-                    .runtimeDimensions = {}};
-            }
-        }
-        if (candidates.empty())
-        {
-            for (const Function& function : functions_)
-            {
-                if (function.owner.empty() && function.name == name)
-                {
-                    candidates.push_back(&function);
-                }
-            }
-            object.reset();
-        }
-        const Function* target = pickOverload(candidates, arguments);
-        if (target == nullptr)
-        {
-            return evaluate(*children(node)[1]);
+            object = Expr{
+                .value = self_,
+                .type = {.kind = Type::Kind::Class, .name = current_->owner, .dimensions = {}},
+                .reference = true,
+                .runtimeDimensions = {}};
         }
 
         std::vector<mlir::Value> operands;
@@ -2042,7 +1964,10 @@ private:
 } // namespace
 
 auto generateModule(
-    mlir::MLIRContext& context, ASTNode& program, std::string_view fileName
+    mlir::MLIRContext& context,
+    ASTNode& program,
+    const std::unordered_map<const ASTNode*, std::string>& callTargets,
+    std::string_view fileName
 ) -> mlir::OwningOpRef<mlir::ModuleOp>
 {
     context.loadDialect<
@@ -2051,7 +1976,7 @@ auto generateModule(
         mlir::func::FuncDialect,
         mlir::LLVM::LLVMDialect,
         tsl::TslDialect>();
-    return Generator(context, fileName).run(program);
+    return Generator(context, callTargets, fileName).run(program);
 }
 
 } // namespace tesselate
