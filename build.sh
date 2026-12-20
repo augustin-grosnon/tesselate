@@ -37,6 +37,7 @@ Options:
 
 Environment:
   CCACHE_DIR
+  CLANG_TIDY     clang-tidy binary for lint (default: clang-tidy)
 USAGE
 }
 
@@ -156,6 +157,7 @@ lint()
         -p "$BUILD_ROOT/$preset"
         "-header-filter=^$ROOT_DIR/(include|src|tools)/.*"
     )
+    [[ -n "${CLANG_TIDY:-}" ]] && options+=(-clang-tidy-binary "$CLANG_TIDY")
     "$apply_fixes" && options+=(-fix '-warnings-as-errors=-*')
     [[ -t 1 ]] && options+=(-use-color=1)
     local status=0
