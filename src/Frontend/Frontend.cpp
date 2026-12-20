@@ -7,6 +7,7 @@
 #include "tesselate/Lexer/Token.hpp"
 #include "tesselate/Memory/Arena.hpp"
 #include "tesselate/Parser/Parser.hpp"
+#include "tesselate/Semantic/SemanticAnalyzer.hpp"
 #include "tesselate/Semantic/SemanticError.hpp"
 
 #include <algorithm>
@@ -16,6 +17,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -55,12 +57,25 @@ auto modulePath(
     return path.concat(".tsl");
 }
 
+auto readFile(
+    const fs::path& path
+) -> std::optional<std::string>
+{
+    std::ifstream stream(path);
+    if (!stream)
+    {
+        return std::nullopt;
+    }
+    return std::string(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
+}
+
 } // namespace
 
 Frontend::Frontend(
-    const fs::path& file, Arena& arena, fs::path location, Analysis analysis
+    const fs::path& file, Arena& arena, fs::path location, Analysis analysis, SourceReader read
 )
     : arena_(arena)
+    , read_(read ? std::move(read) : SourceReader(readFile))
 {
     if (location.empty())
     {
@@ -87,13 +102,13 @@ auto Frontend::load(
     const fs::path& source, const fs::path& path, fs::path location
 ) -> bool
 {
-    std::ifstream stream(source);
-    if (!stream)
+    std::optional<std::string> text = read_(source);
+    if (!text)
     {
         return false;
     }
     File& file = files_.emplace_back();
-    file.text.assign(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
+    file.text = std::move(*text);
     std::error_code ignored;
     file.canonical = fs::weakly_canonical(location, ignored);
     file.path = path.lexically_normal();
@@ -229,6 +244,22 @@ auto Frontend::location(
 ) const -> const fs::path&
 {
     return files_.at(line / linesPerFile).location;
+}
+
+auto Frontend::loadedFiles() const -> std::vector<LoadedFile>
+{
+    std::vector<LoadedFile> loaded;
+    for (const auto [index, file] : std::views::enumerate(files_))
+    {
+        loaded.push_back(
+            LoadedFile{
+                .location = file.location,
+                .text = file.text,
+                .firstLine = (static_cast<size_t>(index) * linesPerFile) + 1,
+            }
+        );
+    }
+    return loaded;
 }
 
 auto Frontend::importLocation(

@@ -11,9 +11,11 @@
 #include <cstddef>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 struct Diagnostic
@@ -32,6 +34,15 @@ struct DiagnosticOptions
     bool failedImports = true;
 };
 
+using SourceReader = std::function<std::optional<std::string>(const std::filesystem::path&)>;
+
+struct LoadedFile
+{
+    std::filesystem::path location;
+    std::string_view text;
+    size_t firstLine = 1;
+};
+
 class Frontend
 {
 public:
@@ -46,7 +57,8 @@ public:
         const std::filesystem::path& file,
         Arena& arena,
         std::filesystem::path location = {},
-        Analysis analysis = Analysis::WhenClean
+        Analysis analysis = Analysis::WhenClean,
+        SourceReader read = {}
     );
     Frontend(const Frontend&) = delete;
     auto operator=(const Frontend&) -> Frontend& = delete;
@@ -62,6 +74,7 @@ public:
     [[nodiscard]] auto identity() const -> std::string;
     [[nodiscard]] auto imports() const -> std::vector<std::filesystem::path>;
     [[nodiscard]] auto location(size_t line) const -> const std::filesystem::path&;
+    [[nodiscard]] auto loadedFiles() const -> std::vector<LoadedFile>;
     [[nodiscard]] auto importLocation(const Import& import) const -> std::filesystem::path;
     [[nodiscard]] auto diagnostics(const DiagnosticOptions& options) const
         -> std::vector<Diagnostic>;
@@ -83,6 +96,7 @@ private:
     };
 
     Arena& arena_;
+    SourceReader read_;
     std::deque<File> files_;
     SourceMap sources_;
     std::vector<Diagnostic> rootDiagnostics_;
