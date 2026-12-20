@@ -123,7 +123,7 @@ void JsonASTWriter::writeNodeMetadata(
     const ASTNode& node
 )
 {
-    auto writeStringField = [&](std::string_view key, std::string_view value) -> void {
+    const auto writeStringField = [&](std::string_view key, std::string_view value) -> void {
         if (value.empty())
         {
             return;

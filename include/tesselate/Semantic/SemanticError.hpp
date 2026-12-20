@@ -59,7 +59,7 @@ enum class SemanticErrorKind : uint8_t
 
     InvalidOperation,
 
-    Unknown
+    Unknown,
 };
 
 static_assert(sizeof(SemanticErrorKind) == 1, "SemanticErrorKind must fit in 1 byte");
@@ -109,7 +109,8 @@ inline constexpr auto KIND_NAMES = std::array{
     "UnreachableCode"sv,
     "MissingReturnStatement"sv,
     "InvalidOperation"sv,
-    "Unknown"sv};
+    "Unknown"sv,
+};
 
 } // namespace semantic_error_literals
 
@@ -124,7 +125,7 @@ enum class SemanticErrorSeverity : uint8_t
     Error = 0,
     Warning = 1,
     Info = 2,
-    Hint = 3
+    Hint = 3,
 };
 
 static_assert(sizeof(SemanticErrorSeverity) == 1, "SemanticErrorSeverity must fit in 1 byte");

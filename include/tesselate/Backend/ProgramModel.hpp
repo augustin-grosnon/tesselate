@@ -26,7 +26,7 @@ struct Type
         Int,
         Float,
         Class,
-        Void
+        Void,
     };
 
     Kind kind = Kind::Void;

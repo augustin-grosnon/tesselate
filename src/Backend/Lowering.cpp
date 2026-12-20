@@ -123,7 +123,7 @@ struct LowerWrite : mlir::OpRewritePattern<tsl::WriteOp>
     {
         const mlir::Type type = op.getValue().getType();
         const llvm::StringRef name = type.isF64() ? "tsl_write_float" : "tsl_write_int";
-        auto function = runtimeFunction(rewriter, op, name, voidType(getContext()), {type});
+        const auto function = runtimeFunction(rewriter, op, name, voidType(getContext()), {type});
         rewriter.replaceOpWithNewOp<mlir::LLVM::CallOp>(
             op, function, mlir::ValueRange{op.getValue()}
         );
@@ -139,8 +139,8 @@ struct LowerWriteText : mlir::OpRewritePattern<tsl::WriteTextOp>
         tsl::WriteTextOp op, mlir::PatternRewriter& rewriter
     ) const -> mlir::LogicalResult override
     {
-        auto pointer = mlir::LLVM::LLVMPointerType::get(getContext());
-        auto function =
+        const auto pointer = mlir::LLVM::LLVMPointerType::get(getContext());
+        const auto function =
             runtimeFunction(rewriter, op, "tsl_write_text", voidType(getContext()), {pointer});
         const std::string text = op.getText().str();
         const std::string name = "text." + std::to_string(std::hash<std::string>{}(text));
@@ -169,7 +169,7 @@ struct LowerNewline : mlir::OpRewritePattern<tsl::NewlineOp>
         tsl::NewlineOp op, mlir::PatternRewriter& rewriter
     ) const -> mlir::LogicalResult override
     {
-        auto function =
+        const auto function =
             runtimeFunction(rewriter, op, "tsl_write_newline", voidType(getContext()), {});
         rewriter.replaceOpWithNewOp<mlir::LLVM::CallOp>(op, function, mlir::ValueRange{});
         return mlir::success();
@@ -186,7 +186,7 @@ struct LowerRead : mlir::OpRewritePattern<tsl::ReadOp>
     {
         const mlir::Type type = op.getType();
         const llvm::StringRef name = type.isF64() ? "tsl_read_float" : "tsl_read_int";
-        auto function = runtimeFunction(rewriter, op, name, type, {});
+        const auto function = runtimeFunction(rewriter, op, name, type, {});
         rewriter.replaceOpWithNewOp<mlir::LLVM::CallOp>(op, function, mlir::ValueRange{});
         return mlir::success();
     }
@@ -233,7 +233,7 @@ struct LowerFieldAddr : mlir::OpRewritePattern<tsl::FieldAddrOp>
     {
         const ClassInfo& root = classes_.at(op.getClassName().str());
         auto pointer = mlir::LLVM::LLVMPointerType::get(getContext());
-        auto address = [&](const ClassInfo& info, int32_t index) -> mlir::Value {
+        const auto address = [&](const ClassInfo& info, int32_t index) -> mlir::Value {
             return mlir::LLVM::GEPOp::create(
                 rewriter,
                 op.getLoc(),
@@ -342,7 +342,7 @@ private:
         function.setPrivate();
         mlir::Block* entry = function.addEntryBlock();
 
-        auto callInto = [&](mlir::Block* block, const std::string& target) -> void {
+        const auto callInto = [&](mlir::Block* block, const std::string& target) -> void {
             rewriter.setInsertionPointToStart(block);
             auto call = mlir::func::CallOp::create(
                 rewriter, op.getLoc(), target, results, entry->getArguments()
@@ -358,7 +358,7 @@ private:
         std::vector<mlir::Block*> targets;
         for (const ClassInfo* info : descendants(classes_, root.name))
         {
-            auto found = info->methods.find(method);
+            const auto found = info->methods.find(method);
             if (found == info->methods.end() || found->second == root.methods.at(method))
             {
                 continue;

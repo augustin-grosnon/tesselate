@@ -960,7 +960,7 @@ auto TypeChecker::lookupClassMember(
     const ClassEntry& classInfo, std::string_view memberName
 ) -> const SymbolEntry*
 {
-    auto it = classInfo.members.find(memberName);
+    const auto it = classInfo.members.find(memberName);
     return (it != classInfo.members.end()) ? (*it).second : nullptr;
 }
 
@@ -1081,13 +1081,11 @@ void TypeChecker::collectMemberCandidates(
     }
     visited.insert(classInfo.name);
 
-    if (const SymbolEntry* entry = lookupClassMember(classInfo, memberName); entry != nullptr)
+    if (const SymbolEntry* entry = lookupClassMember(classInfo, memberName);
+        entry != nullptr && std::ranges::find(entries, entry) == entries.end())
     {
-        if (std::ranges::find(entries, entry) == entries.end())
-        {
-            entries.push_back(entry);
-            owners.push_back(classInfo.name);
-        }
+        entries.push_back(entry);
+        owners.push_back(classInfo.name);
     }
 
     for (const std::string_view parentName : classInfo.inherits)

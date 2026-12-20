@@ -54,7 +54,7 @@ enum class ASTNodeType : uint8_t
     InherList,
     DataMember,
 
-    Unknown
+    Unknown,
 };
 
 static_assert(sizeof(ASTNodeType) == 1, "ASTNodeType must fit in 1 byte (uint8_t)");
@@ -79,7 +79,8 @@ inline constexpr auto NODE_TYPE_NAMES = std::array{
     "WhileStat"sv,  "GetStat"sv,    "PutStat"sv,   "ReturnStat"sv,  "FCall"sv,      "AddOp"sv,
     "MultOp"sv,     "LogicOp"sv,    "RelOp"sv,     "Not"sv,         "Sign"sv,       "IntLit"sv,
     "FloatLit"sv,   "IndexList"sv,  "Dot"sv,       "MembList"sv,    "MembDecl"sv,   "InherList"sv,
-    "DataMember"sv, "Unknown"sv};
+    "DataMember"sv, "Unknown"sv,
+};
 
 } // namespace ast_node_literals
 
@@ -114,19 +115,19 @@ enum class AddOpKind : uint8_t
 {
     Plus,
     Minus,
-    Unknown
+    Unknown,
 };
 enum class MultOpKind : uint8_t
 {
     Mult,
     Div,
-    Unknown
+    Unknown,
 };
 enum class LogicOpKind : uint8_t
 {
     And,
     Or,
-    Unknown
+    Unknown,
 };
 enum class RelOpKind : uint8_t
 {
@@ -136,26 +137,26 @@ enum class RelOpKind : uint8_t
     Gt,
     Leq,
     Geq,
-    Unknown
+    Unknown,
 };
 enum class SignKind : uint8_t
 {
     Plus,
     Minus,
-    Unknown
+    Unknown,
 };
 enum class BuiltinTypeKind : uint8_t
 {
     Integer,
     Float,
     Void,
-    UserDefined
+    UserDefined,
 };
 enum class VisibilityKind : uint8_t
 {
     Public,
     Private,
-    Unknown
+    Unknown,
 };
 
 [[nodiscard]] constexpr auto addOpKindFromString(

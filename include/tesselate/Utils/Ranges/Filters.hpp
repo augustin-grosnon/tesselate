@@ -1,7 +1,6 @@
 #ifndef TESSELATE_UTILS_RANGES_FILTERS_HPP
 #define TESSELATE_UTILS_RANGES_FILTERS_HPP
 
-#include "tesselate/Utils/Ranges/Adaptors.hpp"
 #include "tesselate/Utils/Ranges/Concepts.hpp"
 
 #include <functional>
@@ -109,13 +108,11 @@ inline constexpr auto onlyTrue =
 inline constexpr auto onlyFalse =
     std::views::filter([](const auto& v) -> bool { return !static_cast<bool>(v); });
 
-inline constexpr auto distinct = makePipeAdaptor([]<std::ranges::viewable_range R>(R&& r) -> auto {
-    return std::forward<R>(r) |
-           std::views::chunk_by([](const auto& a, const auto& b) -> auto { return a == b; }) |
-           std::views::transform([](auto&& chunk) -> decltype(auto) {
-               return *std::ranges::begin(chunk);
-           });
-});
+inline constexpr auto distinct =
+    std::views::chunk_by([](const auto& a, const auto& b) -> auto { return a == b; }) |
+    std::views::transform([](auto&& chunk) -> decltype(auto) {
+        return *std::ranges::begin(chunk);
+    });
 
 } // namespace utils::ranges
 

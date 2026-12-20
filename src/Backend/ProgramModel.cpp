@@ -148,7 +148,7 @@ auto ProgramModel::resolveMethod(
     }
     for (const std::string_view base : info.bases)
     {
-        if (auto found = classes_.find(base); found != classes_.end())
+        if (const auto found = classes_.find(base); found != classes_.end())
         {
             if (const Function* method = resolveMethod(found->second, key))
             {
@@ -196,7 +196,8 @@ void ProgramModel::collectClasses(
                     .name = name,
                     .type = parseType(
                         child(*variable, ASTNodeType::Type), child(*variable, ASTNodeType::DimList)
-                    )}
+                    ),
+                }
             );
         }
         classOrder_.push_back(info.name);
@@ -219,7 +220,7 @@ void ProgramModel::computeLayout(
     std::set<std::string, std::less<>> seen;
     for (const std::string_view baseName : info.bases)
     {
-        auto found = classes_.find(baseName);
+        const auto found = classes_.find(baseName);
         if (found == classes_.end())
         {
             continue;

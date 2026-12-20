@@ -53,7 +53,8 @@ static_assert(std::is_move_constructible_v<TypeInfo>, "TypeInfo must be move-con
         .isArray = sym.isArray,
         .dimensions = std::vector<int>(sym.dimensions.begin(), sym.dimensions.end()),
         .isFunction = (sym.kind == SymbolKind::Function || sym.kind == SymbolKind::Method),
-        .returnType = sym.returnType};
+        .returnType = sym.returnType,
+    };
 }
 
 [[nodiscard]] inline auto makeScalarTypeInfo(
@@ -65,7 +66,8 @@ static_assert(std::is_move_constructible_v<TypeInfo>, "TypeInfo must be move-con
         .isArray = false,
         .dimensions = {},
         .isFunction = false,
-        .returnType = {}};
+        .returnType = {},
+    };
 }
 
 [[nodiscard]] inline auto makeFuncTypeInfo(
@@ -77,7 +79,8 @@ static_assert(std::is_move_constructible_v<TypeInfo>, "TypeInfo must be move-con
         .isArray = false,
         .dimensions = {},
         .isFunction = true,
-        .returnType = returnType};
+        .returnType = returnType,
+    };
 }
 
 class TypeChecker

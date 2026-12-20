@@ -1,7 +1,6 @@
 #ifndef TESSELATE_UTILS_RANGES_TRANSFORMS_HPP
 #define TESSELATE_UTILS_RANGES_TRANSFORMS_HPP
 
-#include "tesselate/Utils/Ranges/Adaptors.hpp"
 #include "tesselate/Utils/Ranges/Concepts.hpp"
 
 #include <ranges>
@@ -36,18 +35,11 @@ template <auto MemberPtrVal> [[nodiscard]] constexpr auto field()
     });
 }
 
-inline constexpr auto unwrapOpt = makePipeAdaptor(
-    []<std::ranges::viewable_range R>(R&& r) -> auto
-        requires RangeOfOptionals<std::remove_cvref_t<R>>
-    {
-        return std::forward<R>(r) | std::views::filter([](const auto& opt) noexcept -> bool {
-                   return opt.has_value();
-               }) |
-               std::views::transform([](auto&& opt) -> decltype(auto) {
-                   return *std::forward<decltype(opt)>(opt);
-               });
-    }
-    );
+inline constexpr auto unwrapOpt =
+    std::views::filter([](const auto& opt) noexcept -> bool { return opt.has_value(); }) |
+    std::views::transform([](auto&& opt) -> decltype(auto) {
+        return *std::forward<decltype(opt)>(opt);
+    });
 
 } // namespace utils::ranges
 

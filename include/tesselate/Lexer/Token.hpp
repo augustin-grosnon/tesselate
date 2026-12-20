@@ -89,7 +89,8 @@ struct Token
             .type = type,
             .lexeme = std::string_view(lexeme, length),
             .line = line,
-            .column = column};
+            .column = column,
+        };
         return token;
     }
 };

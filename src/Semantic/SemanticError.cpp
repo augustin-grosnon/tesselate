@@ -24,15 +24,15 @@ void SemanticErrorCollector::add(
     SemanticErrorSeverity severity
 )
 {
-    errors_.push_back(
-        {.kind = kind,
-         .severity = severity,
-         .message = arena_.copyStr(message),
-         .line = line,
-         .column = column,
-         .length = length,
-         .related = {}}
-    );
+    errors_.push_back({
+        .kind = kind,
+        .severity = severity,
+        .message = arena_.copyStr(message),
+        .line = line,
+        .column = column,
+        .length = length,
+        .related = {},
+    });
 }
 
 void SemanticErrorCollector::addWithRelated(
@@ -46,15 +46,15 @@ void SemanticErrorCollector::addWithRelated(
 )
 {
     const auto relatedCopy = copyRelated(related);
-    errors_.push_back(
-        {.kind = kind,
-         .severity = severity,
-         .message = arena_.copyStr(message),
-         .line = line,
-         .column = column,
-         .length = length,
-         .related = relatedCopy}
-    );
+    errors_.push_back({
+        .kind = kind,
+        .severity = severity,
+        .message = arena_.copyStr(message),
+        .line = line,
+        .column = column,
+        .length = length,
+        .related = relatedCopy,
+    });
 }
 
 void SemanticErrorCollector::undeclaredVariable(
@@ -95,10 +95,13 @@ void SemanticErrorCollector::duplicateDeclaration(
 )
 {
     const SemanticRelatedInfo related[1] = {
-        {.message = arena_.copyStr(std::format("'{}' was first declared here", name)),
-         .line = originalLine,
-         .column = 0,
-         .length = name.size()}};
+        {
+            .message = arena_.copyStr(std::format("'{}' was first declared here", name)),
+            .line = originalLine,
+            .column = 0,
+            .length = name.size(),
+        },
+    };
     addWithRelated(
         SemanticErrorKind::DuplicateDeclaration,
         std::format("Duplicate declaration of '{}'", name),

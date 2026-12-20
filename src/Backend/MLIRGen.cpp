@@ -261,7 +261,7 @@ private:
         std::string_view name
     ) -> mlir::LLVM::LLVMStructType
     {
-        if (auto found = structTypes_.find(name); found != structTypes_.end())
+        if (const auto found = structTypes_.find(name); found != structTypes_.end())
         {
             return found->second;
         }
@@ -392,7 +392,11 @@ private:
             builder_, unknown(), pointer(), storageType(type), constant(1)
         );
         Variable variable{
-            .address = address, .type = type, .reference = false, .runtimeDimensions = {}};
+            .address = address,
+            .type = type,
+            .reference = false,
+            .runtimeDimensions = {},
+        };
         scopes_.back()[name] = variable;
         return variable;
     }
@@ -617,7 +621,8 @@ private:
                 .address = value,
                 .type = type,
                 .reference = type.isObject(),
-                .runtimeDimensions = {}};
+                .runtimeDimensions = {},
+            };
             for (const int64_t size : type.dimensions)
             {
                 if (size == unsizedDimension)
@@ -792,9 +797,10 @@ private:
             builder_, location(statement), condition, thenBlock, elseBlock
         );
 
-        for (const auto& [block, body] :
-             {std::pair{thenBlock, children(statement)[1]},
-              std::pair{elseBlock, children(statement)[2]}})
+        for (const auto& [block, body] : {
+                 std::pair{thenBlock, children(statement)[1]},
+                 std::pair{elseBlock, children(statement)[2]},
+             })
         {
             builder_.setInsertionPointToStart(block);
             emitStatements(*body);
@@ -1054,7 +1060,8 @@ private:
                         ),
                         .type = elementType,
                         .reference = false,
-                        .runtimeDimensions = {}}
+                        .runtimeDimensions = {},
+                    }
                 );
             }
             else
@@ -1064,7 +1071,8 @@ private:
                         .value = element,
                         .type = elementType,
                         .reference = false,
-                        .runtimeDimensions = {}}
+                        .runtimeDimensions = {},
+                    }
                 );
             }
         });
@@ -1108,7 +1116,8 @@ private:
                         ),
                         .type = field.type,
                         .reference = false,
-                        .runtimeDimensions = {}}
+                        .runtimeDimensions = {},
+                    }
                 );
             }
             else
@@ -1118,7 +1127,8 @@ private:
                         .value = place,
                         .type = field.type,
                         .reference = false,
-                        .runtimeDimensions = {}}
+                        .runtimeDimensions = {},
+                    }
                 );
             }
         }
@@ -1133,7 +1143,7 @@ private:
     {
         for (auto& scope : std::views::reverse(scopes_))
         {
-            if (auto found = scope.find(name); found != scope.end())
+            if (const auto found = scope.find(name); found != scope.end())
             {
                 return &found->second;
             }
@@ -1155,7 +1165,8 @@ private:
             ),
             .type = place.type,
             .reference = false,
-            .runtimeDimensions = {}};
+            .runtimeDimensions = {},
+        };
     }
 
     [[nodiscard]] auto nameAddress(
@@ -1169,7 +1180,8 @@ private:
                 .value = variable->address,
                 .type = variable->type,
                 .reference = variable->reference,
-                .runtimeDimensions = variable->runtimeDimensions};
+                .runtimeDimensions = variable->runtimeDimensions,
+            };
         }
         const Field* field = resolvedField(id, current_->owner);
         if (field == nullptr)
@@ -1180,7 +1192,8 @@ private:
             .value = fieldAddress(self_, current_->owner, field->key, true),
             .type = field->type,
             .reference = false,
-            .runtimeDimensions = {}};
+            .runtimeDimensions = {},
+        };
     }
 
     void checkBounds(
@@ -1260,7 +1273,11 @@ private:
             }
         }
         return Expr{
-            .value = element, .type = type, .reference = false, .runtimeDimensions = runtime};
+            .value = element,
+            .type = type,
+            .reference = false,
+            .runtimeDimensions = runtime,
+        };
     }
 
     [[nodiscard]] auto memberAddress(
@@ -1276,7 +1293,8 @@ private:
             .value = fieldAddress(object.value, object.type.name, field->key, object.reference),
             .type = field->type,
             .reference = false,
-            .runtimeDimensions = {}};
+            .runtimeDimensions = {},
+        };
         if (member.getType() == ASTNodeType::DataMember)
         {
             return indexAddress(place, *children(member)[1]);
@@ -1350,7 +1368,8 @@ private:
             .value = constant(0),
             .type = {.kind = Type::Kind::Int, .name = {}, .dimensions = {}},
             .reference = false,
-            .runtimeDimensions = {}};
+            .runtimeDimensions = {},
+        };
     }
 
     [[nodiscard]] auto evaluate(
@@ -1376,7 +1395,8 @@ private:
                 .value = constant(value),
                 .type = {.kind = Type::Kind::Int, .name = {}, .dimensions = {}},
                 .reference = false,
-                .runtimeDimensions = {}};
+                .runtimeDimensions = {},
+            };
         }
         case ASTNodeType::FloatLit: {
             double value = 0.0;
@@ -1386,7 +1406,8 @@ private:
                 .value = floatConstant(value),
                 .type = {.kind = Type::Kind::Float, .name = {}, .dimensions = {}},
                 .reference = false,
-                .runtimeDimensions = {}};
+                .runtimeDimensions = {},
+            };
         }
         case ASTNodeType::Id:
         case ASTNodeType::DataMember:
@@ -1430,7 +1451,11 @@ private:
                           mlir::arith::SubIOp::create(builder_, unknown(), constant(0), value.value)
                       );
             return Expr{
-                .value = negated, .type = value.type, .reference = false, .runtimeDimensions = {}};
+                .value = negated,
+                .type = value.type,
+                .reference = false,
+                .runtimeDimensions = {},
+            };
         }
         default:
             return invalid();
@@ -1445,7 +1470,8 @@ private:
             .value = mlir::arith::ExtUIOp::create(builder_, unknown(), i64(), bit),
             .type = {.kind = Type::Kind::Int, .name = {}, .dimensions = {}},
             .reference = false,
-            .runtimeDimensions = {}};
+            .runtimeDimensions = {},
+        };
     }
 
     [[nodiscard]] auto logical(
@@ -1660,7 +1686,8 @@ private:
                 .value = self_,
                 .type = {.kind = Type::Kind::Class, .name = current_->owner, .dimensions = {}},
                 .reference = true,
-                .runtimeDimensions = {}};
+                .runtimeDimensions = {},
+            };
         }
 
         std::vector<mlir::Value> operands;
@@ -1741,7 +1768,8 @@ private:
                 .value = resultSlot,
                 .type = target->result,
                 .reference = false,
-                .runtimeDimensions = {}};
+                .runtimeDimensions = {},
+            };
         }
         if (!value)
         {
@@ -1749,10 +1777,15 @@ private:
                 .value = constant(0),
                 .type = {.kind = Type::Kind::Void, .name = {}, .dimensions = {}},
                 .reference = false,
-                .runtimeDimensions = {}};
+                .runtimeDimensions = {},
+            };
         }
         return Expr{
-            .value = value, .type = target->result, .reference = false, .runtimeDimensions = {}};
+            .value = value,
+            .type = target->result,
+            .reference = false,
+            .runtimeDimensions = {},
+        };
     }
 };
 

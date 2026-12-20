@@ -38,7 +38,7 @@ public:
     enum class Analysis : unsigned char
     {
         WhenClean,
-        Always
+        Always,
     };
 
     Frontend(

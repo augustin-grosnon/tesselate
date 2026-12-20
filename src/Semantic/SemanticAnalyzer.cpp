@@ -138,7 +138,7 @@ auto SemanticAnalyzer::findInheritedMethodOwner(
         }
 
         bool hasMatchingSignature = false;
-        if (auto it = parent->methods.find(methodSig.name);
+        if (const auto it = parent->methods.find(methodSig.name);
             it != parent->methods.end() && (*it).second != nullptr)
         {
             hasMatchingSignature = signaturesMatch(*(*it).second, methodSig);
@@ -278,7 +278,7 @@ void SemanticAnalyzer::visit(
     FuncDefNode& node
 )
 {
-    auto itPreRegistered = preRegisteredFunctionDefs_.find(&node);
+    const auto itPreRegistered = preRegisteredFunctionDefs_.find(&node);
     const bool isPreRegistered =
         itPreRegistered != preRegisteredFunctionDefs_.end() && itPreRegistered->second != nullptr;
 
@@ -828,7 +828,7 @@ void SemanticAnalyzer::processMemberMethodDecl(
     method->visibility = vis;
 
     std::vector<const FunctionEntry*> existingCandidates;
-    if (auto it = classInfo.methods.find(method->name);
+    if (const auto it = classInfo.methods.find(method->name);
         it != classInfo.methods.end() && (*it).second != nullptr)
     {
         existingCandidates.push_back((*it).second);
@@ -1054,13 +1054,10 @@ void SemanticAnalyzer::visitIOStatement(
     {
         ASTNode& normalized = normalizeMemberCallExpr(*child);
         auto type = typeChecker_.inferType(normalized);
-        if (node.getType() == ASTNodeType::PutStat && type.has_value())
+        if (node.getType() == ASTNodeType::PutStat && type.has_value() && type->baseType == "void")
         {
-            if (type->baseType == "void")
-            {
-                const auto [line, column] = resolvePosition(&normalized, &node);
-                errorCollector_.invalidOperandType("write", type->baseType, line, column);
-            }
+            const auto [line, column] = resolvePosition(&normalized, &node);
+            errorCollector_.invalidOperandType("write", type->baseType, line, column);
         }
         if (&normalized == child)
         {
@@ -1198,15 +1195,15 @@ auto SemanticAnalyzer::extractFunctionSignature(
     const std::string_view returnType =
         (returnTypeNode != nullptr) ? extractTypeName(*returnTypeNode) : "void";
 
-    auto params = (paramListNode != nullptr)
-                      ? utils::ranges::toVector(
-                            ast::childrenOf(*paramListNode) |
-                            std::views::transform([&](ASTNode* n) -> ParameterEntry* {
-                                return extractParameter(*n);
-                            }) |
-                            utils::ranges::nonNull | utils::ranges::deref
-                        )
-                      : std::vector<ParameterEntry>{};
+    const auto params = (paramListNode != nullptr)
+                            ? utils::ranges::toVector(
+                                  ast::childrenOf(*paramListNode) |
+                                  std::views::transform([&](ASTNode* n) -> ParameterEntry* {
+                                      return extractParameter(*n);
+                                  }) |
+                                  utils::ranges::nonNull | utils::ranges::deref
+                              )
+                            : std::vector<ParameterEntry>{};
 
     auto* entry = arena_.create<FunctionEntry>();
     entry->name = funcName;
@@ -1299,18 +1296,11 @@ void SemanticAnalyzer::validateMemberShadowing()
             visited.clear();
             if (const std::string_view inheritedFrom =
                     findInheritedMemberOwner(*classInfo, memberName, visited);
-                !inheritedFrom.empty())
+                !inheritedFrom.empty() && inheritedFrom != classInfo->name)
             {
-                if (inheritedFrom != classInfo->name)
-                {
-                    errorCollector_.shadowedInheritedMember(
-                        memberName,
-                        classInfo->name,
-                        inheritedFrom,
-                        memberSym->line,
-                        memberSym->column
-                    );
-                }
+                errorCollector_.shadowedInheritedMember(
+                    memberName, classInfo->name, inheritedFrom, memberSym->line, memberSym->column
+                );
             }
         }
 
@@ -1323,18 +1313,15 @@ void SemanticAnalyzer::validateMemberShadowing()
             visited.clear();
             if (const std::string_view inheritedFrom =
                     findInheritedMethodOwner(*classInfo, *methodEntry, visited);
-                !inheritedFrom.empty())
+                !inheritedFrom.empty() && inheritedFrom != classInfo->name)
             {
-                if (inheritedFrom != classInfo->name)
-                {
-                    errorCollector_.overriddenInheritedMethod(
-                        methodName,
-                        classInfo->name,
-                        inheritedFrom,
-                        methodEntry->line,
-                        methodEntry->column
-                    );
-                }
+                errorCollector_.overriddenInheritedMethod(
+                    methodName,
+                    classInfo->name,
+                    inheritedFrom,
+                    methodEntry->line,
+                    methodEntry->column
+                );
             }
         }
 
@@ -1347,18 +1334,15 @@ void SemanticAnalyzer::validateMemberShadowing()
             visited.clear();
             if (const std::string_view inheritedFrom =
                     findInheritedMethodOwner(*classInfo, *methodEntry, visited);
-                !inheritedFrom.empty())
+                !inheritedFrom.empty() && inheritedFrom != classInfo->name)
             {
-                if (inheritedFrom != classInfo->name)
-                {
-                    errorCollector_.overriddenInheritedMethod(
-                        methodEntry->name,
-                        classInfo->name,
-                        inheritedFrom,
-                        methodEntry->line,
-                        methodEntry->column
-                    );
-                }
+                errorCollector_.overriddenInheritedMethod(
+                    methodEntry->name,
+                    classInfo->name,
+                    inheritedFrom,
+                    methodEntry->line,
+                    methodEntry->column
+                );
             }
         }
     }

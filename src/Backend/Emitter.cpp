@@ -165,7 +165,13 @@ auto linkExecutable(
         return false;
     }
     const std::vector<std::string> arguments{
-        *linker, object.string(), runtime.string(), "-lm", "-o", output.string()};
+        *linker,
+        object.string(),
+        runtime.string(),
+        "-lm",
+        "-o",
+        output.string(),
+    };
     const std::vector<llvm::StringRef> references(arguments.begin(), arguments.end());
     if (llvm::sys::ExecuteAndWait(*linker, references, std::nullopt, {}, 0, 0, &error) != 0)
     {

@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-inline constexpr size_t linesPerFile = size_t{1} << 20;
+inline constexpr size_t linesPerFile = size_t{1} << 20U;
 
 [[nodiscard]] constexpr auto isImportedLine(
     size_t line

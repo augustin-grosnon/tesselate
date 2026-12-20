@@ -67,7 +67,7 @@ enum class EscapeMode : unsigned char
 {
     Newlines,
     DotLabel,
-    Json
+    Json,
 };
 
 [[nodiscard]] constexpr auto escapedChar(

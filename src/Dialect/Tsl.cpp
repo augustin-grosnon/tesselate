@@ -41,7 +41,7 @@ auto lookupClass(
 
 auto ClassOp::verify() -> mlir::LogicalResult
 {
-    auto layout = mlir::dyn_cast<mlir::LLVM::LLVMStructType>(getLayout());
+    const auto layout = mlir::dyn_cast<mlir::LLVM::LLVMStructType>(getLayout());
     if (!layout)
     {
         return emitOpError("layout must be an LLVM struct");

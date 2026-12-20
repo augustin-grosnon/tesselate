@@ -33,18 +33,25 @@ inline constexpr std::array ERROR_DESCRIPTIONS{
     LexerErrorDescriptionEntry{.type = TokenType::InvalidChar, .description = "Invalid character"},
     LexerErrorDescriptionEntry{
         .type = TokenType::InvalidNumLeadingZeroInInteger,
-        .description = "Invalid number (leading zero in integer)"},
+        .description = "Invalid number (leading zero in integer)",
+    },
     LexerErrorDescriptionEntry{
         .type = TokenType::InvalidNumNoDigitAfterDecimalPoint,
-        .description = "Invalid number (no digit after decimal point)"},
+        .description = "Invalid number (no digit after decimal point)",
+    },
     LexerErrorDescriptionEntry{
         .type = TokenType::InvalidNumNoDigitOrSignAfterExponent,
-        .description = "Invalid number (no digit after exponent)"},
+        .description = "Invalid number (no digit after exponent)",
+    },
     LexerErrorDescriptionEntry{
         .type = TokenType::InvalidNumAlphabeticCharacterInNumber,
-        .description = "Invalid number (alphabetic character in number)"},
+        .description = "Invalid number (alphabetic character in number)",
+    },
     LexerErrorDescriptionEntry{
-        .type = TokenType::UnterminatedBlockComment, .description = "Unterminated block comment"}};
+        .type = TokenType::UnterminatedBlockComment,
+        .description = "Unterminated block comment",
+    },
+};
 static_assert(
     std::ranges::is_sorted(ERROR_DESCRIPTIONS, {}, &LexerErrorDescriptionEntry::type),
     "ERROR_DESCRIPTIONS must be sorted by TokenType for correct lookup"

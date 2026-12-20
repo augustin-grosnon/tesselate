@@ -298,7 +298,7 @@ inline auto Lexer::makeNumber() -> Token*
         }
     }
 
-    auto length = static_cast<size_t>(current_ - numStart);
+    const auto length = static_cast<size_t>(current_ - numStart);
 
     if (invalid)
     {
@@ -325,7 +325,7 @@ inline auto Lexer::makeIdentifier() -> Token*
         ++ptr;
     }
 
-    auto length = static_cast<size_t>(ptr - idStart);
+    const auto length = static_cast<size_t>(ptr - idStart);
     column_ += static_cast<size_t>(ptr - current_);
     current_ = ptr;
 

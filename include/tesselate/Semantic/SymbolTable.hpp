@@ -21,7 +21,7 @@ enum class SymbolKind : uint8_t
     Function,
     Class,
     Method,
-    Property
+    Property,
 };
 
 static_assert(sizeof(SymbolKind) == 1, "SymbolKind must fit in 1 byte");
@@ -59,7 +59,7 @@ enum class ScopeKind : uint8_t
     Global = 0,
     Class,
     Function,
-    Block
+    Block,
 };
 
 static_assert(sizeof(ScopeKind) == 1, "ScopeKind must fit in 1 byte");
@@ -91,7 +91,7 @@ static_assert(static_cast<uint8_t>(ScopeKind::Global) == 0, "ScopeKind must star
 enum class Visibility : uint8_t
 {
     Public = 0,
-    Private = 1
+    Private = 1,
 };
 
 static_assert(sizeof(Visibility) == 1, "Visibility must fit in 1 byte");
@@ -130,7 +130,7 @@ struct ReferenceEntry
         Read,
         Write,
         Call,
-        Declaration
+        Declaration,
     } kind = Kind::Read;
 };
 

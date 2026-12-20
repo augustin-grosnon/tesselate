@@ -58,14 +58,14 @@ enum class Emit : unsigned char
     LowMlir,
     Llvm,
     Object,
-    Executable
+    Executable,
 };
 
 enum class Parsed : unsigned char
 {
     Run,
     Help,
-    Invalid
+    Invalid,
 };
 
 struct Options
@@ -101,17 +101,19 @@ auto parseEmit(
     std::string_view kind
 ) -> std::optional<Emit>
 {
-    static constexpr std::array<std::pair<std::string_view, Emit>, 9> kinds{{
-        {"tokens", Emit::Tokens},
-        {"ast", Emit::Ast},
-        {"ast-dot", Emit::AstDot},
-        {"symbols", Emit::Symbols},
-        {"mlir", Emit::Mlir},
-        {"llvm-mlir", Emit::LowMlir},
-        {"llvm", Emit::Llvm},
-        {"obj", Emit::Object},
-        {"exe", Emit::Executable},
-    }};
+    static constexpr std::array<std::pair<std::string_view, Emit>, 9> kinds{
+        {
+            {"tokens", Emit::Tokens},
+            {"ast", Emit::Ast},
+            {"ast-dot", Emit::AstDot},
+            {"symbols", Emit::Symbols},
+            {"mlir", Emit::Mlir},
+            {"llvm-mlir", Emit::LowMlir},
+            {"llvm", Emit::Llvm},
+            {"obj", Emit::Object},
+            {"exe", Emit::Executable},
+        },
+    };
     for (const auto& [name, emit] : kinds)
     {
         if (name == kind)
@@ -202,7 +204,7 @@ auto parseOptions(
         {
             options.advisory = true;
         }
-        else if (argument.starts_with("-"))
+        else if (argument.starts_with('-'))
         {
             std::println(stderr, "tesselate: unknown option '{}'", argument);
             return Parsed::Invalid;
@@ -251,7 +253,10 @@ auto diagnosticOptions(
 ) -> DiagnosticOptions
 {
     return {
-        .warnings = options.warnings, .advisory = options.advisory, .failedImports = failedImports};
+        .warnings = options.warnings,
+        .advisory = options.advisory,
+        .failedImports = failedImports,
+    };
 }
 
 void report(

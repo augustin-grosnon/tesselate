@@ -140,7 +140,7 @@ auto SymbolTable::lookupSymbol(
 
     for (const Scope* scope = startScope; scope != nullptr; scope = scope->parent)
     {
-        auto it = scope->symbols.find(name);
+        const auto it = scope->symbols.find(name);
         if (it != scope->symbols.end())
         {
             return (*it).second;
@@ -151,7 +151,7 @@ auto SymbolTable::lookupSymbol(
     {
         for (const Scope* scope = currentScope_; scope != nullptr; scope = scope->parent)
         {
-            auto it = scope->symbols.find(name);
+            const auto it = scope->symbols.find(name);
             if (it != scope->symbols.end())
             {
                 return (*it).second;
@@ -170,7 +170,7 @@ auto SymbolTable::lookupSymbolInScope(
     {
         return nullptr;
     }
-    auto it = scope->symbols.find(name);
+    const auto it = scope->symbols.find(name);
     return (it != scope->symbols.end()) ? (*it).second : nullptr;
 }
 
@@ -178,7 +178,7 @@ auto SymbolTable::lookupClass(
     std::string_view name
 ) const -> ClassEntry*
 {
-    auto it = classIndex_.find(name);
+    const auto it = classIndex_.find(name);
     return (it != classIndex_.end()) ? (*it).second : nullptr;
 }
 
@@ -186,7 +186,7 @@ auto SymbolTable::lookupFunction(
     std::string_view name
 ) const -> FunctionEntry*
 {
-    auto it = functionIndex_.find(name);
+    const auto it = functionIndex_.find(name);
     return (it != functionIndex_.end()) ? (*it).second : nullptr;
 }
 

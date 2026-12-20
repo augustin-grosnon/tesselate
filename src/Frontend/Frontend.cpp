@@ -39,7 +39,8 @@ auto lexicalDiagnostic(
         .error = true,
         .message = token.type == TokenType::UnterminatedBlockComment
                        ? std::string(getErrorDescription(token.type))
-                       : std::format("{} '{}'", getErrorDescription(token.type), token.lexeme)};
+                       : std::format("{} '{}'", getErrorDescription(token.type), token.lexeme),
+    };
 }
 
 auto modulePath(
@@ -133,7 +134,8 @@ void Frontend::loadImports(
                     .error = true,
                     .message = std::format(
                         "Cannot find module '{}' at '{}'", import.module, location.string()
-                    )}
+                    ),
+                }
             );
         }
         else
@@ -239,7 +241,8 @@ auto Frontend::diagnostics(
                 .error = true,
                 .message = error.endOfFile
                                ? error.message
-                               : std::format("{} (found '{}')", error.message, error.found)}
+                               : std::format("{} (found '{}')", error.message, error.found),
+            }
         );
     }
     if (analyzer_)
@@ -257,7 +260,8 @@ auto Frontend::diagnostics(
                     .line = error.line,
                     .column = error.column,
                     .error = !warning,
-                    .message = std::string(error.message)}
+                    .message = std::string(error.message),
+                }
             );
         }
     }
@@ -270,7 +274,8 @@ auto Frontend::diagnostics(
                     .line = 0,
                     .column = 0,
                     .error = true,
-                    .message = std::format("Imported module '{}' has errors", file.path.string())}
+                    .message = std::format("Imported module '{}' has errors", file.path.string()),
+                }
             );
         }
     }

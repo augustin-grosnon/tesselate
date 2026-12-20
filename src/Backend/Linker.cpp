@@ -39,7 +39,7 @@ namespace
     mlir::ModuleOp module
 ) -> std::string
 {
-    if (auto source = module->getAttrOfType<mlir::StringAttr>(sourceAttribute))
+    if (const auto source = module->getAttrOfType<mlir::StringAttr>(sourceAttribute))
     {
         std::error_code ignored;
         const std::filesystem::path path(source.str());

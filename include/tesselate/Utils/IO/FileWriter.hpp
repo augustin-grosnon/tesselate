@@ -35,7 +35,7 @@ public:
 private:
 
     int fd_;
-    static constexpr size_t BUF_SIZE = 1 << 20;
+    static constexpr size_t BUF_SIZE = size_t{1} << 20U;
     std::unique_ptr<char[]> buf_;
     size_t pos_{0};
 };

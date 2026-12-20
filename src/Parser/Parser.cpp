@@ -157,7 +157,8 @@ void Parser::syntaxError(
             .length = endOfFile ? 0 : token->lexeme.size(),
             .message = std::string(message),
             .found = std::string(token->lexeme),
-            .endOfFile = endOfFile}
+            .endOfFile = endOfFile,
+        }
     );
 }
 
@@ -189,18 +190,18 @@ void Parser::recover()
     {
         return;
     }
-    skipUntil(
-        {TokenType::Semi,
-         TokenType::CloseCubr,
-         TokenType::If,
-         TokenType::While,
-         TokenType::Read,
-         TokenType::Print,
-         TokenType::Return,
-         TokenType::Let,
-         TokenType::Fn,
-         TokenType::Class}
-    );
+    skipUntil({
+        TokenType::Semi,
+        TokenType::CloseCubr,
+        TokenType::If,
+        TokenType::While,
+        TokenType::Read,
+        TokenType::Print,
+        TokenType::Return,
+        TokenType::Let,
+        TokenType::Fn,
+        TokenType::Class,
+    });
     accept(TokenType::Semi);
 }
 

@@ -512,7 +512,7 @@ private:
         );
         assert(std::has_single_bit(newCapacity) && "HashTable capacity must be a power of two");
 
-        auto oldSlots = std::move(slots_);
+        const auto oldSlots = std::move(slots_);
         const size_type oldCapacity = capacity_;
 
         capacity_ = newCapacity;
