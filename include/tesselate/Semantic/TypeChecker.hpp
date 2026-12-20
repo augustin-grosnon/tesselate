@@ -231,8 +231,6 @@ private:
     auto argumentsMatchParameters(
         std::span<const ParameterEntry> expectedParams, const ASTNode* argListNode
     ) -> bool;
-    [[nodiscard]] static auto
-    functionSignaturesMatch(const FunctionEntry& lhs, const FunctionEntry& rhs) noexcept -> bool;
     [[nodiscard]] auto classInheritsFrom(
         std::string_view childClass,
         std::string_view parentClass,

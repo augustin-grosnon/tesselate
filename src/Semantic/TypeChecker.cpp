@@ -658,27 +658,6 @@ auto TypeChecker::resolveOverloadedFunctionCandidate(
     return nullptr;
 }
 
-auto TypeChecker::functionSignaturesMatch(
-    const FunctionEntry& lhs, const FunctionEntry& rhs
-) noexcept -> bool
-{
-    if (lhs.returnType != rhs.returnType)
-    {
-        return false;
-    }
-    if (lhs.parameters.size() != rhs.parameters.size())
-    {
-        return false;
-    }
-
-    return std::ranges::all_of(
-        std::views::zip(lhs.parameters, rhs.parameters), [](const auto& zipped) -> bool {
-            const auto& [lp, rp] = zipped;
-            return lp.type == rp.type && std::ranges::equal(lp.dimensions, rp.dimensions);
-        }
-    );
-}
-
 auto TypeChecker::inferMemberAccessType(
     ASTNode& node
 ) -> std::optional<TypeInfo>
@@ -988,7 +967,7 @@ void TypeChecker::collectMethodCandidates(
 
         for (auto&& [idx, existing] : std::views::enumerate(entries))
         {
-            if (existing == nullptr || !functionSignaturesMatch(*existing, *entry))
+            if (existing == nullptr || !signaturesMatch(*existing, *entry))
             {
                 continue;
             }

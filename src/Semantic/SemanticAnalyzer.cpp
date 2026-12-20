@@ -73,27 +73,6 @@ void SemanticAnalyzer::analyze(
     checkCircularClassDependencies();
 }
 
-auto SemanticAnalyzer::functionSignaturesMatch(
-    const FunctionEntry& lhs, const FunctionEntry& rhs
-) noexcept -> bool
-{
-    if (lhs.returnType != rhs.returnType)
-    {
-        return false;
-    }
-    if (lhs.parameters.size() != rhs.parameters.size())
-    {
-        return false;
-    }
-
-    return std::ranges::all_of(
-        std::views::zip(lhs.parameters, rhs.parameters), [](const auto& zipped) -> bool {
-            const auto& [lp, rp] = zipped;
-            return lp.type == rp.type && std::ranges::equal(lp.dimensions, rp.dimensions);
-        }
-    );
-}
-
 auto SemanticAnalyzer::findInheritedMemberOwner(
     const ClassEntry& classInfo,
     std::string_view memberName,
@@ -161,7 +140,7 @@ auto SemanticAnalyzer::findInheritedMethodOwner(
         if (auto it = parent->methods.find(methodSig.name);
             it != parent->methods.end() && (*it).second != nullptr)
         {
-            hasMatchingSignature = functionSignaturesMatch(*(*it).second, methodSig);
+            hasMatchingSignature = signaturesMatch(*(*it).second, methodSig);
         }
 
         if (!hasMatchingSignature)
@@ -169,7 +148,7 @@ auto SemanticAnalyzer::findInheritedMethodOwner(
             hasMatchingSignature = std::ranges::any_of(
                 parent->overloadedMethods, [&](const FunctionEntry* candidate) -> bool {
                     return candidate != nullptr && candidate->name == methodSig.name &&
-                           functionSignaturesMatch(*candidate, methodSig);
+                           signaturesMatch(*candidate, methodSig);
                 }
             );
         }
@@ -336,7 +315,7 @@ void SemanticAnalyzer::visit(
         }
 
         hasEarlierCandidate = true;
-        if (functionSignaturesMatch(*sig, *candidate))
+        if (signaturesMatch(*sig, *candidate))
         {
             duplicateMatch = candidate;
             break;
@@ -869,7 +848,7 @@ void SemanticAnalyzer::processMemberMethodDecl(
         const auto [line, col] = resolvePosition(&memberNode);
         const bool hasExactSignature =
             std::ranges::any_of(existingCandidates, [&](const FunctionEntry* candidate) -> bool {
-                return candidate != nullptr && functionSignaturesMatch(*method, *candidate);
+                return candidate != nullptr && signaturesMatch(*method, *candidate);
             });
 
         if (hasExactSignature)
@@ -1440,7 +1419,7 @@ void SemanticAnalyzer::checkUndefinedMemberMethodDeclarations()
                 interner_.intern(utils::str::qualifiedName(cls->name, methodName));
             symbolTable_.collectFunctionsByName(qualified, candidates);
             return std::ranges::any_of(candidates, [&](const FunctionEntry* candidate) -> bool {
-                return candidate != nullptr && functionSignaturesMatch(*candidate, declaredMethod);
+                return candidate != nullptr && signaturesMatch(*candidate, declaredMethod);
             });
         };
 

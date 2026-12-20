@@ -4,8 +4,10 @@
 #include "tesselate/Memory/Arena.hpp"
 #include "tesselate/Utils/Containers/HashTable.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -206,6 +208,22 @@ struct FunctionEntry
     size_t referenceCount = 0;
     Visibility visibility = Visibility::Public;
 };
+
+[[nodiscard]] inline auto signaturesMatch(
+    const FunctionEntry& lhs, const FunctionEntry& rhs
+) noexcept -> bool
+{
+    if (lhs.returnType != rhs.returnType || lhs.parameters.size() != rhs.parameters.size())
+    {
+        return false;
+    }
+    return std::ranges::all_of(
+        std::views::zip(lhs.parameters, rhs.parameters), [](const auto& zipped) -> bool {
+            const auto& [lp, rp] = zipped;
+            return lp.type == rp.type && std::ranges::equal(lp.dimensions, rp.dimensions);
+        }
+    );
+}
 
 struct ClassEntry
 {

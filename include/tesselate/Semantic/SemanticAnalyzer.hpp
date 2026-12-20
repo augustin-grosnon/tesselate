@@ -142,8 +142,6 @@ private:
     [[nodiscard]] static auto isValueTypeNode(const ASTNode& node) noexcept -> bool;
 
     [[nodiscard]] static auto normalizeMemberCallExpr(ASTNode& node) -> ASTNode&;
-    [[nodiscard]] static auto
-    functionSignaturesMatch(const FunctionEntry& lhs, const FunctionEntry& rhs) noexcept -> bool;
 };
 
 static_assert(
