@@ -84,15 +84,15 @@ cmake --install build/release --prefix ~/.local
 ## Use
 
 ```sh
-build/release/tesselate program.tsl -o program
+./tesselate program.tsl -o program
 ```
 
 A program built from `main.tsl` includes every module it imports. Modules can also be compiled apart and linked later.
 
 ```sh
-build/release/tesselate -c geometry/shapes.tsl
-build/release/tesselate -c main.tsl
-build/release/tesselate main.tslo shapes.tslo -o program
+./tesselate -c geometry/shapes.tsl
+./tesselate -c main.tsl
+./tesselate main.tslo shapes.tslo -o program
 ```
 
 | Option | Effect |

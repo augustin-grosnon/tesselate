@@ -22,13 +22,13 @@ Usage: ./build.sh [options] <command> [-- <CMake options>]
 Commands:
   all            Configure and build
   configure      Configure a build directory
-  build          Build, configuring first if needed
+  build          Build, configuring first if needed, and link ./tesselate to the compiler
   test           Build and run the tests
   format         Format C++ files
   check-format   Report unformatted C++ files without changing them
   lint           Run clang-tidy, then check-format (lint --fix applies both fixes)
   fix            Same as lint --fix
-  clean          Remove the build directories (keeps .cache)
+  clean          Remove the build directories and ./tesselate (keeps .cache)
 
 Options:
   --preset PRESET   release, debug or sanitizers (default: release)
@@ -115,6 +115,7 @@ build()
 {
     [[ -f "$BUILD_ROOT/$preset/build.ninja" ]] || configure
     (cd "$ROOT_DIR" && run cmake --build --preset "$preset")
+    run ln -sfn "build/$preset/tesselate" "$ROOT_DIR/tesselate"
 }
 
 run_tests()
@@ -181,7 +182,7 @@ dispatch()
         check-format) check_format ;;
         lint) lint ;;
         fix) lint --fix ;;
-        clean) run rm -rf "$BUILD_ROOT" ;;
+        clean) run rm -rf "$BUILD_ROOT" "$ROOT_DIR/tesselate" ;;
     esac
 }
 
