@@ -1,0 +1,92 @@
+import argparse
+import os
+import random
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+INSERTIONS = ("{", "}", "(", ")", ";", ".", ":", "->", "[", "]", "0", "x", "fn ", "class ", "let ", "import a;")
+
+
+def truncate(source, rng):
+    return source[:rng.randrange(len(source) + 1)]
+
+
+def delete_spans(source, rng):
+    for _ in range(rng.randint(1, 6)):
+        start = rng.randrange(len(source) + 1)
+        source = source[:start] + source[start + rng.randint(1, 8):]
+    return source
+
+
+def duplicate_line(source, rng):
+    lines = source.split("\n")
+    lines.insert(rng.randrange(len(lines) + 1), rng.choice(lines))
+    return "\n".join(lines)
+
+
+def insert_tokens(source, rng):
+    for _ in range(rng.randint(1, 4)):
+        position = rng.randrange(len(source) + 1)
+        source = source[:position] + rng.choice(INSERTIONS) + source[position:]
+    return source
+
+
+MUTATIONS = (truncate, delete_spans, duplicate_line, insert_tokens)
+
+
+def problem(command, accepted, environment):
+    try:
+        ran = subprocess.run(command, capture_output=True, text=True, timeout=20, env=environment)
+    except subprocess.TimeoutExpired:
+        return "timed out"
+    if ran.returncode not in accepted or "Sanitizer" in ran.stderr or "runtime error" in ran.stderr:
+        return "\n".join(filter(None, [f"exited with {ran.returncode}", ran.stderr.strip()[-600:]]))
+    if "internal error" in ran.stderr:
+        return ran.stderr.strip()
+    return None
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run mutated test programs through the compiler and the language server.")
+    parser.add_argument("binaries", type=Path)
+    parser.add_argument("programs", type=Path)
+    parser.add_argument("--count", type=int, default=500)
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--failures", type=Path, default=Path("build/fuzz"))
+    args = parser.parse_args()
+
+    compiler = str((args.binaries / "tesselate").resolve())
+    server = str((args.binaries / "tesselate-lsp").resolve())
+    sources = [path.read_text() for path in sorted(args.programs.rglob("*.tsl"))]
+    rng = random.Random(args.seed)
+    environment = dict(os.environ, ASAN_OPTIONS="detect_leaks=0")
+    failures = 0
+
+    with tempfile.TemporaryDirectory() as directory:
+        case = Path(directory) / "case.tsl"
+        output = Path(directory) / "case.ll"
+        for index in range(args.count):
+            source = rng.choice(MUTATIONS)(rng.choice(sources), rng)
+            case.write_text(source)
+            checks = (
+                ("tesselate", [compiler, "--emit=llvm", "-o", str(output), str(case)], (0, 84)),
+                ("tesselate-lsp", [server, str(case), "--path", str(case)], (0,)),
+            )
+            for name, command, accepted in checks:
+                found = problem(command, accepted, environment)
+                if found:
+                    failures += 1
+                    args.failures.mkdir(parents=True, exist_ok=True)
+                    saved = args.failures / f"{args.seed}-{index}.tsl"
+                    saved.write_text(source)
+                    print(f"FAIL {name} on {saved}: {found}")
+                    break
+
+    print(f"{args.count - failures}/{args.count} variants passed (seed {args.seed})")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

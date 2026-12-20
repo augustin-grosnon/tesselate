@@ -24,6 +24,8 @@ Commands:
   configure      Configure a build directory
   build          Build, configuring first if needed, and link ./tesselate to the compiler
   test           Build and run the tests
+  fuzz           Run mutated test programs through the sanitizers build
+                 (fuzz --count N --seed S, failures go to build/fuzz)
   format         Format C++ files
   check-format   Report unformatted C++ files without changing them
   lint           Run clang-tidy, then check-format (lint --fix applies both fixes)
@@ -87,7 +89,7 @@ parse_args()
                 extra+=("$@")
                 break
                 ;;
-            all|configure|build|test|format|check-format|lint|fix|clean)
+            all|configure|build|test|fuzz|format|check-format|lint|fix|clean)
                 [[ -z "$command" ]] || error "only one command may be specified"
                 command="$1"
                 ;;
@@ -111,11 +113,25 @@ configure()
     (cd "$ROOT_DIR" && run cmake --preset "$preset" "${extra[@]}")
 }
 
-build()
+compile()
 {
     [[ -f "$BUILD_ROOT/$preset/build.ninja" ]] || configure
     (cd "$ROOT_DIR" && run cmake --build --preset "$preset")
+}
+
+build()
+{
+    compile
     run ln -sfn "build/$preset/tesselate" "$ROOT_DIR/tesselate"
+}
+
+fuzz()
+{
+    local -a arguments=("${extra[@]}")
+    extra=()
+    preset="sanitizers"
+    compile
+    (cd "$ROOT_DIR" && run python3 tests/fuzz.py "$BUILD_ROOT/$preset" tests/programs "${arguments[@]}")
 }
 
 run_tests()
@@ -178,6 +194,7 @@ dispatch()
         configure) configure ;;
         build) build ;;
         test) run_tests ;;
+        fuzz) fuzz ;;
         format) format_sources ;;
         check-format) check_format ;;
         lint) lint ;;
@@ -193,6 +210,7 @@ case "$command" in
     format|check-format) require_commands clang-format ;;
     lint|fix) require_commands cmake ninja run-clang-tidy clang-format ;;
     test) require_commands cmake ninja ctest ;;
+    fuzz) require_commands cmake ninja python3 ;;
     *) require_commands cmake ninja ;;
 esac
 dispatch

@@ -112,7 +112,7 @@ The [VS Code extension](editors/vscode) shows diagnostics, highlighting, hover, 
 
 ## Tests
 
-`tests/programs` holds 86 programs with their expected output and 20 invalid programs with their expected diagnostics. Single files are built with `--emit=all`, so every stage is written. Each folder is a program of several modules, built from source and again from modules compiled apart. `tests/dialect` checks the dialect verifiers and the lowering with FileCheck. `./build.sh test` runs them all.
+`tests/programs` holds 86 programs with their expected output and 20 invalid programs with their expected diagnostics. Single files are built with `--emit=all`, so every stage is written. Each folder is a program of several modules, built from source and again from modules compiled apart. `tests/dialect` checks the dialect verifiers and the lowering with FileCheck. `./build.sh test` runs them all. `./build.sh fuzz` runs mutated copies of the programs through the compiler and the language server built with sanitizers, and saves each one that crashes, hangs or hits an internal error in `build/fuzz`.
 
 ## Credit
 
