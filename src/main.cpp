@@ -95,7 +95,7 @@ void usage()
         "                     or all to keep every stage in files next to the output\n"
         "  -O0, -O1, -O2, -O3 Optimization level (default: -O2)\n"
         "  -g                 Keep source locations in the MLIR and LLVM IR stages and\n"
-        "                     line tables in the program\n"
+        "                     debug info for gdb or lldb in the program\n"
         "  -w                 Hide warnings\n"
         "  -Wall              Also warn about overloading, overriding and shadowing\n"
         "  -h, --help         Show this help"
@@ -417,7 +417,8 @@ auto compileModule(
         *frontend.program(),
         frontend.analyzer()->resolution(),
         frontend.sources(),
-        frontend.rootParser().hasMain()
+        frontend.rootParser().hasMain(),
+        options.debugInfo
     );
     if (!module)
     {

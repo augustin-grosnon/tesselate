@@ -1,6 +1,7 @@
 #ifndef TESSELATE_BACKEND_LOWERING_HPP
 #define TESSELATE_BACKEND_LOWERING_HPP
 
+#include <llvm/ADT/StringRef.h>
 #include <memory>
 #include <mlir/IR/BuiltinOps.h>
 #include <mlir/Pass/Pass.h>
@@ -8,6 +9,8 @@
 
 namespace tesselate
 {
+
+inline constexpr llvm::StringLiteral generatedAttribute = "tsl.generated";
 
 [[nodiscard]] auto createLowerTslPass() -> std::unique_ptr<mlir::Pass>;
 

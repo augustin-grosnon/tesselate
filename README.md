@@ -103,11 +103,20 @@ A program built from `main.tsl` includes every module it imports. Modules can al
 | `-c` | Compile each source file to a module (`.tslo`) without linking |
 | `--emit=<kind>` | `exe` (default), `obj`, `llvm`, `mlir`, `llvm-mlir`, `tokens`, `ast`, `ast-dot`, `symbols`, or `all` to keep every stage in files next to the output |
 | `-O0` to `-O3` | Optimization level, `-O2` by default |
-| `-g` | Keep source locations in the MLIR and LLVM IR stages, and line tables in the program for a debugger |
+| `-g` | Keep source locations in the MLIR and LLVM IR stages, and debug info for gdb or lldb in the program |
 | `-Wall` | Also warn about overloading, overriding and shadowing |
 | `-w` | Hide warnings |
 
 Errors are reported as `file:line:column: error: message`, and the compiler then exits with code 84.
+
+To debug a program, build it with `-g -O0` and run it under gdb:
+
+```sh
+tesselate -g -O0 prog.tsl -o prog
+gdb ./prog
+```
+
+gdb sees the `.tsl` lines, functions, parameters and locals, with arrays and objects printed by field. Methods appear as `Class::method`, and fields are in scope inside them.
 
 `python3 docs/generate.py` rebuilds the data of the walkthrough page from the release build.
 

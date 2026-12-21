@@ -28,6 +28,7 @@
 #include <mlir/IR/BuiltinAttributes.h>
 #include <mlir/IR/BuiltinOps.h>
 #include <mlir/IR/DialectRegistry.h>
+#include <mlir/IR/Location.h>
 #include <mlir/IR/PatternMatch.h>
 #include <mlir/IR/Value.h>
 #include <mlir/IR/ValueRange.h>
@@ -47,6 +48,8 @@ namespace tesselate
 
 namespace
 {
+
+constexpr llvm::StringLiteral dispatcherAttribute = "tsl.dispatcher";
 
 struct ClassInfo
 {
@@ -343,6 +346,8 @@ private:
             rewriter, op.getLoc(), name, rewriter.getFunctionType(inputs, results)
         );
         function.setPrivate();
+        function->setAttr(generatedAttribute, rewriter.getUnitAttr());
+        function->setAttr(dispatcherAttribute, rewriter.getUnitAttr());
         mlir::Block* entry = function.addEntryBlock();
 
         const auto callInto = [&](mlir::Block* block, const std::string& target) -> void {
@@ -488,7 +493,22 @@ auto lowerToLLVMDialect(
     {
         return mlir::failure();
     }
-    if (debugInfo)
+    if (!debugInfo)
+    {
+        module.walk([](mlir::Operation* operation) -> void {
+            if (mlir::isa<mlir::LLVM::DbgDeclareOp>(operation))
+            {
+                operation->erase();
+                return;
+            }
+            if (auto fused = mlir::dyn_cast<mlir::FusedLoc>(operation->getLoc());
+                fused && fused.getMetadata())
+            {
+                operation->setLoc(fused.getLocations().front());
+            }
+        });
+    }
+    else
     {
         module.walk([](mlir::LLVM::LLVMFuncOp function) -> void {
             if (function.isExternal())
@@ -496,10 +516,20 @@ auto lowerToLLVMDialect(
                 function->setLoc(mlir::UnknownLoc::get(function.getContext()));
                 return;
             }
+            function.setFramePointerAttr(
+                mlir::LLVM::FramePointerKindAttr::get(
+                    function.getContext(), mlir::LLVM::framePointerKind::FramePointerKind::All
+                )
+            );
+            mlir::Location setup = function.getLoc();
+            if (auto place = function.getLoc()->findInstanceOf<mlir::FileLineColLoc>())
+            {
+                setup = mlir::FileLineColLoc::get(place.getFilename(), 0, 0);
+            }
             function.walk([&](mlir::Operation* operation) -> void {
                 if (mlir::isa<mlir::UnknownLoc>(operation->getLoc()))
                 {
-                    operation->setLoc(function.getLoc());
+                    operation->setLoc(setup);
                 }
             });
         });
@@ -509,7 +539,20 @@ auto lowerToLLVMDialect(
         {
             return mlir::failure();
         }
+        module.walk([](mlir::LLVM::LLVMFuncOp function) -> void {
+            if (!function->hasAttr(generatedAttribute))
+            {
+                return;
+            }
+            const mlir::Location unknown = mlir::UnknownLoc::get(function.getContext());
+            function.walk([&](mlir::Operation* operation) -> void { operation->setLoc(unknown); });
+            function.setAlwaysInline(function->hasAttr(dispatcherAttribute));
+        });
     }
+    module.walk([](mlir::LLVM::LLVMFuncOp function) -> void {
+        function->removeAttr(generatedAttribute);
+        function->removeAttr(dispatcherAttribute);
+    });
     module.walk([](mlir::LLVM::LLVMFuncOp function) -> void {
         if (function.isPrivate() && !function.isExternal())
         {

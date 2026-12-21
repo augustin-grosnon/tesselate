@@ -1,23 +1,28 @@
 #include "tesselate/Backend/MLIRGen.hpp"
 
 #include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Backend/Lowering.hpp"
 #include "tesselate/Backend/ProgramModel.hpp"
 #include "tesselate/Dialect/Tsl.hpp"
 #include "tesselate/Frontend/SourceMap.hpp"
 #include "tesselate/Semantic/Resolution.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <llvm/ADT/ArrayRef.h>
 #include <llvm/ADT/StringRef.h>
+#include <llvm/BinaryFormat/Dwarf.h>
 #include <llvm/Support/raw_ostream.h>
 #include <map>
 #include <mlir/Dialect/Arith/IR/Arith.h>
 #include <mlir/Dialect/ControlFlow/IR/ControlFlow.h>
 #include <mlir/Dialect/ControlFlow/IR/ControlFlowOps.h>
 #include <mlir/Dialect/Func/IR/FuncOps.h>
+#include <mlir/Dialect/LLVMIR/LLVMAttrs.h>
 #include <mlir/Dialect/LLVMIR/LLVMDialect.h>
 #include <mlir/Dialect/LLVMIR/LLVMTypes.h>
 #include <mlir/IR/Attributes.h>
@@ -27,6 +32,7 @@
 #include <mlir/IR/BuiltinOps.h>
 #include <mlir/IR/BuiltinTypes.h>
 #include <mlir/IR/Diagnostics.h>
+#include <mlir/IR/Location.h>
 #include <mlir/IR/MLIRContext.h>
 #include <mlir/IR/OpDefinition.h>
 #include <mlir/IR/OwningOpRef.h>
@@ -43,6 +49,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -91,7 +98,8 @@ public:
         mlir::MLIRContext& context,
         const ProgramModel& model,
         const Resolution& resolution,
-        const SourceMap& sources
+        const SourceMap& sources,
+        bool debugInfo
     )
         : context_(context)
         , builder_(&context)
@@ -99,6 +107,7 @@ public:
         , sources_(sources)
         , resolution_(resolution)
         , here_(builder_.getUnknownLoc())
+        , debugInfo_(debugInfo)
     {
     }
 
@@ -107,6 +116,18 @@ public:
     ) -> mlir::OwningOpRef<mlir::ModuleOp>
     {
         module_ = mlir::ModuleOp::create(location(program));
+        if (debugInfo_)
+        {
+            unit_ = mlir::LLVM::DICompileUnitAttr::get(
+                mlir::DistinctAttr::create(builder_.getUnitAttr()),
+                llvm::dwarf::DW_LANG_C_plus_plus_14,
+                debugFile(sources_.locate(program.getLine()).file),
+                builder_.getStringAttr("tesselate"),
+                false,
+                mlir::LLVM::DIEmissionKind::Full
+            );
+            (*module_)->setLoc(mlir::FusedLoc::get(&context_, {module_->getLoc()}, unit_));
+        }
         builder_.setInsertionPointToEnd(module_->getBody());
         declareRuntime();
         createStructTypes();
@@ -140,6 +161,10 @@ private:
     const SourceMap& sources_;
     const Resolution& resolution_;
     mlir::Location here_;
+    bool debugInfo_;
+    mlir::LLVM::DICompileUnitAttr unit_;
+    mlir::LLVM::DISubprogramAttr subprogram_;
+    std::map<std::string_view, mlir::LLVM::DICompositeTypeAttr, std::less<>> debugClasses_;
     bool failed_ = false;
     mlir::OwningOpRef<mlir::ModuleOp> module_;
     std::vector<std::map<std::string_view, Variable, std::less<>>> scopes_;
@@ -428,8 +453,279 @@ private:
         return declaration;
     }
 
+    [[nodiscard]] auto debugFile(
+        std::string_view path
+    ) -> mlir::LLVM::DIFileAttr
+    {
+        std::error_code ignored;
+        const std::filesystem::path absolute = std::filesystem::absolute(path, ignored);
+        return mlir::LLVM::DIFileAttr::get(
+            &context_, absolute.filename().string(), absolute.parent_path().string()
+        );
+    }
+
+    [[nodiscard]] auto debugLine(
+        const ASTNode* node
+    ) -> unsigned
+    {
+        return node != nullptr ? static_cast<unsigned>(sources_.locate(node->getLine()).line) : 0;
+    }
+
+    [[nodiscard]] auto sizeInBits(
+        const Type& type
+    ) -> uint64_t
+    {
+        uint64_t bits = 64;
+        if (type.kind == Type::Kind::Class)
+        {
+            for (const Field& field : model_.classNamed(type.name).layout)
+            {
+                bits += sizeInBits(field.type);
+            }
+        }
+        for (const int64_t size : type.dimensions)
+        {
+            if (size != unsizedDimension)
+            {
+                bits *= static_cast<uint64_t>(size);
+            }
+        }
+        return bits;
+    }
+
+    [[nodiscard]] auto debugClass(
+        std::string_view name
+    ) -> mlir::LLVM::DICompositeTypeAttr
+    {
+        if (const auto found = debugClasses_.find(name); found != debugClasses_.end())
+        {
+            return found->second;
+        }
+        const Class& info = model_.classNamed(name);
+        std::vector<mlir::LLVM::DINodeAttr> members;
+        uint64_t offset = 64;
+        for (const Field& field : info.layout)
+        {
+            const uint64_t size = sizeInBits(field.type);
+            members.push_back(
+                mlir::LLVM::DIDerivedTypeAttr::get(
+                    &context_,
+                    llvm::dwarf::DW_TAG_member,
+                    builder_.getStringAttr(field.name),
+                    debugType(field.type),
+                    size,
+                    0,
+                    offset,
+                    std::nullopt,
+                    nullptr
+                )
+            );
+            offset += size;
+        }
+        const auto type = mlir::LLVM::DICompositeTypeAttr::get(
+            &context_,
+            llvm::dwarf::DW_TAG_structure_type,
+            builder_.getStringAttr(info.name),
+            info.definition != nullptr ? debugFile(sources_.locate(info.definition->getLine()).file)
+                                       : nullptr,
+            debugLine(info.definition),
+            nullptr,
+            nullptr,
+            mlir::LLVM::DIFlags::Zero,
+            offset,
+            64,
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
+            members
+        );
+        return debugClasses_.emplace(name, type).first->second;
+    }
+
+    [[nodiscard]] auto debugType(
+        const Type& type, llvm::ArrayRef<mlir::LLVM::DILocalVariableAttr> counts = {}
+    ) -> mlir::LLVM::DITypeAttr
+    {
+        mlir::LLVM::DITypeAttr element;
+        switch (type.kind)
+        {
+        case Type::Kind::Int:
+            element = mlir::LLVM::DIBasicTypeAttr::get(
+                &context_, llvm::dwarf::DW_TAG_base_type, "int", 64, llvm::dwarf::DW_ATE_signed
+            );
+            break;
+        case Type::Kind::Float:
+            element = mlir::LLVM::DIBasicTypeAttr::get(
+                &context_, llvm::dwarf::DW_TAG_base_type, "float", 64, llvm::dwarf::DW_ATE_float
+            );
+            break;
+        case Type::Kind::Class:
+            element = debugClass(type.name);
+            break;
+        case Type::Kind::Void:
+            return mlir::LLVM::DINullTypeAttr::get(&context_);
+        }
+        if (!type.isArray())
+        {
+            return element;
+        }
+        std::vector<mlir::LLVM::DINodeAttr> ranges;
+        size_t next = 0;
+        for (const int64_t size : type.dimensions)
+        {
+            mlir::Attribute count;
+            if (size != unsizedDimension)
+            {
+                count = builder_.getI64IntegerAttr(size);
+            }
+            else if (next < counts.size())
+            {
+                count = counts[next++];
+            }
+            ranges.push_back(
+                mlir::LLVM::DISubrangeAttr::get(&context_, count, nullptr, nullptr, nullptr)
+            );
+        }
+        const bool sized = !std::ranges::contains(type.dimensions, unsizedDimension);
+        return mlir::LLVM::DICompositeTypeAttr::get(
+            &context_,
+            llvm::dwarf::DW_TAG_array_type,
+            nullptr,
+            nullptr,
+            0,
+            nullptr,
+            element,
+            mlir::LLVM::DIFlags::Zero,
+            sized ? sizeInBits(type) : 0,
+            64,
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
+            ranges
+        );
+    }
+
+    [[nodiscard]] auto debugPointer(
+        unsigned tag, mlir::LLVM::DITypeAttr base
+    ) -> mlir::LLVM::DITypeAttr
+    {
+        return mlir::LLVM::DIDerivedTypeAttr::get(
+            &context_, tag, nullptr, base, 64, 0, 0, std::nullopt, nullptr
+        );
+    }
+
+    [[nodiscard]] auto debugParameterType(
+        const Type& type
+    ) -> mlir::LLVM::DITypeAttr
+    {
+        if (type.isScalar() || type.kind == Type::Kind::Void)
+        {
+            return debugType(type);
+        }
+        return debugPointer(llvm::dwarf::DW_TAG_reference_type, debugType(type));
+    }
+
+    void beginDebugFunction(
+        mlir::func::FuncOp op,
+        llvm::StringRef name,
+        const ASTNode* definition,
+        const Function* function
+    )
+    {
+        subprogram_ = {};
+        if (!debugInfo_)
+        {
+            return;
+        }
+        std::vector<mlir::LLVM::DITypeAttr> signature;
+        mlir::LLVM::DIScopeAttr scope;
+        if (function != nullptr)
+        {
+            signature.push_back(debugParameterType(function->result));
+            if (!function->owner.empty())
+            {
+                const mlir::LLVM::DICompositeTypeAttr owner = debugClass(function->owner);
+                scope = mlir::cast<mlir::LLVM::DIScopeAttr>(owner);
+                signature.push_back(debugPointer(llvm::dwarf::DW_TAG_pointer_type, owner));
+            }
+            for (const auto& [parameter, type] : function->parameters)
+            {
+                signature.push_back(debugParameterType(type));
+            }
+        }
+        else
+        {
+            signature.push_back(debugType({.kind = Type::Kind::Int, .name = {}, .dimensions = {}}));
+        }
+        const mlir::LLVM::DIFileAttr file =
+            definition != nullptr ? debugFile(sources_.locate(definition->getLine()).file)
+                                  : unit_.getFile();
+        const unsigned line = debugLine(definition);
+        subprogram_ = mlir::LLVM::DISubprogramAttr::get(
+            &context_,
+            mlir::DistinctAttr::create(builder_.getUnitAttr()),
+            unit_,
+            scope != nullptr ? scope : mlir::LLVM::DIScopeAttr(file),
+            builder_.getStringAttr(name),
+            builder_.getStringAttr(op.getSymName()),
+            file,
+            line,
+            line,
+            mlir::LLVM::DISubprogramFlags::Definition,
+            mlir::LLVM::DISubroutineTypeAttr::get(&context_, signature),
+            {},
+            {}
+        );
+        op->setLoc(mlir::FusedLoc::get(&context_, {op.getLoc()}, subprogram_));
+    }
+
+    auto describe(
+        mlir::Value address,
+        std::string_view name,
+        mlir::LLVM::DITypeAttr type,
+        unsigned line,
+        unsigned argument = 0,
+        mlir::LLVM::DIFlags flags = mlir::LLVM::DIFlags::Zero
+    ) -> mlir::LLVM::DILocalVariableAttr
+    {
+        const auto variable = mlir::LLVM::DILocalVariableAttr::get(
+            &context_,
+            subprogram_,
+            builder_.getStringAttr(name),
+            subprogram_.getFile(),
+            line,
+            argument,
+            0,
+            type,
+            flags
+        );
+        mlir::LLVM::DbgDeclareOp::create(builder_, here(), address, variable);
+        return variable;
+    }
+
+    auto describeValue(
+        mlir::Value value,
+        std::string_view name,
+        mlir::LLVM::DITypeAttr type,
+        unsigned argument = 0,
+        mlir::LLVM::DIFlags flags = mlir::LLVM::DIFlags::Zero
+    ) -> mlir::LLVM::DILocalVariableAttr
+    {
+        const mlir::OpBuilder::InsertionGuard guard(builder_);
+        builder_.setInsertionPointToStart(entry_);
+        const mlir::Value address =
+            mlir::LLVM::AllocaOp::create(builder_, here(), pointer(), value.getType(), constant(1));
+        mlir::LLVM::StoreOp::create(builder_, here(), value, address);
+        return describe(address, name, type, subprogram_.getLine(), argument, flags);
+    }
+
     auto declareLocal(
-        std::string_view name, const Type& type
+        std::string_view name,
+        const Type& type,
+        const ASTNode* declaration = nullptr,
+        unsigned argument = 0
     ) -> Variable
     {
         const mlir::OpBuilder::InsertionGuard guard(builder_);
@@ -437,6 +733,16 @@ private:
         const mlir::Value address = mlir::LLVM::AllocaOp::create(
             builder_, here(), pointer(), storageType(type), constant(1)
         );
+        if (subprogram_ && !name.empty())
+        {
+            describe(
+                address,
+                name,
+                debugType(type),
+                declaration != nullptr ? debugLine(declaration) : subprogram_.getLine(),
+                argument
+            );
+        }
         Variable variable{
             .address = address,
             .type = type,
@@ -486,6 +792,7 @@ private:
             builder_, here(), symbol, builder_.getFunctionType({pointer()}, {})
         );
         function.setPrivate();
+        function->setAttr(generatedAttribute, builder_.getUnitAttr());
         builder_.setInsertionPointToStart(function.addEntryBlock());
         const mlir::Value self = function.getArgument(0);
         mlir::LLVM::StoreOp::create(
@@ -636,6 +943,14 @@ private:
             return;
         }
         mlir::func::FuncOp op = declareFunction(function);
+        beginDebugFunction(
+            op,
+            function.owner.empty()
+                ? std::string(function.name)
+                : std::string(function.owner) + "::" + std::string(function.name),
+            function.definition,
+            &function
+        );
         entry_ = op.addEntryBlock();
         builder_.setInsertionPointToStart(entry_);
         scopes_.assign(1, {});
@@ -644,9 +959,20 @@ private:
         resultSlot_ = {};
 
         unsigned argument = 0;
+        unsigned debugArgument = 1;
         if (!function.owner.empty())
         {
             self_ = op.getArgument(argument++);
+            if (subprogram_)
+            {
+                describeValue(
+                    self_,
+                    "this",
+                    debugPointer(llvm::dwarf::DW_TAG_pointer_type, debugClass(function.owner)),
+                    debugArgument++,
+                    mlir::LLVM::DIFlags::Artificial | mlir::LLVM::DIFlags::ObjectPointer
+                );
+            }
         }
         if (function.result.isObject())
         {
@@ -657,7 +983,7 @@ private:
             const mlir::Value value = op.getArgument(argument++);
             if (type.isScalar())
             {
-                const Variable local = declareLocal(name, type);
+                const Variable local = declareLocal(name, type, nullptr, debugArgument++);
                 mlir::LLVM::StoreOp::create(builder_, here(), value, local.address);
                 continue;
             }
@@ -673,6 +999,27 @@ private:
                 {
                     variable.runtimeDimensions.push_back(op.getArgument(argument++));
                 }
+            }
+            if (subprogram_)
+            {
+                std::vector<mlir::LLVM::DILocalVariableAttr> counts;
+                counts.reserve(variable.runtimeDimensions.size());
+                for (const mlir::Value count : variable.runtimeDimensions)
+                {
+                    counts.push_back(describeValue(
+                        count,
+                        "__" + std::string(name) + "_size" + std::to_string(counts.size()),
+                        debugType({.kind = Type::Kind::Int, .name = {}, .dimensions = {}}),
+                        0,
+                        mlir::LLVM::DIFlags::Artificial
+                    ));
+                }
+                describeValue(
+                    value,
+                    name,
+                    debugPointer(llvm::dwarf::DW_TAG_reference_type, debugType(type, counts)),
+                    debugArgument++
+                );
             }
             scopes_.back()[name] = variable;
         }
@@ -690,6 +1037,7 @@ private:
         auto op = mlir::func::FuncOp::create(
             builder_, location(body), "main", builder_.getFunctionType({}, {builder_.getI32Type()})
         );
+        beginDebugFunction(op, "main", &body, nullptr);
         entry_ = op.addEntryBlock();
         builder_.setInsertionPointToStart(entry_);
         scopes_.assign(1, {});
@@ -737,11 +1085,12 @@ private:
         {
             if (statement->getType() == ASTNodeType::VarDecl)
             {
+                const Here inside = at(statement);
                 const Type type = ProgramModel::parseType(
                     child(*statement, ASTNodeType::Type), child(*statement, ASTNodeType::DimList)
                 );
                 const Variable local =
-                    declareLocal(child(*statement, ASTNodeType::Id)->getData(), type);
+                    declareLocal(child(*statement, ASTNodeType::Id)->getData(), type, statement);
                 initializeStorage(local.address, type);
             }
         }
@@ -1149,6 +1498,7 @@ private:
             builder_, here(), symbol, builder_.getFunctionType({pointer()}, {})
         );
         function.setPrivate();
+        function->setAttr(generatedAttribute, builder_.getUnitAttr());
         builder_.setInsertionPointToStart(function.addEntryBlock());
         const mlir::Value self = function.getArgument(0);
         tsl::WriteTextOp::create(
@@ -1847,12 +2197,13 @@ auto generateModule(
     ASTNode& program,
     const Resolution& resolution,
     const SourceMap& sources,
-    bool hasMain
+    bool hasMain,
+    bool debugInfo
 ) -> mlir::OwningOpRef<mlir::ModuleOp>
 {
     loadDialects(context);
     const ProgramModel model(program);
-    return Generator(context, model, resolution, sources).run(program, hasMain);
+    return Generator(context, model, resolution, sources, debugInfo).run(program, hasMain);
 }
 
 void loadDialects(

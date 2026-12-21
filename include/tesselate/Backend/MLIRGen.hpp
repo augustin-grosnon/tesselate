@@ -17,7 +17,8 @@ namespace tesselate
     ASTNode& program,
     const Resolution& resolution,
     const SourceMap& sources,
-    bool hasMain
+    bool hasMain,
+    bool debugInfo
 ) -> mlir::OwningOpRef<mlir::ModuleOp>;
 
 void loadDialects(mlir::MLIRContext& context);
