@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tesselate - a compiler built on MLIR and LLVM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Tesselate</h1>
+    <p class="what">A compiler for a small object-oriented language. It goes through MLIR and LLVM to native code, and comes with a language server.</p>
+    <nav>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#optimizer">Optimizer</a>
+      <a href="#dialect">The tsl dialect</a>
+      <a href="#editor">Language server</a>
+      <a href="#tests">Tests</a>
+      <a href="https://github.com/augustin-grosnon/tesselate">Source</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="pipeline">
+    <h2>From source to machine code</h2>
+    <div class="examples" role="tablist" aria-label="Example program" data-examples></div>
+    <div class="explorer">
+      <div class="pane source-pane">
+        <div class="pane-head">
+          <span class="file" data-file></span>
+          <span class="hint">Pick a line</span>
+        </div>
+        <ol class="code source" data-source></ol>
+      </div>
+      <div class="pane stage-pane">
+        <ol class="stages" data-stages></ol>
+        <div class="stage-head">
+          <div>
+            <p class="stage-what" data-stage-what></p>
+            <code class="command" data-command></code>
+            <p class="gone" data-gone hidden></p>
+          </div>
+          <div class="levels" role="radiogroup" aria-label="Optimization level" data-levels>
+            <button type="button" data-level="0">-O0</button>
+            <button type="button" data-level="2">-O2</button>
+          </div>
+        </div>
+        <ol class="code stage" data-stage></ol>
+        <div class="steps">
+          <button type="button" data-back>Back</button>
+          <span data-step></span>
+          <button type="button" data-next>Next</button>
+        </div>
+      </div>
+    </div>
+    <p class="note">Each stage is the real output of <code>tesselate -g</code>. The source locations that <code>-g</code> keeps in every stage link its lines to the source. A count in the margin of the source gives how many lines of the current stage come from that line.</p>
+  </section>
+
+  <section id="optimizer">
+    <h2>What -O2 changes</h2>
+    <p class="answer" data-opt-answer></p>
+    <div class="opt" data-opt></div>
+    <p class="note" data-opt-note></p>
+  </section>
+
+  <section id="dialect">
+    <h2>The tsl dialect</h2>
+    <p>MLIR has no notion of classes. Tesselate adds a <code>tsl</code> dialect for them, and lowers it once every module is linked, when the whole class hierarchy is known.</p>
+    <table class="ops">
+      <thead><tr><th>Operation</th><th>What it does</th><th class="num" data-ops-count></th></tr></thead>
+      <tbody data-ops></tbody>
+    </table>
+    <h3>How tsl.dispatch becomes a switch</h3>
+    <div class="dispatch">
+      <figure>
+        <figcaption>Before lowering, in <code>describe(Shape)</code></figcaption>
+        <ol class="code" data-dispatch-before></ol>
+      </figure>
+      <figure>
+        <figcaption>After lowering, one dispatcher per method</figcaption>
+        <ol class="code" data-dispatch-after></ol>
+      </figure>
+    </div>
+    <p data-dispatch-note></p>
+  </section>
+
+  <section id="editor">
+    <h2>Language server</h2>
+    <p class="answer" data-editor-answer></p>
+    <div class="editor-grid">
+      <figure class="pane">
+        <div class="pane-head"><span class="file" data-editor-file></span><span class="hint">Point at a name</span></div>
+        <ol class="code editor" data-editor></ol>
+      </figure>
+      <figure class="pane">
+        <div class="pane-head"><span class="file" data-invalid-file></span></div>
+        <ol class="code editor" data-invalid></ol>
+        <pre class="terminal" data-terminal></pre>
+      </figure>
+    </div>
+    <h3>Requests it answers</h3>
+    <ul class="features" data-features></ul>
+  </section>
+
+  <section id="tests">
+    <h2>Tests</h2>
+    <ul class="tests" data-tests></ul>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p data-made></p>
+</footer>
+<div class="hover" role="tooltip" data-hover hidden></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

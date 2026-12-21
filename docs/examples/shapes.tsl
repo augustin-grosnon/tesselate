@@ -1,0 +1,25 @@
+class Shape {
+    pub fn area() -> float {
+        return 0.0;
+    }
+}
+
+class Square : Shape {
+    pub side: float;
+
+    pub fn area() -> float {
+        return side * side;
+    }
+}
+
+fn describe(shape: Shape) {
+    print(shape.area());
+}
+
+fn main() {
+    let square: Square;
+
+    square.side = 1.5;
+    describe(square);
+    print(square);
+}

@@ -19,7 +19,7 @@ class Tsl_Op<string mnemonic, list<Trait> traits = []>
 def Tsl_Scalar : AnyTypeOf<[I64, F64]>;
 
 def Tsl_ClassOp : Tsl_Op<"class", [Symbol]> {
-  let summary = "Describes a class: its layout, fields and methods";
+  let summary = "Describes the layout, fields and methods of a class";
   let description = [{
     Element 0 of `layout` holds the class id, which lowering assigns once the
     whole program is known. Element `i + 1` holds the field

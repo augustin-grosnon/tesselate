@@ -36,6 +36,8 @@ $ tesselate shapes.tsl && ./shapes
 Square{side=1.5}
 ```
 
+The [walkthrough page](https://augustin-grosnon.github.io/tesselate/) shows the output of every stage on these programs, linked line by line to the source, and what the language server answers on them.
+
 ## Language
 
 - `int` (64-bit, wraps on overflow) and `float` (double), fixed-size arrays with any number of dimensions.
@@ -106,6 +108,8 @@ A program built from `main.tsl` includes every module it imports. Modules can al
 | `-w` | Hide warnings |
 
 Errors are reported as `file:line:column: error: message`, and the compiler then exits with code 84.
+
+`python3 docs/generate.py` rebuilds the data of the walkthrough page from the release build.
 
 `tsl-opt` runs the `tsl` dialect verifiers and the `lower-tsl` pass on MLIR files, like `mlir-opt`.
 
