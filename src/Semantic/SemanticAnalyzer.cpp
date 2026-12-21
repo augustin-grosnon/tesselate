@@ -384,14 +384,13 @@ void SemanticAnalyzer::assignment(
     ASTNode& node
 )
 {
-    const auto children = node.getChildren();
-    if (children.size() < 2)
+    if (node.child(1) == nullptr)
     {
         return;
     }
 
-    ASTNode& leftNode = *children[0];
-    ASTNode& rightNode = normalizeMemberCallExpr(*children[1]);
+    ASTNode& leftNode = *node.child(0);
+    ASTNode& rightNode = normalizeMemberCallExpr(*node.child(1));
 
     auto leftType = typeChecker_.inferType(leftNode);
     auto rightType = typeChecker_.inferType(rightNode);
@@ -419,29 +418,21 @@ void SemanticAnalyzer::ifStatement(
     ASTNode& node
 )
 {
-    const auto children = node.getChildren();
-    if (children.empty())
+    if (ASTNode* condition = node.child(0))
     {
-        return;
+        visit(*condition);
     }
-
-    if (children[0] != nullptr)
-    {
-        visit(*children[0]);
-    }
-
-    if (children.size() > 1 && children[1] != nullptr)
+    if (ASTNode* thenBlock = node.child(1))
     {
         symbolTable_.enterScope("if-then", ScopeKind::Block, node.getLine());
-        visit(*children[1]);
-        symbolTable_.exitScope(lastLine(*children[1]));
+        visit(*thenBlock);
+        symbolTable_.exitScope(lastLine(*thenBlock));
     }
-
-    if (children.size() > 2 && children[2] != nullptr)
+    if (ASTNode* elseBlock = node.child(2))
     {
         symbolTable_.enterScope("if-else", ScopeKind::Block, node.getLine());
-        visit(*children[2]);
-        symbolTable_.exitScope(lastLine(*children[2]));
+        visit(*elseBlock);
+        symbolTable_.exitScope(lastLine(*elseBlock));
     }
 }
 
@@ -449,22 +440,15 @@ void SemanticAnalyzer::whileStatement(
     ASTNode& node
 )
 {
-    const auto children = node.getChildren();
-    if (children.empty())
+    if (ASTNode* condition = node.child(0))
     {
-        return;
+        visit(*condition);
     }
-
-    if (children[0] != nullptr)
-    {
-        visit(*children[0]);
-    }
-
-    if (children.size() > 1 && children[1] != nullptr)
+    if (ASTNode* body = node.child(1))
     {
         symbolTable_.enterScope("while", ScopeKind::Block, node.getLine());
-        visit(*children[1]);
-        symbolTable_.exitScope(lastLine(*children[1]));
+        visit(*body);
+        symbolTable_.exitScope(lastLine(*body));
     }
 }
 

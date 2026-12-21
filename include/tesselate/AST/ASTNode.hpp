@@ -158,6 +158,12 @@ public:
     {
         return children_;
     }
+    [[nodiscard]] auto child(
+        size_t index
+    ) const noexcept -> ASTNode*
+    {
+        return index < children_.size() ? children_[index] : nullptr;
+    }
     [[nodiscard]] auto getData() const -> std::string_view
     {
         return data_;

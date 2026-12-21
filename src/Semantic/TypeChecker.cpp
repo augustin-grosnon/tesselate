@@ -78,12 +78,11 @@ auto TypeChecker::evalConstIntegerExpr(
     case ASTNodeType::IntLit:
         return parseInt64Literal(node.getData());
     case ASTNodeType::Sign: {
-        const auto children = node.getChildren();
-        if (children.empty() || children[0] == nullptr)
+        if (node.child(0) == nullptr)
         {
             return std::nullopt;
         }
-        const auto value = evalConstIntegerExpr(*children[0]);
+        const auto value = evalConstIntegerExpr(*node.child(0));
         if (!value.has_value())
         {
             return std::nullopt;
@@ -103,14 +102,13 @@ auto TypeChecker::evalConstIntegerExpr(
         return std::nullopt;
     }
     case ASTNodeType::AddOp: {
-        const auto children = node.getChildren();
-        if (children.size() < 2 || children[0] == nullptr || children[1] == nullptr)
+        if (node.child(1) == nullptr)
         {
             return std::nullopt;
         }
 
-        const auto lhs = evalConstIntegerExpr(*children[0]);
-        const auto rhs = evalConstIntegerExpr(*children[1]);
+        const auto lhs = evalConstIntegerExpr(*node.child(0));
+        const auto rhs = evalConstIntegerExpr(*node.child(1));
         if (!lhs.has_value() || !rhs.has_value())
         {
             return std::nullopt;
@@ -137,14 +135,13 @@ auto TypeChecker::evalConstIntegerExpr(
         return std::nullopt;
     }
     case ASTNodeType::MultOp: {
-        const auto children = node.getChildren();
-        if (children.size() < 2 || children[0] == nullptr || children[1] == nullptr)
+        if (node.child(1) == nullptr)
         {
             return std::nullopt;
         }
 
-        const auto lhs = evalConstIntegerExpr(*children[0]);
-        const auto rhs = evalConstIntegerExpr(*children[1]);
+        const auto lhs = evalConstIntegerExpr(*node.child(0));
+        const auto rhs = evalConstIntegerExpr(*node.child(1));
         if (!lhs.has_value() || !rhs.has_value())
         {
             return std::nullopt;
@@ -348,36 +345,25 @@ auto TypeChecker::inferDataMemberType(
     ASTNode& node
 ) -> std::optional<TypeInfo>
 {
-    const auto children = node.getChildren();
-    if (children.empty() || children[0] == nullptr)
+    ASTNode* base = node.child(0);
+    if (base == nullptr)
     {
         return std::nullopt;
     }
 
-    auto baseType = inferType(*children[0]);
+    auto baseType = inferType(*base);
     if (!baseType)
     {
         return std::nullopt;
     }
 
-    ASTNode* indexListNode = (children.size() > 1) ? children[1] : nullptr;
+    ASTNode* indexListNode = node.child(1);
     const auto [line, column] = resolveNodePosition(node);
-    validateArrayIndices(
-        indexListNode,
-        line,
-        column,
-        children[0]->getData().empty() ? size_t{1} : children[0]->getData().size(),
-        baseType->dimensions
-    );
+    const size_t length = std::max<size_t>(1, base->getData().size());
+    validateArrayIndices(indexListNode, line, column, length, baseType->dimensions);
 
     const size_t indexCount = (indexListNode != nullptr) ? indexListNode->getChildren().size() : 0;
-    return checkArrayAccess(
-        *baseType,
-        indexCount,
-        line,
-        column,
-        children[0]->getData().empty() ? size_t{1} : children[0]->getData().size()
-    );
+    return checkArrayAccess(*baseType, indexCount, line, column, length);
 }
 
 auto TypeChecker::inferIdentifierType(
@@ -416,14 +402,13 @@ auto TypeChecker::inferArithmeticType(
     ASTNode& node
 ) -> std::optional<TypeInfo>
 {
-    const auto children = node.getChildren();
-    if (children.size() < 2)
+    if (node.child(1) == nullptr)
     {
         return std::nullopt;
     }
 
-    auto leftType = inferType(*children[0]);
-    auto rightType = inferType(*children[1]);
+    auto leftType = inferType(*node.child(0));
+    auto rightType = inferType(*node.child(1));
 
     if (!leftType || !rightType)
     {
@@ -647,20 +632,21 @@ auto TypeChecker::inferMemberAccessType(
     ASTNode& node
 ) -> std::optional<TypeInfo>
 {
-    const auto children = node.getChildren();
-    if (children.size() < 2)
+    ASTNode* receiver = node.child(0);
+    ASTNode* memberNode = node.child(1);
+    if (memberNode == nullptr)
     {
         return std::nullopt;
     }
 
-    auto objectType = inferType(*children[0]);
+    auto objectType = inferType(*receiver);
     if (!objectType)
     {
         return std::nullopt;
     }
 
     ClassEntry* classInfo = symbolTable_.lookupClass(objectType->baseType);
-    const auto receiverPos = resolveNodePosition(*children[0]);
+    const auto receiverPos = resolveNodePosition(*receiver);
 
     if (classInfo == nullptr)
     {
@@ -669,13 +655,11 @@ auto TypeChecker::inferMemberAccessType(
             std::format("Type '{}' has no members", objectType->baseType),
             receiverPos.first,
             receiverPos.second,
-            children[0]->getData().empty() ? objectType->baseType.size()
-                                           : children[0]->getData().size()
+            receiver->getData().empty() ? objectType->baseType.size() : receiver->getData().size()
         );
         return std::nullopt;
     }
 
-    ASTNode* memberNode = children[1];
     ASTNode* callNode = nullptr;
 
     const std::string_view memberName = extractMemberName(*memberNode, callNode);
@@ -1091,11 +1075,10 @@ auto TypeChecker::extractMemberName(
 {
     if (memberNode.getType() == ASTNodeType::DataMember)
     {
-        const auto children = memberNode.getChildren();
-        if (!children.empty() && children[0] != nullptr &&
-            children[0]->getType() == ASTNodeType::Id)
+        if (const ASTNode* name = memberNode.child(0);
+            name != nullptr && name->getType() == ASTNodeType::Id)
         {
-            return children[0]->getData();
+            return name->getData();
         }
         return {};
     }
