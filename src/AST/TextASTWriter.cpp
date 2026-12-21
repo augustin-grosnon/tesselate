@@ -1,6 +1,7 @@
 #include "tesselate/AST/TextASTWriter.hpp"
 
 #include "tesselate/AST/ASTNode.hpp"
+#include "tesselate/Frontend/SourceMap.hpp"
 #include "tesselate/Utils/Ranges/Filters.hpp"
 
 #include <algorithm>
@@ -34,14 +35,18 @@ void TextASTWriter::writeIndent()
 }
 
 void TextASTWriter::writeNode(
-    std::string_view name, std::string_view data
+    const ASTNode& node
 )
 {
     writeIndent();
-    output_ << name;
-    if (!data.empty())
+    output_ << node.getName();
+    if (!node.getData().empty())
     {
-        output_ << "| " << data;
+        output_ << "| " << node.getData();
+    }
+    if (node.getLine() > 0 && !isImportedLine(node.getLine()))
+    {
+        output_ << " @" << node.getLine() << ':' << node.getColumn();
     }
     output_ << '\n';
 }
@@ -62,6 +67,6 @@ void TextASTWriter::visit(
     const ASTNode& node
 )
 {
-    writeNode(node.getName(), node.getData());
+    writeNode(node);
     visitChildren(node);
 }

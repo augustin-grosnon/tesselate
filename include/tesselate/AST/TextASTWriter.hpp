@@ -27,7 +27,7 @@ private:
     int depth_{0};
 
     void writeIndent();
-    void writeNode(std::string_view name, std::string_view data = {});
+    void writeNode(const ASTNode& node);
     void visitChildren(const ASTNode& node);
 };
 
