@@ -84,9 +84,20 @@ void HostTarget::optimize(
     llvm::Module& module, int level
 ) const
 {
-    if (level == 0)
+    switch (level)
     {
-        return;
+    case 0:
+        machine_->setOptLevel(llvm::CodeGenOptLevel::None);
+        break;
+    case 1:
+        machine_->setOptLevel(llvm::CodeGenOptLevel::Less);
+        break;
+    case 2:
+        machine_->setOptLevel(llvm::CodeGenOptLevel::Default);
+        break;
+    default:
+        machine_->setOptLevel(llvm::CodeGenOptLevel::Aggressive);
+        break;
     }
     llvm::LoopAnalysisManager loops;
     llvm::FunctionAnalysisManager functions;
@@ -98,6 +109,11 @@ void HostTarget::optimize(
     builder.registerFunctionAnalyses(functions);
     builder.registerLoopAnalyses(loops);
     builder.crossRegisterProxies(loops, functions, graphs, modules);
+    if (level == 0)
+    {
+        builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0).run(module, modules);
+        return;
+    }
     llvm::OptimizationLevel optimization = llvm::OptimizationLevel::O3;
     if (level == 1)
     {
