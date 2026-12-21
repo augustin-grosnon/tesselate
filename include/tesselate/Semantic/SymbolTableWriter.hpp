@@ -4,6 +4,7 @@
 #include "tesselate/Semantic/SymbolTable.hpp"
 #include "tesselate/Utils/IO/FileWriter.hpp"
 
+#include <cstddef>
 #include <filesystem>
 #include <span>
 #include <string>
@@ -73,7 +74,9 @@ private:
         std::string_view kind,
         std::string_view name,
         std::string_view info = {},
-        std::string_view vis = {}
+        std::string_view vis = {},
+        size_t line = 0,
+        size_t column = 0
     );
     void
     writeInheritRow(const RowContext& ctx, const ColumnLayout& layout, std::string_view parent);

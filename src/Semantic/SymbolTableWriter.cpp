@@ -1,5 +1,6 @@
 #include "tesselate/Semantic/SymbolTableWriter.hpp"
 
+#include "tesselate/Frontend/SourceMap.hpp"
 #include "tesselate/Semantic/SymbolFilters.hpp"
 #include "tesselate/Semantic/SymbolTable.hpp"
 #include "tesselate/Utils/IO/FileWriter.hpp"
@@ -9,6 +10,7 @@
 #include "tesselate/Utils/Str/Str.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <format>
 #include <ranges>
@@ -115,7 +117,9 @@ void SymbolTableWriter::writeDataRow(
     std::string_view kind,
     std::string_view name,
     std::string_view info,
-    std::string_view vis
+    std::string_view vis,
+    size_t line,
+    size_t column
 )
 {
     const int innerWidth = layout.innerWidth();
@@ -142,7 +146,12 @@ void SymbolTableWriter::writeDataRow(
         appendPad(info, layout.infoW);
     }
 
-    output_ << " |" << ctx.suffix << '\n';
+    output_ << " |" << ctx.suffix;
+    if (line > 0 && !isImportedLine(line))
+    {
+        output_ << " @" << line << ':' << column;
+    }
+    output_ << '\n';
 }
 
 void SymbolTableWriter::writeInheritRow(
@@ -352,11 +361,15 @@ void SymbolTableWriter::writeFunctionScope(
 
     for (const SymbolEntry* sym : collectSortedParams(scope))
     {
-        writeDataRow(ctx, layout, "param", sym->name, buildTypeStr(*sym));
+        writeDataRow(
+            ctx, layout, "param", sym->name, buildTypeStr(*sym), {}, sym->line, sym->column
+        );
     }
     for (const SymbolEntry* sym : collectSortedLocals(scope))
     {
-        writeDataRow(ctx, layout, "local", sym->name, buildTypeStr(*sym));
+        writeDataRow(
+            ctx, layout, "local", sym->name, buildTypeStr(*sym), {}, sym->line, sym->column
+        );
     }
 
     writeSeparator(ctx, innerWidth);
@@ -383,7 +396,16 @@ void SymbolTableWriter::writeClassDataMembers(
 {
     for (const auto& [name, sym] : collectSortedMembers(classEntry))
     {
-        writeDataRow(kLevel1, layout, "data", name, buildTypeStr(*sym), enumName(sym->visibility));
+        writeDataRow(
+            kLevel1,
+            layout,
+            "data",
+            name,
+            buildTypeStr(*sym),
+            enumName(sym->visibility),
+            sym->line,
+            sym->column
+        );
     }
 }
 
@@ -407,7 +429,9 @@ void SymbolTableWriter::writeClassMethods(
             "function",
             name,
             buildFunctionSignature(*method),
-            enumName(method->visibility)
+            enumName(method->visibility),
+            method->line,
+            method->column
         );
 
         const auto fullName = utils::str::qualifiedName(classEntry.name, name);
@@ -450,7 +474,9 @@ void SymbolTableWriter::writeGlobalClasses(
 {
     for (const ClassEntry* classEntry : table.allClasses() | utils::ranges::nonNull)
     {
-        writeDataRow(kLevel0, layout, "class", classEntry->name);
+        writeDataRow(
+            kLevel0, layout, "class", classEntry->name, {}, {}, classEntry->line, classEntry->column
+        );
 
         const Scope* classScope = findChildScope(globalScope, classEntry->name, ScopeKind::Class);
         if (classScope != nullptr)
@@ -468,7 +494,14 @@ void SymbolTableWriter::writeGlobalFunctions(
          table.allFunctions() | utils::ranges::nonNull | sym::unqualifiedFunctions)
     {
         writeDataRow(
-            kLevel0, layout, "function", funcEntry->name, buildFunctionSignature(*funcEntry)
+            kLevel0,
+            layout,
+            "function",
+            funcEntry->name,
+            buildFunctionSignature(*funcEntry),
+            {},
+            funcEntry->line,
+            funcEntry->column
         );
 
         const Scope* funcScope = findChildScope(globalScope, funcEntry->name, ScopeKind::Function);
