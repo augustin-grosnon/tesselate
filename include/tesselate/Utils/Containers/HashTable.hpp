@@ -365,16 +365,14 @@ public:
         const Key& key
     ) -> Value&
     {
-        const auto [idx, _] = emplaceImpl(key, Value{});
-        return slots_[idx].entry->value;
+        return (*emplace(key).first).second;
     }
 
     auto operator[](
         Key&& key
     ) -> Value&
     {
-        const auto [idx, _] = emplaceImpl(std::move(key), Value{});
-        return slots_[idx].entry->value;
+        return (*emplace(std::move(key)).first).second;
     }
 
     template <typename K, typename V>

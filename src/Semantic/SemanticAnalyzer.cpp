@@ -1005,7 +1005,7 @@ void SemanticAnalyzer::addClassMembersToCurrentScope(
         return;
     }
 
-    Scope* currentScope = symbolTable_.getCurrentScope();
+    const Scope* currentScope = symbolTable_.getCurrentScope();
     for (const ClassEntry* ancestor : symbolTable_.ancestors(*classInfo))
     {
         for (auto [memberName, memberSym] : ancestor->members)
@@ -1041,9 +1041,11 @@ void SemanticAnalyzer::validateFunctionSignatureTypes(
     {
         errorCollector_.report(
             SemanticErrorKind::UndeclaredClass,
-            {.line = sig.line > 0 ? sig.line : sigPos.first,
-             .column = sig.column > 0 ? sig.column : sigPos.second,
-             .length = sig.returnType.size()},
+            {
+                .line = sig.line > 0 ? sig.line : sigPos.first,
+                .column = sig.column > 0 ? sig.column : sigPos.second,
+                .length = sig.returnType.size(),
+            },
             sig.returnType
         );
     }
@@ -1058,9 +1060,11 @@ void SemanticAnalyzer::validateFunctionSignatureTypes(
         {
             errorCollector_.report(
                 SemanticErrorKind::UndeclaredClass,
-                {.line = param.line > 0 ? param.line : sig.line,
-                 .column = param.column > 0 ? param.column : sig.column,
-                 .length = param.type.size()},
+                {
+                    .line = param.line > 0 ? param.line : sig.line,
+                    .column = param.column > 0 ? param.column : sig.column,
+                    .length = param.type.size(),
+                },
                 param.type
             );
         }
@@ -1246,9 +1250,11 @@ void SemanticAnalyzer::validateMemberShadowing()
             {
                 errorCollector_.report(
                     SemanticErrorKind::ShadowedInheritedMember,
-                    {.line = memberSym->line,
-                     .column = memberSym->column,
-                     .length = memberName.size()},
+                    {
+                        .line = memberSym->line,
+                        .column = memberSym->column,
+                        .length = memberName.size(),
+                    },
                     memberName,
                     classInfo->name,
                     inheritedFrom
@@ -1267,9 +1273,11 @@ void SemanticAnalyzer::validateMemberShadowing()
             {
                 errorCollector_.report(
                     SemanticErrorKind::OverriddenInheritedMethod,
-                    {.line = methodEntry->line,
-                     .column = methodEntry->column,
-                     .length = methodName.size()},
+                    {
+                        .line = methodEntry->line,
+                        .column = methodEntry->column,
+                        .length = methodName.size(),
+                    },
                     methodName,
                     classInfo->name,
                     inheritedFrom
@@ -1288,9 +1296,11 @@ void SemanticAnalyzer::validateMemberShadowing()
             {
                 errorCollector_.report(
                     SemanticErrorKind::OverriddenInheritedMethod,
-                    {.line = methodEntry->line,
-                     .column = methodEntry->column,
-                     .length = methodEntry->name.size()},
+                    {
+                        .line = methodEntry->line,
+                        .column = methodEntry->column,
+                        .length = methodEntry->name.size(),
+                    },
                     methodEntry->name,
                     classInfo->name,
                     inheritedFrom
@@ -1333,9 +1343,11 @@ void SemanticAnalyzer::checkCircularClassDependencies()
             {
                 errorCollector_.report(
                     SemanticErrorKind::SelfMemberDependency,
-                    {.line = memberSym->line,
-                     .column = memberSym->column,
-                     .length = memberSym->name.size()},
+                    {
+                        .line = memberSym->line,
+                        .column = memberSym->column,
+                        .length = memberSym->name.size(),
+                    },
                     entry.name,
                     memberSym->name
                 );
@@ -1381,9 +1393,11 @@ void SemanticAnalyzer::checkUndefinedMemberMethodDeclarations()
             {
                 errorCollector_.report(
                     SemanticErrorKind::UndefinedMethodDeclaration,
-                    {.line = declaredMethod->line,
-                     .column = declaredMethod->column,
-                     .length = methodName.size()},
+                    {
+                        .line = declaredMethod->line,
+                        .column = declaredMethod->column,
+                        .length = methodName.size(),
+                    },
                     methodName,
                     cls->name
                 );
@@ -1400,9 +1414,11 @@ void SemanticAnalyzer::checkUndefinedMemberMethodDeclarations()
             {
                 errorCollector_.report(
                     SemanticErrorKind::UndefinedMethodDeclaration,
-                    {.line = declaredMethod->line,
-                     .column = declaredMethod->column,
-                     .length = declaredMethod->name.size()},
+                    {
+                        .line = declaredMethod->line,
+                        .column = declaredMethod->column,
+                        .length = declaredMethod->name.size(),
+                    },
                     declaredMethod->name,
                     cls->name
                 );

@@ -191,7 +191,7 @@ public:
     [[nodiscard]] auto lookupClass(std::string_view name) const -> ClassEntry*;
     [[nodiscard]] auto lookupFunction(std::string_view name) const -> FunctionEntry*;
     [[nodiscard]] auto ancestors(const ClassEntry& entry) const -> std::vector<const ClassEntry*>;
-    [[nodiscard]] auto inheritsFrom(std::string_view child, std::string_view parent) const -> bool;
+    [[nodiscard]] auto inheritsFrom(std::string_view derived, std::string_view base) const -> bool;
     void
     collectFunctionsByName(std::string_view name, std::vector<const FunctionEntry*>& out) const;
 

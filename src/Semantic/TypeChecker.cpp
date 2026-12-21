@@ -9,7 +9,6 @@
 #include "tesselate/Utils/Str/Str.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cassert>
 #include <cerrno>
 #include <charconv>
@@ -25,7 +24,6 @@
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -423,7 +421,7 @@ auto TypeChecker::inferArithmeticType(
             !isNumericType(leftType->baseType) ? leftType->baseType : rightType->baseType;
         errors_.report(
             SemanticErrorKind::InvalidOperandType,
-            {.line = line, .column = column, .length = (node.getData()).size()},
+            {.line = line, .column = column, .length = node.getData().size()},
             node.getData(),
             badType
         );
@@ -892,9 +890,11 @@ void TypeChecker::validateArgumentList(
         {
             errors_.report(
                 SemanticErrorKind::ArgumentTypeMismatch,
-                {.line = argNode->getLine(),
-                 .column = argNode->getColumn(),
-                 .length = std::max(argNode->getData().size(), size_t{1})},
+                {
+                    .line = argNode->getLine(),
+                    .column = argNode->getColumn(),
+                    .length = std::max(argNode->getData().size(), size_t{1}),
+                },
                 param.name,
                 param.type,
                 argType->baseType
@@ -1160,9 +1160,11 @@ void TypeChecker::validateArrayIndices(
         {
             errors_.report(
                 SemanticErrorKind::InvalidArrayIndexType,
-                {.line = line > 0 ? line : fallbackLine,
-                 .column = column > 0 ? column : fallbackColumn,
-                 .length = std::max(expr->getData().size(), fallbackLength)},
+                {
+                    .line = line > 0 ? line : fallbackLine,
+                    .column = column > 0 ? column : fallbackColumn,
+                    .length = std::max(expr->getData().size(), fallbackLength),
+                },
                 idxType->baseType
             );
             continue;
@@ -1183,9 +1185,11 @@ void TypeChecker::validateArrayIndices(
                 );
                 errors_.report(
                     SemanticErrorKind::ArrayIndexOutOfBounds,
-                    {.line = line > 0 ? line : fallbackLine,
-                     .column = column > 0 ? column : fallbackColumn,
-                     .length = std::max(expr->getData().size(), fallbackLength)},
+                    {
+                        .line = line > 0 ? line : fallbackLine,
+                        .column = column > 0 ? column : fallbackColumn,
+                        .length = std::max(expr->getData().size(), fallbackLength),
+                    },
                     static_cast<size_t>(dimIdx + 1),
                     declaredDim - 1,
                     static_cast<int>(clamped)
@@ -1339,9 +1343,11 @@ void TypeChecker::checkMemberVisibility(
     {
         errors_.report(
             SemanticErrorKind::PrivateMemberAccess,
-            {.line = memberNode.getLine(),
-             .column = memberNode.getColumn(),
-             .length = memberName.size()},
+            {
+                .line = memberNode.getLine(),
+                .column = memberNode.getColumn(),
+                .length = memberName.size(),
+            },
             memberName,
             ownerTypeName
         );

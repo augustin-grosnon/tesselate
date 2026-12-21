@@ -184,21 +184,21 @@ auto SymbolTable::ancestors(
 }
 
 auto SymbolTable::inheritsFrom(
-    std::string_view child, std::string_view parent
+    std::string_view derived, std::string_view base
 ) const -> bool
 {
-    if (child.empty() || parent.empty())
+    if (derived.empty() || base.empty())
     {
         return false;
     }
-    if (child == parent)
+    if (derived == base)
     {
         return true;
     }
-    const ClassEntry* entry = lookupClass(child);
+    const ClassEntry* entry = lookupClass(derived);
     return entry != nullptr &&
            std::ranges::any_of(ancestors(*entry), [&](const ClassEntry* ancestor) -> bool {
-               return std::ranges::contains(ancestor->inherits, parent);
+               return std::ranges::contains(ancestor->inherits, base);
            });
 }
 
