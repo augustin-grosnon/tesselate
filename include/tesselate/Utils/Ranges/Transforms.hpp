@@ -7,20 +7,11 @@
 #include <utility>
 
 namespace utils::ranges
+
 {
 
 inline constexpr auto deref =
     std::views::transform([](auto const& p) -> decltype(auto) { return *p; });
-
-inline constexpr auto addressOf = std::views::transform([](auto& v) -> auto { return &v; });
-
-inline constexpr auto orElseNull = std::views::transform(
-    [](auto const& opt) -> decltype(auto)
-        requires OptionalLike<decltype(opt)>
-    { return opt.has_value() ? &*opt : nullptr; }
-    );
-
-inline constexpr auto asConst = std::views::transform([](auto& v) -> const auto& { return v; });
 
 template <typename T> [[nodiscard]] constexpr auto castTo()
 {
@@ -33,12 +24,6 @@ template <auto MemberPtrVal> [[nodiscard]] constexpr auto field()
         return std::forward<decltype(obj)>(obj).*MemberPtrVal;
     });
 }
-
-inline constexpr auto unwrapOpt =
-    std::views::filter([](const auto& opt) noexcept -> bool { return opt.has_value(); }) |
-    std::views::transform([](auto&& opt) -> decltype(auto) {
-        return *std::forward<decltype(opt)>(opt);
-    });
 
 } // namespace utils::ranges
 

@@ -9,6 +9,7 @@
 #include <type_traits>
 
 namespace utils::ranges
+
 {
 
 template <typename T>
@@ -38,18 +39,10 @@ concept PairLike = requires(const T& v) {
 template <typename R>
 concept PairRange = std::ranges::input_range<R> && PairLike<std::ranges::range_value_t<R>>;
 
-template <typename T>
-concept StrictEnum = std::is_enum_v<std::remove_cvref_t<T>>;
-
 template <typename W>
 concept WriterLike = requires(W& w, std::string_view sv, char c) {
     w.append(sv);
     w.append(c);
-};
-
-template <typename T>
-concept Hashable = requires(const T& v) {
-    { std::hash<std::remove_cvref_t<T>>{}(v) } -> std::convertible_to<std::size_t>;
 };
 
 } // namespace utils::ranges

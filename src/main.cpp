@@ -302,12 +302,7 @@ auto writeTokens(
          token = lexer.nextToken())
     {
         std::println(
-            out,
-            "{}:{} {} '{}'",
-            token->line,
-            token->column,
-            token_literals::TOKEN_STRINGS.at(std::to_underlying(token->type)),
-            token->lexeme
+            out, "{}:{} {} '{}'", token->line, token->column, enumName(token->type), token->lexeme
         );
     }
     return 0;

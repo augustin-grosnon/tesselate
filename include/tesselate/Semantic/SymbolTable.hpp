@@ -24,36 +24,6 @@ enum class SymbolKind : uint8_t
     Property,
 };
 
-static_assert(sizeof(SymbolKind) == 1, "SymbolKind must fit in 1 byte");
-static_assert(
-    std::is_same_v<std::underlying_type_t<SymbolKind>, uint8_t>,
-    "SymbolKind underlying type must be uint8_t"
-);
-static_assert(static_cast<uint8_t>(SymbolKind::Variable) == 0, "SymbolKind must start at 0");
-
-[[nodiscard]] constexpr auto enumName(
-    SymbolKind kind
-) noexcept -> std::string_view
-{
-    using std::literals::string_view_literals::operator""sv;
-    switch (kind)
-    {
-    case SymbolKind::Variable:
-        return "variable"sv;
-    case SymbolKind::Parameter:
-        return "parameter"sv;
-    case SymbolKind::Function:
-        return "function"sv;
-    case SymbolKind::Class:
-        return "class"sv;
-    case SymbolKind::Method:
-        return "method"sv;
-    case SymbolKind::Property:
-        return "property"sv;
-    }
-    return "unknown"sv;
-}
-
 enum class ScopeKind : uint8_t
 {
     Global = 0,
@@ -62,45 +32,11 @@ enum class ScopeKind : uint8_t
     Block,
 };
 
-static_assert(sizeof(ScopeKind) == 1, "ScopeKind must fit in 1 byte");
-static_assert(
-    std::is_same_v<std::underlying_type_t<ScopeKind>, uint8_t>,
-    "ScopeKind underlying type must be uint8_t"
-);
-static_assert(static_cast<uint8_t>(ScopeKind::Global) == 0, "ScopeKind must start at 0");
-
-[[nodiscard]] constexpr auto enumName(
-    ScopeKind kind
-) noexcept -> std::string_view
-{
-    using std::literals::string_view_literals::operator""sv;
-    switch (kind)
-    {
-    case ScopeKind::Global:
-        return "global"sv;
-    case ScopeKind::Class:
-        return "class"sv;
-    case ScopeKind::Function:
-        return "function"sv;
-    case ScopeKind::Block:
-        return "block"sv;
-    }
-    return "block"sv;
-}
-
 enum class Visibility : uint8_t
 {
     Public = 0,
     Private = 1,
 };
-
-static_assert(sizeof(Visibility) == 1, "Visibility must fit in 1 byte");
-static_assert(
-    std::is_same_v<std::underlying_type_t<Visibility>, uint8_t>,
-    "Visibility underlying type must be uint8_t"
-);
-static_assert(static_cast<uint8_t>(Visibility::Public) == 0, "Visibility::Public must remain 0");
-static_assert(static_cast<uint8_t>(Visibility::Private) == 1, "Visibility::Private must remain 1");
 
 [[nodiscard]] constexpr auto enumName(
     Visibility vis
@@ -133,25 +69,6 @@ struct ReferenceEntry
         Declaration,
     } kind = Kind::Read;
 };
-
-[[nodiscard]] constexpr auto enumName(
-    ReferenceEntry::Kind kind
-) noexcept -> std::string_view
-{
-    using std::literals::string_view_literals::operator""sv;
-    switch (kind)
-    {
-    case ReferenceEntry::Kind::Read:
-        return "read"sv;
-    case ReferenceEntry::Kind::Write:
-        return "write"sv;
-    case ReferenceEntry::Kind::Call:
-        return "call"sv;
-    case ReferenceEntry::Kind::Declaration:
-        return "declaration"sv;
-    }
-    return "read"sv;
-}
 
 [[nodiscard]] inline auto callableSymbol(
     std::string_view owner, std::string_view name, std::span<const ParameterEntry> parameters
@@ -308,12 +225,5 @@ private:
 
     [[nodiscard]] auto makeScope(std::string_view name, ScopeKind kind, size_t startLine) -> Scope*;
 };
-
-static_assert(
-    !std::is_copy_constructible_v<SymbolTable>, "SymbolTable must not be copy-constructible"
-);
-static_assert(
-    !std::is_move_constructible_v<SymbolTable>, "SymbolTable must not be move-constructible"
-);
 
 #endif // TESSELATE_SEMANTIC_SYMBOLTABLE_HPP

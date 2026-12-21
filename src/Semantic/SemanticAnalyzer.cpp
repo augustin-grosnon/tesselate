@@ -740,11 +740,7 @@ void SemanticAnalyzer::processMemberVarDecl(
     sym->visibility = vis;
     sym->classOwner = classInfo.name;
     auto* symCopy = arena_.create<SymbolEntry>(*sym);
-#ifndef HASHTABLE_USE_STD
-    classInfo.members.insertOrAssign(sym->name, symCopy);
-#else
     classInfo.members[sym->name] = symCopy;
-#endif // HASHTABLE_USE_STD
 }
 
 void SemanticAnalyzer::processMemberMethodDecl(
@@ -797,11 +793,7 @@ void SemanticAnalyzer::processMemberMethodDecl(
         return;
     }
 
-#ifndef HASHTABLE_USE_STD
     classInfo.methods.emplace(method->name, method);
-#else
-    classInfo.methods.emplace(method->name, method);
-#endif // HASHTABLE_USE_STD
 }
 
 void SemanticAnalyzer::registerFunctionParameters(
@@ -984,11 +976,7 @@ auto SemanticAnalyzer::processVarDecl(
 
     if (shadowsClassMember)
     {
-#ifndef HASHTABLE_USE_STD
-        symbolTable_.getCurrentScope()->symbols.insertOrAssign(sym->name, sym);
-#else
         symbolTable_.getCurrentScope()->symbols[sym->name] = sym;
-#endif // HASHTABLE_USE_STD
     }
     else
     {

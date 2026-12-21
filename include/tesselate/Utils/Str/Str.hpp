@@ -14,6 +14,7 @@
 #include <vector>
 
 namespace utils::str
+
 {
 
 inline void appendDimensions(
@@ -59,113 +60,6 @@ void writePadded(
 )
 {
     padWrite(out, text, width);
-}
-
-enum class EscapeMode : unsigned char
-{
-    Newlines,
-    DotLabel,
-};
-
-[[nodiscard]] constexpr auto escapedChar(
-    char c, EscapeMode mode
-) noexcept -> std::string_view
-{
-    using std::literals::string_view_literals::operator""sv;
-    switch (mode)
-    {
-    case EscapeMode::Newlines:
-        if (c == '\n')
-        {
-            return "\\n"sv;
-        }
-        if (c == '\r')
-        {
-            return ""sv;
-        }
-        if (c == '\t')
-        {
-            return "\\t"sv;
-        }
-        if (c == '\\')
-        {
-            return "\\\\"sv;
-        }
-        if (c == '"')
-        {
-            return "\\\""sv;
-        }
-        break;
-    case EscapeMode::DotLabel:
-        if (c == '<')
-        {
-            return "\\<"sv;
-        }
-        if (c == '>')
-        {
-            return "\\>"sv;
-        }
-        if (c == '{')
-        {
-            return "\\{"sv;
-        }
-        if (c == '}')
-        {
-            return "\\}"sv;
-        }
-        if (c == '|')
-        {
-            return "\\|"sv;
-        }
-        if (c == '"')
-        {
-            return "\\\""sv;
-        }
-        if (c == '\\')
-        {
-            return "\\\\"sv;
-        }
-        break;
-    }
-    return {};
-}
-
-[[nodiscard]] constexpr auto needsEscaping(
-    char c, EscapeMode mode
-) noexcept -> bool
-{
-    return !escapedChar(c, mode).empty();
-}
-
-template <ranges::WriterLike W>
-void appendEscaped(
-    W& out, std::string_view text, EscapeMode mode
-)
-{
-    const char* it = text.data();
-    const char* end = it + text.size();
-    while (it < end)
-    {
-        const char* special = it;
-        while (special < end && !needsEscaping(*special, mode))
-        {
-            ++special;
-        }
-        if (special > it)
-        {
-            out.append(it, static_cast<std::size_t>(special - it));
-        }
-        if (special >= end)
-        {
-            break;
-        }
-        const std::string_view escaped = escapedChar(*special, mode);
-        if (!escaped.empty())
-        {
-            out.append(escaped);
-        }
-        it = special + 1;
-    }
 }
 
 [[nodiscard]] constexpr auto trimLeft(
@@ -235,43 +129,6 @@ void appendEscaped(
         return std::nullopt;
     }
     return std::pair{name.substr(0, pos), name.substr(pos + 1)};
-}
-
-[[nodiscard]] inline auto splitBy(
-    std::string_view sv, char delim
-) -> std::vector<std::string_view>
-{
-    std::vector<std::string_view> result;
-    std::size_t start = 0;
-    for (std::size_t i = 0; i <= sv.size(); ++i)
-    {
-        if (i == sv.size() || sv[i] == delim)
-        {
-            result.push_back(sv.substr(start, i - start));
-            start = i + 1;
-        }
-    }
-    return result;
-}
-
-template <std::ranges::input_range R>
-    requires std::convertible_to<std::ranges::range_reference_t<R>, std::string_view>
-[[nodiscard]] inline auto join(
-    R&& range, std::string_view sep
-) -> std::string
-{
-    std::string result;
-    bool first = true;
-    for (auto&& elem : std::forward<R>(range))
-    {
-        if (!first)
-        {
-            result += sep;
-        }
-        first = false;
-        result += std::string_view{elem};
-    }
-    return result;
 }
 
 template <std::ranges::input_range R, typename Proj>

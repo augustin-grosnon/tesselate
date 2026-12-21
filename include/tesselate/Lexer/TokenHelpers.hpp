@@ -34,15 +34,6 @@ static_assert(
         static_cast<std::size_t>(std::to_underlying(TokenType::Unknown)) + 1,
     "TOKEN_STRINGS size mismatch with TokenType enum"
 );
-static_assert(
-    std::to_underlying(TokenType::Identifier) == 0,
-    "TokenType must start at 0 for direct array indexing"
-);
-static_assert(
-    token_literals::TOKEN_STRINGS[std::to_underlying(TokenType::Unknown)] ==
-        std::string_view{"unknown"},
-    "TOKEN_STRINGS[Unknown] entry mismatch"
-);
 
 [[nodiscard]] constexpr auto enumName(
     TokenType type

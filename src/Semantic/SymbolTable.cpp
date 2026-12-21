@@ -81,17 +81,7 @@ auto SymbolTable::addSymbol(
         (!entry->isArray || !entry->dimensions.empty()) &&
         "Array symbols must carry at least one dimension"
     );
-#ifndef HASHTABLE_USE_STD
-    auto [_, inserted] = currentScope_->symbols.emplace(entry->name, entry);
-    return inserted;
-#else
-    auto [_, inserted] = currentScope_->symbols.emplace(entry->name, entry);
-    if (!inserted)
-    {
-        return false;
-    }
-#endif // HASHTABLE_USE_STD
-    return true;
+    return currentScope_->symbols.emplace(entry->name, entry).second;
 }
 
 void SymbolTable::addClass(
@@ -101,11 +91,7 @@ void SymbolTable::addClass(
     assert(entry != nullptr && "SymbolTable::addClass requires a valid class entry");
     assert(!entry->name.empty() && "SymbolTable classes must have a non-empty name");
     classes_.push_back(entry);
-#ifndef HASHTABLE_USE_STD
-    classIndex_.insertOrAssign(entry->name, entry);
-#else
     classIndex_[entry->name] = entry;
-#endif // HASHTABLE_USE_STD
 }
 
 void SymbolTable::addFunction(
@@ -115,21 +101,12 @@ void SymbolTable::addFunction(
     assert(entry != nullptr && "SymbolTable::addFunction requires a valid function entry");
     assert(!entry->name.empty() && "SymbolTable functions must have a non-empty name");
     functions_.push_back(entry);
-#ifndef HASHTABLE_USE_STD
     auto [_, inserted] = functionIndex_.emplace(entry->name, entry);
     if (!inserted)
     {
         overloadedFunctions_.push_back(entry);
         return;
     }
-#else
-    auto [_, inserted] = functionIndex_.emplace(entry->name, entry);
-    if (!inserted)
-    {
-        overloadedFunctions_.push_back(entry);
-        return;
-    }
-#endif // HASHTABLE_USE_STD
 }
 
 auto SymbolTable::lookupSymbol(

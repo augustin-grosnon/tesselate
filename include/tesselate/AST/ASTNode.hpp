@@ -2,7 +2,6 @@
 #define TESSELATE_AST_ASTNODE_HPP
 
 #include "tesselate/Memory/Arena.hpp"
-#include "tesselate/Utils/Enum/Enum.hpp"
 
 #include <algorithm>
 #include <array>

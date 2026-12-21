@@ -96,14 +96,9 @@ struct Token
 };
 
 static_assert(alignof(Token) <= 64);
-static_assert(sizeof(TokenType) == 1);
 static_assert(sizeof(Token) <= 64);
 static_assert(std::is_trivially_copyable_v<Token>);
 static_assert(std::is_trivially_destructible_v<Token>);
 static_assert(std::is_standard_layout_v<Token>, "Token must be standard-layout");
-static_assert(
-    std::is_same_v<std::underlying_type_t<TokenType>, uint8_t>,
-    "TokenType underlying type must be uint8_t"
-);
 
 #endif // TESSELATE_LEXER_TOKEN_HPP

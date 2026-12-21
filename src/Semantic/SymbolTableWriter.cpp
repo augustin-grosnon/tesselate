@@ -2,7 +2,6 @@
 
 #include "tesselate/Semantic/SymbolFilters.hpp"
 #include "tesselate/Semantic/SymbolTable.hpp"
-#include "tesselate/Utils/Enum/Enum.hpp"
 #include "tesselate/Utils/IO/FileWriter.hpp"
 #include "tesselate/Utils/Ranges/Algorithms.hpp"
 #include "tesselate/Utils/Ranges/Collectors.hpp"
@@ -305,16 +304,13 @@ auto SymbolTableWriter::computeClassScopeLayout(
 
     for (const auto& [name, sym] : collectSortedMembers(entry))
     {
-        layout.update("data", name, buildTypeStr(*sym), utils::enums::name(sym->visibility));
+        layout.update("data", name, buildTypeStr(*sym), enumName(sym->visibility));
     }
 
     for (const auto& [name, method] : collectSortedMethods(entry))
     {
         layout.update(
-            "function",
-            name,
-            buildFunctionSignature(*method),
-            utils::enums::name(method->visibility)
+            "function", name, buildFunctionSignature(*method), enumName(method->visibility)
         );
     }
 
@@ -387,9 +383,7 @@ void SymbolTableWriter::writeClassDataMembers(
 {
     for (const auto& [name, sym] : collectSortedMembers(classEntry))
     {
-        writeDataRow(
-            kLevel1, layout, "data", name, buildTypeStr(*sym), utils::enums::name(sym->visibility)
-        );
+        writeDataRow(kLevel1, layout, "data", name, buildTypeStr(*sym), enumName(sym->visibility));
     }
 }
 
@@ -413,7 +407,7 @@ void SymbolTableWriter::writeClassMethods(
             "function",
             name,
             buildFunctionSignature(*method),
-            utils::enums::name(method->visibility)
+            enumName(method->visibility)
         );
 
         const auto fullName = utils::str::qualifiedName(classEntry.name, name);

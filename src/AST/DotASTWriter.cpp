@@ -2,7 +2,6 @@
 
 #include "tesselate/AST/ASTNode.hpp"
 #include "tesselate/Utils/Ranges/Filters.hpp"
-#include "tesselate/Utils/Str/Str.hpp"
 
 #include <cstddef>
 #include <filesystem>
@@ -45,7 +44,17 @@ void DotASTWriter::appendEscaped(
     std::string_view text
 )
 {
-    utils::str::appendEscaped(output_, text, utils::str::EscapeMode::DotLabel);
+    for (const char c : text)
+    {
+        if (std::string_view{"<>{}|\"\\"}.contains(c))
+        {
+            output_.append('\\', c);
+        }
+        else
+        {
+            output_.append(c);
+        }
+    }
 }
 
 auto DotASTWriter::writeNode(

@@ -63,64 +63,6 @@ enum class SemanticErrorKind : uint8_t
     Unknown,
 };
 
-static_assert(sizeof(SemanticErrorKind) == 1, "SemanticErrorKind must fit in 1 byte");
-static_assert(std::is_same_v<std::underlying_type_t<SemanticErrorKind>, uint8_t>);
-
-namespace semantic_error_literals
-{
-
-using std::literals::string_view_literals::operator""sv;
-
-inline constexpr auto KIND_NAMES = std::array{
-    "UndeclaredVariable"sv,
-    "UndeclaredFunction"sv,
-    "UndeclaredClass"sv,
-    "DuplicateDeclaration"sv,
-    "TypeMismatch"sv,
-    "InvalidOperandType"sv,
-    "InvalidReturnType"sv,
-    "InvalidAssignment"sv,
-    "InvalidArrayAccess"sv,
-    "ArrayDimensionMismatch"sv,
-    "NonArrayIndexed"sv,
-    "ArgumentCountMismatch"sv,
-    "ArgumentTypeMismatch"sv,
-    "InvalidFunctionCall"sv,
-    "InvalidMethodCall"sv,
-    "UndefinedMember"sv,
-    "InvalidMemberAccess"sv,
-    "PrivateMemberAccess"sv,
-    "OrphanMethodDefinition"sv,
-    "UndefinedMethodDeclaration"sv,
-    "SignatureMismatch"sv,
-    "CircularInheritance"sv,
-    "SelfInheritance"sv,
-    "DuplicateInheritance"sv,
-    "RedundantInheritance"sv,
-    "CircularClassDependency"sv,
-    "SelfMemberDependency"sv,
-    "ShadowedInheritedMember"sv,
-    "ClassVariableShadowsMethod"sv,
-    "LocalVariableShadowsFunction"sv,
-    "LocalVariableShadowsClassMember"sv,
-    "OverloadedFunction"sv,
-    "OverriddenInheritedMethod"sv,
-    "InvalidArrayIndexType"sv,
-    "ArrayIndexOutOfBounds"sv,
-    "UnreachableCode"sv,
-    "MissingReturnStatement"sv,
-    "InvalidOperation"sv,
-    "Unknown"sv,
-};
-
-} // namespace semantic_error_literals
-
-static_assert(
-    semantic_error_literals::KIND_NAMES.size() ==
-        static_cast<size_t>(std::to_underlying(SemanticErrorKind::Unknown)) + 1,
-    "KIND_NAMES size mismatch with SemanticErrorKind enum"
-);
-
 enum class SemanticErrorSeverity : uint8_t
 {
     Error = 0,
@@ -128,37 +70,6 @@ enum class SemanticErrorSeverity : uint8_t
     Info = 2,
     Hint = 3,
 };
-
-static_assert(sizeof(SemanticErrorSeverity) == 1, "SemanticErrorSeverity must fit in 1 byte");
-
-[[nodiscard]] constexpr auto enumName(
-    SemanticErrorKind kind
-) noexcept -> std::string_view
-{
-    const auto idx = static_cast<size_t>(std::to_underlying(kind));
-    return (idx < semantic_error_literals::KIND_NAMES.size())
-               ? semantic_error_literals::KIND_NAMES[idx]
-               : "Unknown";
-}
-
-[[nodiscard]] constexpr auto enumName(
-    SemanticErrorSeverity sev
-) noexcept -> std::string_view
-{
-    using std::literals::string_view_literals::operator""sv;
-    switch (sev)
-    {
-    case SemanticErrorSeverity::Error:
-        return "error"sv;
-    case SemanticErrorSeverity::Warning:
-        return "warning"sv;
-    case SemanticErrorSeverity::Info:
-        return "info"sv;
-    case SemanticErrorSeverity::Hint:
-        return "hint"sv;
-    }
-    return "error"sv;
-}
 
 struct SemanticRelatedInfo
 {
@@ -349,10 +260,5 @@ private:
         return arena_.copySpan(related);
     }
 };
-
-static_assert(
-    !std::is_copy_constructible_v<SemanticErrorCollector>,
-    "SemanticErrorCollector must not be copy-constructible"
-);
 
 #endif // TESSELATE_SEMANTIC_SEMANTICERROR_HPP

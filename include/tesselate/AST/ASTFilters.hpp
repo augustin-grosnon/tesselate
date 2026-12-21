@@ -11,6 +11,7 @@
 #include <string_view>
 
 namespace ast
+
 {
 
 [[nodiscard]] inline auto ofNodeType(
@@ -37,15 +38,6 @@ inline constexpr auto nodeData =
     std::views::transform([](const ASTNode* n) noexcept -> std::string_view {
         return n->getData();
     });
-
-inline constexpr auto nodeLine =
-    std::views::transform([](const ASTNode* n) noexcept -> std::size_t { return n->getLine(); });
-
-inline constexpr auto nodeColumn =
-    std::views::transform([](const ASTNode* n) noexcept -> std::size_t { return n->getColumn(); });
-
-inline constexpr auto nodeType =
-    std::views::transform([](const ASTNode* n) noexcept -> ASTNodeType { return n->getType(); });
 
 inline constexpr auto dimValue = std::views::transform([](const ASTNode* n) noexcept -> int {
     const std::string_view d = n->getData();
@@ -92,13 +84,6 @@ inline constexpr auto dimValue = std::views::transform([](const ASTNode* n) noex
 )
 {
     return childrenOf(node) | withData(sv);
-}
-
-[[nodiscard]] inline auto childDataOf(
-    const ASTNode& node, ASTNodeType t
-)
-{
-    return childrenOfType(node, t) | nodeData | utils::ranges::nonEmptyStr;
 }
 
 } // namespace ast

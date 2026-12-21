@@ -26,8 +26,6 @@ struct TypeInfo
     std::string_view returnType;
 };
 
-static_assert(std::is_move_constructible_v<TypeInfo>, "TypeInfo must be move-constructible");
-
 [[nodiscard]] inline auto makeTypeInfo(
     const SymbolEntry& sym
 ) -> TypeInfo
@@ -221,9 +219,5 @@ private:
         const ASTNode& memberNode
     );
 };
-
-static_assert(
-    !std::is_copy_constructible_v<TypeChecker>, "TypeChecker must not be copy-constructible"
-);
 
 #endif // TESSELATE_SEMANTIC_TYPECHECKER_HPP

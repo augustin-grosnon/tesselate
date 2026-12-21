@@ -117,9 +117,4 @@ private:
     [[nodiscard]] static auto normalizeMemberCallExpr(ASTNode& node) -> ASTNode&;
 };
 
-static_assert(
-    !std::is_copy_constructible_v<SemanticAnalyzer>,
-    "SemanticAnalyzer must not be copy-constructible"
-);
-
 #endif // TESSELATE_SEMANTIC_SEMANTICANALYZER_HPP
