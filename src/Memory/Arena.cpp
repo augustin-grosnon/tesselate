@@ -1,6 +1,7 @@
 #include "tesselate/Memory/Arena.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <cstddef>
 #include <cstdio>
