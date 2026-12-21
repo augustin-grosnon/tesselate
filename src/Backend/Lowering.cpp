@@ -491,6 +491,11 @@ auto lowerToLLVMDialect(
     if (debugInfo)
     {
         module.walk([](mlir::LLVM::LLVMFuncOp function) -> void {
+            if (function.isExternal())
+            {
+                function->setLoc(mlir::UnknownLoc::get(function.getContext()));
+                return;
+            }
             function.walk([&](mlir::Operation* operation) -> void {
                 if (mlir::isa<mlir::UnknownLoc>(operation->getLoc()))
                 {
