@@ -23,7 +23,7 @@ void DotASTWriter::write(
     if ((root != nullptr) && output_)
     {
         writeHeader();
-        root->accept(*this);
+        visit(*root);
         writeFooter();
     }
 }
@@ -85,7 +85,7 @@ void DotASTWriter::writeEmptyList(
 }
 
 void DotASTWriter::visitChildren(
-    ASTNode& node, int parentId
+    const ASTNode& node, int parentId
 )
 {
     const auto children = node.getChildren();
@@ -103,13 +103,13 @@ void DotASTWriter::visitChildren(
     for (auto* child : children | utils::ranges::nonNull)
     {
         const int oldNodeId = nodeId_;
-        child->accept(*this);
+        visit(*child);
         writeEdge(parentId, oldNodeId);
     }
 }
 
 void DotASTWriter::visit(
-    ASTNode& node
+    const ASTNode& node
 )
 {
     const int identifier = writeNode(node.getName(), node.getData());

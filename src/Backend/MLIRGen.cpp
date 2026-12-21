@@ -1441,7 +1441,7 @@ private:
         }
         case ASTNodeType::Sign: {
             Expr value = evaluate(*children(node)[0]);
-            if (node.getSign() != SignKind::Minus)
+            if (node.getOperator() != Operator::Minus)
             {
                 return value;
             }
@@ -1479,7 +1479,7 @@ private:
         const ASTNode& node
     ) -> Expr
     {
-        const bool conjunction = node.getLogicOp() == LogicOpKind::And;
+        const bool conjunction = node.getOperator() == Operator::And;
         const mlir::Value left = truth(evaluate(*children(node)[0]));
         const mlir::Value decided = mlir::arith::ConstantOp::create(
             builder_, unknown(), builder_.getBoolAttr(!conjunction)
@@ -1538,13 +1538,13 @@ private:
 
         if (relational)
         {
-            return boolean(compare(node.getRelOp(), a, b, floating));
+            return boolean(compare(node.getOperator(), a, b, floating));
         }
 
         mlir::Value result;
         if (node.getType() == ASTNodeType::AddOp)
         {
-            const bool plus = node.getAddOp() == AddOpKind::Plus;
+            const bool plus = node.getOperator() == Operator::Plus;
             if (floating)
             {
                 result = plus ? mlir::Value(mlir::arith::AddFOp::create(builder_, unknown(), a, b))
@@ -1556,7 +1556,7 @@ private:
                               : mlir::Value(mlir::arith::SubIOp::create(builder_, unknown(), a, b));
             }
         }
-        else if (node.getMultOp() == MultOpKind::Mult)
+        else if (node.getOperator() == Operator::Times)
         {
             result = floating ? mlir::Value(mlir::arith::MulFOp::create(builder_, unknown(), a, b))
                               : mlir::Value(mlir::arith::MulIOp::create(builder_, unknown(), a, b));
@@ -1603,7 +1603,7 @@ private:
     }
 
     [[nodiscard]] auto compare(
-        RelOpKind op, mlir::Value a, mlir::Value b, bool floating
+        Operator op, mlir::Value a, mlir::Value b, bool floating
     ) -> mlir::Value
     {
         if (floating)
@@ -1611,19 +1611,19 @@ private:
             mlir::arith::CmpFPredicate predicate{};
             switch (op)
             {
-            case RelOpKind::Eq:
+            case Operator::Equal:
                 predicate = mlir::arith::CmpFPredicate::OEQ;
                 break;
-            case RelOpKind::NotEq:
+            case Operator::NotEqual:
                 predicate = mlir::arith::CmpFPredicate::UNE;
                 break;
-            case RelOpKind::Lt:
+            case Operator::Less:
                 predicate = mlir::arith::CmpFPredicate::OLT;
                 break;
-            case RelOpKind::Gt:
+            case Operator::Greater:
                 predicate = mlir::arith::CmpFPredicate::OGT;
                 break;
-            case RelOpKind::Leq:
+            case Operator::LessEqual:
                 predicate = mlir::arith::CmpFPredicate::OLE;
                 break;
             default:
@@ -1635,19 +1635,19 @@ private:
         mlir::arith::CmpIPredicate predicate{};
         switch (op)
         {
-        case RelOpKind::Eq:
+        case Operator::Equal:
             predicate = mlir::arith::CmpIPredicate::eq;
             break;
-        case RelOpKind::NotEq:
+        case Operator::NotEqual:
             predicate = mlir::arith::CmpIPredicate::ne;
             break;
-        case RelOpKind::Lt:
+        case Operator::Less:
             predicate = mlir::arith::CmpIPredicate::slt;
             break;
-        case RelOpKind::Gt:
+        case Operator::Greater:
             predicate = mlir::arith::CmpIPredicate::sgt;
             break;
-        case RelOpKind::Leq:
+        case Operator::LessEqual:
             predicate = mlir::arith::CmpIPredicate::sle;
             break;
         default:

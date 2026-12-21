@@ -103,7 +103,6 @@ target_sources(
     TesselateCore
     PRIVATE
         src/AST/ASTNode.cpp
-        src/AST/ASTVisitor.cpp
         src/AST/DotASTWriter.cpp
         src/AST/TextASTWriter.cpp
 

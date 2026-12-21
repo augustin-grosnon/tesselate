@@ -88,7 +88,7 @@ auto TypeChecker::evalConstIntegerExpr(
         {
             return std::nullopt;
         }
-        if (node.getSign() == SignKind::Minus)
+        if (node.getOperator() == Operator::Minus)
         {
             if (*value == std::numeric_limits<int64_t>::min())
             {
@@ -96,7 +96,7 @@ auto TypeChecker::evalConstIntegerExpr(
             }
             return -*value;
         }
-        if (node.getSign() == SignKind::Plus)
+        if (node.getOperator() == Operator::Plus)
         {
             return value;
         }
@@ -116,7 +116,7 @@ auto TypeChecker::evalConstIntegerExpr(
             return std::nullopt;
         }
 
-        if (node.getAddOp() == AddOpKind::Plus)
+        if (node.getOperator() == Operator::Plus)
         {
             if ((*rhs > 0 && *lhs > std::numeric_limits<int64_t>::max() - *rhs) ||
                 (*rhs < 0 && *lhs < std::numeric_limits<int64_t>::min() - *rhs))
@@ -125,7 +125,7 @@ auto TypeChecker::evalConstIntegerExpr(
             }
             return *lhs + *rhs;
         }
-        if (node.getAddOp() == AddOpKind::Minus)
+        if (node.getOperator() == Operator::Minus)
         {
             if ((*rhs < 0 && *lhs > std::numeric_limits<int64_t>::max() + *rhs) ||
                 (*rhs > 0 && *lhs < std::numeric_limits<int64_t>::min() + *rhs))
@@ -150,7 +150,7 @@ auto TypeChecker::evalConstIntegerExpr(
             return std::nullopt;
         }
 
-        if (node.getMultOp() == MultOpKind::Mult)
+        if (node.getOperator() == Operator::Times)
         {
             const __int128 product = static_cast<__int128>(*lhs) * static_cast<__int128>(*rhs);
             if (product < static_cast<__int128>(std::numeric_limits<int64_t>::min()) ||
@@ -160,7 +160,7 @@ auto TypeChecker::evalConstIntegerExpr(
             }
             return static_cast<int64_t>(product);
         }
-        if (node.getMultOp() == MultOpKind::Div)
+        if (node.getOperator() == Operator::Divide)
         {
             if (*rhs == 0)
             {
@@ -203,14 +203,46 @@ auto TypeChecker::inferType(
     ASTNode& node
 ) -> std::optional<TypeInfo>
 {
-    const auto idx = static_cast<size_t>(std::to_underlying(node.getType()));
-    assert(
-        idx < inferTypeDispatchTable_.size() &&
-        "TypeChecker dispatch index must stay within the dispatch table bounds"
-    );
-    std::optional<TypeInfo> type = (idx < inferTypeDispatchTable_.size())
-                                       ? inferTypeDispatchTable_[idx](*this, node)
-                                       : inferTypeUnknown(*this, node);
+    std::optional<TypeInfo> type;
+    switch (node.getType())
+    {
+    case ASTNodeType::IntLit:
+        type = inferIntegerLiteralType(node);
+        break;
+    case ASTNodeType::FloatLit:
+        type = inferFloatLiteralType(node);
+        break;
+    case ASTNodeType::Id:
+        type = inferIdentifierType(node);
+        break;
+    case ASTNodeType::AddOp:
+    case ASTNodeType::MultOp:
+        type = inferArithmeticType(node);
+        break;
+    case ASTNodeType::LogicOp:
+    case ASTNodeType::RelOp:
+        checkScalarOperands(node, node.getData());
+        type = makeScalarTypeInfo("int");
+        break;
+    case ASTNodeType::Not:
+        checkScalarOperands(node, "!");
+        type = makeScalarTypeInfo("int");
+        break;
+    case ASTNodeType::Sign:
+        type = inferSignType(node);
+        break;
+    case ASTNodeType::FCall:
+        type = inferFunctionCallType(node);
+        break;
+    case ASTNodeType::Dot:
+        type = inferMemberAccessType(node);
+        break;
+    case ASTNodeType::DataMember:
+        type = inferDataMemberType(node);
+        break;
+    default:
+        break;
+    }
     if (type)
     {
         resolution_.types.insert_or_assign(
@@ -220,24 +252,8 @@ auto TypeChecker::inferType(
     return type;
 }
 
-auto TypeChecker::inferTypeUnknown(
-    TypeChecker& typeChecker, ASTNode& node
-) -> std::optional<TypeInfo>
-{
-    (void)typeChecker;
-    return inferTypeImpl(node);
-}
-
-auto TypeChecker::inferTypeImpl(
+auto TypeChecker::inferIntegerLiteralType(
     ASTNode& node
-) -> std::optional<TypeInfo>
-{
-    (void)node;
-    return std::nullopt;
-}
-
-auto TypeChecker::inferTypeImpl(
-    IntLitNode& node
 ) -> std::optional<TypeInfo>
 {
     const std::string_view s = node.getData();
@@ -266,8 +282,8 @@ auto TypeChecker::inferTypeImpl(
     return makeScalarTypeInfo("int");
 }
 
-auto TypeChecker::inferTypeImpl(
-    FloatLitNode& node
+auto TypeChecker::inferFloatLiteralType(
+    ASTNode& node
 ) -> std::optional<TypeInfo>
 {
     const std::string_view s = node.getData();
@@ -295,56 +311,11 @@ auto TypeChecker::inferTypeImpl(
     return makeScalarTypeInfo("float");
 }
 
-auto TypeChecker::inferTypeImpl(
-    IdNode& node
+auto TypeChecker::inferSignType(
+    ASTNode& node
 ) -> std::optional<TypeInfo>
 {
-    return inferIdentifierType(node);
-}
-
-auto TypeChecker::inferTypeImpl(
-    AddOpNode& node
-) -> std::optional<TypeInfo>
-{
-    return inferArithmeticType(node);
-}
-
-auto TypeChecker::inferTypeImpl(
-    MultOpNode& node
-) -> std::optional<TypeInfo>
-{
-    return inferArithmeticType(node);
-}
-
-auto TypeChecker::inferTypeImpl(
-    LogicOpNode& node
-) -> std::optional<TypeInfo>
-{
-    checkScalarOperands(node, enumName(node.getLogicOp()));
-    return makeScalarTypeInfo("int");
-}
-
-auto TypeChecker::inferTypeImpl(
-    RelOpNode& node
-) -> std::optional<TypeInfo>
-{
-    checkScalarOperands(node, enumName(node.getRelOp()));
-    return makeScalarTypeInfo("int");
-}
-
-auto TypeChecker::inferTypeImpl(
-    NotNode& node
-) -> std::optional<TypeInfo>
-{
-    checkScalarOperands(node, "!");
-    return makeScalarTypeInfo("int");
-}
-
-auto TypeChecker::inferTypeImpl(
-    SignNode& node
-) -> std::optional<TypeInfo>
-{
-    checkScalarOperands(node, enumName(node.getSign()));
+    checkScalarOperands(node, node.getData());
     if (!node.getChildren().empty())
     {
         return inferType(*node.getChildren().front());
@@ -368,22 +339,8 @@ void TypeChecker::checkScalarOperands(
     }
 }
 
-auto TypeChecker::inferTypeImpl(
-    FCallNode& node
-) -> std::optional<TypeInfo>
-{
-    return inferFunctionCallType(node);
-}
-
-auto TypeChecker::inferTypeImpl(
-    DotNode& node
-) -> std::optional<TypeInfo>
-{
-    return inferMemberAccessType(node);
-}
-
-auto TypeChecker::inferTypeImpl(
-    DataMemberNode& node
+auto TypeChecker::inferDataMemberType(
+    ASTNode& node
 ) -> std::optional<TypeInfo>
 {
     const auto children = node.getChildren();
@@ -470,24 +427,7 @@ auto TypeChecker::inferArithmeticType(
     {
         const std::string_view badType =
             !isNumericType(leftType->baseType) ? leftType->baseType : rightType->baseType;
-        std::string_view op;
-        if (node.getType() == ASTNodeType::AddOp)
-        {
-            op = enumName(node.getAddOp());
-            if (op.empty())
-            {
-                op = "+";
-            }
-        }
-        else
-        {
-            op = enumName(node.getMultOp());
-            if (op.empty())
-            {
-                op = "*";
-            }
-        }
-        errors_.invalidOperandType(op, badType, line, column);
+        errors_.invalidOperandType(node.getData(), badType, line, column);
         return std::nullopt;
     }
 

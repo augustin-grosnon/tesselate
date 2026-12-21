@@ -22,7 +22,7 @@ void TextASTWriter::write(
 {
     if ((root != nullptr) && output_)
     {
-        root->accept(*this);
+        visit(*root);
     }
 }
 
@@ -47,19 +47,19 @@ void TextASTWriter::writeNode(
 }
 
 void TextASTWriter::visitChildren(
-    ASTNode& node
+    const ASTNode& node
 )
 {
     ++depth_;
     for (auto* child : node.getChildren() | utils::ranges::nonNull)
     {
-        child->accept(*this);
+        visit(*child);
     }
     --depth_;
 }
 
 void TextASTWriter::visit(
-    ASTNode& node
+    const ASTNode& node
 )
 {
     writeNode(node.getName(), node.getData());

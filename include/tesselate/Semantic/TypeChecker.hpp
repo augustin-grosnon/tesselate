@@ -17,20 +17,6 @@
 #include <utility>
 #include <vector>
 
-class ASTNode;
-class IntLitNode;
-class FloatLitNode;
-class IdNode;
-class AddOpNode;
-class MultOpNode;
-class LogicOpNode;
-class RelOpNode;
-class NotNode;
-class SignNode;
-class FCallNode;
-class DotNode;
-class DataMemberNode;
-
 struct TypeInfo
 {
     std::string_view baseType;
@@ -143,76 +129,19 @@ private:
         bool overflow = false;
     };
 
-    using InferTypeDispatchFn = auto (*)(TypeChecker& typeChecker, ASTNode& node)
-        -> std::optional<TypeInfo>;
-
     SymbolTable& symbolTable_;
     SemanticErrorCollector& errors_;
     std::string_view currentClassContext_;
 
-    template <typename Node>
-    [[nodiscard]] static auto inferTypeAs(
-        TypeChecker& typeChecker, ASTNode& node
-    ) -> std::optional<TypeInfo>
-    {
-        return typeChecker.inferTypeImpl(static_cast<Node&>(node));
-    }
-
-    [[nodiscard]] static auto inferTypeUnknown(TypeChecker& typeChecker, ASTNode& node)
-        -> std::optional<TypeInfo>;
-
-    [[nodiscard]] static auto inferTypeImpl(ASTNode& node) -> std::optional<TypeInfo>;
-    [[nodiscard]] auto inferTypeImpl(IntLitNode& node) -> std::optional<TypeInfo>;
-    [[nodiscard]] auto inferTypeImpl(FloatLitNode& node) -> std::optional<TypeInfo>;
-    [[nodiscard]] auto inferTypeImpl(IdNode& node) -> std::optional<TypeInfo>;
-    [[nodiscard]] auto inferTypeImpl(AddOpNode& node) -> std::optional<TypeInfo>;
-    [[nodiscard]] auto inferTypeImpl(MultOpNode& node) -> std::optional<TypeInfo>;
-    [[nodiscard]] auto inferTypeImpl(LogicOpNode& node) -> std::optional<TypeInfo>;
-    [[nodiscard]] auto inferTypeImpl(RelOpNode& node) -> std::optional<TypeInfo>;
-    [[nodiscard]] auto inferTypeImpl(NotNode& node) -> std::optional<TypeInfo>;
+    [[nodiscard]] auto inferIntegerLiteralType(ASTNode& node) -> std::optional<TypeInfo>;
+    [[nodiscard]] auto inferFloatLiteralType(ASTNode& node) -> std::optional<TypeInfo>;
+    [[nodiscard]] auto inferSignType(ASTNode& node) -> std::optional<TypeInfo>;
+    [[nodiscard]] auto inferDataMemberType(ASTNode& node) -> std::optional<TypeInfo>;
     void checkScalarOperands(ASTNode& node, std::string_view op);
-    [[nodiscard]] auto inferTypeImpl(SignNode& node) -> std::optional<TypeInfo>;
-    [[nodiscard]] auto inferTypeImpl(FCallNode& node) -> std::optional<TypeInfo>;
-    [[nodiscard]] auto inferTypeImpl(DotNode& node) -> std::optional<TypeInfo>;
-    [[nodiscard]] auto inferTypeImpl(DataMemberNode& node) -> std::optional<TypeInfo>;
     [[nodiscard]] auto inferIdentifierType(ASTNode& node) -> std::optional<TypeInfo>;
     [[nodiscard]] auto inferArithmeticType(ASTNode& node) -> std::optional<TypeInfo>;
     [[nodiscard]] auto inferFunctionCallType(ASTNode& node) -> std::optional<TypeInfo>;
     [[nodiscard]] auto inferMemberAccessType(ASTNode& node) -> std::optional<TypeInfo>;
-
-    static constexpr auto inferTypeDispatchTable_ =
-        []->std::array<InferTypeDispatchFn, static_cast<size_t>(ASTNodeType::Unknown) + 1>
-    {
-        std::array<InferTypeDispatchFn, static_cast<size_t>(ASTNodeType::Unknown) + 1> table{};
-        table.fill(&TypeChecker::inferTypeUnknown);
-
-        table[static_cast<size_t>(ASTNodeType::IntLit)] = &TypeChecker::inferTypeAs<IntLitNode>;
-        table[static_cast<size_t>(ASTNodeType::FloatLit)] = &TypeChecker::inferTypeAs<FloatLitNode>;
-        table[static_cast<size_t>(ASTNodeType::Id)] = &TypeChecker::inferTypeAs<IdNode>;
-        table[static_cast<size_t>(ASTNodeType::AddOp)] = &TypeChecker::inferTypeAs<AddOpNode>;
-        table[static_cast<size_t>(ASTNodeType::MultOp)] = &TypeChecker::inferTypeAs<MultOpNode>;
-        table[static_cast<size_t>(ASTNodeType::LogicOp)] = &TypeChecker::inferTypeAs<LogicOpNode>;
-        table[static_cast<size_t>(ASTNodeType::RelOp)] = &TypeChecker::inferTypeAs<RelOpNode>;
-        table[static_cast<size_t>(ASTNodeType::Not)] = &TypeChecker::inferTypeAs<NotNode>;
-        table[static_cast<size_t>(ASTNodeType::Sign)] = &TypeChecker::inferTypeAs<SignNode>;
-        table[static_cast<size_t>(ASTNodeType::FCall)] = &TypeChecker::inferTypeAs<FCallNode>;
-        table[static_cast<size_t>(ASTNodeType::Dot)] = &TypeChecker::inferTypeAs<DotNode>;
-        table[static_cast<size_t>(ASTNodeType::DataMember)] =
-            &TypeChecker::inferTypeAs<DataMemberNode>;
-
-        return table;
-    }
-    ();
-
-    static_assert(
-        inferTypeDispatchTable_.size() == static_cast<size_t>(ASTNodeType::Unknown) + 1,
-        "TypeChecker dispatch table size must match ASTNodeType"
-    );
-    static_assert(
-        inferTypeDispatchTable_[static_cast<size_t>(ASTNodeType::Unknown)] ==
-            &TypeChecker::inferTypeUnknown,
-        "TypeChecker unknown-node dispatch must stay mapped to inferTypeUnknown"
-    );
 
     void validateArgumentList(
         std::span<const ParameterEntry> expectedParams,

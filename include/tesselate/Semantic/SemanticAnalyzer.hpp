@@ -2,7 +2,6 @@
 #define TESSELATE_SEMANTIC_SEMANTICANALYZER_HPP
 
 #include "tesselate/AST/ASTNode.hpp"
-#include "tesselate/AST/ASTVisitor.hpp"
 #include "tesselate/Memory/Arena.hpp"
 #include "tesselate/Memory/StringInterner.hpp"
 #include "tesselate/Semantic/Resolution.hpp"
@@ -18,12 +17,12 @@
 #include <unordered_set>
 #include <utility>
 
-class SemanticAnalyzer : public ASTVisitor
+class SemanticAnalyzer
 {
 public:
 
     explicit SemanticAnalyzer(ASTNode* root, Arena& arena);
-    ~SemanticAnalyzer() override = default;
+    ~SemanticAnalyzer() = default;
     SemanticAnalyzer(const SemanticAnalyzer&) = delete;
     auto operator=(const SemanticAnalyzer&) -> SemanticAnalyzer& = delete;
     SemanticAnalyzer(SemanticAnalyzer&&) = delete;
@@ -33,23 +32,6 @@ public:
     [[nodiscard]] auto symbolTable() const noexcept -> const SymbolTable&;
     [[nodiscard]] auto resolution() const noexcept -> const Resolution&;
     [[nodiscard]] auto symbolTable() noexcept -> SymbolTable&;
-
-    void visit(ASTNode& node) override;
-    void visit(ProgNode& node) override;
-    void visit(ClassDeclNode& node) override;
-    void visit(FuncDefListNode& node) override;
-    void visit(FuncDefNode& node) override;
-    void visit(VarDeclNode& node) override;
-    void visit(StatBlockNode& node) override;
-    void visit(IdNode& node) override;
-    void visit(AssignStatNode& node) override;
-    void visit(IfStatNode& node) override;
-    void visit(WhileStatNode& node) override;
-    void visit(GetStatNode& node) override;
-    void visit(PutStatNode& node) override;
-    void visit(ReturnStatNode& node) override;
-    void visit(FCallNode& node) override;
-    void visit(DotNode& node) override;
 
 private:
 
@@ -69,6 +51,17 @@ private:
     std::pmr::unordered_map<const ASTNode*, FunctionEntry*> preRegisteredFunctionDefs_;
 
     void analyze(ASTNode* root);
+    void visit(ASTNode& node);
+    void program(ASTNode& node);
+    void classDeclaration(ASTNode& node);
+    void functionDefinition(ASTNode& node);
+    void statementBlock(ASTNode& node);
+    void identifier(ASTNode& node);
+    void assignment(ASTNode& node);
+    void ifStatement(ASTNode& node);
+    void whileStatement(ASTNode& node);
+    void returnStatement(ASTNode& node);
+    void functionCall(ASTNode& node);
 
     void visitMainBody(ASTNode& node);
     void visitFunctionBody(ASTNode& node);

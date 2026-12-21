@@ -3,14 +3,12 @@
 #include "tesselate/Memory/Arena.hpp"
 
 #include <cstddef>
-#include <string_view>
 
 ASTNode::ASTNode(
     ASTNodeType type, Arena& arena
 )
     : type_(type)
     , children_(arena.resource())
-    , arena_(arena)
 {
 }
 
@@ -23,13 +21,6 @@ auto ASTNode::addChild(
         children_.push_back(child);
     }
     return this;
-}
-
-void ASTNode::setData(
-    std::string_view data
-)
-{
-    data_ = data;
 }
 
 auto ASTNode::setLocation(

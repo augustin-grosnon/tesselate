@@ -164,8 +164,8 @@ void Frontend::loadImports(
 
 void Frontend::merge()
 {
-    auto* classes = arena_.create<ClassListNode>(arena_);
-    auto* functions = arena_.create<FuncDefListNode>(arena_);
+    auto* classes = arena_.create<ASTNode>(ASTNodeType::ClassList, arena_);
+    auto* functions = arena_.create<ASTNode>(ASTNodeType::FuncDefList, arena_);
     const auto addAll = [&](const File& file) -> void {
         const auto parts = file.parser->getASTRoot()->getChildren();
         for (ASTNode* declaration : parts[0]->getChildren())
@@ -182,7 +182,7 @@ void Frontend::merge()
         addAll(file);
     }
     addAll(files_.front());
-    program_ = arena_.create<ProgNode>(arena_);
+    program_ = arena_.create<ASTNode>(ASTNodeType::Prog, arena_);
     program_->addChildren(
         classes, functions, files_.front().parser->getASTRoot()->getChildren()[2]
     );

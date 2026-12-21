@@ -88,7 +88,7 @@ void SemanticAnalyzer::analyze(
     ASTNode* root
 )
 {
-    root->accept(*this);
+    visit(*root);
     validateMemberShadowing();
     checkUndefinedMemberMethodDeclarations();
     checkCircularInheritance();
@@ -195,15 +195,62 @@ void SemanticAnalyzer::visit(
     ASTNode& node
 )
 {
-    typeChecker_.inferType(node);
+    switch (node.getType())
+    {
+    case ASTNodeType::Prog:
+        program(node);
+        return;
+    case ASTNodeType::ClassDecl:
+        classDeclaration(node);
+        return;
+    case ASTNodeType::FuncDef:
+        functionDefinition(node);
+        return;
+    case ASTNodeType::VarDecl:
+        processVarDecl(node, SymbolKind::Variable);
+        return;
+    case ASTNodeType::StatBlock:
+        statementBlock(node);
+        return;
+    case ASTNodeType::Id:
+        identifier(node);
+        return;
+    case ASTNodeType::AssignStat:
+        assignment(node);
+        return;
+    case ASTNodeType::IfStat:
+        ifStatement(node);
+        return;
+    case ASTNodeType::WhileStat:
+        whileStatement(node);
+        return;
+    case ASTNodeType::GetStat:
+    case ASTNodeType::PutStat:
+        visitIOStatement(node);
+        return;
+    case ASTNodeType::ReturnStat:
+        returnStatement(node);
+        return;
+    case ASTNodeType::FCall:
+        functionCall(node);
+        return;
+    case ASTNodeType::Dot:
+        typeChecker_.inferType(node);
+        return;
+    case ASTNodeType::FuncDefList:
+        break;
+    default:
+        typeChecker_.inferType(node);
+        break;
+    }
     for (ASTNode* child : node.getChildren() | utils::ranges::nonNull)
     {
-        child->accept(*this);
+        visit(*child);
     }
 }
 
-void SemanticAnalyzer::visit(
-    ProgNode& node
+void SemanticAnalyzer::program(
+    ASTNode& node
 )
 {
     validatedClassDecls_.clear();
@@ -233,13 +280,13 @@ void SemanticAnalyzer::visit(
         }
         else
         {
-            child->accept(*this);
+            visit(*child);
         }
     }
 }
 
-void SemanticAnalyzer::visit(
-    ClassDeclNode& node
+void SemanticAnalyzer::classDeclaration(
+    ASTNode& node
 )
 {
     const std::string_view className = findChildData(node, ASTNodeType::Id);
@@ -286,18 +333,8 @@ void SemanticAnalyzer::visit(
     }
 }
 
-void SemanticAnalyzer::visit(
-    FuncDefListNode& node
-)
-{
-    for (ASTNode* child : node.getChildren() | utils::ranges::nonNull)
-    {
-        child->accept(*this);
-    }
-}
-
-void SemanticAnalyzer::visit(
-    FuncDefNode& node
+void SemanticAnalyzer::functionDefinition(
+    ASTNode& node
 )
 {
     const auto itPreRegistered = preRegisteredFunctionDefs_.find(&node);
@@ -396,15 +433,8 @@ void SemanticAnalyzer::visit(
     currentFunctionSignature_ = nullptr;
 }
 
-void SemanticAnalyzer::visit(
-    VarDeclNode& node
-)
-{
-    processVarDecl(node, SymbolKind::Variable);
-}
-
-void SemanticAnalyzer::visit(
-    StatBlockNode& node
+void SemanticAnalyzer::statementBlock(
+    ASTNode& node
 )
 {
     bool foundReturn = false;
@@ -416,7 +446,7 @@ void SemanticAnalyzer::visit(
             errorCollector_.unreachableCode(line, column, 1);
         }
 
-        child->accept(*this);
+        visit(*child);
 
         if (child->getType() == ASTNodeType::ReturnStat)
         {
@@ -425,8 +455,8 @@ void SemanticAnalyzer::visit(
     }
 }
 
-void SemanticAnalyzer::visit(
-    IdNode& node
+void SemanticAnalyzer::identifier(
+    ASTNode& node
 )
 {
     typeChecker_.inferType(node);
@@ -439,8 +469,8 @@ void SemanticAnalyzer::visit(
     }
 }
 
-void SemanticAnalyzer::visit(
-    AssignStatNode& node
+void SemanticAnalyzer::assignment(
+    ASTNode& node
 )
 {
     const auto children = node.getChildren();
@@ -474,8 +504,8 @@ void SemanticAnalyzer::visit(
     }
 }
 
-void SemanticAnalyzer::visit(
-    IfStatNode& node
+void SemanticAnalyzer::ifStatement(
+    ASTNode& node
 )
 {
     const auto children = node.getChildren();
@@ -486,26 +516,26 @@ void SemanticAnalyzer::visit(
 
     if (children[0] != nullptr)
     {
-        children[0]->accept(*this);
+        visit(*children[0]);
     }
 
     if (children.size() > 1 && children[1] != nullptr)
     {
         symbolTable_.enterScope("if-then", ScopeKind::Block, node.getLine());
-        children[1]->accept(*this);
+        visit(*children[1]);
         symbolTable_.exitScope(lastLine(*children[1]));
     }
 
     if (children.size() > 2 && children[2] != nullptr)
     {
         symbolTable_.enterScope("if-else", ScopeKind::Block, node.getLine());
-        children[2]->accept(*this);
+        visit(*children[2]);
         symbolTable_.exitScope(lastLine(*children[2]));
     }
 }
 
-void SemanticAnalyzer::visit(
-    WhileStatNode& node
+void SemanticAnalyzer::whileStatement(
+    ASTNode& node
 )
 {
     const auto children = node.getChildren();
@@ -516,32 +546,19 @@ void SemanticAnalyzer::visit(
 
     if (children[0] != nullptr)
     {
-        children[0]->accept(*this);
+        visit(*children[0]);
     }
 
     if (children.size() > 1 && children[1] != nullptr)
     {
         symbolTable_.enterScope("while", ScopeKind::Block, node.getLine());
-        children[1]->accept(*this);
+        visit(*children[1]);
         symbolTable_.exitScope(lastLine(*children[1]));
     }
 }
 
-void SemanticAnalyzer::visit(
-    GetStatNode& node
-)
-{
-    visitIOStatement(node);
-}
-void SemanticAnalyzer::visit(
-    PutStatNode& node
-)
-{
-    visitIOStatement(node);
-}
-
-void SemanticAnalyzer::visit(
-    ReturnStatNode& node
+void SemanticAnalyzer::returnStatement(
+    ASTNode& node
 )
 {
     hasReturnStatement_ = true;
@@ -561,7 +578,7 @@ void SemanticAnalyzer::visit(
 
     if (returnExpr != nullptr)
     {
-        returnExpr->accept(*this);
+        visit(*returnExpr);
     }
 
     std::optional<TypeInfo> returnType;
@@ -586,8 +603,8 @@ void SemanticAnalyzer::visit(
     typeChecker_.checkReturnType(funcSig->returnType, returnType, retLine, retCol);
 }
 
-void SemanticAnalyzer::visit(
-    FCallNode& node
+void SemanticAnalyzer::functionCall(
+    ASTNode& node
 )
 {
     typeChecker_.inferType(node);
@@ -603,48 +620,6 @@ void SemanticAnalyzer::visit(
             idChild->getData().size(),
             ReferenceEntry::Kind::Call
         );
-    }
-}
-
-void SemanticAnalyzer::visit(
-    DotNode& node
-)
-{
-    typeChecker_.inferType(node);
-
-    const auto children = node.getChildren();
-    if (children.size() < 2)
-    {
-        return;
-    }
-
-    const ASTNode* receiver = children[0];
-    const ASTNode* member = children[1];
-
-    if (receiver == nullptr || member == nullptr)
-    {
-        return;
-    }
-    if (receiver->getType() != ASTNodeType::Id || receiver->getData().empty())
-    {
-        return;
-    }
-    if (member->getType() != ASTNodeType::Id || member->getData().empty())
-    {
-        return;
-    }
-
-    const SymbolEntry* recvSym =
-        symbolTable_.lookupSymbol(receiver->getData(), receiver->getLine());
-    if (recvSym == nullptr)
-    {
-        return;
-    }
-
-    const ClassEntry* classInfo = symbolTable_.lookupClass(recvSym->type);
-    if (classInfo == nullptr)
-    {
-        return;
     }
 }
 
@@ -664,7 +639,7 @@ void SemanticAnalyzer::visitMainBody(
 
     currentFunction_ = "main";
     currentFunctionSignature_ = mainEntry;
-    node.accept(*this);
+    visit(node);
     symbolTable_.exitScope(lastLine(node));
     currentFunction_ = {};
     currentFunctionSignature_ = nullptr;
@@ -767,9 +742,8 @@ void SemanticAnalyzer::processClassMemberList(
     for (const ASTNode* membDeclNode :
          ast::childrenOfType(membList, ASTNodeType::MembDecl) | ast::withNonEmptyChildren)
     {
-        const Visibility vis = (membDeclNode->getVisibility() == VisibilityKind::Private)
-                                   ? Visibility::Private
-                                   : Visibility::Public;
+        const Visibility vis =
+            membDeclNode->getData() == "private" ? Visibility::Private : Visibility::Public;
 
         for (ASTNode* memberNode : ast::childrenOf(*membDeclNode))
         {
@@ -943,7 +917,7 @@ void SemanticAnalyzer::visitFunctionBody(
             errorCollector_.unreachableCode(line, column, 1);
         }
 
-        child->accept(*this);
+        visit(*child);
 
         if (child->getType() == ASTNodeType::ReturnStat)
         {
@@ -1082,7 +1056,7 @@ void SemanticAnalyzer::visitIOStatement(
         }
         if (&normalized == child)
         {
-            child->accept(*this);
+            visit(*child);
         }
     }
 }
@@ -1720,5 +1694,5 @@ auto SemanticAnalyzer::isValueTypeNode(
     const ASTNode& node
 ) noexcept -> bool
 {
-    return isTypeNode(node) && node.getTypeKind() != BuiltinTypeKind::Void;
+    return isTypeNode(node) && node.getData() != "void";
 }

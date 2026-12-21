@@ -6,7 +6,6 @@
 #include "tesselate/Lexer/Token.hpp"
 #include "tesselate/Memory/Arena.hpp"
 
-#include <concepts>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
@@ -101,16 +100,11 @@ private:
     std::vector<Import> imports_;
     bool hasMain_{false};
 
-    template <std::derived_from<ASTNode> NodeType> [[nodiscard]] auto makeNode() -> NodeType*;
-
-    template <std::derived_from<ASTNode> NodeType>
-    [[nodiscard]] auto makeAt(const Token* token) -> NodeType*;
-
-    template <std::derived_from<ASTNode> NodeType>
-    [[nodiscard]] auto makeLeaf(const Token* token) -> NodeType*;
-
-    template <std::derived_from<ASTNode> NodeType>
-    [[nodiscard]] auto makeLeaf(const Token* token, std::string_view data) -> NodeType*;
+    [[nodiscard]] auto makeNode(ASTNodeType type) -> ASTNode*;
+    [[nodiscard]] auto makeAt(ASTNodeType type, const Token* token) -> ASTNode*;
+    [[nodiscard]] auto makeLeaf(ASTNodeType type, const Token* token) -> ASTNode*;
+    [[nodiscard]] auto makeLeaf(ASTNodeType type, const Token* token, std::string_view data)
+        -> ASTNode*;
 
     [[nodiscard]] auto peek() -> Token*;
     auto advance() -> Token*;
@@ -160,39 +154,5 @@ private:
     [[nodiscard]] auto arguments() -> ASTNode*;
     [[nodiscard]] auto binary(const Token* op, ASTNode* left, ASTNode* right) -> ASTNode*;
 };
-
-template <std::derived_from<ASTNode> NodeType> auto Parser::makeNode() -> NodeType*
-{
-    return arena_.create<NodeType>(arena_);
-}
-
-template <std::derived_from<ASTNode> NodeType>
-auto Parser::makeAt(
-    const Token* token
-) -> NodeType*
-{
-    auto* node = makeNode<NodeType>();
-    node->setLocation(token->line, token->column);
-    return node;
-}
-
-template <std::derived_from<ASTNode> NodeType>
-auto Parser::makeLeaf(
-    const Token* token
-) -> NodeType*
-{
-    return makeLeaf<NodeType>(token, token->lexeme);
-}
-
-template <std::derived_from<ASTNode> NodeType>
-auto Parser::makeLeaf(
-    const Token* token, std::string_view data
-) -> NodeType*
-{
-    auto* node = makeNode<NodeType>();
-    node->setData(data);
-    node->setLocation(token->line, token->column);
-    return node;
-}
 
 #endif // TESSELATE_PARSER_PARSER_HPP

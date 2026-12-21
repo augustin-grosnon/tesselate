@@ -73,6 +73,36 @@ void Parser::parse()
     astRoot_ = program();
 }
 
+auto Parser::makeNode(
+    ASTNodeType type
+) -> ASTNode*
+{
+    return arena_.create<ASTNode>(type, arena_);
+}
+
+auto Parser::makeAt(
+    ASTNodeType type, const Token* token
+) -> ASTNode*
+{
+    return makeNode(type)->setLocation(token->line, token->column);
+}
+
+auto Parser::makeLeaf(
+    ASTNodeType type, const Token* token
+) -> ASTNode*
+{
+    return makeLeaf(type, token, token->lexeme);
+}
+
+auto Parser::makeLeaf(
+    ASTNodeType type, const Token* token, std::string_view data
+) -> ASTNode*
+{
+    ASTNode* node = makeAt(type, token);
+    node->setData(data);
+    return node;
+}
+
 auto Parser::peek() -> Token*
 {
     while (current_ == nullptr)
@@ -207,8 +237,8 @@ void Parser::recover()
 
 auto Parser::program() -> ASTNode*
 {
-    auto* classes = makeNode<ClassListNode>();
-    auto* functions = makeNode<FuncDefListNode>();
+    auto* classes = makeNode(ASTNodeType::ClassList);
+    auto* functions = makeNode(ASTNodeType::FuncDefList);
     ASTNode* mainBody = nullptr;
 
     while (check(TokenType::Import))
@@ -279,10 +309,10 @@ auto Parser::program() -> ASTNode*
 
     if (mainBody == nullptr)
     {
-        mainBody = makeNode<StatBlockNode>();
+        mainBody = makeNode(ASTNodeType::StatBlock);
     }
 
-    auto* program = makeNode<ProgNode>();
+    auto* program = makeNode(ASTNodeType::Prog);
     program->addChildren(classes, functions, mainBody);
     return program;
 }
@@ -317,18 +347,18 @@ auto Parser::classDeclaration(
 ) -> ASTNode*
 {
     const Token* keyword = advance();
-    auto* declaration = makeAt<ClassDeclNode>(keyword);
+    auto* declaration = makeAt(ASTNodeType::ClassDecl, keyword);
     const Token* name = expect(TokenType::Identifier, "Expected a class name after 'class'");
     if (name != nullptr)
     {
-        declaration->addChild(makeLeaf<IdNode>(name));
+        declaration->addChild(makeLeaf(ASTNodeType::Id, name));
     }
     if (accept(TokenType::Colon) != nullptr)
     {
         declaration->addChild(inheritance());
     }
 
-    auto* members = makeNode<MembListNode>();
+    auto* members = makeNode(ASTNodeType::MembList);
     if (expect(TokenType::OpenCubr, "Expected '{' after the class name") != nullptr)
     {
         while (!check(TokenType::CloseCubr) && !check(TokenType::EndOfFile))
@@ -354,12 +384,12 @@ auto Parser::classDeclaration(
 
 auto Parser::inheritance() -> ASTNode*
 {
-    auto* bases = makeNode<InherListNode>();
+    auto* bases = makeNode(ASTNodeType::InherList);
     do
     {
         if (const Token* base = expect(TokenType::Identifier, "Expected a base class name"))
         {
-            bases->addChild(makeLeaf<IdNode>(base));
+            bases->addChild(makeLeaf(ASTNodeType::Id, base));
         }
     } while (accept(TokenType::Comma) != nullptr);
     return bases;
@@ -370,8 +400,8 @@ auto Parser::classMember(
 ) -> ASTNode*
 {
     const Token* pub = accept(TokenType::Pub);
-    auto* member = makeLeaf<MembDeclNode>(
-        pub != nullptr ? pub : peek(), pub != nullptr ? "public" : "private"
+    auto* member = makeLeaf(
+        ASTNodeType::MembDecl, pub != nullptr ? pub : peek(), pub != nullptr ? "public" : "private"
     );
 
     if (accept(TokenType::Fn) != nullptr)
@@ -418,9 +448,9 @@ auto Parser::function(
     Function result;
     if (className != nullptr)
     {
-        auto* declaration = makeAt<FuncDeclNode>(name);
+        auto* declaration = makeAt(ASTNodeType::FuncDecl, name);
         declaration->addChildren(
-            typeNode(returnType), makeLeaf<IdNode>(name), parameterList(parameters)
+            typeNode(returnType), makeLeaf(ASTNodeType::Id, name), parameterList(parameters)
         );
         result.declaration = declaration;
     }
@@ -431,13 +461,13 @@ auto Parser::function(
         return result;
     }
 
-    auto* scope = makeNode<ScopeSpecNode>();
+    auto* scope = makeNode(ASTNodeType::ScopeSpec);
     if (className != nullptr)
     {
-        scope->addChild(makeLeaf<IdNode>(className));
+        scope->addChild(makeLeaf(ASTNodeType::Id, className));
     }
-    auto* definition = makeAt<FuncDefNode>(name);
-    definition->addChildren(typeNode(returnType), scope, makeLeaf<IdNode>(name));
+    auto* definition = makeAt(ASTNodeType::FuncDef, name);
+    definition->addChildren(typeNode(returnType), scope, makeLeaf(ASTNodeType::Id, name));
     definition->addChildren(parameterList(parameters), functionBody());
     result.definition = definition;
     return result;
@@ -502,9 +532,9 @@ auto Parser::typeNode(
 {
     if (spec.token == nullptr)
     {
-        return makeNode<TypeNode>();
+        return makeNode(ASTNodeType::Type);
     }
-    return makeLeaf<TypeNode>(spec.token, spec.data);
+    return makeLeaf(ASTNodeType::Type, spec.token, spec.data);
 }
 
 auto Parser::dimensionList(
@@ -515,10 +545,12 @@ auto Parser::dimensionList(
     {
         return nullptr;
     }
-    auto* list = makeNode<DimListNode>();
+    auto* list = makeNode(ASTNodeType::DimList);
     for (const Token* size : spec.dimensions)
     {
-        list->addChild(size != nullptr ? makeLeaf<DimNode>(size) : makeNode<DimNode>());
+        list->addChild(
+            size != nullptr ? makeLeaf(ASTNodeType::Dim, size) : makeNode(ASTNodeType::Dim)
+        );
     }
     return list;
 }
@@ -527,12 +559,12 @@ auto Parser::parameterList(
     const std::vector<ParameterSpec>& specs
 ) -> ASTNode*
 {
-    auto* list = makeNode<FParamListNode>();
+    auto* list = makeNode(ASTNodeType::FParamList);
     for (const ParameterSpec& spec : specs)
     {
-        auto* parameter = makeAt<FParamNode>(spec.name);
+        auto* parameter = makeAt(ASTNodeType::FParam, spec.name);
         parameter->addChildren(
-            typeNode(spec.type), makeLeaf<IdNode>(spec.name), dimensionList(spec.type)
+            typeNode(spec.type), makeLeaf(ASTNodeType::Id, spec.name), dimensionList(spec.type)
         );
         list->addChild(parameter);
     }
@@ -543,8 +575,8 @@ auto Parser::variable(
     const Token* name, const TypeSpec& spec
 ) -> ASTNode*
 {
-    auto* declaration = makeAt<VarDeclNode>(name);
-    declaration->addChildren(typeNode(spec), makeLeaf<IdNode>(name), dimensionList(spec));
+    auto* declaration = makeAt(ASTNodeType::VarDecl, name);
+    declaration->addChildren(typeNode(spec), makeLeaf(ASTNodeType::Id, name), dimensionList(spec));
     return declaration;
 }
 
@@ -562,7 +594,7 @@ void Parser::closeBlock(
 
 auto Parser::functionBody() -> ASTNode*
 {
-    auto* body = makeNode<StatBlockNode>();
+    auto* body = makeNode(ASTNodeType::StatBlock);
     if (expect(TokenType::OpenCubr, "Expected '{' to start the function body") == nullptr)
     {
         return body;
@@ -616,8 +648,8 @@ void Parser::localVariable(
 
     if (const Token* assign = accept(TokenType::Assign))
     {
-        auto* assignment = makeAt<AssignStatNode>(assign);
-        assignment->addChildren(makeLeaf<IdNode>(name), expression());
+        auto* assignment = makeAt(ASTNodeType::AssignStat, assign);
+        assignment->addChildren(makeLeaf(ASTNodeType::Id, name), expression());
         statements.push_back(assignment);
     }
     expect(TokenType::Semi, "Expected ';' after the variable declaration");
@@ -625,7 +657,7 @@ void Parser::localVariable(
 
 auto Parser::block() -> ASTNode*
 {
-    auto* body = makeNode<StatBlockNode>();
+    auto* body = makeNode(ASTNodeType::StatBlock);
     if (expect(TokenType::OpenCubr, "Expected '{' to start the block") == nullptr)
     {
         return body;
@@ -686,7 +718,7 @@ auto Parser::ifStatement() -> ASTNode*
     {
         if (check(TokenType::If))
         {
-            elseBlock = makeNode<StatBlockNode>();
+            elseBlock = makeNode(ASTNodeType::StatBlock);
             elseBlock->addChild(ifStatement());
         }
         else
@@ -696,9 +728,9 @@ auto Parser::ifStatement() -> ASTNode*
     }
     else
     {
-        elseBlock = makeNode<StatBlockNode>();
+        elseBlock = makeNode(ASTNodeType::StatBlock);
     }
-    auto* statement = makeAt<IfStatNode>(keyword);
+    auto* statement = makeAt(ASTNodeType::IfStat, keyword);
     statement->addChildren(condition, thenBlock, elseBlock);
     return statement;
 }
@@ -707,7 +739,7 @@ auto Parser::whileStatement() -> ASTNode*
 {
     const Token* keyword = advance();
     ASTNode* condition = expression();
-    auto* statement = makeAt<WhileStatNode>(keyword);
+    auto* statement = makeAt(ASTNodeType::WhileStat, keyword);
     statement->addChildren(condition, block());
     return statement;
 }
@@ -724,7 +756,7 @@ auto Parser::readStatement() -> ASTNode*
     }
     expect(TokenType::ClosePar, "Expected ')' after the variable");
     expect(TokenType::Semi, "Expected ';' after 'read'");
-    auto* statement = makeAt<GetStatNode>(keyword);
+    auto* statement = makeAt(ASTNodeType::GetStat, keyword);
     statement->addChild(target);
     return statement;
 }
@@ -736,7 +768,7 @@ auto Parser::printStatement() -> ASTNode*
     ASTNode* value = expression();
     expect(TokenType::ClosePar, "Expected ')' after the value");
     expect(TokenType::Semi, "Expected ';' after 'print'");
-    auto* statement = makeAt<PutStatNode>(keyword);
+    auto* statement = makeAt(ASTNodeType::PutStat, keyword);
     statement->addChild(value);
     return statement;
 }
@@ -744,7 +776,7 @@ auto Parser::printStatement() -> ASTNode*
 auto Parser::returnStatement() -> ASTNode*
 {
     const Token* keyword = advance();
-    auto* statement = makeAt<ReturnStatNode>(keyword);
+    auto* statement = makeAt(ASTNodeType::ReturnStat, keyword);
     if (accept(TokenType::Semi) != nullptr)
     {
         return statement;
@@ -761,7 +793,7 @@ auto Parser::expressionStatement() -> ASTNode*
     {
         ASTNode* value = expression();
         expect(TokenType::Semi, "Expected ';' after the assignment");
-        auto* statement = makeAt<AssignStatNode>(assign);
+        auto* statement = makeAt(ASTNodeType::AssignStat, assign);
         statement->addChildren(target, value);
         return statement;
     }
@@ -805,18 +837,18 @@ auto Parser::binary(
     {
     case TokenType::Plus:
     case TokenType::Minus:
-        node = makeLeaf<AddOpNode>(op);
+        node = makeLeaf(ASTNodeType::AddOp, op);
         break;
     case TokenType::Mult:
     case TokenType::Div:
-        node = makeLeaf<MultOpNode>(op);
+        node = makeLeaf(ASTNodeType::MultOp, op);
         break;
     case TokenType::AndAnd:
     case TokenType::OrOr:
-        node = makeLeaf<LogicOpNode>(op);
+        node = makeLeaf(ASTNodeType::LogicOp, op);
         break;
     default:
-        node = makeLeaf<RelOpNode>(op);
+        node = makeLeaf(ASTNodeType::RelOp, op);
         break;
     }
     node->addChildren(left, right);
@@ -827,13 +859,13 @@ auto Parser::unary() -> ASTNode*
 {
     if (const Token* bang = accept(TokenType::Bang))
     {
-        auto* node = makeAt<NotNode>(bang);
+        auto* node = makeAt(ASTNodeType::Not, bang);
         node->addChild(unary());
         return node;
     }
     if (const Token* sign = checkOneOf({TokenType::Plus, TokenType::Minus}) ? advance() : nullptr)
     {
-        auto* node = makeLeaf<SignNode>(sign);
+        auto* node = makeLeaf(ASTNodeType::Sign, sign);
         node->addChild(unary());
         return node;
     }
@@ -846,9 +878,9 @@ auto Parser::postfix() -> ASTNode*
     switch (token->type)
     {
     case TokenType::IntNum:
-        return makeLeaf<IntLitNode>(advance());
+        return makeLeaf(ASTNodeType::IntLit, advance());
     case TokenType::FloatNum:
-        return makeLeaf<FloatLitNode>(advance());
+        return makeLeaf(ASTNodeType::FloatLit, advance());
     case TokenType::OpenPar: {
         advance();
         ASTNode* inner = expression();
@@ -859,7 +891,7 @@ auto Parser::postfix() -> ASTNode*
         ASTNode* node = memberAccess();
         while (const Token* dotToken = accept(TokenType::Dot))
         {
-            auto* dot = makeAt<DotNode>(dotToken);
+            auto* dot = makeAt(ASTNodeType::Dot, dotToken);
             dot->addChildren(node, memberAccess());
             node = dot;
         }
@@ -869,7 +901,7 @@ auto Parser::postfix() -> ASTNode*
         if (isErrorToken(token->type))
         {
             syntaxError("Expected an expression", token);
-            return makeLeaf<IntLitNode>(advance(), "0");
+            return makeLeaf(ASTNodeType::IntLit, advance(), "0");
         }
         syntaxError("Expected an expression", token);
         return nullptr;
@@ -883,11 +915,11 @@ auto Parser::memberAccess() -> ASTNode*
     {
         return nullptr;
     }
-    ASTNode* id = makeLeaf<IdNode>(name);
+    ASTNode* id = makeLeaf(ASTNodeType::Id, name);
 
     if (check(TokenType::OpenPar))
     {
-        auto* call = makeAt<FCallNode>(name);
+        auto* call = makeAt(ASTNodeType::FCall, name);
         call->addChildren(arguments(), id);
         return call;
     }
@@ -896,15 +928,15 @@ auto Parser::memberAccess() -> ASTNode*
     {
         return id;
     }
-    auto* indices = makeNode<IndexListNode>();
+    auto* indices = makeNode(ASTNodeType::IndexList);
     while (accept(TokenType::OpenSqBr) != nullptr)
     {
-        auto* index = makeNode<DimNode>();
+        auto* index = makeNode(ASTNodeType::Dim);
         index->addChild(expression());
         indices->addChild(index);
         expect(TokenType::CloseSqBr, "Expected ']' after the index");
     }
-    auto* element = makeAt<DataMemberNode>(name);
+    auto* element = makeAt(ASTNodeType::DataMember, name);
     element->addChildren(id, indices);
     return element;
 }
@@ -912,7 +944,7 @@ auto Parser::memberAccess() -> ASTNode*
 auto Parser::arguments() -> ASTNode*
 {
     advance();
-    auto* list = makeNode<AParamsNode>();
+    auto* list = makeNode(ASTNodeType::AParams);
     if (!check(TokenType::ClosePar))
     {
         do
