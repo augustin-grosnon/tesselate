@@ -92,6 +92,7 @@ struct Function
     std::string_view owner;
     Type result;
     std::vector<std::pair<std::string_view, Type>> parameters;
+    const ASTNode* definition = nullptr;
     ASTNode* body = nullptr;
     std::string key;
     std::string symbol;
@@ -100,6 +101,7 @@ struct Function
 
 struct Class
 {
+    const ASTNode* definition = nullptr;
     std::string_view name;
     std::vector<std::string_view> bases;
     std::vector<Field> ownFields;

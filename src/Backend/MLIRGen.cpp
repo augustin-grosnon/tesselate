@@ -96,6 +96,7 @@ public:
         , model_(model)
         , sources_(sources)
         , resolution_(resolution)
+        , here_(builder_.getUnknownLoc())
     {
     }
 
@@ -135,6 +136,7 @@ private:
     std::map<std::string_view, mlir::LLVM::LLVMStructType, std::less<>> structTypes_;
     const SourceMap& sources_;
     const Resolution& resolution_;
+    mlir::Location here_;
     bool failed_ = false;
     mlir::OwningOpRef<mlir::ModuleOp> module_;
     std::vector<std::map<std::string_view, Variable, std::less<>>> scopes_;
@@ -156,9 +158,48 @@ private:
         );
     }
 
-    [[nodiscard]] auto unknown() -> mlir::Location
+    [[nodiscard]] auto here() -> mlir::Location
     {
-        return builder_.getUnknownLoc();
+        return here_;
+    }
+
+    class Here
+    {
+    public:
+
+        Here(
+            mlir::Location& slot, mlir::Location place
+        )
+            : slot_(slot)
+            , saved_(slot)
+        {
+            slot_ = place;
+        }
+        ~Here()
+        {
+            slot_ = saved_;
+        }
+        Here(const Here&) = delete;
+        auto operator=(const Here&) -> Here& = delete;
+        Here(Here&&) = delete;
+        auto operator=(Here&&) -> Here& = delete;
+
+    private:
+
+        mlir::Location& slot_;
+        mlir::Location saved_;
+    };
+
+    [[nodiscard]] auto nowhere() -> Here
+    {
+        return {here_, builder_.getUnknownLoc()};
+    }
+
+    [[nodiscard]] auto at(
+        const ASTNode* node
+    ) -> Here
+    {
+        return {here_, node != nullptr ? location(*node) : builder_.getUnknownLoc()};
     }
 
     [[nodiscard]] auto i1() -> mlir::Type
@@ -185,28 +226,25 @@ private:
         int64_t value
     ) -> mlir::Value
     {
-        return mlir::arith::ConstantOp::create(
-            builder_, unknown(), builder_.getI64IntegerAttr(value)
-        );
+        return mlir::arith::ConstantOp::create(builder_, here(), builder_.getI64IntegerAttr(value));
     }
 
     [[nodiscard]] auto floatConstant(
         double value
     ) -> mlir::Value
     {
-        return mlir::arith::ConstantOp::create(
-            builder_, unknown(), builder_.getF64FloatAttr(value)
-        );
+        return mlir::arith::ConstantOp::create(builder_, here(), builder_.getF64FloatAttr(value));
     }
 
     void declareRuntime()
     {
+        const Here outside = nowhere();
         const mlir::OpBuilder::InsertionGuard guard(builder_);
         builder_.setInsertionPointToStart(module_->getBody());
         for (const char* name : {"tsl_index_error", "tsl_division_error"})
         {
             auto function = mlir::func::FuncOp::create(
-                builder_, unknown(), name, builder_.getFunctionType({}, {})
+                builder_, here(), name, builder_.getFunctionType({}, {})
             );
             function.setPrivate();
         }
@@ -309,7 +347,7 @@ private:
             }
             tsl::ClassOp::create(
                 builder_,
-                unknown(),
+                here(),
                 builder_.getStringAttr(info.name),
                 mlir::TypeAttr::get(structTypes_.at(info.name)),
                 builder_.getArrayAttr(fields),
@@ -367,6 +405,7 @@ private:
         const Function& function
     ) -> mlir::func::FuncOp
     {
+        const Here outside = nowhere();
         if (auto existing = lookupFunction(function.symbol))
         {
             return existing;
@@ -374,7 +413,10 @@ private:
         const mlir::OpBuilder::InsertionGuard guard(builder_);
         builder_.setInsertionPointToEnd(module_->getBody());
         auto declaration = mlir::func::FuncOp::create(
-            builder_, unknown(), function.symbol, functionType(function)
+            builder_,
+            function.definition != nullptr ? location(*function.definition) : here(),
+            function.symbol,
+            functionType(function)
         );
         if (function.imported)
         {
@@ -390,7 +432,7 @@ private:
         const mlir::OpBuilder::InsertionGuard guard(builder_);
         builder_.setInsertionPointToStart(entry_);
         const mlir::Value address = mlir::LLVM::AllocaOp::create(
-            builder_, unknown(), pointer(), storageType(type), constant(1)
+            builder_, here(), pointer(), storageType(type), constant(1)
         );
         Variable variable{
             .address = address,
@@ -408,9 +450,9 @@ private:
     {
         mlir::LLVM::MemsetOp::create(
             builder_,
-            unknown(),
+            here(),
             address,
-            mlir::arith::ConstantOp::create(builder_, unknown(), builder_.getI8IntegerAttr(0)),
+            mlir::arith::ConstantOp::create(builder_, here(), builder_.getI8IntegerAttr(0)),
             sizeOf(type),
             false
         );
@@ -420,7 +462,7 @@ private:
         }
         const mlir::func::FuncOp initializer = objectInitializer(type.name);
         forEachElement(address, type, {}, [&](mlir::Value element) -> void {
-            mlir::func::CallOp::create(builder_, unknown(), initializer, mlir::ValueRange{element});
+            mlir::func::CallOp::create(builder_, here(), initializer, mlir::ValueRange{element});
         });
     }
 
@@ -428,6 +470,7 @@ private:
         std::string_view className
     ) -> mlir::func::FuncOp
     {
+        const Here outside = at(model_.classNamed(className).definition);
         const std::string symbol = "init." + std::string(className);
         if (auto existing = lookupFunction(symbol))
         {
@@ -437,16 +480,16 @@ private:
         const mlir::OpBuilder::InsertionGuard guard(builder_);
         builder_.setInsertionPointToEnd(module_->getBody());
         auto function = mlir::func::FuncOp::create(
-            builder_, unknown(), symbol, builder_.getFunctionType({pointer()}, {})
+            builder_, here(), symbol, builder_.getFunctionType({pointer()}, {})
         );
         function.setPrivate();
         builder_.setInsertionPointToStart(function.addEntryBlock());
         const mlir::Value self = function.getArgument(0);
         mlir::LLVM::StoreOp::create(
             builder_,
-            unknown(),
+            here(),
             tsl::ClassIdOp::create(
-                builder_, unknown(), i64(), mlir::FlatSymbolRefAttr::get(&context_, info.name)
+                builder_, here(), i64(), mlir::FlatSymbolRefAttr::get(&context_, info.name)
             )
                 .getId(),
             staticFieldAddress(self, info, 0)
@@ -464,13 +507,11 @@ private:
                 field.type,
                 {},
                 [&](mlir::Value element) -> void {
-                    mlir::func::CallOp::create(
-                        builder_, unknown(), nested, mlir::ValueRange{element}
-                    );
+                    mlir::func::CallOp::create(builder_, here(), nested, mlir::ValueRange{element});
                 }
             );
         }
-        mlir::func::ReturnOp::create(builder_, unknown());
+        mlir::func::ReturnOp::create(builder_, here());
         return function;
     }
 
@@ -480,7 +521,7 @@ private:
     {
         return mlir::LLVM::GEPOp::create(
             builder_,
-            unknown(),
+            here(),
             pointer(),
             structTypes_.at(info.name),
             object,
@@ -505,7 +546,7 @@ private:
         }
         const mlir::Value address = tsl::FieldAddrOp::create(
             builder_,
-            unknown(),
+            here(),
             pointer(),
             object,
             mlir::FlatSymbolRefAttr::get(&context_, className),
@@ -523,24 +564,23 @@ private:
         auto* header = new mlir::Block();
         auto* bodyBlock = new mlir::Block();
         auto* exit = new mlir::Block();
-        header->addArgument(i64(), unknown());
+        header->addArgument(i64(), here());
         region->push_back(header);
         region->push_back(bodyBlock);
         region->push_back(exit);
 
-        mlir::cf::BranchOp::create(builder_, unknown(), header, mlir::ValueRange{constant(0)});
+        mlir::cf::BranchOp::create(builder_, here(), header, mlir::ValueRange{constant(0)});
         builder_.setInsertionPointToStart(header);
         const mlir::Value index = header->getArgument(0);
         const mlir::Value more = mlir::arith::CmpIOp::create(
-            builder_, unknown(), mlir::arith::CmpIPredicate::slt, index, count
+            builder_, here(), mlir::arith::CmpIPredicate::slt, index, count
         );
-        mlir::cf::CondBranchOp::create(builder_, unknown(), more, bodyBlock, exit);
+        mlir::cf::CondBranchOp::create(builder_, here(), more, bodyBlock, exit);
 
         builder_.setInsertionPointToStart(bodyBlock);
         body(index);
-        const mlir::Value next =
-            mlir::arith::AddIOp::create(builder_, unknown(), index, constant(1));
-        mlir::cf::BranchOp::create(builder_, unknown(), header, mlir::ValueRange{next});
+        const mlir::Value next = mlir::arith::AddIOp::create(builder_, here(), index, constant(1));
+        mlir::cf::BranchOp::create(builder_, here(), header, mlir::ValueRange{next});
         builder_.setInsertionPointToStart(exit);
     }
 
@@ -554,7 +594,7 @@ private:
         {
             const mlir::Value dimension =
                 size == unsizedDimension ? runtime.at(next++) : constant(size);
-            count = mlir::arith::MulIOp::create(builder_, unknown(), count, dimension);
+            count = mlir::arith::MulIOp::create(builder_, here(), count, dimension);
         }
         return count;
     }
@@ -574,7 +614,7 @@ private:
             body(
                 mlir::LLVM::GEPOp::create(
                     builder_,
-                    unknown(),
+                    here(),
                     pointer(),
                     element,
                     address,
@@ -615,7 +655,7 @@ private:
             if (type.isScalar())
             {
                 const Variable local = declareLocal(name, type);
-                mlir::LLVM::StoreOp::create(builder_, unknown(), value, local.address);
+                mlir::LLVM::StoreOp::create(builder_, here(), value, local.address);
                 continue;
             }
             Variable variable{
@@ -657,8 +697,8 @@ private:
         if (!blockTerminated())
         {
             const mlir::Value zero =
-                mlir::arith::ConstantOp::create(builder_, unknown(), builder_.getI32IntegerAttr(0));
-            mlir::func::ReturnOp::create(builder_, unknown(), mlir::ValueRange{zero});
+                mlir::arith::ConstantOp::create(builder_, here(), builder_.getI32IntegerAttr(0));
+            mlir::func::ReturnOp::create(builder_, here(), mlir::ValueRange{zero});
         }
     }
 
@@ -680,10 +720,10 @@ private:
         {
             const mlir::Value zero =
                 result.kind == Type::Kind::Float ? floatConstant(0.0) : constant(0);
-            mlir::func::ReturnOp::create(builder_, unknown(), mlir::ValueRange{zero});
+            mlir::func::ReturnOp::create(builder_, here(), mlir::ValueRange{zero});
             return;
         }
-        mlir::func::ReturnOp::create(builder_, unknown());
+        mlir::func::ReturnOp::create(builder_, here());
     }
 
     void emitBody(
@@ -733,6 +773,7 @@ private:
         ASTNode& statement
     )
     {
+        const Here inside{here_, statement.getLine() > 0 ? location(statement) : here_};
         switch (statement.getType())
         {
         case ASTNodeType::AssignStat:
@@ -770,15 +811,11 @@ private:
         if (value.type.kind == Type::Kind::Float)
         {
             return mlir::arith::CmpFOp::create(
-                builder_,
-                unknown(),
-                mlir::arith::CmpFPredicate::UNE,
-                value.value,
-                floatConstant(0.0)
+                builder_, here(), mlir::arith::CmpFPredicate::UNE, value.value, floatConstant(0.0)
             );
         }
         return mlir::arith::CmpIOp::create(
-            builder_, unknown(), mlir::arith::CmpIPredicate::ne, value.value, constant(0)
+            builder_, here(), mlir::arith::CmpIPredicate::ne, value.value, constant(0)
         );
     }
 
@@ -807,7 +844,7 @@ private:
             emitStatements(*body);
             if (!blockTerminated())
             {
-                mlir::cf::BranchOp::create(builder_, unknown(), after);
+                mlir::cf::BranchOp::create(builder_, here(), after);
             }
         }
         builder_.setInsertionPointToStart(after);
@@ -828,13 +865,13 @@ private:
 
         builder_.setInsertionPointToStart(header);
         const mlir::Value condition = truth(evaluate(*children(statement)[0]));
-        mlir::cf::CondBranchOp::create(builder_, unknown(), condition, body, after);
+        mlir::cf::CondBranchOp::create(builder_, here(), condition, body, after);
 
         builder_.setInsertionPointToStart(body);
         emitStatements(*children(statement)[1]);
         if (!blockTerminated())
         {
-            mlir::cf::BranchOp::create(builder_, unknown(), header);
+            mlir::cf::BranchOp::create(builder_, here(), header);
         }
         builder_.setInsertionPointToStart(after);
     }
@@ -843,7 +880,6 @@ private:
         ASTNode& statement
     )
     {
-        const mlir::Location here = location(statement);
         std::optional<Expr> result;
         if (!children(statement).empty())
         {
@@ -852,23 +888,23 @@ private:
         if (current_ == nullptr)
         {
             const mlir::Value zero =
-                mlir::arith::ConstantOp::create(builder_, unknown(), builder_.getI32IntegerAttr(0));
-            mlir::func::ReturnOp::create(builder_, here, mlir::ValueRange{zero});
+                mlir::arith::ConstantOp::create(builder_, here(), builder_.getI32IntegerAttr(0));
+            mlir::func::ReturnOp::create(builder_, here(), mlir::ValueRange{zero});
         }
         else if (result && current_->result.isObject())
         {
             copyObject(resultSlot_, current_->result, *result);
-            mlir::func::ReturnOp::create(builder_, here);
+            mlir::func::ReturnOp::create(builder_, here());
         }
         else if (result && current_->result.isScalar())
         {
             mlir::func::ReturnOp::create(
-                builder_, here, mlir::ValueRange{convert(*result, current_->result.kind)}
+                builder_, here(), mlir::ValueRange{convert(*result, current_->result.kind)}
             );
         }
         else
         {
-            mlir::func::ReturnOp::create(builder_, here);
+            mlir::func::ReturnOp::create(builder_, here());
         }
         startUnreachableBlock();
     }
@@ -880,7 +916,7 @@ private:
         const Expr place = address(target);
         const mlir::Value value =
             tsl::ReadOp::create(builder_, location(target), storageType(place.type));
-        mlir::LLVM::StoreOp::create(builder_, unknown(), value, place.value);
+        mlir::LLVM::StoreOp::create(builder_, here(), value, place.value);
     }
 
     [[nodiscard]] auto convert(
@@ -893,9 +929,9 @@ private:
         }
         if (kind == Type::Kind::Float)
         {
-            return mlir::arith::SIToFPOp::create(builder_, unknown(), f64(), value.value);
+            return mlir::arith::SIToFPOp::create(builder_, here(), f64(), value.value);
         }
-        return mlir::arith::FPToSIOp::create(builder_, unknown(), i64(), value.value);
+        return mlir::arith::FPToSIOp::create(builder_, here(), i64(), value.value);
     }
 
     void emitAssignment(
@@ -924,23 +960,23 @@ private:
         mlir::Value destination, mlir::Value source, const Type& type
     )
     {
-        mlir::LLVM::MemcpyOp::create(builder_, unknown(), destination, source, sizeOf(type), false);
+        mlir::LLVM::MemcpyOp::create(builder_, here(), destination, source, sizeOf(type), false);
     }
 
     [[nodiscard]] auto sizeOf(
         const Type& type
     ) -> mlir::Value
     {
-        const mlir::Value null = mlir::LLVM::ZeroOp::create(builder_, unknown(), pointer());
+        const mlir::Value null = mlir::LLVM::ZeroOp::create(builder_, here(), pointer());
         const mlir::Value end = mlir::LLVM::GEPOp::create(
             builder_,
-            unknown(),
+            here(),
             pointer(),
             storageType(type),
             null,
             llvm::ArrayRef<mlir::LLVM::GEPArg>{1}
         );
-        return mlir::LLVM::PtrToIntOp::create(builder_, unknown(), i64(), end);
+        return mlir::LLVM::PtrToIntOp::create(builder_, here(), i64(), end);
     }
 
     void copyObject(
@@ -964,8 +1000,8 @@ private:
             if (field.type.isScalar())
             {
                 const mlir::Value value =
-                    mlir::LLVM::LoadOp::create(builder_, unknown(), storageType(field.type), from);
-                mlir::LLVM::StoreOp::create(builder_, unknown(), value, to);
+                    mlir::LLVM::LoadOp::create(builder_, here(), storageType(field.type), from);
+                mlir::LLVM::StoreOp::create(builder_, here(), value, to);
             }
             else
             {
@@ -980,7 +1016,7 @@ private:
     {
         if (value.type.isScalar())
         {
-            tsl::WriteOp::create(builder_, unknown(), value.value);
+            tsl::WriteOp::create(builder_, here(), value.value);
             return;
         }
         if (value.type.isArray())
@@ -989,7 +1025,7 @@ private:
             return;
         }
         mlir::func::CallOp::create(
-            builder_, unknown(), objectPrinter(value.type.name), mlir::ValueRange{value.value}
+            builder_, here(), objectPrinter(value.type.name), mlir::ValueRange{value.value}
         );
     }
 
@@ -1018,7 +1054,7 @@ private:
         mlir::Value offset
     )
     {
-        tsl::WriteTextOp::create(builder_, unknown(), builder_.getStringAttr("["));
+        tsl::WriteTextOp::create(builder_, here(), builder_.getStringAttr("["));
         loop(sizes[dimension], [&](mlir::Value index) -> void {
             mlir::Region* region = builder_.getInsertionBlock()->getParent();
             auto* separator = new mlir::Block();
@@ -1026,18 +1062,18 @@ private:
             region->push_back(separator);
             region->push_back(item);
             const mlir::Value first = mlir::arith::CmpIOp::create(
-                builder_, unknown(), mlir::arith::CmpIPredicate::eq, index, constant(0)
+                builder_, here(), mlir::arith::CmpIPredicate::eq, index, constant(0)
             );
-            mlir::cf::CondBranchOp::create(builder_, unknown(), first, item, separator);
+            mlir::cf::CondBranchOp::create(builder_, here(), first, item, separator);
             builder_.setInsertionPointToStart(separator);
-            tsl::WriteTextOp::create(builder_, unknown(), builder_.getStringAttr(", "));
-            mlir::cf::BranchOp::create(builder_, unknown(), item);
+            tsl::WriteTextOp::create(builder_, here(), builder_.getStringAttr(", "));
+            mlir::cf::BranchOp::create(builder_, here(), item);
             builder_.setInsertionPointToStart(item);
 
             const mlir::Value scaled =
-                mlir::arith::MulIOp::create(builder_, unknown(), offset, sizes[dimension]);
+                mlir::arith::MulIOp::create(builder_, here(), offset, sizes[dimension]);
             const mlir::Value position =
-                mlir::arith::AddIOp::create(builder_, unknown(), scaled, index);
+                mlir::arith::AddIOp::create(builder_, here(), scaled, index);
             if (dimension + 1 < sizes.size())
             {
                 printDimension(base, type, sizes, dimension + 1, position);
@@ -1045,7 +1081,7 @@ private:
             }
             const mlir::Value element = mlir::LLVM::GEPOp::create(
                 builder_,
-                unknown(),
+                here(),
                 pointer(),
                 elementType(type),
                 base,
@@ -1057,7 +1093,7 @@ private:
                 emitPrint(
                     Expr{
                         .value = mlir::LLVM::LoadOp::create(
-                            builder_, unknown(), storageType(elementType), element
+                            builder_, here(), storageType(elementType), element
                         ),
                         .type = elementType,
                         .reference = false,
@@ -1077,13 +1113,14 @@ private:
                 );
             }
         });
-        tsl::WriteTextOp::create(builder_, unknown(), builder_.getStringAttr("]"));
+        tsl::WriteTextOp::create(builder_, here(), builder_.getStringAttr("]"));
     }
 
     auto objectPrinter(
         std::string_view className
     ) -> mlir::func::FuncOp
     {
+        const Here outside = at(model_.classNamed(className).definition);
         const std::string symbol = "print." + std::string(className);
         if (auto existing = lookupFunction(symbol))
         {
@@ -1093,27 +1130,27 @@ private:
         const mlir::OpBuilder::InsertionGuard guard(builder_);
         builder_.setInsertionPointToEnd(module_->getBody());
         auto function = mlir::func::FuncOp::create(
-            builder_, unknown(), symbol, builder_.getFunctionType({pointer()}, {})
+            builder_, here(), symbol, builder_.getFunctionType({pointer()}, {})
         );
         function.setPrivate();
         builder_.setInsertionPointToStart(function.addEntryBlock());
         const mlir::Value self = function.getArgument(0);
         tsl::WriteTextOp::create(
-            builder_, unknown(), builder_.getStringAttr(std::string(className) + "{")
+            builder_, here(), builder_.getStringAttr(std::string(className) + "{")
         );
         for (size_t i = 0; i < info.layout.size(); ++i)
         {
             const Field& field = info.layout[i];
             const std::string label =
                 std::string(i == 0 ? "" : ", ") + std::string(field.name) + "=";
-            tsl::WriteTextOp::create(builder_, unknown(), builder_.getStringAttr(label));
+            tsl::WriteTextOp::create(builder_, here(), builder_.getStringAttr(label));
             const mlir::Value place = fieldAddress(self, className, field.key, true);
             if (field.type.isScalar())
             {
                 emitPrint(
                     Expr{
                         .value = mlir::LLVM::LoadOp::create(
-                            builder_, unknown(), storageType(field.type), place
+                            builder_, here(), storageType(field.type), place
                         ),
                         .type = field.type,
                         .reference = false,
@@ -1133,8 +1170,8 @@ private:
                 );
             }
         }
-        tsl::WriteTextOp::create(builder_, unknown(), builder_.getStringAttr("}"));
-        mlir::func::ReturnOp::create(builder_, unknown());
+        tsl::WriteTextOp::create(builder_, here(), builder_.getStringAttr("}"));
+        mlir::func::ReturnOp::create(builder_, here());
         return function;
     }
 
@@ -1161,9 +1198,8 @@ private:
             return place;
         }
         return Expr{
-            .value = mlir::LLVM::LoadOp::create(
-                builder_, unknown(), storageType(place.type), place.value
-            ),
+            .value =
+                mlir::LLVM::LoadOp::create(builder_, here(), storageType(place.type), place.value),
             .type = place.type,
             .reference = false,
             .runtimeDimensions = {},
@@ -1202,7 +1238,7 @@ private:
     )
     {
         const mlir::Value outside = mlir::arith::CmpIOp::create(
-            builder_, unknown(), mlir::arith::CmpIPredicate::uge, index, size
+            builder_, here(), mlir::arith::CmpIPredicate::uge, index, size
         );
         trapIf(outside, "tsl_index_error");
     }
@@ -1216,12 +1252,12 @@ private:
         auto* after = new mlir::Block();
         region->push_back(failure);
         region->push_back(after);
-        mlir::cf::CondBranchOp::create(builder_, unknown(), condition, failure, after);
+        mlir::cf::CondBranchOp::create(builder_, here(), condition, failure, after);
         builder_.setInsertionPointToStart(failure);
         mlir::func::CallOp::create(
-            builder_, unknown(), handler, mlir::TypeRange{}, mlir::ValueRange{}
+            builder_, here(), handler, mlir::TypeRange{}, mlir::ValueRange{}
         );
-        mlir::LLVM::UnreachableOp::create(builder_, unknown());
+        mlir::LLVM::UnreachableOp::create(builder_, here());
         builder_.setInsertionPointToStart(after);
     }
 
@@ -1244,8 +1280,8 @@ private:
         {
             const mlir::Value value = convert(evaluate(*children(*index)[0]), Type::Kind::Int);
             checkBounds(value, sizes[dimension]);
-            position = mlir::arith::MulIOp::create(builder_, unknown(), position, sizes[dimension]);
-            position = mlir::arith::AddIOp::create(builder_, unknown(), position, value);
+            position = mlir::arith::MulIOp::create(builder_, here(), position, sizes[dimension]);
+            position = mlir::arith::AddIOp::create(builder_, here(), position, value);
             ++dimension;
         }
         Type type = array.type;
@@ -1255,11 +1291,11 @@ private:
         );
         for (size_t rest = dimension; rest < sizes.size(); ++rest)
         {
-            position = mlir::arith::MulIOp::create(builder_, unknown(), position, sizes[rest]);
+            position = mlir::arith::MulIOp::create(builder_, here(), position, sizes[rest]);
         }
         const mlir::Value element = mlir::LLVM::GEPOp::create(
             builder_,
-            unknown(),
+            here(),
             pointer(),
             elementType(array.type),
             array.value,
@@ -1433,9 +1469,9 @@ private:
         case ASTNodeType::Not: {
             const mlir::Value isZero = mlir::arith::XOrIOp::create(
                 builder_,
-                unknown(),
+                here(),
                 truth(evaluate(*children(node)[0])),
-                mlir::arith::ConstantOp::create(builder_, unknown(), builder_.getBoolAttr(true))
+                mlir::arith::ConstantOp::create(builder_, here(), builder_.getBoolAttr(true))
             );
             return boolean(isZero);
         }
@@ -1447,9 +1483,9 @@ private:
             }
             const mlir::Value negated =
                 value.type.kind == Type::Kind::Float
-                    ? mlir::Value(mlir::arith::NegFOp::create(builder_, unknown(), value.value))
+                    ? mlir::Value(mlir::arith::NegFOp::create(builder_, here(), value.value))
                     : mlir::Value(
-                          mlir::arith::SubIOp::create(builder_, unknown(), constant(0), value.value)
+                          mlir::arith::SubIOp::create(builder_, here(), constant(0), value.value)
                       );
             return Expr{
                 .value = negated,
@@ -1468,7 +1504,7 @@ private:
     ) -> Expr
     {
         return Expr{
-            .value = mlir::arith::ExtUIOp::create(builder_, unknown(), i64(), bit),
+            .value = mlir::arith::ExtUIOp::create(builder_, here(), i64(), bit),
             .type = {.kind = Type::Kind::Int, .name = {}, .dimensions = {}},
             .reference = false,
             .runtimeDimensions = {},
@@ -1481,13 +1517,12 @@ private:
     {
         const bool conjunction = node.getOperator() == Operator::And;
         const mlir::Value left = truth(evaluate(*children(node)[0]));
-        const mlir::Value decided = mlir::arith::ConstantOp::create(
-            builder_, unknown(), builder_.getBoolAttr(!conjunction)
-        );
+        const mlir::Value decided =
+            mlir::arith::ConstantOp::create(builder_, here(), builder_.getBoolAttr(!conjunction));
         mlir::Region* region = builder_.getInsertionBlock()->getParent();
         auto* rightBlock = new mlir::Block();
         auto* after = new mlir::Block();
-        after->addArgument(i1(), unknown());
+        after->addArgument(i1(), here());
         region->push_back(rightBlock);
         region->push_back(after);
         if (conjunction)
@@ -1516,7 +1551,7 @@ private:
         }
         builder_.setInsertionPointToStart(rightBlock);
         const mlir::Value right = truth(evaluate(*children(node)[1]));
-        mlir::cf::BranchOp::create(builder_, unknown(), after, mlir::ValueRange{right});
+        mlir::cf::BranchOp::create(builder_, here(), after, mlir::ValueRange{right});
         builder_.setInsertionPointToStart(after);
         return boolean(after->getArgument(0));
     }
@@ -1547,40 +1582,39 @@ private:
             const bool plus = node.getOperator() == Operator::Plus;
             if (floating)
             {
-                result = plus ? mlir::Value(mlir::arith::AddFOp::create(builder_, unknown(), a, b))
-                              : mlir::Value(mlir::arith::SubFOp::create(builder_, unknown(), a, b));
+                result = plus ? mlir::Value(mlir::arith::AddFOp::create(builder_, here(), a, b))
+                              : mlir::Value(mlir::arith::SubFOp::create(builder_, here(), a, b));
             }
             else
             {
-                result = plus ? mlir::Value(mlir::arith::AddIOp::create(builder_, unknown(), a, b))
-                              : mlir::Value(mlir::arith::SubIOp::create(builder_, unknown(), a, b));
+                result = plus ? mlir::Value(mlir::arith::AddIOp::create(builder_, here(), a, b))
+                              : mlir::Value(mlir::arith::SubIOp::create(builder_, here(), a, b));
             }
         }
         else if (node.getOperator() == Operator::Times)
         {
-            result = floating ? mlir::Value(mlir::arith::MulFOp::create(builder_, unknown(), a, b))
-                              : mlir::Value(mlir::arith::MulIOp::create(builder_, unknown(), a, b));
+            result = floating ? mlir::Value(mlir::arith::MulFOp::create(builder_, here(), a, b))
+                              : mlir::Value(mlir::arith::MulIOp::create(builder_, here(), a, b));
         }
         else
         {
             const mlir::Value isZero =
-                floating
-                    ? mlir::Value(
-                          mlir::arith::CmpFOp::create(
-                              builder_,
-                              unknown(),
-                              mlir::arith::CmpFPredicate::OEQ,
-                              b,
-                              floatConstant(0.0)
-                          )
-                      )
-                    : mlir::Value(
-                          mlir::arith::CmpIOp::create(
-                              builder_, unknown(), mlir::arith::CmpIPredicate::eq, b, constant(0)
-                          )
-                      );
+                floating ? mlir::Value(
+                               mlir::arith::CmpFOp::create(
+                                   builder_,
+                                   here(),
+                                   mlir::arith::CmpFPredicate::OEQ,
+                                   b,
+                                   floatConstant(0.0)
+                               )
+                           )
+                         : mlir::Value(
+                               mlir::arith::CmpIOp::create(
+                                   builder_, here(), mlir::arith::CmpIPredicate::eq, b, constant(0)
+                               )
+                           );
             trapIf(isZero, "tsl_division_error");
-            result = floating ? mlir::Value(mlir::arith::DivFOp::create(builder_, unknown(), a, b))
+            result = floating ? mlir::Value(mlir::arith::DivFOp::create(builder_, here(), a, b))
                               : integerDivision(a, b);
         }
         return Expr{.value = result, .type = type, .reference = false, .runtimeDimensions = {}};
@@ -1591,15 +1625,15 @@ private:
     ) -> mlir::Value
     {
         const mlir::Value byMinusOne = mlir::arith::CmpIOp::create(
-            builder_, unknown(), mlir::arith::CmpIPredicate::eq, divisor, constant(-1)
+            builder_, here(), mlir::arith::CmpIPredicate::eq, divisor, constant(-1)
         );
         const mlir::Value safeDivisor =
-            mlir::arith::SelectOp::create(builder_, unknown(), byMinusOne, constant(1), divisor);
+            mlir::arith::SelectOp::create(builder_, here(), byMinusOne, constant(1), divisor);
         const mlir::Value quotient =
-            mlir::arith::DivSIOp::create(builder_, unknown(), dividend, safeDivisor);
+            mlir::arith::DivSIOp::create(builder_, here(), dividend, safeDivisor);
         const mlir::Value negated =
-            mlir::arith::SubIOp::create(builder_, unknown(), constant(0), dividend);
-        return mlir::arith::SelectOp::create(builder_, unknown(), byMinusOne, negated, quotient);
+            mlir::arith::SubIOp::create(builder_, here(), constant(0), dividend);
+        return mlir::arith::SelectOp::create(builder_, here(), byMinusOne, negated, quotient);
     }
 
     [[nodiscard]] auto compare(
@@ -1630,7 +1664,7 @@ private:
                 predicate = mlir::arith::CmpFPredicate::OGE;
                 break;
             }
-            return mlir::arith::CmpFOp::create(builder_, unknown(), predicate, a, b);
+            return mlir::arith::CmpFOp::create(builder_, here(), predicate, a, b);
         }
         mlir::arith::CmpIPredicate predicate{};
         switch (op)
@@ -1654,7 +1688,7 @@ private:
             predicate = mlir::arith::CmpIPredicate::sge;
             break;
         }
-        return mlir::arith::CmpIOp::create(builder_, unknown(), predicate, a, b);
+        return mlir::arith::CmpIOp::create(builder_, here(), predicate, a, b);
     }
 
     [[nodiscard]] auto call(

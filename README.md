@@ -101,6 +101,7 @@ A program built from `main.tsl` includes every module it imports. Modules can al
 | `-c` | Compile each source file to a module (`.tslo`) without linking |
 | `--emit=<kind>` | `exe` (default), `obj`, `llvm`, `mlir`, `llvm-mlir`, `tokens`, `ast`, `ast-dot`, `symbols`, or `all` to keep every stage in files next to the output |
 | `-O0` to `-O3` | Optimization level, `-O2` by default |
+| `-g` | Keep source locations in the MLIR and LLVM IR stages, and line tables in the program for a debugger |
 | `-Wall` | Also warn about overloading, overriding and shadowing |
 | `-w` | Hide warnings |
 

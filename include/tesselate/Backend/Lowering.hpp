@@ -13,7 +13,7 @@ namespace tesselate
 
 void registerLowerTslPass();
 
-[[nodiscard]] auto lowerToLLVMDialect(mlir::ModuleOp module) -> mlir::LogicalResult;
+[[nodiscard]] auto lowerToLLVMDialect(mlir::ModuleOp module, bool debugInfo) -> mlir::LogicalResult;
 
 } // namespace tesselate
 

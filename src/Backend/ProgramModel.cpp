@@ -174,6 +174,7 @@ void ProgramModel::collectClasses(
     for (const ASTNode* declaration : children(*children(program)[0]))
     {
         Class info;
+        info.definition = declaration;
         info.name = child(*declaration, ASTNodeType::Id)->getData();
         if (const ASTNode* bases = child(*declaration, ASTNodeType::InherList))
         {
@@ -266,6 +267,7 @@ void ProgramModel::collectFunctions(
                 )
             );
         }
+        function.definition = definition;
         function.body = child(*definition, ASTNodeType::StatBlock);
         function.imported = isImportedLine(definition->getLine());
         function.key = signatureKey(function);

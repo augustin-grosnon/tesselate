@@ -78,6 +78,7 @@ struct Options
     int optimization = 2;
     bool warnings = true;
     bool advisory = false;
+    bool debugInfo = false;
 };
 
 void usage()
@@ -93,6 +94,8 @@ void usage()
         "                     llvm-mlir (LLVM dialect), tokens, ast, ast-dot, symbols,\n"
         "                     or all to keep every stage in files next to the output\n"
         "  -O0, -O1, -O2, -O3 Optimization level (default: -O2)\n"
+        "  -g                 Keep source locations in the MLIR and LLVM IR stages and\n"
+        "                     line tables in the program\n"
         "  -w                 Hide warnings\n"
         "  -Wall              Also warn about overloading, overriding and shadowing\n"
         "  -h, --help         Show this help"
@@ -198,6 +201,10 @@ auto parseOptions(
             argument[2] <= '3')
         {
             options.optimization = argument[2] - '0';
+        }
+        else if (argument == "-g")
+        {
+            options.debugInfo = true;
         }
         else if (argument == "-w")
         {
@@ -552,7 +559,9 @@ auto build(
     {
         return failureExitCode;
     }
-    const auto printModule = [&](llvm::raw_ostream& out) -> void { module->print(out); };
+    const auto printModule = [&](llvm::raw_ostream& out) -> void {
+        module->print(out, mlir::OpPrintingFlags().enableDebugInfo(options.debugInfo, true));
+    };
     if (const auto path = stageOutput(options, Emit::Mlir, ".mlir");
         path && writeText(*path, printModule) != 0)
     {
@@ -562,7 +571,7 @@ auto build(
     {
         return 0;
     }
-    if (mlir::failed(tesselate::lowerToLLVMDialect(*module)))
+    if (mlir::failed(tesselate::lowerToLLVMDialect(*module, options.debugInfo)))
     {
         std::println(stderr, "tesselate: internal error while lowering to LLVM");
         return failureExitCode;

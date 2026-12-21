@@ -21,6 +21,7 @@
 #include <mlir/Dialect/LLVMIR/LLVMAttrs.h>
 #include <mlir/Dialect/LLVMIR/LLVMDialect.h>
 #include <mlir/Dialect/LLVMIR/LLVMTypes.h>
+#include <mlir/Dialect/LLVMIR/Transforms/Passes.h>
 #include <mlir/IR/Attributes.h>
 #include <mlir/IR/Block.h>
 #include <mlir/IR/Builders.h>
@@ -474,7 +475,7 @@ void registerLowerTslPass()
 }
 
 auto lowerToLLVMDialect(
-    mlir::ModuleOp module
+    mlir::ModuleOp module, bool debugInfo
 ) -> mlir::LogicalResult
 {
     mlir::PassManager passes(module.getContext());
@@ -486,6 +487,23 @@ auto lowerToLLVMDialect(
     if (mlir::failed(passes.run(module)))
     {
         return mlir::failure();
+    }
+    if (debugInfo)
+    {
+        module.walk([](mlir::LLVM::LLVMFuncOp function) -> void {
+            function.walk([&](mlir::Operation* operation) -> void {
+                if (mlir::isa<mlir::UnknownLoc>(operation->getLoc()))
+                {
+                    operation->setLoc(function.getLoc());
+                }
+            });
+        });
+        mlir::PassManager scopes(module.getContext());
+        scopes.addPass(mlir::LLVM::createDIScopeForLLVMFuncOpPass());
+        if (mlir::failed(scopes.run(module)))
+        {
+            return mlir::failure();
+        }
     }
     module.walk([](mlir::LLVM::LLVMFuncOp function) -> void {
         if (function.isPrivate() && !function.isExternal())
