@@ -333,7 +333,12 @@ void TypeChecker::checkScalarOperands(
         if (type && (type->isArray || !isNumericType(type->baseType)))
         {
             const auto [line, column] = resolveNodePosition(node);
-            errors_.invalidOperandType(op, type->isArray ? "array" : type->baseType, line, column);
+            errors_.report(
+                SemanticErrorKind::InvalidOperandType,
+                {.line = line, .column = column, .length = op.size()},
+                op,
+                type->isArray ? "array" : type->baseType
+            );
             return;
         }
     }
@@ -389,7 +394,11 @@ auto TypeChecker::inferIdentifierType(
     if (sym == nullptr)
     {
         const auto [line, column] = std::pair{node.getLine(), node.getColumn()};
-        errors_.undeclaredVariable(name, line, column);
+        errors_.report(
+            SemanticErrorKind::UndeclaredVariable,
+            {.line = line, .column = column, .length = name.size()},
+            name
+        );
         return std::nullopt;
     }
     symbolTable_.addReference(
@@ -427,13 +436,23 @@ auto TypeChecker::inferArithmeticType(
     {
         const std::string_view badType =
             !isNumericType(leftType->baseType) ? leftType->baseType : rightType->baseType;
-        errors_.invalidOperandType(node.getData(), badType, line, column);
+        errors_.report(
+            SemanticErrorKind::InvalidOperandType,
+            {.line = line, .column = column, .length = (node.getData()).size()},
+            node.getData(),
+            badType
+        );
         return std::nullopt;
     }
 
     if (leftType->baseType != rightType->baseType)
     {
-        errors_.typeMismatch(leftType->baseType, rightType->baseType, line, column, 1);
+        errors_.report(
+            SemanticErrorKind::TypeMismatch,
+            {.line = line, .column = column, .length = 1},
+            leftType->baseType,
+            rightType->baseType
+        );
         return std::nullopt;
     }
 
@@ -473,7 +492,11 @@ auto TypeChecker::inferFunctionCallType(
         symbolTable_.collectFunctionsByName(funcName, candidates);
         if (candidates.empty())
         {
-            errors_.undeclaredFunction(funcName, nameLine, nameColumn);
+            errors_.report(
+                SemanticErrorKind::UndeclaredFunction,
+                {.line = nameLine, .column = nameColumn, .length = funcName.size()},
+                funcName
+            );
             return std::nullopt;
         }
 
@@ -672,7 +695,12 @@ auto TypeChecker::checkAssignment(
 {
     if (!isAssignableType(left.baseType, right.baseType))
     {
-        errors_.typeMismatch(left.baseType, right.baseType, line, column, length);
+        errors_.report(
+            SemanticErrorKind::TypeMismatch,
+            {.line = line, .column = column, .length = length},
+            left.baseType,
+            right.baseType
+        );
         return false;
     }
 
@@ -743,7 +771,11 @@ auto TypeChecker::checkArrayAccess(
 {
     if (!arrayType.isArray)
     {
-        errors_.nonArrayIndexed(arrayType.baseType, line, column, length);
+        errors_.report(
+            SemanticErrorKind::NonArrayIndexed,
+            {.line = line, .column = column, .length = length},
+            arrayType.baseType
+        );
         return std::nullopt;
     }
 
@@ -822,8 +854,11 @@ void TypeChecker::validateArgumentList(
 
     if (actualCount != expectedCount)
     {
-        errors_.argumentCountMismatch(
-            expectedCount, actualCount, errorLine, errorColumn, errorLength
+        errors_.report(
+            SemanticErrorKind::ArgumentCountMismatch,
+            {.line = errorLine, .column = errorColumn, .length = errorLength},
+            expectedCount,
+            actualCount
         );
         return;
     }
@@ -871,13 +906,14 @@ void TypeChecker::validateArgumentList(
 
         if (!isAssignableType(param.type, argType->baseType))
         {
-            errors_.argumentTypeMismatch(
+            errors_.report(
+                SemanticErrorKind::ArgumentTypeMismatch,
+                {.line = argNode->getLine(),
+                 .column = argNode->getColumn(),
+                 .length = std::max(argNode->getData().size(), size_t{1})},
                 param.name,
                 param.type,
-                argType->baseType,
-                argNode->getLine(),
-                argNode->getColumn(),
-                std::max(argNode->getData().size(), size_t{1})
+                argType->baseType
             );
         }
     }
@@ -1139,11 +1175,12 @@ void TypeChecker::validateArrayIndices(
         const auto [line, column] = resolveNodePosition(*expr);
         if (idxType->baseType != "int" || idxType->isArray)
         {
-            errors_.invalidArrayIndexType(
-                idxType->baseType,
-                line > 0 ? line : fallbackLine,
-                column > 0 ? column : fallbackColumn,
-                std::max(expr->getData().size(), fallbackLength)
+            errors_.report(
+                SemanticErrorKind::InvalidArrayIndexType,
+                {.line = line > 0 ? line : fallbackLine,
+                 .column = column > 0 ? column : fallbackColumn,
+                 .length = std::max(expr->getData().size(), fallbackLength)},
+                idxType->baseType
             );
             continue;
         }
@@ -1161,13 +1198,14 @@ void TypeChecker::validateArrayIndices(
                     static_cast<int64_t>(std::numeric_limits<int>::min()),
                     static_cast<int64_t>(std::numeric_limits<int>::max())
                 );
-                errors_.arrayIndexOutOfBounds(
+                errors_.report(
+                    SemanticErrorKind::ArrayIndexOutOfBounds,
+                    {.line = line > 0 ? line : fallbackLine,
+                     .column = column > 0 ? column : fallbackColumn,
+                     .length = std::max(expr->getData().size(), fallbackLength)},
                     static_cast<size_t>(dimIdx + 1),
                     declaredDim - 1,
-                    static_cast<int>(clamped),
-                    line > 0 ? line : fallbackLine,
-                    column > 0 ? column : fallbackColumn,
-                    std::max(expr->getData().size(), fallbackLength)
+                    static_cast<int>(clamped)
                 );
             }
         }
@@ -1219,7 +1257,12 @@ auto TypeChecker::resolveClassMemberType(
             }
             else if (!hasMethodDiagnostic && !hasMemberDiagnostic)
             {
-                errors_.undefinedMember(memberName, ownerTypeName, memberLine, memberCol);
+                errors_.report(
+                    SemanticErrorKind::UndefinedMember,
+                    {.line = memberLine, .column = memberCol, .length = memberName.size()},
+                    memberName,
+                    ownerTypeName
+                );
             }
             return std::nullopt;
         }
@@ -1281,7 +1324,12 @@ auto TypeChecker::resolveClassMemberType(
 
     if (!hasMemberDiagnostic && !hasMethodDiagnostic)
     {
-        errors_.undefinedMember(memberName, ownerTypeName, memberLine, memberCol);
+        errors_.report(
+            SemanticErrorKind::UndefinedMember,
+            {.line = memberLine, .column = memberCol, .length = memberName.size()},
+            memberName,
+            ownerTypeName
+        );
     }
     return std::nullopt;
 }
@@ -1306,8 +1354,13 @@ void TypeChecker::checkMemberVisibility(
 
     if (vis == Visibility::Private && currentClassContext_ != ownerTypeName)
     {
-        errors_.privateMemberAccess(
-            memberName, ownerTypeName, memberNode.getLine(), memberNode.getColumn()
+        errors_.report(
+            SemanticErrorKind::PrivateMemberAccess,
+            {.line = memberNode.getLine(),
+             .column = memberNode.getColumn(),
+             .length = memberName.size()},
+            memberName,
+            ownerTypeName
         );
     }
 }

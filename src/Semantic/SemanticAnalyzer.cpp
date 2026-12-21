@@ -329,7 +329,11 @@ void SemanticAnalyzer::functionDefinition(
 
     if (sig->returnType != "void" && !hasReturnStatement_)
     {
-        errorCollector_.missingReturnStatement(sig->name, sig->line, sig->column);
+        errorCollector_.report(
+            SemanticErrorKind::MissingReturnStatement,
+            {.line = sig->line, .column = sig->column, .length = sig->name.size()},
+            sig->name
+        );
     }
 
     typeChecker_.clearCurrentClassContext();
@@ -348,7 +352,9 @@ void SemanticAnalyzer::statementBlock(
         if (foundReturn)
         {
             const auto [line, column] = resolvePosition(child, &node);
-            errorCollector_.unreachableCode(line, column, 1);
+            errorCollector_.report(
+                SemanticErrorKind::UnreachableCode, {.line = line, .column = column, .length = 1}
+            );
         }
 
         visit(*child);
@@ -599,13 +605,22 @@ void SemanticAnalyzer::validateClassInheritance(
     {
         if (parent == classInfo.name)
         {
-            errorCollector_.selfInheritance(classInfo.name, classLine, classCol);
+            errorCollector_.report(
+                SemanticErrorKind::SelfInheritance,
+                {.line = classLine, .column = classCol, .length = classInfo.name.size()},
+                classInfo.name
+            );
             continue;
         }
 
         if (seenParents.contains(parent))
         {
-            errorCollector_.duplicateInheritance(classInfo.name, parent, classLine, classCol);
+            errorCollector_.report(
+                SemanticErrorKind::DuplicateInheritance,
+                {.line = classLine, .column = classCol, .length = parent.size()},
+                classInfo.name,
+                parent
+            );
             continue;
         }
 
@@ -613,16 +628,24 @@ void SemanticAnalyzer::validateClassInheritance(
         {
             if (symbolTable_.inheritsFrom(parent, previousParent))
             {
-                errorCollector_.redundantInheritance(
-                    classInfo.name, previousParent, parent, classLine, classCol
+                errorCollector_.report(
+                    SemanticErrorKind::RedundantInheritance,
+                    {.line = classLine, .column = classCol, .length = parent.size()},
+                    classInfo.name,
+                    previousParent,
+                    parent
                 );
                 break;
             }
 
             if (symbolTable_.inheritsFrom(previousParent, parent))
             {
-                errorCollector_.redundantInheritance(
-                    classInfo.name, parent, previousParent, classLine, classCol
+                errorCollector_.report(
+                    SemanticErrorKind::RedundantInheritance,
+                    {.line = classLine, .column = classCol, .length = previousParent.size()},
+                    classInfo.name,
+                    parent,
+                    previousParent
                 );
                 break;
             }
@@ -633,7 +656,11 @@ void SemanticAnalyzer::validateClassInheritance(
         const ClassEntry* parentEntry = symbolTable_.lookupClass(parent);
         if (parentEntry == nullptr)
         {
-            errorCollector_.undeclaredClass(parent, classLine, classCol);
+            errorCollector_.report(
+                SemanticErrorKind::UndeclaredClass,
+                {.line = classLine, .column = classCol, .length = parent.size()},
+                parent
+            );
         }
     }
 }
@@ -674,8 +701,11 @@ void SemanticAnalyzer::processClassMemberList(
         }
         if (classInfo.methods.contains(memberName))
         {
-            errorCollector_.classVariableShadowsMethod(
-                memberName, classInfo.name, memberSym->line, memberSym->column
+            errorCollector_.report(
+                SemanticErrorKind::ClassVariableShadowsMethod,
+                {.line = memberSym->line, .column = memberSym->column, .length = memberName.size()},
+                memberName,
+                classInfo.name
             );
             continue;
         }
@@ -687,8 +717,11 @@ void SemanticAnalyzer::processClassMemberList(
         );
         if (shadowsOverloadedMethod)
         {
-            errorCollector_.classVariableShadowsMethod(
-                memberName, classInfo.name, memberSym->line, memberSym->column
+            errorCollector_.report(
+                SemanticErrorKind::ClassVariableShadowsMethod,
+                {.line = memberSym->line, .column = memberSym->column, .length = memberName.size()},
+                memberName,
+                classInfo.name
             );
         }
     }
@@ -798,7 +831,11 @@ void SemanticAnalyzer::setupMethodContext(
     {
         if (symbolTable_.lookupClass(ownerClass) == nullptr)
         {
-            errorCollector_.undeclaredClass(ownerClass, sig.line, sig.column);
+            errorCollector_.report(
+                SemanticErrorKind::UndeclaredClass,
+                {.line = sig.line, .column = sig.column, .length = ownerClass.size()},
+                ownerClass
+            );
         }
         addClassMembersToCurrentScope(ownerClass);
     }
@@ -817,7 +854,9 @@ void SemanticAnalyzer::visitFunctionBody(
         if (hasSeenReturn && child->getType() != ASTNodeType::VarDecl)
         {
             const auto [line, column] = resolvePosition(child, &node);
-            errorCollector_.unreachableCode(line, column, 1);
+            errorCollector_.report(
+                SemanticErrorKind::UnreachableCode, {.line = line, .column = column, .length = 1}
+            );
         }
 
         visit(*child);
@@ -854,7 +893,11 @@ auto SemanticAnalyzer::processVarDecl(
         const auto typePos = resolvePosition(typeNode, &node);
         if (!typeChecker_.typeExists(varType))
         {
-            errorCollector_.undeclaredClass(varType, typePos.first, typePos.second);
+            errorCollector_.report(
+                SemanticErrorKind::UndeclaredClass,
+                {.line = typePos.first, .column = typePos.second, .length = varType.size()},
+                varType
+            );
         }
         else if (!TypeChecker::isBuiltInType(varType))
         {
@@ -879,8 +922,11 @@ auto SemanticAnalyzer::processVarDecl(
         if (kind == SymbolKind::Variable && !ownerClass.empty() &&
             existing->kind == SymbolKind::Property)
         {
-            errorCollector_.localVariableShadowsClassMember(
-                varName, ownerClass, idPos.first, idPos.second
+            errorCollector_.report(
+                SemanticErrorKind::LocalVariableShadowsClassMember,
+                {.line = idPos.first, .column = idPos.second, .length = varName.size()},
+                varName,
+                ownerClass
             );
             shadowsClassMember = true;
         }
@@ -899,7 +945,11 @@ auto SemanticAnalyzer::processVarDecl(
         symbolTable_.collectFunctionsByName(varName, candidates);
         if (!candidates.empty())
         {
-            errorCollector_.localVariableShadowsFunction(varName, idPos.first, idPos.second);
+            errorCollector_.report(
+                SemanticErrorKind::LocalVariableShadowsFunction,
+                {.line = idPos.first, .column = idPos.second, .length = varName.size()},
+                varName
+            );
         }
 
         if (!ownerClass.empty() && !shadowsClassMember)
@@ -907,8 +957,11 @@ auto SemanticAnalyzer::processVarDecl(
             const ClassEntry* classInfo = symbolTable_.lookupClass(ownerClass);
             if (classInfo != nullptr && classInfo->members.contains(varName))
             {
-                errorCollector_.localVariableShadowsClassMember(
-                    varName, ownerClass, idPos.first, idPos.second
+                errorCollector_.report(
+                    SemanticErrorKind::LocalVariableShadowsClassMember,
+                    {.line = idPos.first, .column = idPos.second, .length = varName.size()},
+                    varName,
+                    ownerClass
                 );
             }
         }
@@ -955,7 +1008,13 @@ void SemanticAnalyzer::visitIOStatement(
         if (node.getType() == ASTNodeType::PutStat && type.has_value() && type->baseType == "void")
         {
             const auto [line, column] = resolvePosition(&normalized, &node);
-            errorCollector_.invalidOperandType("write", type->baseType, line, column);
+            constexpr std::string_view print = "write";
+            errorCollector_.report(
+                SemanticErrorKind::InvalidOperandType,
+                {.line = line, .column = column, .length = print.size()},
+                print,
+                type->baseType
+            );
         }
         if (&normalized == child)
         {
@@ -1008,10 +1067,12 @@ void SemanticAnalyzer::validateFunctionSignatureTypes(
 
     if (!TypeChecker::isBuiltInType(sig.returnType) && !typeChecker_.typeExists(sig.returnType))
     {
-        errorCollector_.undeclaredClass(
-            sig.returnType,
-            sig.line > 0 ? sig.line : sigPos.first,
-            sig.column > 0 ? sig.column : sigPos.second
+        errorCollector_.report(
+            SemanticErrorKind::UndeclaredClass,
+            {.line = sig.line > 0 ? sig.line : sigPos.first,
+             .column = sig.column > 0 ? sig.column : sigPos.second,
+             .length = sig.returnType.size()},
+            sig.returnType
         );
     }
     else if (!TypeChecker::isBuiltInType(sig.returnType))
@@ -1023,10 +1084,12 @@ void SemanticAnalyzer::validateFunctionSignatureTypes(
     {
         if (!TypeChecker::isBuiltInType(param.type) && !typeChecker_.typeExists(param.type))
         {
-            errorCollector_.undeclaredClass(
-                param.type,
-                param.line > 0 ? param.line : sig.line,
-                param.column > 0 ? param.column : sig.column
+            errorCollector_.report(
+                SemanticErrorKind::UndeclaredClass,
+                {.line = param.line > 0 ? param.line : sig.line,
+                 .column = param.column > 0 ? param.column : sig.column,
+                 .length = param.type.size()},
+                param.type
             );
         }
         else if (!TypeChecker::isBuiltInType(param.type))
@@ -1209,8 +1272,14 @@ void SemanticAnalyzer::validateMemberShadowing()
                     });
                 !inheritedFrom.empty() && inheritedFrom != classInfo->name)
             {
-                errorCollector_.shadowedInheritedMember(
-                    memberName, classInfo->name, inheritedFrom, memberSym->line, memberSym->column
+                errorCollector_.report(
+                    SemanticErrorKind::ShadowedInheritedMember,
+                    {.line = memberSym->line,
+                     .column = memberSym->column,
+                     .length = memberName.size()},
+                    memberName,
+                    classInfo->name,
+                    inheritedFrom
                 );
             }
         }
@@ -1224,12 +1293,14 @@ void SemanticAnalyzer::validateMemberShadowing()
             if (const std::string_view inheritedFrom = methodOwner(*methodEntry);
                 !inheritedFrom.empty() && inheritedFrom != classInfo->name)
             {
-                errorCollector_.overriddenInheritedMethod(
+                errorCollector_.report(
+                    SemanticErrorKind::OverriddenInheritedMethod,
+                    {.line = methodEntry->line,
+                     .column = methodEntry->column,
+                     .length = methodName.size()},
                     methodName,
                     classInfo->name,
-                    inheritedFrom,
-                    methodEntry->line,
-                    methodEntry->column
+                    inheritedFrom
                 );
             }
         }
@@ -1243,12 +1314,14 @@ void SemanticAnalyzer::validateMemberShadowing()
             if (const std::string_view inheritedFrom = methodOwner(*methodEntry);
                 !inheritedFrom.empty() && inheritedFrom != classInfo->name)
             {
-                errorCollector_.overriddenInheritedMethod(
+                errorCollector_.report(
+                    SemanticErrorKind::OverriddenInheritedMethod,
+                    {.line = methodEntry->line,
+                     .column = methodEntry->column,
+                     .length = methodEntry->name.size()},
                     methodEntry->name,
                     classInfo->name,
-                    inheritedFrom,
-                    methodEntry->line,
-                    methodEntry->column
+                    inheritedFrom
                 );
             }
         }
@@ -1268,7 +1341,11 @@ void SemanticAnalyzer::checkCircularInheritance()
         std::unordered_set<std::string_view> visited;
         if (hasCircularInheritance(entry.name, visited))
         {
-            errorCollector_.circularInheritance(entry.name, entry.line, entry.column);
+            errorCollector_.report(
+                SemanticErrorKind::CircularInheritance,
+                {.line = entry.line, .column = entry.column, .length = entry.name.size()},
+                entry.name
+            );
         }
     }
 }
@@ -1282,8 +1359,13 @@ void SemanticAnalyzer::checkCircularClassDependencies()
         {
             if (memberSym != nullptr && memberSym->type == entry.name)
             {
-                errorCollector_.selfMemberDependency(
-                    entry.name, memberSym->name, memberSym->line, memberSym->column
+                errorCollector_.report(
+                    SemanticErrorKind::SelfMemberDependency,
+                    {.line = memberSym->line,
+                     .column = memberSym->column,
+                     .length = memberSym->name.size()},
+                    entry.name,
+                    memberSym->name
                 );
             }
         }
@@ -1292,7 +1374,11 @@ void SemanticAnalyzer::checkCircularClassDependencies()
         std::unordered_set<std::string_view> onPath;
         if (hasCircularClassDependency(entry.name, visited, onPath))
         {
-            errorCollector_.circularClassDependency(entry.name, entry.line, entry.column);
+            errorCollector_.report(
+                SemanticErrorKind::CircularClassDependency,
+                {.line = entry.line, .column = entry.column, .length = entry.name.size()},
+                entry.name
+            );
         }
     }
 }
@@ -1321,8 +1407,13 @@ void SemanticAnalyzer::checkUndefinedMemberMethodDeclarations()
 
             if (!hasDefinitionFor(methodName, *declaredMethod))
             {
-                errorCollector_.undefinedMethodDeclaration(
-                    methodName, cls->name, declaredMethod->line, declaredMethod->column
+                errorCollector_.report(
+                    SemanticErrorKind::UndefinedMethodDeclaration,
+                    {.line = declaredMethod->line,
+                     .column = declaredMethod->column,
+                     .length = methodName.size()},
+                    methodName,
+                    cls->name
                 );
             }
         }
@@ -1335,8 +1426,13 @@ void SemanticAnalyzer::checkUndefinedMemberMethodDeclarations()
             }
             if (!hasDefinitionFor(declaredMethod->name, *declaredMethod))
             {
-                errorCollector_.undefinedMethodDeclaration(
-                    declaredMethod->name, cls->name, declaredMethod->line, declaredMethod->column
+                errorCollector_.report(
+                    SemanticErrorKind::UndefinedMethodDeclaration,
+                    {.line = declaredMethod->line,
+                     .column = declaredMethod->column,
+                     .length = declaredMethod->name.size()},
+                    declaredMethod->name,
+                    cls->name
                 );
             }
         }

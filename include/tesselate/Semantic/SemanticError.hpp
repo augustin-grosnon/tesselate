@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -185,6 +186,93 @@ struct SemanticRelatedInfo
     }
 }
 
+struct SemanticPlace
+{
+    size_t line = 0;
+    size_t column = 0;
+    size_t length = 0;
+};
+
+[[nodiscard]] constexpr auto severityOf(
+    SemanticErrorKind kind
+) noexcept -> SemanticErrorSeverity
+{
+    switch (kind)
+    {
+    case SemanticErrorKind::RedundantInheritance:
+    case SemanticErrorKind::MissingReturnStatement:
+    case SemanticErrorKind::UnreachableCode:
+        return SemanticErrorSeverity::Warning;
+    default:
+        return isAdvisory(kind) ? SemanticErrorSeverity::Warning : SemanticErrorSeverity::Error;
+    }
+}
+
+[[nodiscard]] constexpr auto messageFormat(
+    SemanticErrorKind kind
+) noexcept -> std::string_view
+{
+    using enum SemanticErrorKind;
+    switch (kind)
+    {
+    case UndeclaredVariable:
+        return "Undeclared variable '{0}'";
+    case UndeclaredFunction:
+        return "Undeclared function '{0}'";
+    case UndeclaredClass:
+        return "Undeclared class '{0}'";
+    case TypeMismatch:
+        return "Type mismatch: expected '{0}', got '{1}'";
+    case InvalidOperandType:
+        return "Invalid operand type '{1}' for operator '{0}'";
+    case ArgumentCountMismatch:
+        return "Expected {0} argument(s), got {1}";
+    case ArgumentTypeMismatch:
+        return "Argument '{0}': expected type '{1}', got '{2}'";
+    case UndefinedMember:
+        return "Class '{1}' has no member '{0}'";
+    case PrivateMemberAccess:
+        return "'{0}' is private in class '{1}'";
+    case UndefinedMethodDeclaration:
+        return "'{1}.{0}' is declared but not defined";
+    case SelfInheritance:
+        return "Class '{0}' cannot inherit itself";
+    case DuplicateInheritance:
+        return "Class '{0}' inherits '{1}' more than once";
+    case RedundantInheritance:
+        return "Class '{0}' redundantly inherits '{1}' and '{2}' where '{2}' already inherits "
+               "'{1}'";
+    case CircularClassDependency:
+        return "Circular class dependency detected through members in class '{0}'";
+    case SelfMemberDependency:
+        return "Class '{0}' cannot contain itself as data member '{1}'";
+    case ShadowedInheritedMember:
+        return "Data member '{1}.{0}' shadows inherited member from '{2}'";
+    case ClassVariableShadowsMethod:
+        return "Data member '{1}.{0}' shadows method '{1}.{0}'";
+    case LocalVariableShadowsFunction:
+        return "Local variable '{0}' shadows free function '{0}'";
+    case LocalVariableShadowsClassMember:
+        return "Local variable '{1}.{0}' shadows data member '{1}.{0}'";
+    case OverriddenInheritedMethod:
+        return "Method '{1}.{0}' overrides inherited method from '{2}'";
+    case InvalidArrayIndexType:
+        return "Array index must be integer, got '{0}'";
+    case ArrayIndexOutOfBounds:
+        return "Array index out of bounds at dimension {0}: maximum valid index is {1}, got {2}";
+    case NonArrayIndexed:
+        return "Cannot index non-array type '{0}'";
+    case CircularInheritance:
+        return "Circular inheritance detected in class '{0}'";
+    case MissingReturnStatement:
+        return "Function '{0}' is missing a return statement";
+    case UnreachableCode:
+        return "Unreachable code detected";
+    default:
+        return "{}";
+    }
+}
+
 struct SemanticError
 {
     SemanticErrorKind kind = SemanticErrorKind::Unknown;
@@ -225,90 +313,27 @@ public:
         SemanticErrorSeverity severity = SemanticErrorSeverity::Error
     );
 
-    void undeclaredVariable(std::string_view name, size_t line, size_t column);
-    void undeclaredFunction(std::string_view name, size_t line, size_t column);
-    void undeclaredClass(std::string_view name, size_t line, size_t column);
+    template <typename... Args>
+    void report(
+        SemanticErrorKind kind, SemanticPlace place, const Args&... args
+    )
+    {
+        add(kind,
+            std::vformat(messageFormat(kind), std::make_format_args(args...)),
+            place.line,
+            place.column,
+            place.length,
+            severityOf(kind));
+    }
+
     void
     duplicateDeclaration(std::string_view name, size_t line, size_t column, size_t originalLine);
-    void typeMismatch(
-        std::string_view expected,
-        std::string_view actual,
-        size_t line,
-        size_t column,
-        size_t length
-    );
-    void invalidOperandType(std::string_view op, std::string_view type, size_t line, size_t column);
-    void argumentCountMismatch(
-        size_t expected, size_t actual, size_t line, size_t column, size_t length
-    );
-    void argumentTypeMismatch(
-        std::string_view paramName,
-        std::string_view expected,
-        std::string_view actual,
-        size_t line,
-        size_t column,
-        size_t length
-    );
-    void undefinedMember(
-        std::string_view member, std::string_view className, size_t line, size_t column
-    );
-    void privateMemberAccess(
-        std::string_view member, std::string_view className, size_t line, size_t column
-    );
-    void undefinedMethodDeclaration(
-        std::string_view method, std::string_view className, size_t line, size_t column
-    );
-    void selfInheritance(std::string_view className, size_t line, size_t column);
-    void duplicateInheritance(
-        std::string_view className, std::string_view parentName, size_t line, size_t column
-    );
-    void redundantInheritance(
-        std::string_view className,
-        std::string_view directParent,
-        std::string_view inheritedParent,
-        size_t line,
-        size_t column
-    );
-    void circularClassDependency(std::string_view className, size_t line, size_t column);
-    void selfMemberDependency(
-        std::string_view className, std::string_view memberName, size_t line, size_t column
-    );
-    void shadowedInheritedMember(
-        std::string_view member,
-        std::string_view className,
-        std::string_view inheritedFrom,
-        size_t line,
-        size_t column
-    );
-    void classVariableShadowsMethod(
-        std::string_view variable, std::string_view className, size_t line, size_t column
-    );
-    void localVariableShadowsFunction(std::string_view variable, size_t line, size_t column);
-    void localVariableShadowsClassMember(
-        std::string_view variable, std::string_view className, size_t line, size_t column
-    );
     void overloadedFunction(
         std::string_view functionName, std::string_view ownerName, size_t line, size_t column
-    );
-    void overriddenInheritedMethod(
-        std::string_view method,
-        std::string_view className,
-        std::string_view inheritedFrom,
-        size_t line,
-        size_t column
-    );
-    void
-    invalidArrayIndexType(std::string_view actualType, size_t line, size_t column, size_t length);
-    void arrayIndexOutOfBounds(
-        size_t dimension, int maxIndex, int actualIndex, size_t line, size_t column, size_t length
     );
     void arrayDimensionMismatch(
         size_t expected, size_t actual, size_t line, size_t column, size_t length
     );
-    void nonArrayIndexed(std::string_view type, size_t line, size_t column, size_t length);
-    void circularInheritance(std::string_view className, size_t line, size_t column);
-    void missingReturnStatement(std::string_view funcName, size_t line, size_t column);
-    void unreachableCode(size_t line, size_t column, size_t length);
 
     [[nodiscard]] auto errors() const noexcept -> std::span<const SemanticError>;
 
