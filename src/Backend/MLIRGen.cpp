@@ -30,11 +30,13 @@
 #include <mlir/IR/MLIRContext.h>
 #include <mlir/IR/OpDefinition.h>
 #include <mlir/IR/OwningOpRef.h>
+#include <mlir/IR/PatternMatch.h>
 #include <mlir/IR/Region.h>
 #include <mlir/IR/Value.h>
 #include <mlir/IR/ValueRange.h>
 #include <mlir/IR/Verifier.h>
 #include <mlir/Support/LLVM.h>
+#include <mlir/Transforms/RegionUtils.h>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -120,6 +122,7 @@ public:
         {
             emitMain(*children(program).back());
         }
+        removeDeadCode();
         if (failed_ || mlir::failed(mlir::verify(*module_)))
         {
             module_->print(llvm::errs());
@@ -749,6 +752,19 @@ private:
                 emitStatement(*statement);
             }
         }
+    }
+
+    void removeDeadCode()
+    {
+        mlir::IRRewriter rewriter(builder_.getContext());
+        module_->walk([&](mlir::func::FuncOp function) -> void {
+            if (function.getBody().empty())
+            {
+                return;
+            }
+            (void)mlir::eraseUnreachableBlocks(rewriter, function.getBody());
+            (void)mlir::runRegionDCE(rewriter, function.getBody());
+        });
     }
 
     void startUnreachableBlock()
