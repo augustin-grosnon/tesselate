@@ -163,11 +163,6 @@ private:
     auto argumentsMatchParameters(
         std::span<const ParameterEntry> expectedParams, const ASTNode* argListNode
     ) -> bool;
-    [[nodiscard]] auto classInheritsFrom(
-        std::string_view childClass,
-        std::string_view parentClass,
-        std::unordered_set<std::string_view>& visited
-    ) const -> bool;
     [[nodiscard]] static auto
     lookupClassMethod(const ClassEntry& classInfo, std::string_view methodName)
         -> const FunctionEntry*;
@@ -178,15 +173,7 @@ private:
         const ClassEntry& classInfo,
         std::string_view methodName,
         std::vector<const FunctionEntry*>& entries,
-        std::vector<std::string_view>& owners,
-        std::unordered_set<std::string_view>& visited
-    ) const;
-    void collectMemberCandidates(
-        const ClassEntry& classInfo,
-        std::string_view memberName,
-        std::vector<const SymbolEntry*>& entries,
-        std::vector<std::string_view>& owners,
-        std::unordered_set<std::string_view>& visited
+        std::vector<std::string_view>& owners
     ) const;
     [[nodiscard]] auto resolveMethodInHierarchy(
         const ClassEntry& classInfo,

@@ -785,8 +785,7 @@ auto TypeChecker::isAssignableType(
         return false;
     }
 
-    std::unordered_set<std::string_view> visited;
-    return classInheritsFrom(actual, expected, visited);
+    return symbolTable_.inheritsFrom(actual, expected);
 }
 
 auto TypeChecker::isNumericType(
@@ -911,132 +910,44 @@ void TypeChecker::collectMethodCandidates(
     const ClassEntry& classInfo,
     std::string_view methodName,
     std::vector<const FunctionEntry*>& entries,
-    std::vector<std::string_view>& owners,
-    std::unordered_set<std::string_view>& visited
+    std::vector<std::string_view>& owners
 ) const
 {
-    if (visited.contains(classInfo.name))
+    for (const ClassEntry* ancestor : symbolTable_.ancestors(classInfo))
     {
-        return;
-    }
-    visited.insert(classInfo.name);
-
-    const auto tryAddEntry = [&](const FunctionEntry* entry) -> void {
-        if (entry == nullptr)
-        {
-            return;
-        }
-
-        for (auto&& [idx, existing] : std::views::enumerate(entries))
-        {
-            if (existing == nullptr || !signaturesMatch(*existing, *entry))
+        const auto tryAddEntry = [&](const FunctionEntry* entry) -> void {
+            for (auto&& [idx, existing] : std::views::enumerate(entries))
             {
-                continue;
+                if (existing == nullptr || !signaturesMatch(*existing, *entry))
+                {
+                    continue;
+                }
+                const std::string_view existingOwner = owners[static_cast<size_t>(idx)];
+                if (symbolTable_.inheritsFrom(ancestor->name, existingOwner))
+                {
+                    entries[static_cast<size_t>(idx)] = entry;
+                    owners[static_cast<size_t>(idx)] = ancestor->name;
+                    return;
+                }
+                if (symbolTable_.inheritsFrom(existingOwner, ancestor->name))
+                {
+                    return;
+                }
             }
+            entries.push_back(entry);
+            owners.push_back(ancestor->name);
+        };
 
-            std::unordered_set<std::string_view> relVisited;
-            const std::string_view existingOwner = owners[static_cast<size_t>(idx)];
-
-            if (classInheritsFrom(classInfo.name, existingOwner, relVisited))
+        if (const FunctionEntry* entry = lookupClassMethod(*ancestor, methodName))
+        {
+            tryAddEntry(entry);
+        }
+        for (const FunctionEntry* entry : ancestor->overloadedMethods)
+        {
+            if (entry != nullptr && entry->name == methodName)
             {
-                entries[static_cast<size_t>(idx)] = entry;
-                owners[static_cast<size_t>(idx)] = classInfo.name;
-                return;
+                tryAddEntry(entry);
             }
-
-            relVisited.clear();
-            if (classInheritsFrom(existingOwner, classInfo.name, relVisited))
-            {
-                return;
-            }
-        }
-
-        entries.push_back(entry);
-        owners.push_back(classInfo.name);
-    };
-
-    if (const FunctionEntry* entry = lookupClassMethod(classInfo, methodName); entry != nullptr)
-    {
-        tryAddEntry(entry);
-    }
-
-    for (const FunctionEntry* entry : classInfo.overloadedMethods)
-    {
-        if (entry == nullptr || entry->name != methodName)
-        {
-            continue;
-        }
-        tryAddEntry(entry);
-    }
-
-    for (const std::string_view parentName : classInfo.inherits)
-    {
-        const ClassEntry* parent = symbolTable_.lookupClass(parentName);
-        if (parent != nullptr)
-        {
-            collectMethodCandidates(*parent, methodName, entries, owners, visited);
-        }
-    }
-}
-
-auto TypeChecker::classInheritsFrom(
-    std::string_view childClass,
-    std::string_view parentClass,
-    std::unordered_set<std::string_view>& visited
-) const -> bool
-{
-    if (childClass.empty() || parentClass.empty())
-    {
-        return false;
-    }
-    if (childClass == parentClass)
-    {
-        return true;
-    }
-    if (visited.contains(childClass))
-    {
-        return false;
-    }
-
-    visited.insert(childClass);
-    const ClassEntry* entry = symbolTable_.lookupClass(childClass);
-    if (entry == nullptr)
-    {
-        return false;
-    }
-
-    return std::ranges::any_of(entry->inherits, [&](std::string_view parent) -> bool {
-        return classInheritsFrom(parent, parentClass, visited);
-    });
-}
-
-void TypeChecker::collectMemberCandidates(
-    const ClassEntry& classInfo,
-    std::string_view memberName,
-    std::vector<const SymbolEntry*>& entries,
-    std::vector<std::string_view>& owners,
-    std::unordered_set<std::string_view>& visited
-) const
-{
-    if (visited.contains(classInfo.name))
-    {
-        return;
-    }
-    visited.insert(classInfo.name);
-
-    if (const SymbolEntry* entry = lookupClassMember(classInfo, memberName);
-        entry != nullptr && std::ranges::find(entries, entry) == entries.end())
-    {
-        entries.push_back(entry);
-        owners.push_back(classInfo.name);
-    }
-
-    for (const std::string_view parentName : classInfo.inherits)
-    {
-        const ClassEntry* parent = symbolTable_.lookupClass(parentName);
-        if (parent != nullptr)
-        {
-            collectMemberCandidates(*parent, memberName, entries, owners, visited);
         }
     }
 }
@@ -1055,9 +966,7 @@ auto TypeChecker::resolveMethodInHierarchy(
 
     std::vector<const FunctionEntry*> candidates;
     std::vector<std::string_view> owners;
-    std::unordered_set<std::string_view> visited;
-
-    collectMethodCandidates(classInfo, methodName, candidates, owners, visited);
+    collectMethodCandidates(classInfo, methodName, candidates, owners);
 
     if (candidates.empty())
     {
@@ -1105,14 +1014,12 @@ auto TypeChecker::resolveMemberInHierarchy(
 
     std::vector<const SymbolEntry*> candidates;
     std::vector<std::string_view> owners;
-    std::unordered_set<std::string_view> visited;
-
-    for (const std::string_view parentName : classInfo.inherits)
+    for (const ClassEntry* ancestor : symbolTable_.ancestors(classInfo) | std::views::drop(1))
     {
-        const ClassEntry* parent = symbolTable_.lookupClass(parentName);
-        if (parent != nullptr)
+        if (const SymbolEntry* entry = lookupClassMember(*ancestor, memberName))
         {
-            collectMemberCandidates(*parent, memberName, candidates, owners, visited);
+            candidates.push_back(entry);
+            owners.push_back(ancestor->name);
         }
     }
 

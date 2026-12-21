@@ -578,14 +578,12 @@ auto Analysis::member(
 ) const -> std::optional<Declaration>
 {
     const SymbolTable* symbols = table();
-    std::vector<const ClassEntry*> queue{cls};
-    for (size_t i = 0; i < queue.size(); ++i)
+    if (cls == nullptr)
     {
-        const ClassEntry* current = queue[i];
-        if (current == nullptr || std::ranges::contains(queue | std::views::take(i), current))
-        {
-            continue;
-        }
+        return {};
+    }
+    for (const ClassEntry* current : symbols->ancestors(*cls))
+    {
         const std::vector<const FunctionEntry*> methods = methodsNamed(*current, name);
         const auto property = current->members.find(name);
         const bool hasProperty =
@@ -599,10 +597,6 @@ auto Analysis::member(
         {
             const SymbolEntry* entry = (*property).second;
             return declaredAt({.line = entry->line, .column = entry->column});
-        }
-        for (const std::string_view parent : current->inherits)
-        {
-            queue.push_back(symbols->lookupClass(parent));
         }
     }
     return std::nullopt;
@@ -997,7 +991,6 @@ auto Analysis::members(
     const SymbolTable* symbols = table();
     std::vector<Declaration> found;
     std::set<std::string_view> seen;
-    std::vector<const ClassEntry*> queue{cls};
     const auto add =
         [&](const ClassEntry* owner, std::string_view name, Position position) -> void {
         const std::optional<Declaration> declaration = declaredAt(position);
@@ -1013,13 +1006,12 @@ auto Analysis::members(
             found.push_back(*declaration);
         }
     };
-    for (size_t i = 0; i < queue.size(); ++i)
+    if (cls == nullptr)
     {
-        const ClassEntry* current = queue[i];
-        if (current == nullptr || std::ranges::contains(queue | std::views::take(i), current))
-        {
-            continue;
-        }
+        return found;
+    }
+    for (const ClassEntry* current : symbols->ancestors(*cls))
+    {
         for (const auto [name, property] : current->members)
         {
             if (property != nullptr)
@@ -1033,10 +1025,6 @@ auto Analysis::members(
             {
                 add(current, name, {.line = method->line, .column = method->column});
             }
-        }
-        for (const std::string_view parent : current->inherits)
-        {
-            queue.push_back(symbols->lookupClass(parent));
         }
     }
     return found;

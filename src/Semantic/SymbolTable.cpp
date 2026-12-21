@@ -183,6 +183,48 @@ auto SymbolTable::lookupClass(
     return (it != classIndex_.end()) ? (*it).second : nullptr;
 }
 
+auto SymbolTable::ancestors(
+    const ClassEntry& entry
+) const -> std::vector<const ClassEntry*>
+{
+    std::vector<const ClassEntry*> found;
+    const auto walk = [&](this const auto& self, const ClassEntry& current) -> void {
+        if (std::ranges::contains(found, &current))
+        {
+            return;
+        }
+        found.push_back(&current);
+        for (const std::string_view parent : current.inherits)
+        {
+            if (const ClassEntry* next = lookupClass(parent))
+            {
+                self(*next);
+            }
+        }
+    };
+    walk(entry);
+    return found;
+}
+
+auto SymbolTable::inheritsFrom(
+    std::string_view child, std::string_view parent
+) const -> bool
+{
+    if (child.empty() || parent.empty())
+    {
+        return false;
+    }
+    if (child == parent)
+    {
+        return true;
+    }
+    const ClassEntry* entry = lookupClass(child);
+    return entry != nullptr &&
+           std::ranges::any_of(ancestors(*entry), [&](const ClassEntry* ancestor) -> bool {
+               return std::ranges::contains(ancestor->inherits, parent);
+           });
+}
+
 auto SymbolTable::lookupFunction(
     std::string_view name
 ) const -> FunctionEntry*

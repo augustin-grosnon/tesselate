@@ -76,11 +76,6 @@ private:
     void registerFunctionParameters(const FunctionEntry& sig);
     void setupMethodContext(const FunctionEntry& sig, std::string_view ownerClass);
     void addClassMembersToCurrentScope(std::string_view className);
-    void addClassMembersRecursive(
-        const ClassEntry* classInfo,
-        Scope* currentScope,
-        std::pmr::unordered_set<std::string_view>& visited
-    );
     void validateFunctionSignatureTypes(const FunctionEntry& sig, ASTNode& node);
 
     auto processVarDecl(ASTNode& node, SymbolKind kind) -> SymbolEntry*;
@@ -96,11 +91,6 @@ private:
     [[nodiscard]] auto hasCircularInheritance(
         std::string_view className, std::unordered_set<std::string_view>& visited
     ) const -> bool;
-    [[nodiscard]] auto hasInheritancePath(
-        std::string_view startClass,
-        std::string_view targetClass,
-        std::unordered_set<std::string_view>& visited
-    ) const -> bool;
     [[nodiscard]] auto hasCircularClassDependency(
         std::string_view className,
         std::unordered_set<std::string_view>& visited,
@@ -109,16 +99,6 @@ private:
 
     void incrementClassReference(std::string_view className);
     void countCalls();
-    [[nodiscard]] auto findInheritedMemberOwner(
-        const ClassEntry& classInfo,
-        std::string_view memberName,
-        std::unordered_set<std::string_view>& visited
-    ) const -> std::string_view;
-    [[nodiscard]] auto findInheritedMethodOwner(
-        const ClassEntry& classInfo,
-        const FunctionEntry& methodSig,
-        std::unordered_set<std::string_view>& visited
-    ) const -> std::string_view;
 
     [[nodiscard]] static auto
     resolvePosition(const ASTNode* node, const ASTNode* fallback = nullptr)

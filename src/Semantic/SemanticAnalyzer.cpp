@@ -96,101 +96,6 @@ void SemanticAnalyzer::analyze(
     countCalls();
 }
 
-auto SemanticAnalyzer::findInheritedMemberOwner(
-    const ClassEntry& classInfo,
-    std::string_view memberName,
-    std::unordered_set<std::string_view>& visited
-) const -> std::string_view
-{
-    if (visited.contains(classInfo.name))
-    {
-        return {};
-    }
-    visited.insert(classInfo.name);
-
-    for (const std::string_view parentName : classInfo.inherits)
-    {
-        const ClassEntry* parent = symbolTable_.lookupClass(parentName);
-        if (parent == nullptr)
-        {
-            continue;
-        }
-        if (visited.contains(parent->name))
-        {
-            continue;
-        }
-
-        if (parent->members.contains(memberName))
-        {
-            return parent->name;
-        }
-
-        if (const std::string_view owner = findInheritedMemberOwner(*parent, memberName, visited);
-            !owner.empty())
-        {
-            return owner;
-        }
-    }
-
-    return {};
-}
-
-auto SemanticAnalyzer::findInheritedMethodOwner(
-    const ClassEntry& classInfo,
-    const FunctionEntry& methodSig,
-    std::unordered_set<std::string_view>& visited
-) const -> std::string_view
-{
-    if (visited.contains(classInfo.name))
-    {
-        return {};
-    }
-    visited.insert(classInfo.name);
-
-    for (const std::string_view parentName : classInfo.inherits)
-    {
-        const ClassEntry* parent = symbolTable_.lookupClass(parentName);
-        if (parent == nullptr)
-        {
-            continue;
-        }
-        if (visited.contains(parent->name))
-        {
-            continue;
-        }
-
-        bool hasMatchingSignature = false;
-        if (const auto it = parent->methods.find(methodSig.name);
-            it != parent->methods.end() && (*it).second != nullptr)
-        {
-            hasMatchingSignature = signaturesMatch(*(*it).second, methodSig);
-        }
-
-        if (!hasMatchingSignature)
-        {
-            hasMatchingSignature = std::ranges::any_of(
-                parent->overloadedMethods, [&](const FunctionEntry* candidate) -> bool {
-                    return candidate != nullptr && candidate->name == methodSig.name &&
-                           signaturesMatch(*candidate, methodSig);
-                }
-            );
-        }
-
-        if (hasMatchingSignature)
-        {
-            return parent->name;
-        }
-
-        if (const std::string_view owner = findInheritedMethodOwner(*parent, methodSig, visited);
-            !owner.empty())
-        {
-            return owner;
-        }
-    }
-
-    return {};
-}
-
 void SemanticAnalyzer::visit(
     ASTNode& node
 )
@@ -706,8 +611,7 @@ void SemanticAnalyzer::validateClassInheritance(
 
         for (const std::string_view previousParent : seenParents)
         {
-            std::unordered_set<std::string_view> visited;
-            if (hasInheritancePath(parent, previousParent, visited))
+            if (symbolTable_.inheritsFrom(parent, previousParent))
             {
                 errorCollector_.redundantInheritance(
                     classInfo.name, previousParent, parent, classLine, classCol
@@ -715,8 +619,7 @@ void SemanticAnalyzer::validateClassInheritance(
                 break;
             }
 
-            visited.clear();
-            if (hasInheritancePath(previousParent, parent, visited))
+            if (symbolTable_.inheritsFrom(previousParent, parent))
             {
                 errorCollector_.redundantInheritance(
                     classInfo.name, parent, previousParent, classLine, classCol
@@ -1072,49 +975,27 @@ void SemanticAnalyzer::addClassMembersToCurrentScope(
     }
 
     Scope* currentScope = symbolTable_.getCurrentScope();
-    std::pmr::unordered_set<std::string_view> visited(arena_.resource());
-    addClassMembersRecursive(classInfo, currentScope, visited);
-}
-
-void SemanticAnalyzer::addClassMembersRecursive(
-    const ClassEntry* classInfo,
-    Scope* currentScope,
-    std::pmr::unordered_set<std::string_view>& visited
-)
-{
-    if (classInfo == nullptr || visited.contains(classInfo->name))
+    for (const ClassEntry* ancestor : symbolTable_.ancestors(*classInfo))
     {
-        return;
-    }
-    visited.insert(classInfo->name);
-
-    for (auto [memberName, memberSym] : classInfo->members)
-    {
-        if (SymbolTable::lookupSymbolInScope(memberName, currentScope) != nullptr)
+        for (auto [memberName, memberSym] : ancestor->members)
         {
-            continue;
-        }
+            if (SymbolTable::lookupSymbolInScope(memberName, currentScope) != nullptr)
+            {
+                continue;
+            }
 
-        auto* sym = arena_.create<SymbolEntry>();
-        sym->name = memberSym->name;
-        sym->type = memberSym->type;
-        sym->kind = SymbolKind::Property;
-        sym->line = memberSym->line;
-        sym->column = memberSym->column;
-        sym->length = memberSym->length;
-        sym->isArray = memberSym->isArray;
-        sym->dimensions = memberSym->dimensions;
-        sym->visibility = memberSym->visibility;
-        sym->classOwner = classInfo->name;
-        symbolTable_.addSymbol(sym);
-    }
-
-    for (const std::string_view parentName : classInfo->inherits)
-    {
-        const ClassEntry* parent = symbolTable_.lookupClass(parentName);
-        if (parent != nullptr)
-        {
-            addClassMembersRecursive(parent, currentScope, visited);
+            auto* sym = arena_.create<SymbolEntry>();
+            sym->name = memberSym->name;
+            sym->type = memberSym->type;
+            sym->kind = SymbolKind::Property;
+            sym->line = memberSym->line;
+            sym->column = memberSym->column;
+            sym->length = memberSym->length;
+            sym->isArray = memberSym->isArray;
+            sym->dimensions = memberSym->dimensions;
+            sym->visibility = memberSym->visibility;
+            sym->classOwner = ancestor->name;
+            symbolTable_.addSymbol(sym);
         }
     }
 }
@@ -1299,13 +1180,33 @@ void SemanticAnalyzer::validateMemberShadowing()
 {
     for (const ClassEntry* const classInfo : symbolTable_.allClasses() | utils::ranges::nonNull)
     {
-        std::unordered_set<std::string_view> visited;
+        const std::vector<const ClassEntry*> ancestors = symbolTable_.ancestors(*classInfo);
+        const auto owner = [&](const auto& declares) -> std::string_view {
+            const auto found = std::ranges::find_if(ancestors | std::views::drop(1), declares);
+            return found == std::ranges::end(ancestors | std::views::drop(1)) ? std::string_view{}
+                                                                              : (*found)->name;
+        };
+        const auto methodOwner = [&](const FunctionEntry& method) -> std::string_view {
+            return owner([&](const ClassEntry* ancestor) -> bool {
+                const auto it = ancestor->methods.find(method.name);
+                return (it != ancestor->methods.end() && (*it).second != nullptr &&
+                        signaturesMatch(*(*it).second, method)) ||
+                       std::ranges::any_of(
+                           ancestor->overloadedMethods,
+                           [&](const FunctionEntry* candidate) -> bool {
+                               return candidate != nullptr && candidate->name == method.name &&
+                                      signaturesMatch(*candidate, method);
+                           }
+                       );
+            });
+        };
 
         for (auto [memberName, memberSym] : classInfo->members)
         {
-            visited.clear();
             if (const std::string_view inheritedFrom =
-                    findInheritedMemberOwner(*classInfo, memberName, visited);
+                    owner([&](const ClassEntry* ancestor) -> bool {
+                        return ancestor->members.contains(memberName);
+                    });
                 !inheritedFrom.empty() && inheritedFrom != classInfo->name)
             {
                 errorCollector_.shadowedInheritedMember(
@@ -1320,9 +1221,7 @@ void SemanticAnalyzer::validateMemberShadowing()
             {
                 continue;
             }
-            visited.clear();
-            if (const std::string_view inheritedFrom =
-                    findInheritedMethodOwner(*classInfo, *methodEntry, visited);
+            if (const std::string_view inheritedFrom = methodOwner(*methodEntry);
                 !inheritedFrom.empty() && inheritedFrom != classInfo->name)
             {
                 errorCollector_.overriddenInheritedMethod(
@@ -1341,9 +1240,7 @@ void SemanticAnalyzer::validateMemberShadowing()
             {
                 continue;
             }
-            visited.clear();
-            if (const std::string_view inheritedFrom =
-                    findInheritedMethodOwner(*classInfo, *methodEntry, visited);
+            if (const std::string_view inheritedFrom = methodOwner(*methodEntry);
                 !inheritedFrom.empty() && inheritedFrom != classInfo->name)
             {
                 errorCollector_.overriddenInheritedMethod(
@@ -1469,37 +1366,6 @@ auto SemanticAnalyzer::hasCircularInheritance(
         });
     visited.erase(className);
     return circular;
-}
-
-auto SemanticAnalyzer::hasInheritancePath(
-    std::string_view startClass,
-    std::string_view targetClass,
-    std::unordered_set<std::string_view>& visited
-) const -> bool
-{
-    if (startClass.empty() || targetClass.empty())
-    {
-        return false;
-    }
-    if (startClass == targetClass)
-    {
-        return true;
-    }
-    if (visited.contains(startClass))
-    {
-        return false;
-    }
-    visited.insert(startClass);
-
-    const ClassEntry* entry = symbolTable_.lookupClass(startClass);
-    if (entry == nullptr)
-    {
-        return false;
-    }
-
-    return std::ranges::any_of(entry->inherits, [&](std::string_view parent) -> bool {
-        return hasInheritancePath(parent, targetClass, visited);
-    });
 }
 
 auto SemanticAnalyzer::hasCircularClassDependency(
