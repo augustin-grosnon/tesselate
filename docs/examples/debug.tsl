@@ -1,0 +1,58 @@
+class Shape {
+    pub id: int;
+
+    pub fn area() -> float {
+        return 0.0;
+    }
+}
+
+class Rect : Shape {
+    pub width: float;
+    pub height: float;
+
+    pub fn area() -> float {
+        let result: float;
+
+        result = width * height;
+        return result;
+    }
+}
+
+fn total(values: int[], count: int) -> int {
+    let i: int;
+    let sum: int;
+
+    i = 0;
+    sum = 0;
+    while i < count {
+        sum = sum + values[i];
+        i = i + 1;
+    }
+    return sum;
+}
+
+fn measure(shape: Shape) -> float {
+    return shape.area();
+}
+
+fn main() {
+    let r: Rect;
+    let grid: int[2][3];
+    let values: int[4];
+    let sum: int;
+    let area: float;
+
+    r.id = 7;
+    r.width = 2.5;
+    r.height = 4.0;
+    grid[0][1] = 5;
+    grid[1][2] = 9;
+    values[0] = 1;
+    values[1] = 2;
+    values[2] = 3;
+    values[3] = 4;
+    sum = total(values, 4);
+    area = measure(r);
+    print(sum);
+    print(area);
+}
