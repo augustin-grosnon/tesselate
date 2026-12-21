@@ -568,6 +568,7 @@ private:
         size_type currentHash = hash_(currentKey);
         size_type idx = home(currentHash);
         size_type distance = 0;
+        size_type placed = capacity_;
 
         for (size_type i = 0; i < capacity_; ++i)
         {
@@ -577,7 +578,7 @@ private:
                 slot.hash = currentHash;
                 slot.entry.emplace(Entry{std::move(currentKey), std::move(currentValue)});
                 ++size_;
-                return {idx, true};
+                return {placed == capacity_ ? idx : placed, true};
             }
 
             if (slot.hash == currentHash && keyEqual_(slot.entry->key, currentKey))
@@ -589,6 +590,10 @@ private:
             const size_type residentDistance = probeDistance(slot.hash, idx);
             if (residentDistance < distance)
             {
+                if (placed == capacity_)
+                {
+                    placed = idx;
+                }
                 std::swap(currentHash, slot.hash);
                 std::swap(currentKey, slot.entry->key);
                 std::swap(currentValue, slot.entry->value);
@@ -615,6 +620,7 @@ private:
         size_type currentHash = hash_(currentKey);
         size_type idx = home(currentHash);
         size_type distance = 0;
+        size_type placed = capacity_;
 
         for (size_type i = 0; i < capacity_; ++i)
         {
@@ -624,7 +630,7 @@ private:
                 slot.hash = currentHash;
                 slot.entry.emplace(Entry{std::move(currentKey), std::move(currentValue)});
                 ++size_;
-                return {idx, true};
+                return {placed == capacity_ ? idx : placed, true};
             }
 
             if (slot.hash == currentHash && keyEqual_(slot.entry->key, currentKey))
@@ -635,6 +641,10 @@ private:
             const size_type residentDistance = probeDistance(slot.hash, idx);
             if (residentDistance < distance)
             {
+                if (placed == capacity_)
+                {
+                    placed = idx;
+                }
                 std::swap(currentHash, slot.hash);
                 std::swap(currentKey, slot.entry->key);
                 std::swap(currentValue, slot.entry->value);
