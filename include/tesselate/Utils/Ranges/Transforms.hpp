@@ -1,8 +1,6 @@
 #ifndef TESSELATE_UTILS_RANGES_TRANSFORMS_HPP
 #define TESSELATE_UTILS_RANGES_TRANSFORMS_HPP
 
-#include "tesselate/Utils/Ranges/Concepts.hpp"
-
 #include <ranges>
 #include <utility>
 

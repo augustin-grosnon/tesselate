@@ -3,7 +3,6 @@
 
 #include "tesselate/Utils/Ranges/Concepts.hpp"
 
-#include <functional>
 #include <ranges>
 #include <string_view>
 

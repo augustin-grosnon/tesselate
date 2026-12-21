@@ -2,8 +2,6 @@
 #define TESSELATE_UTILS_RANGES_CONCEPTS_HPP
 
 #include <concepts>
-#include <cstddef>
-#include <functional>
 #include <ranges>
 #include <string_view>
 #include <type_traits>

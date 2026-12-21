@@ -1,15 +1,11 @@
 #ifndef TESSELATE_UTILS_RANGES_ALGORITHMS_HPP
 #define TESSELATE_UTILS_RANGES_ALGORITHMS_HPP
 
-#include <algorithm>
-#include <cstddef>
 #include <functional>
 #include <optional>
 #include <ranges>
 #include <type_traits>
-#include <unordered_map>
 #include <utility>
-#include <vector>
 
 namespace utils::ranges
 
