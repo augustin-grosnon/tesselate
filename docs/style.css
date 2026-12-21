@@ -1,9 +1,9 @@
 :root {
-  --glaze: #f5f3ec;
-  --tile: #fffefb;
+  --glaze: #eef1f5;
+  --tile: #ffffff;
   --ink: #17202a;
   --muted: #59636e;
-  --grout: #d8d3c6;
+  --grout: #cfd6df;
   --cobalt: #1c4b9c;
   --wash: #e2e9f6;
   --red: #b3261e;
@@ -165,16 +165,21 @@ button[aria-pressed="true"], button[aria-selected="true"], button[aria-checked="
 
 .output { padding: 12px 14px; }
 
-.opt { display: grid; gap: 8px; max-width: 860px; }
-.opt .row { display: grid; grid-template-columns: 16em minmax(0, 1fr) 10em; grid-template-areas: "name bars vals"; gap: 4px 16px; align-items: center; }
-.opt .name { grid-area: name; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
-.opt .bars { grid-area: bars; display: grid; gap: 3px; }
-.opt .bar { height: 10px; background: var(--grout); }
-.opt .bar.o2 { background: var(--ink); }
-.opt .vals { grid-area: vals; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.opt .head .vals, .opt .head .name { color: var(--muted); font-family: var(--sans); }
-.key { display: inline-block; width: 12px; height: 10px; margin-right: 6px; vertical-align: 0; background: var(--grout); }
-.key.o2 { background: var(--ink); }
+.opt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; max-width: 1000px; }
+.opt figure { margin: 0; min-width: 0; }
+.opt figcaption { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+table.grid { border-collapse: collapse; width: 100%; background: var(--tile); }
+.grid th, .grid td { text-align: left; padding: 6px 12px; border-bottom: 1px solid var(--grout); vertical-align: top; }
+.grid th { font-weight: 600; font-size: 14px; }
+.grid td { font-size: 14px; }
+.grid .num { text-align: right; font-variant-numeric: tabular-nums; }
+.grid .fn, .grid .src, .grid .val { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.grid tr.gone td { color: var(--muted); }
+.grid tfoot td { font-weight: 600; border-bottom: 0; }
+.values tbody tr { cursor: pointer; }
+.values tbody tr:hover td { background: var(--wash); }
+.values tbody tr:focus-visible { outline: 2px solid var(--cobalt); }
+.values .val { color: var(--cobalt); }
 
 table.ops { border-collapse: collapse; width: 100%; max-width: 900px; background: var(--tile); }
 .ops th, .ops td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--grout); vertical-align: top; }
@@ -202,9 +207,12 @@ table.ops { border-collapse: collapse; width: 100%; max-width: 900px; background
 .editor .msg { color: var(--red); font-family: var(--sans); font-size: 13px; }
 .editor .msg.warning { color: var(--amber); }
 .editor .msg.information, .editor .msg.hint { color: var(--muted); }
-.terminal { margin: 0; padding: 12px 14px; border-top: 1px solid var(--grout); background: var(--ink); color: #f5f3ec; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.terminal { margin: 0; padding: 12px 14px; border-top: 1px solid var(--grout); background: var(--ink); color: #eef1f5; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 
-.features { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; max-width: 900px; }
+.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; max-width: 900px; }
+.features h4 { margin: 0 0 6px; font-size: 15px; }
+.features ul { margin: 0; padding-left: 18px; }
+.features li { margin: 2px 0; }
 
 .tests { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; max-width: 760px; }
 .tests b { font-family: var(--serif); font-size: 22px; margin-right: 4px; }
@@ -225,7 +233,7 @@ table.ops { border-collapse: collapse; width: 100%; max-width: 900px; background
 footer { padding: 40px 24px 48px; color: var(--muted); font-size: 14px; }
 
 @media (max-width: 900px) {
-  .explorer, .dispatch, .editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .explorer, .dispatch, .editor-grid, .opt { grid-template-columns: minmax(0, 1fr); }
   .source { height: 300px; }
   .stage { height: 420px; }
   .stages { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -242,5 +250,5 @@ footer { padding: 40px 24px 48px; color: var(--muted); font-size: 14px; }
   .ops th:nth-child(2) { display: none; }
   .ops td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; border-bottom: 1px solid var(--grout); padding-top: 0; }
   .ops td:first-child, .ops td:last-child, .ops th { border-bottom: 0; }
-  .opt .row { grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "name vals" "bars bars"; }
+  .features { grid-template-columns: minmax(0, 1fr); }
 }

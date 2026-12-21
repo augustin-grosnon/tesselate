@@ -55,13 +55,31 @@
         </div>
       </div>
     </div>
-    <p class="note">Each stage is the real output of <code>tesselate -g</code>. The source locations that <code>-g</code> keeps in every stage link its lines to the source. A count in the margin of the source gives how many lines of the current stage come from that line.</p>
+    <p class="note">Each stage is the real output of <code>tesselate -g</code>. The count next to a source line is how many lines of the current stage come from it.</p>
   </section>
 
   <section id="optimizer">
     <h2>What -O2 changes</h2>
     <p class="answer" data-opt-answer></p>
-    <div class="opt" data-opt></div>
+    <div class="opt">
+      <figure>
+        <figcaption>Instructions in each function</figcaption>
+        <table class="grid">
+          <thead><tr><th>Function</th><th class="num">-O0</th><th class="num">-O2</th></tr></thead>
+          <tbody data-opt-functions></tbody>
+          <tfoot data-opt-total></tfoot>
+        </table>
+        <p class="note" data-opt-functions-note></p>
+      </figure>
+      <figure>
+        <figcaption>Constants in the -O2 code</figcaption>
+        <table class="grid values">
+          <thead><tr><th class="num">Line</th><th>Source</th><th>Constant</th></tr></thead>
+          <tbody data-opt-values></tbody>
+        </table>
+        <p class="note">At -O0 these values are computed when the program runs. Pick a row to see it in the LLVM IR.</p>
+      </figure>
+    </div>
     <p class="note" data-opt-note></p>
   </section>
 
@@ -100,8 +118,8 @@
         <pre class="terminal" data-terminal></pre>
       </figure>
     </div>
-    <h3>Requests it answers</h3>
-    <ul class="features" data-features></ul>
+    <h3>Features</h3>
+    <div class="features" data-features></div>
   </section>
 
   <section id="tests">

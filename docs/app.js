@@ -11,7 +11,7 @@ const make = (tag, props = {}, ...children) => {
 const STAGES = [
   { id: "tokens", name: "Tokens", emit: "tokens", what: "Splits the source into tokens, each with its line and column." },
   { id: "ast", name: "Syntax tree", emit: "ast", what: "Parses the tokens into a tree. Each node keeps the position it starts at." },
-  { id: "symbols", name: "Symbols", emit: "symbols", what: "Lists the classes, functions and variables that semantic analysis checked. The tables keep no positions." },
+  { id: "symbols", name: "Symbols", emit: "symbols", what: "Lists the classes, functions and variables that semantic analysis checked, each with the place it is declared." },
   { id: "mlir", name: "Tesselate MLIR", emit: "mlir", what: "Lowers the checked tree to MLIR, with func, arith and cf for code, llvm for memory and tsl for classes." },
   { id: "lowered", name: "LLVM dialect", emit: "llvm-mlir", what: "Replaces every tsl operation once the class hierarchy is known, then converts the other dialects." },
   { id: "llvm", name: "LLVM IR", emit: "llvm", leveled: true, what: "Translates to LLVM IR and runs the LLVM optimizer for the chosen level." },
@@ -210,39 +210,47 @@ function renderOptimizer() {
   const counts = example().machineCounts;
   const names = Object.keys(counts["0"]);
   const total = (level) => Object.values(counts[level]).reduce((sum, value) => sum + value, 0);
-  const gone = names.filter((name) => !(name in counts["2"]));
+  const folded = example().folded;
   const source = fileName(example().path);
   $("opt-answer").replaceChildren(
     `${source} compiles to `,
     make("b", { textContent: String(total("2")) }),
     ` x86-64 instructions at -O2, against ${total("0")} at -O0. `,
-    gone.length ? `${gone.length} of ${names.length} functions are inlined into main and removed.` : "",
+    folded.onlyConstants ? "LLVM computes every printed value while compiling, so main only passes constants to the print functions." : "",
   );
-  const widest = Math.max(...names.map((name) => counts["0"][name]), ...Object.values(counts["2"]));
-  const bar = (value, level) => make("div", { className: `bar o${level}`, style: `width: ${(100 * value) / widest}%` });
-  const head = make(
-    "div",
-    { className: "row head" },
-    make("span", { className: "name", textContent: "Function" }),
-    make("span", { className: "bars" }, make("span", {}, make("i", { className: "key" }), "-O0  ", make("i", { className: "key o2" }), "-O2")),
-    make("span", { className: "vals", textContent: "Instructions" }),
-  );
-  $("opt").replaceChildren(
-    head,
+  const cell = (text, className = "") => make("td", { className, textContent: text });
+  $("opt-functions").replaceChildren(
     ...names.map((name) => {
-      const before = counts["0"][name];
-      const after = counts["2"][name];
-      return make(
-        "div",
-        { className: "row" },
-        make("span", { className: "name", textContent: name }),
-        make("span", { className: "vals", textContent: after === undefined ? `${before}, then inlined` : `${before} then ${after}` }),
-        make("span", { className: "bars" }, bar(before, 0), after === undefined ? null : bar(after, 2)),
+      const after = counts["2"][name] || 0;
+      return make("tr", { className: after ? "" : "gone" }, cell(name, "fn"), cell(String(counts["0"][name]), "num"), cell(String(after), "num"));
+    }),
+  );
+  $("opt-total").replaceChildren(make("tr", {}, cell("Total"), cell(String(total("0")), "num"), cell(String(total("2")), "num")));
+  const kept = Object.keys(counts["2"]);
+  $("opt-functions-note").textContent =
+    kept.length < names.length ? `At -O2 only ${kept.join(", ")} is left. LLVM inlined the calls into it and removed the functions no longer used.` : "";
+  $("opt-values").replaceChildren(
+    ...folded.values.map((entry) => {
+      const row = make(
+        "tr",
+        { tabIndex: 0, title: "Show this line in the LLVM IR at -O2" },
+        cell(String(entry.line), "num"),
+        cell((example().source[entry.line - 1] || "").trim(), "src"),
+        cell(entry.value, "val"),
       );
+      const show = () => {
+        Object.assign(state, { stage: STAGES.findIndex((stage) => stage.id === "llvm"), level: 2, line: entry.line, op: null });
+        render();
+        document.getElementById("pipeline").scrollIntoView({ behavior: "smooth" });
+        revealFirst();
+      };
+      row.onclick = show;
+      row.onkeydown = (event) => event.key === "Enter" && show();
+      return row;
     }),
   );
   const same = example().sameOutput ? "Both builds print the same output." : "The two builds print different output.";
-  $("opt-note").textContent = `Counted in the object files of tesselate -O0 and -O2, the same files as the Machine code stage. ${same}`;
+  $("opt-note").textContent = `Instructions counted with llvm-objdump in the object files of the Machine code stage. ${same}`;
 }
 
 function renderOps() {
@@ -407,49 +415,61 @@ function renderEditor() {
   const server = invalid.editor.diagnostics.map((entry) => `${entry.line}:${entry.column}: ${entry.severity}: ${entry.message}`);
   const compiler = invalid.compiler.map((text) => text.replace(/^[^:]+:/, ""));
   const same = server.length === compiler.length && server.every((text, index) => text === compiler[index]);
-  const hovers = Object.keys(current.editor.hovers).length;
   $("editor-answer").replaceChildren(
     "The server reuses the compiler's front end. ",
     same ? `On ${fileName(invalid.path)} it reports the same ` : `On ${fileName(invalid.path)} it reports `,
     make("b", { textContent: String(server.length) }),
     same ? " errors as the compiler, at the same places." : ` errors, the compiler ${compiler.length}.`,
-    ` On ${fileName(current.path)} it answers ${hovers} hovers, ${current.editor.lenses.length} reference counts and ${current.editor.hints.length} parameter ${current.editor.hints.length === 1 ? "hint" : "hints"}, shown below as they come back.`,
   );
 }
 
-const FEATURES = {
-  textDocumentSync: "Diagnostics while typing",
-  completionProvider: "Completion after a dot",
-  hoverProvider: "Hover",
-  signatureHelpProvider: "Signature help",
-  definitionProvider: "Go to definition",
-  typeDefinitionProvider: "Go to type",
-  implementationProvider: "Go to implementations",
-  referencesProvider: "Find references",
-  documentHighlightProvider: "Highlight uses",
-  renameProvider: "Rename",
-  documentSymbolProvider: "Outline",
-  workspaceSymbolProvider: "Workspace symbols",
-  callHierarchyProvider: "Call hierarchy",
-  typeHierarchyProvider: "Type hierarchy",
-  codeActionProvider: "Quick fixes and extract",
-  codeLensProvider: "Reference counts",
-  inlayHintProvider: "Parameter names",
-  foldingRangeProvider: "Folding",
-  semanticTokensProvider: "Semantic highlighting",
-};
+const FEATURES = [
+  ["Read", {
+    textDocumentSync: "Diagnostics while typing",
+    hoverProvider: "Types and signatures on hover",
+    signatureHelpProvider: "Signature help",
+    documentHighlightProvider: "Highlight uses",
+    semanticTokensProvider: "Semantic highlighting",
+    codeLensProvider: "Reference counts",
+    inlayHintProvider: "Parameter names",
+    foldingRangeProvider: "Folding",
+    documentSymbolProvider: "Outline",
+  }],
+  ["Navigate", {
+    definitionProvider: "Go to definition",
+    typeDefinitionProvider: "Go to type",
+    implementationProvider: "Go to implementations",
+    referencesProvider: "Find references",
+    workspaceSymbolProvider: "Workspace symbols",
+    callHierarchyProvider: "Call hierarchy",
+    typeHierarchyProvider: "Type hierarchy",
+  }],
+  ["Edit", {
+    completionProvider: "Completion after a dot",
+    renameProvider: "Rename",
+    codeActionProvider: "Quick fixes and extract",
+  }],
+];
 
 function renderFeatures() {
-  $("features").replaceChildren(...D.capabilities.map((key) => make("li", { textContent: FEATURES[key] || key })));
+  const known = new Set(FEATURES.flatMap(([, names]) => Object.keys(names)));
+  const groups = FEATURES.map(([title, names]) => [title, D.capabilities.filter((key) => key in names).map((key) => names[key])]);
+  const other = D.capabilities.filter((key) => !known.has(key));
+  if (other.length) {
+    groups.push(["Other", other]);
+  }
+  $("features").replaceChildren(
+    ...groups.map(([title, items]) => make("div", {}, make("h4", { textContent: title }), make("ul", {}, ...items.map((text) => make("li", { textContent: text }))))),
+  );
 }
 
 function renderTests() {
   const t = D.tests;
   const item = (figure, text) => make("li", {}, make("b", { textContent: figure }), text);
   $("tests").replaceChildren(
-    item(String(t.valid + t.validModules), ` programs are compiled and run, and their output is compared with the expected output written at their top. ${t.validModules} of them are folders of modules, also built from modules compiled apart.`),
-    item(String(t.invalid + t.invalidModules), " invalid programs check the errors and warnings, with their line and column."),
-    item(`${t.serverPassed} of ${t.serverTotal}`, ` language server checks pass. ${t.serverCases} scripted sessions send requests and compare the answers, and the server must report what the compiler reports on every program.`),
+    item(String(t.valid + t.validModules), ` programs are compiled, run and compared with their expected output. ${t.validModules} of them are split into modules.`),
+    item(String(t.invalid + t.invalidModules), " invalid programs check each error and warning with its line and column."),
+    item(`${t.serverPassed} of ${t.serverTotal}`, ` language server checks pass, from ${t.serverCases} scripted sessions.`),
     item(String(t.dialectChecks), " FileCheck checks cover the tsl verifiers and the lowering."),
   );
 }

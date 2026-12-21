@@ -116,6 +116,90 @@ def machine_stage(path):
     return stage
 
 
+GENERATED = ("print.", "init.", "dispatch.")
+WRITE = re.compile(r"^\s+(?:tail )?call void @tsl_write_(\w+)\((.*)\)(?:, !dbg !(\d+))?$")
+TEXT = re.compile(r'^@(text\.\d+) = .*c"(.*)"$')
+
+
+def decode(text):
+    return re.sub(r"\\([0-9A-Fa-f]{2})", lambda match: chr(int(match.group(1), 16)), text).rstrip("\0")
+
+
+def constant(kind, argument, texts):
+    if "%" in argument:
+        return None
+    value = argument.split()[-1]
+    if kind == "text":
+        return texts.get(value.lstrip("@"))
+    if kind == "float":
+        return repr(float(value))
+    if kind == "bool":
+        return value
+    return str(int(value))
+
+
+def folded_values(path):
+    lines = path.read_text().splitlines()
+    meta = {}
+    texts = {}
+    for line in lines:
+        if match := re.match(r"^!(\d+) = (?:distinct )?!(\w+)\((.*)\)$", line):
+            meta[match.group(1)] = (match.group(2), match.group(3))
+        elif match := TEXT.match(line):
+            texts[match.group(1)] = decode(match.group(2))
+
+    def field(body, name):
+        found = re.search(rf"\b{name}: (?:!(\d+)|\"([^\"]*)\"|(\d+))", body)
+        return found and next(group for group in found.groups() if group is not None)
+
+    def subprogram(scope):
+        while scope in meta and meta[scope][0] != "DISubprogram":
+            scope = field(meta[scope][1], "scope")
+        return field(meta[scope][1], "name") if scope in meta else ""
+
+    def written_at(location):
+        while location in meta:
+            body = meta[location][1]
+            outer = field(body, "inlinedAt")
+            if outer and subprogram(field(body, "scope")).startswith(GENERATED):
+                location = outer
+                continue
+            return int(field(body, "line"))
+        return 0
+
+    groups = []
+    current = None
+    only_writes = True
+    inside = False
+    for line in lines:
+        if line.startswith("define ") and "@main(" in line:
+            inside = True
+            continue
+        if not inside:
+            continue
+        if line == "}":
+            break
+        if not line.strip() or line.rstrip().endswith(":"):
+            continue
+        match = WRITE.match(line)
+        if not match:
+            only_writes &= line.strip().startswith("ret ")
+            continue
+        kind, argument, location = match.groups()
+        if kind == "newline":
+            current = None
+            continue
+        value = constant(kind, argument, texts)
+        if value is None:
+            only_writes = False
+            continue
+        if current is None:
+            current = {"line": written_at(location), "value": ""}
+            groups.append(current)
+        current["value"] += value
+    return {"values": groups, "onlyConstants": only_writes}
+
+
 def instruction_counts(stage):
     counts = {}
     function = None
@@ -262,12 +346,13 @@ def main():
                 if level == 0:
                     stages["tokens"] = positioned(base.with_suffix(".tokens").read_text().splitlines(), re.compile(r"^(\d+):"))
                     stages["ast"] = positioned(base.with_suffix(".ast").read_text().splitlines(), re.compile(r" @(\d+):\d+$"))
-                    stages["symbols"] = [{"text": line, "lines": []} for line in base.with_suffix(".symbols").read_text().splitlines()]
+                    stages["symbols"] = positioned(base.with_suffix(".symbols").read_text().splitlines(), re.compile(r" @(\d+):\d+$"))
                     stages["mlir"] = mlir_stage(base.with_suffix(".mlir"))
                     stages["lowered"] = mlir_stage(base.with_suffix(".llvm.mlir"))
                     program = run([str(base.parent / "program")])
                 else:
                     optimized = run([str(base.parent / "program")])
+                    folded = folded_values(base.with_suffix(".ll"))
                 stages[f"llvm{level}"] = llvm_stage(base.with_suffix(".ll"))
                 stages[f"machine{level}"] = machine_stage(base.with_suffix(".o"))
             TOKENS[source] = read_tokens(stages["tokens"])
@@ -280,6 +365,7 @@ def main():
                     "output": program.stdout,
                     "exit": program.returncode,
                     "sameOutput": optimized.stdout == program.stdout and optimized.returncode == program.returncode,
+                    "folded": folded,
                     "irCounts": {str(level): instruction_counts(stages[f"llvm{level}"]) for level in (0, 2)},
                     "machineCounts": {str(level): machine_counts(stages[f"machine{level}"]) for level in (0, 2)},
                 }
