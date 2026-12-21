@@ -108,7 +108,7 @@ Errors are reported as `file:line:column: error: message`, and the compiler then
 
 `tsl-opt` runs the `tsl` dialect verifiers and the `lower-tsl` pass on MLIR files, like `mlir-opt`.
 
-`tesselate-lsp` is a language server over stdio. It answers from the compiler's own analysis, so completion after `.` lists the members of the receiver's real type, inherited ones included. It also gives hover, signature help, go to definition, references and rename across imported files and the workspace, document symbols, semantic highlighting and quick fixes for misspelled names. Any editor with an LSP client can run it. The [VS Code extension](editors/vscode) starts it from `build/release`, from `tesselate.serverPath` or from `PATH`.
+`tesselate-lsp` is a language server over stdio. It answers from the compiler's own analysis, so completion after `.` lists the members of the receiver's real type, inherited ones included. It also gives hover with reference counts, signature help, go to definition, references and rename across imported files and the workspace, document and workspace symbols, semantic highlighting, call and type hierarchies, implementations of overridden methods, parameter name hints, code lenses with reference counts, folding, quick fixes for misspelled or undeclared names, and extract to variable or function. Any editor with an LSP client can run it. The [VS Code extension](editors/vscode) starts it from `build/release`, from `tesselate.serverPath` or from `PATH`.
 
 ## Tests
 

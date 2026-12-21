@@ -1,41 +1,42 @@
-// Expected definition at 40:8:
-// geometry/shapes.tsl:1:1
 // Expected definition at 41:8:
+// geometry/shapes.tsl:1:1
+// Expected definition at 42:8:
 // helper.tsl:1:1
-// Expected definition at 48:12:
+// Expected definition at 49:12:
 // geometry/shapes.tsl:3:7
-// Expected definition at 51:9:
+// Expected definition at 52:9:
 // geometry/shapes.tsl:11:4
-// Expected definition at 52:7:
+// Expected definition at 53:7:
 // geometry/base.tsl:2:9
-// Expected definition at 53:9:
+// Expected definition at 54:9:
 // helper.tsl:3:4
-// Expected definition at 54:13:
+// Expected definition at 55:13:
 // geometry/shapes.tsl:6:12
-// Expected hover at 40:8:
+// Expected hover at 41:8:
 // import geometry.shapes
 // `geometry/shapes.tsl`
-// Expected hover at 53:9:
+// Expected hover at 54:9:
 // fn helper(x: int) -> int
 // From `helper.tsl`
-// Expected completion at 40:8:
+// 1 reference
+// Expected completion at 41:8:
 // geometry.base geometry.shapes helper
-// Expected completion at 52:7:
+// Expected completion at 53:7:
 // area id side
-// Expected completion at 48:12 includes:
+// Expected completion at 49:12 includes:
 // Shape Square float int
-// Expected completion at 48:12 excludes:
+// Expected completion at 49:12 excludes:
 // n twice main
-// Expected references at 43:4:
-// main.tsl:43:4 main.tsl:53:16 helper.tsl:4:12
-// Expected references at 48:9:
-// main.tsl:48:9 main.tsl:51:5 main.tsl:52:5 main.tsl:54:11
-// Expected rename at 43:4:
-// main.tsl:43:4 main.tsl:53:16 helper.tsl:4:12
-// Expected signature at 53:22:
+// Expected references at 44:4:
+// main.tsl:44:4 main.tsl:54:16 helper.tsl:4:12
+// Expected references at 49:9:
+// main.tsl:49:9 main.tsl:52:5 main.tsl:53:5 main.tsl:55:11
+// Expected rename at 44:4:
+// main.tsl:44:4 main.tsl:54:16 helper.tsl:4:12
+// Expected signature at 54:22:
 // twice(x: int) -> int | parameter 0
 // Expected tokens:
-// 40:8 namespace 43:10 parameter 48:9 variable 48:12 class 51:9 function 52:7 property 54:13 method
+// 41:8 namespace 44:10 parameter 49:9 variable 49:12 class 52:9 function 53:7 property 55:13 method
 
 import geometry.shapes;
 import helper;

@@ -1,6 +1,7 @@
 #include "tesselate/Server/Server.hpp"
 
 #include "tesselate/Frontend/Frontend.hpp"
+#include "tesselate/Frontend/SourceMap.hpp"
 #include "tesselate/Lexer/Token.hpp"
 #include "tesselate/Server/Analysis.hpp"
 #include "tesselate/Server/Transport.hpp"
@@ -17,6 +18,7 @@
 #include <iterator>
 #include <llvm/ADT/StringRef.h>
 #include <llvm/Support/JSON.h>
+#include <map>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -254,6 +256,40 @@ auto location(
     };
 }
 
+auto action(
+    const auto& document, const Fix& fix, const json::Value* diagnostic, bool preferred
+) -> json::Value
+{
+    const SourceFile& file = document.analysis->root();
+    json::Array edits;
+    for (const Edit& edit : fix.edits)
+    {
+        edits.push_back(
+            json::Object{
+                {
+                    "range",
+                    json::Object{
+                        {"start", lspPosition(file, edit.start)},
+                        {"end", lspPosition(file, edit.end)},
+                    },
+                },
+                {"newText", edit.text},
+            }
+        );
+    }
+    json::Object result{
+        {"title", fix.title},
+        {"kind", fix.refactor ? "refactor.extract" : "quickfix"},
+        {"edit", json::Object{{"changes", json::Object{{document.uri, std::move(edits)}}}}},
+    };
+    if (diagnostic != nullptr)
+    {
+        result["diagnostics"] = json::Array{*diagnostic};
+        result["isPreferred"] = preferred;
+    }
+    return result;
+}
+
 auto readDisk(
     const fs::path& path
 ) -> std::optional<std::string>
@@ -410,13 +446,23 @@ auto Server::request(
                     {"renameProvider", json::Object{{"prepareProvider", true}}},
                     {"documentHighlightProvider", true},
                     {"documentSymbolProvider", true},
+                    {"workspaceSymbolProvider", true},
+                    {"typeDefinitionProvider", true},
+                    {"implementationProvider", true},
+                    {"typeHierarchyProvider", true},
+                    {"callHierarchyProvider", true},
+                    {"inlayHintProvider", true},
+                    {"foldingRangeProvider", true},
+                    {"codeLensProvider", json::Object{{"resolveProvider", false}}},
                     {
                         "signatureHelpProvider",
                         json::Object{{"triggerCharacters", json::Array{"(", ","}}},
                     },
                     {
                         "codeActionProvider",
-                        json::Object{{"codeActionKinds", json::Array{"quickfix"}}},
+                        json::Object{
+                            {"codeActionKinds", json::Array{"quickfix", "refactor.extract"}},
+                        },
                     },
                     {
                         "semanticTokensProvider",
@@ -455,6 +501,14 @@ auto Server::request(
     {
         shutdown_ = true;
         return nullptr;
+    }
+    if (method == "workspace/symbol")
+    {
+        return workspaceSymbols(params);
+    }
+    if (method.starts_with("typeHierarchy/") || method.starts_with("callHierarchy/"))
+    {
+        return hierarchy(method, params);
     }
     const Document* current = document(params);
     if (!method.starts_with("textDocument/"))
@@ -507,6 +561,30 @@ auto Server::request(
     {
         return semanticTokens(*current);
     }
+    if (name == "typeDefinition")
+    {
+        return typeDefinition(*current, position(params));
+    }
+    if (name == "implementation")
+    {
+        return implementations(*current, position(params));
+    }
+    if (name == "prepareTypeHierarchy" || name == "prepareCallHierarchy")
+    {
+        return prepareHierarchy(*current, position(params), name == "prepareTypeHierarchy");
+    }
+    if (name == "inlayHint")
+    {
+        return inlayHints(*current, params);
+    }
+    if (name == "foldingRange")
+    {
+        return foldingRanges(*current);
+    }
+    if (name == "codeLens")
+    {
+        return codeLenses(*current);
+    }
     if (name == "codeAction")
     {
         return codeActions(*current, params);
@@ -554,11 +632,13 @@ void Server::notify(
                 }
             );
             documents_.erase(found);
+            forget();
             refresh(path);
         }
     }
     else if (method == "workspace/didChangeWatchedFiles")
     {
+        forget();
         for (auto& [path, current] : documents_)
         {
             current.analysis = analyze(current.path);
@@ -646,6 +726,7 @@ void Server::open(
     current.path = path;
     current.text = std::move(text);
     current.analysis = analyze(path);
+    forget();
     publish(current);
     refresh(key);
 }
@@ -692,6 +773,11 @@ void Server::publish(
                     {"severity", diagnostic.error ? 1 : 2},
                     {"source", "tesselate"},
                     {"message", diagnostic.message},
+                    {
+                        "tags",
+                        diagnostic.message == "Unreachable code detected" ? json::Array{1}
+                                                                          : json::Array{},
+                    },
                 }
             );
         }
@@ -757,6 +843,11 @@ auto Server::completion(
         {
             entry["detail"] = item.detail;
         }
+        if (!item.documentation.empty())
+        {
+            entry["documentation"] =
+                json::Object{{"kind", "markdown"}, {"value", item.documentation}};
+        }
         if (item.kind == Kind::Function || item.kind == Kind::Method)
         {
             if (snippets_)
@@ -788,18 +879,21 @@ auto Server::completion(
 
 auto Server::hover(
     const Document& document, Position at
-) -> json::Value
+) const -> json::Value
 {
     const std::optional<Declaration> target = document.analysis->declarationAt(at);
     if (!target)
     {
         return nullptr;
     }
+    std::string text = document.analysis->hover(*target);
+    if (target->kind != Kind::Module)
+    {
+        const size_t count = referenceCount(*document.analysis, *target);
+        text += std::format("\n\n{} reference{}", count, count == 1 ? "" : "s");
+    }
     return json::Object{
-        {
-            "contents",
-            json::Object{{"kind", "markdown"}, {"value", document.analysis->hover(*target)}},
-        },
+        {"contents", json::Object{{"kind", "markdown"}, {"value", std::move(text)}}},
     };
 }
 
@@ -861,27 +955,73 @@ auto Server::workspaceFiles() const -> std::vector<fs::path>
     return found;
 }
 
+auto Server::analyses() const -> std::vector<const Analysis*>
+{
+    if (!indexed_)
+    {
+        for (const fs::path& path : workspaceFiles())
+        {
+            if (!documents_.contains(canonicalPath(path)))
+            {
+                workspace_.push_back(analyze(path));
+            }
+        }
+        indexed_ = true;
+    }
+    std::vector<const Analysis*> found;
+    found.reserve(documents_.size() + workspace_.size());
+    for (const auto& [path, current] : documents_)
+    {
+        found.push_back(current.analysis.get());
+    }
+    for (const std::unique_ptr<Analysis>& analysis : workspace_)
+    {
+        found.push_back(analysis.get());
+    }
+    return found;
+}
+
+void Server::forget() const
+{
+    workspace_.clear();
+    indexed_ = false;
+}
+
+void Server::views(
+    const Analysis& analysis, const Declaration& target, const View& visit
+) const
+{
+    const SourceFile& home = analysis.fileOf(target.position.line);
+    const size_t local = target.position.line - home.firstLine;
+    visit(analysis, target);
+    for (const Analysis* other : analyses())
+    {
+        if (other == &analysis)
+        {
+            continue;
+        }
+        const SourceFile* file = other->file(home.canonical);
+        if (file == nullptr)
+        {
+            continue;
+        }
+        if (const std::optional<Declaration> same = other->declaredAt(
+                {.line = file->firstLine + local, .column = target.position.column}
+            ))
+        {
+            visit(*other, *same);
+        }
+    }
+}
+
 auto Server::occurrences(
     const Analysis& analysis, const Declaration& target
 ) const -> std::vector<Hit>
 {
-    const SourceFile& home = analysis.fileOf(target.position.line);
-    const size_t local = target.position.line - home.firstLine;
     std::set<std::tuple<std::string, size_t, size_t>> seen;
     std::vector<Hit> hits;
-    const auto collect = [&](const Analysis& other) -> void {
-        const SourceFile* file = other.file(home.canonical);
-        if (file == nullptr)
-        {
-            return;
-        }
-        const std::optional<Declaration> same =
-            other.declaredAt({.line = file->firstLine + local, .column = target.position.column});
-        if (!same)
-        {
-            return;
-        }
-        for (const Occurrence& occurrence : other.occurrences(*same))
+    views(analysis, target, [&](const Analysis& other, const Declaration& same) -> void {
+        for (const Occurrence& occurrence : other.occurrences(same))
         {
             const std::string uri = pathToUri(occurrence.file->location);
             const size_t line = occurrence.token->line - occurrence.file->firstLine;
@@ -898,28 +1038,17 @@ auto Server::occurrences(
                 });
             }
         }
-    };
-    collect(analysis);
-    for (const auto& [path, current] : documents_)
-    {
-        if (current.analysis.get() != &analysis)
-        {
-            collect(*current.analysis);
-        }
-    }
-    for (const fs::path& path : workspaceFiles())
-    {
-        if (documents_.contains(canonicalPath(path)))
-        {
-            continue;
-        }
-        const std::optional<std::string> text = readDisk(path);
-        if (text && text->contains(target.name))
-        {
-            collect(*analyze(path));
-        }
-    }
+    });
     return hits;
+}
+
+auto Server::referenceCount(
+    const Analysis& analysis, const Declaration& target
+) const -> size_t
+{
+    return static_cast<size_t>(
+        std::ranges::count(occurrences(analysis, target), false, &Hit::declaration)
+    );
 }
 
 auto Server::references(
@@ -1192,12 +1321,8 @@ auto Server::codeActions(
     const json::Object* context = params.getObject("context");
     const json::Array* diagnostics =
         context != nullptr ? context->getArray("diagnostics") : nullptr;
-    if (diagnostics == nullptr)
-    {
-        return actions;
-    }
-    const SourceFile& file = document.analysis->root();
-    for (const json::Value& value : *diagnostics)
+    const json::Array none;
+    for (const json::Value& value : diagnostics != nullptr ? *diagnostics : none)
     {
         const json::Object* diagnostic = value.getAsObject();
         const json::Object* range =
@@ -1215,32 +1340,420 @@ auto Server::codeActions(
         bool first = true;
         for (const Fix& fix : document.analysis->fixes(at, message))
         {
-            json::Object edit{
-                {
-                    "range",
-                    json::Object{
-                        {"start", lspPosition(file, fix.start)},
-                        {"end", lspPosition(file, fix.end)},
-                    },
-                },
-                {"newText", fix.text},
+            actions.push_back(action(document, fix, &value, first));
+            first = false;
+        }
+    }
+    const json::Object* range = params.getObject("range");
+    const json::Object* from = range != nullptr ? range->getObject("start") : nullptr;
+    const json::Object* to = range != nullptr ? range->getObject("end") : nullptr;
+    if (from != nullptr && to != nullptr)
+    {
+        const auto point = [](const json::Object& object) -> Position {
+            return {
+                .line = static_cast<size_t>(object.getInteger("line").value_or(0)) + 1,
+                .column = static_cast<size_t>(object.getInteger("character").value_or(0)) + 1,
             };
-            actions.push_back(
+        };
+        for (const Fix& fix : document.analysis->refactors(point(*from), point(*to)))
+        {
+            actions.push_back(action(document, fix, nullptr, false));
+        }
+    }
+    return actions;
+}
+
+auto Server::item(
+    const Analysis& analysis, const Declaration& target
+) -> json::Value
+{
+    const SourceFile& file = analysis.fileOf(target.position.line);
+    const auto [first, last] = analysis.extent(target);
+    const size_t end = lineLength(file.text, last - file.firstLine + 1) + 1;
+    return json::Object{
+        {"name", std::string(target.name)},
+        {"kind", symbolKind(target.kind)},
+        {"detail", Analysis::signature(target)},
+        {"uri", pathToUri(file.location)},
+        {
+            "range",
+            json::Object{
+                {"start", lspPosition(file, {.line = first, .column = 1})},
+                {"end", lspPosition(file, {.line = last, .column = end})},
+            },
+        },
+        {"selectionRange", lspRange(file, target.position, target.length)},
+        {
+            "data",
+            json::Object{
+                {"uri", pathToUri(file.location)},
+                {"line", static_cast<int64_t>(target.position.line - file.firstLine)},
+                {"character", static_cast<int64_t>(target.position.column - 1)},
+            },
+        },
+    };
+}
+
+auto Server::fromItem(
+    const json::Object& params
+) const -> std::optional<std::pair<const Analysis*, Declaration>>
+{
+    const json::Object* item = params.getObject("item");
+    const json::Object* data = item != nullptr ? item->getObject("data") : nullptr;
+    if (data == nullptr)
+    {
+        return std::nullopt;
+    }
+    const fs::path path = canonicalPath(uriToPath(data->getString("uri").value_or("")));
+    const Position at{
+        .line = static_cast<size_t>(data->getInteger("line").value_or(0)) + 1,
+        .column = static_cast<size_t>(data->getInteger("character").value_or(0)) + 1,
+    };
+    const Analysis* owner = nullptr;
+    for (const Analysis* analysis : analyses())
+    {
+        if (analysis->root().canonical == path)
+        {
+            owner = analysis;
+            break;
+        }
+    }
+    if (owner == nullptr)
+    {
+        scratch_ = analyze(path);
+        owner = scratch_.get();
+    }
+    const std::optional<Declaration> target = owner->declaredAt(at);
+    if (!target)
+    {
+        return std::nullopt;
+    }
+    return std::pair{owner, *target};
+}
+
+auto Server::prepareHierarchy(
+    const Document& document, Position at, bool types
+) -> json::Value
+{
+    const Analysis& analysis = *document.analysis;
+    std::optional<Declaration> target = analysis.declarationAt(at);
+    if (target && types)
+    {
+        target = analysis.typeDeclaration(*target);
+    }
+    if (!target || (!types && target->function == nullptr))
+    {
+        return nullptr;
+    }
+    return json::Array{item(analysis, *target)};
+}
+
+auto Server::hierarchy(
+    const std::string& method, const json::Object& params
+) const -> std::optional<json::Value>
+{
+    const auto found = fromItem(params);
+    if (!found)
+    {
+        return json::Array{};
+    }
+    const auto& [analysis, target] = *found;
+    json::Array result;
+    std::set<std::pair<std::string, Position>> seen;
+    const auto add = [&](const Analysis& owner, const Declaration& declaration) -> bool {
+        return seen
+            .emplace(
+                pathToUri(owner.fileOf(declaration.position.line).location), declaration.position
+            )
+            .second;
+    };
+    if (method == "typeHierarchy/supertypes")
+    {
+        for (const Declaration& parent : analysis->supertypes(target))
+        {
+            result.push_back(item(*analysis, parent));
+        }
+        return result;
+    }
+    if (method == "typeHierarchy/subtypes")
+    {
+        views(*analysis, target, [&](const Analysis& other, const Declaration& same) -> void {
+            for (const Declaration& child : other.subtypes(same))
+            {
+                if (add(other, child))
+                {
+                    result.push_back(item(other, child));
+                }
+            }
+        });
+        return result;
+    }
+    if (method == "callHierarchy/outgoingCalls")
+    {
+        std::map<Position, std::pair<Declaration, json::Array>> callees;
+        for (const auto& [callee, token] : analysis->calls(target))
+        {
+            auto& entry = callees.try_emplace(callee.position, callee, json::Array{}).first->second;
+            entry.second.push_back(lspRange(
+                analysis->fileOf(token->line),
+                {.line = token->line, .column = token->column},
+                token->lexeme.size()
+            ));
+        }
+        for (auto& [position, entry] : callees)
+        {
+            result.push_back(
                 json::Object{
-                    {"title", fix.title},
-                    {"kind", "quickfix"},
-                    {"diagnostics", json::Array{value}},
-                    {"isPreferred", first},
+                    {"to", item(*analysis, entry.first)},
+                    {"fromRanges", std::move(entry.second)},
+                }
+            );
+        }
+        return result;
+    }
+    if (method == "callHierarchy/incomingCalls")
+    {
+        std::map<std::pair<std::string, Position>, std::pair<json::Value, json::Array>> callers;
+        std::set<std::tuple<std::string, size_t, size_t>> calls;
+        views(*analysis, target, [&](const Analysis& other, const Declaration& same) -> void {
+            for (const Occurrence& occurrence : other.occurrences(same))
+            {
+                const std::optional<Declaration> caller = other.enclosing(occurrence.token->line);
+                const std::string uri = pathToUri(occurrence.file->location);
+                if (!occurrence.call || occurrence.declaration || !caller ||
+                    !calls
+                         .emplace(
+                             uri,
+                             occurrence.token->line - occurrence.file->firstLine,
+                             occurrence.token->column
+                         )
+                         .second)
+                {
+                    continue;
+                }
+                const std::pair key{
+                    pathToUri(other.fileOf(caller->position.line).location), caller->position};
+                auto& entry =
+                    callers.try_emplace(key, item(other, *caller), json::Array{}).first->second;
+                entry.second.push_back(lspRange(
+                    *occurrence.file,
+                    {.line = occurrence.token->line, .column = occurrence.token->column},
+                    occurrence.token->lexeme.size()
+                ));
+            }
+        });
+        for (auto& [key, entry] : callers)
+        {
+            result.push_back(
+                json::Object{
+                    {"from", std::move(entry.first)},
+                    {"fromRanges", std::move(entry.second)},
+                }
+            );
+        }
+        return result;
+    }
+    return std::nullopt;
+}
+
+auto Server::workspaceSymbols(
+    const json::Object& params
+) const -> json::Value
+{
+    std::string query = params.getString("query").value_or("").lower();
+    const auto matches = [&](std::string_view name) -> bool {
+        size_t at = 0;
+        for (const char c : name)
+        {
+            if (at < query.size() && std::tolower(static_cast<unsigned char>(c)) == query[at])
+            {
+                ++at;
+            }
+        }
+        return at == query.size();
+    };
+    json::Array found;
+    std::set<std::pair<std::string, Position>> seen;
+    constexpr size_t maximumSymbols = 500;
+    for (const Analysis* analysis : analyses())
+    {
+        for (const auto& [position, declaration] : analysis->declarations())
+        {
+            if (isImportedLine(position.line) || declaration.kind == Kind::Variable ||
+                declaration.kind == Kind::Parameter || !matches(declaration.name) ||
+                found.size() >= maximumSymbols)
+            {
+                continue;
+            }
+            const SourceFile& file = analysis->root();
+            if (!seen.emplace(pathToUri(file.location), position).second)
+            {
+                continue;
+            }
+            json::Object symbol{
+                {"name", std::string(declaration.name)},
+                {"kind", symbolKind(declaration.kind)},
+                {"location", location(*analysis, declaration)},
+            };
+            if (declaration.owner != nullptr)
+            {
+                symbol["containerName"] = std::string(declaration.owner->name);
+            }
+            found.push_back(std::move(symbol));
+        }
+    }
+    return found;
+}
+
+auto Server::codeLenses(
+    const Document& document
+) const -> json::Value
+{
+    const Analysis& analysis = *document.analysis;
+    const SourceFile& file = analysis.root();
+    json::Array lenses;
+    const auto add = [&](this const auto& self, const Outline& entry) -> void {
+        const std::optional<Declaration> target = analysis.declaredAt(entry.position);
+        if (target && (target->kind != Kind::Function || target->name != "main"))
+        {
+            json::Array locations;
+            for (Hit& hit : occurrences(analysis, *target))
+            {
+                if (!hit.declaration)
+                {
+                    locations.push_back(
+                        json::Object{{"uri", hit.uri}, {"range", std::move(hit.range)}}
+                    );
+                }
+            }
+            const size_t count = locations.size();
+            lenses.push_back(
+                json::Object{
+                    {"range", lspRange(file, entry.position, entry.length)},
                     {
-                        "edit",
+                        "command",
                         json::Object{
-                            {"changes", json::Object{{document.uri, json::Array{std::move(edit)}}}},
+                            {"title", std::format("{} reference{}", count, count == 1 ? "" : "s")},
+                            {"command", "tesselate.showReferences"},
+                            {
+                                "arguments",
+                                json::Array{
+                                    document.uri,
+                                    lspPosition(file, entry.position),
+                                    std::move(locations),
+                                },
+                            },
                         },
                     },
                 }
             );
-            first = false;
         }
+        for (const Outline& child : entry.children)
+        {
+            self(child);
+        }
+    };
+    for (const Outline& entry : analysis.outline())
+    {
+        add(entry);
     }
-    return actions;
+    return lenses;
+}
+
+auto Server::typeDefinition(
+    const Document& document, Position at
+) -> json::Value
+{
+    const Analysis& analysis = *document.analysis;
+    const std::optional<Declaration> target = analysis.declarationAt(at);
+    const std::optional<Declaration> type =
+        target ? analysis.typeDeclaration(*target) : std::nullopt;
+    return type ? location(analysis, *type) : json::Value(nullptr);
+}
+
+auto Server::implementations(
+    const Document& document, Position at
+) const -> json::Value
+{
+    const std::optional<Declaration> target = document.analysis->declarationAt(at);
+    json::Array found;
+    if (!target)
+    {
+        return found;
+    }
+    std::set<std::pair<std::string, Position>> seen;
+    views(*document.analysis, *target, [&](const Analysis& other, const Declaration& same) -> void {
+        for (const Declaration& implementation : other.implementations(same))
+        {
+            json::Value place = location(other, implementation);
+            const std::string uri = pathToUri(other.fileOf(implementation.position.line).location);
+            const SourceFile& file = other.fileOf(implementation.position.line);
+            if (seen.emplace(
+                        uri,
+                        Position{
+                            .line = implementation.position.line - file.firstLine,
+                            .column = implementation.position.column,
+                        }
+                )
+                    .second)
+            {
+                found.push_back(std::move(place));
+            }
+        }
+    });
+    return found;
+}
+
+auto Server::inlayHints(
+    const Document& document, const json::Object& params
+) -> json::Value
+{
+    const json::Object* range = params.getObject("range");
+    const json::Object* from = range != nullptr ? range->getObject("start") : nullptr;
+    const json::Object* to = range != nullptr ? range->getObject("end") : nullptr;
+    const auto line = [](const json::Object* object, int64_t fallback) -> size_t {
+        return static_cast<size_t>(
+                   object != nullptr ? object->getInteger("line").value_or(fallback) : fallback
+               ) +
+               1;
+    };
+    const SourceFile& file = document.analysis->root();
+    json::Array found;
+    for (const Hint& hint : document.analysis->hints(line(from, 0), line(to, INT32_MAX)))
+    {
+        found.push_back(
+            json::Object{
+                {"position", lspPosition(file, hint.position)},
+                {"label", hint.label},
+                {"kind", 2},
+                {"paddingRight", true},
+            }
+        );
+    }
+    return found;
+}
+
+auto Server::foldingRanges(
+    const Document& document
+) -> json::Value
+{
+    json::Array found;
+    for (const Fold& fold : document.analysis->folds())
+    {
+        const size_t last = fold.kind.empty() ? fold.last - 1 : fold.last;
+        if (last <= fold.first)
+        {
+            continue;
+        }
+        json::Object range{
+            {"startLine", static_cast<int64_t>(fold.first - 1)},
+            {"endLine", static_cast<int64_t>(last - 1)},
+        };
+        if (!fold.kind.empty())
+        {
+            range["kind"] = std::string(fold.kind);
+        }
+        found.push_back(std::move(range));
+    }
+    return found;
 }

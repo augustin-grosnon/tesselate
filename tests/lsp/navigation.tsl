@@ -1,0 +1,89 @@
+// Expected diagnostics:
+// 60:12: warning: Method 'Square.area' overrides inherited method from 'Shape'
+// 66:12: warning: Method 'Cube.area' overrides inherited method from 'Square'
+// Expected lenses:
+// 51:7 1 52:12 0 57:7 5 58:9 7 60:12 2 65:7 0 66:12 0 71:4 2 75:4 1
+// Expected hover at 51:7:
+// class Shape {
+// pub fn area() -> float;
+// }
+// A shape with an area.
+// 1 reference
+// Expected hover at 60:12:
+// pub fn Square.area() -> float
+// 2 references
+// Expected typedefinition at 80:9:
+// navigation.tsl:57:7
+// Expected implementation at 52:12:
+// navigation.tsl:60:12 navigation.tsl:66:12
+// Expected implementation at 51:7:
+// navigation.tsl:57:7 navigation.tsl:65:7
+// Expected supertypes at 65:7:
+// Square
+// Expected subtypes at 51:7:
+// Square
+// Expected incoming at 71:4:
+// main
+// Expected outgoing at 79:4:
+// scale total
+// Expected hints:
+// 85:22 value: 85:34 factor: 86:18 a: 86:25 b: 88:17 value: 88:23 factor:
+// Expected workspace:
+// scal
+// scale
+// Expected extract at 88:11-88:27:
+// Extract to variable
+// let extracted: float;
+// extracted = scale(size, 0.5);
+// print(extracted + 1.0);
+// Expected extract at 86:1-87:17:
+// Extract to function
+// fn extracted(small: Square, big: Square) -> float {
+// let size: float;
+// size = total(small, big);
+// print(size);
+// return size;
+// size = extracted(small, big);
+// Expected folds includes:
+// 51-54 52-53 57-62 60-61 65-68 66-67 71-72 75-76 79-88
+
+// A shape with an area.
+class Shape {
+    pub fn area() -> float {
+        return 0.0;
+    }
+}
+
+class Square : Shape {
+    pub side: float;
+
+    pub fn area() -> float {
+        return side * side;
+    }
+}
+
+class Cube : Square {
+    pub fn area() -> float {
+        return 6.0 * side * side;
+    }
+}
+
+fn scale(value: float, factor: float) -> float {
+    return value * factor;
+}
+
+fn total(a: Square, b: Square) -> float {
+    return a.area() + b.area();
+}
+
+fn main() {
+    let small: Square;
+    let big: Square;
+    let size: float;
+
+    small.side = 2.0;
+    big.side = scale(small.side, 3.0);
+    size = total(small, big);
+    print(size);
+    print(scale(size, 0.5) + 1.0);
+}

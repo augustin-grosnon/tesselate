@@ -46,13 +46,36 @@ def session(case, source, rng):
         {"method": "textDocument/didOpen", "params": {"textDocument": {**document["textDocument"], "text": source}}},
         {"id": 1, "method": "textDocument/documentSymbol", "params": document},
         {"id": 2, "method": "textDocument/semanticTokens/full", "params": document},
+        {"id": 3, "method": "textDocument/codeLens", "params": document},
+        {"id": 4, "method": "textDocument/foldingRange", "params": document},
+        {"id": 5, "method": "workspace/symbol", "params": {"query": "a"}},
     ]
-    methods = ("completion", "hover", "definition", "references", "rename", "prepareRename", "documentHighlight", "signatureHelp")
-    for index in range(3, 3 + 2 * len(methods)):
+    whole = {"start": {"line": 0, "character": 0}, "end": {"line": len(lines), "character": 0}}
+    messages.append({"id": 6, "method": "textDocument/inlayHint", "params": {**document, "range": whole}})
+    methods = (
+        "completion",
+        "hover",
+        "definition",
+        "references",
+        "rename",
+        "prepareRename",
+        "documentHighlight",
+        "signatureHelp",
+        "typeDefinition",
+        "implementation",
+        "prepareTypeHierarchy",
+        "prepareCallHierarchy",
+    )
+    for index in range(10, 10 + 2 * len(methods)):
         line = rng.randrange(len(lines))
         position = {"line": line, "character": rng.randrange(len(lines[line]) + 1)}
         params = {**document, "position": position, "newName": "renamed", "context": {"includeDeclaration": True}}
         messages.append({"id": index, "method": f"textDocument/{methods[index % len(methods)]}", "params": params})
+        other = rng.randrange(len(lines))
+        end = {"line": other, "character": rng.randrange(len(lines[other]) + 1)}
+        selection = {"start": min(position, end, key=lambda p: (p["line"], p["character"])), "end": max(position, end, key=lambda p: (p["line"], p["character"]))}
+        context = {"diagnostics": []}
+        messages.append({"id": 100 + index, "method": "textDocument/codeAction", "params": {**document, "range": selection, "context": context}})
     messages += [{"id": 99, "method": "shutdown"}, {"method": "exit"}]
     stream = ""
     for message in messages:

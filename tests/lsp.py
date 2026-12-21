@@ -5,13 +5,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-HEADER = re.compile(r"Expected (\w+)(?: at (\d+):(\d+))?(?: (includes|excludes))?:")
+HEADER = re.compile(r"Expected (\w+)(?: at (\d+):(\d+)(?:-(\d+):(\d+))?)?(?: (includes|excludes))?:")
 HIGHLIGHT_KINDS = {1: "text", 2: "read", 3: "write"}
-ORDERED = ("hover", "signature", "symbols", "fixes")
+ORDERED = ("hover", "signature", "symbols", "fixes", "extract")
+PAIRS = ("tokens", "highlights", "lenses", "hints")
+WORDS = ("completion", "references", "rename", "implementation", "supertypes", "subtypes", "incoming", "outgoing", "folds", "workspace")
 
 
 class Client:
     def __init__(self, server, root):
+        self.server = server
         self.process = subprocess.Popen([server], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.next_id = 0
         self.diagnostics = {}
@@ -68,6 +71,10 @@ class Client:
             self.receive()
         return uri
 
+    def diagnostics_of(self, path, text):
+        uri = self.open(path, text)
+        return self.diagnostics[uri]
+
     def close(self, uri):
         self.notify("textDocument/didClose", {"textDocument": {"uri": uri}})
 
@@ -92,7 +99,8 @@ def header_blocks(path):
         match = HEADER.fullmatch(text)
         if match:
             position = (int(match[2]), int(match[3])) if match[2] else None
-            blocks.append({"section": match[1], "position": position, "mode": match[4], "lines": []})
+            until = (int(match[4]), int(match[5])) if match[4] else None
+            blocks.append({"section": match[1], "position": position, "until": until, "mode": match[6], "lines": []})
         elif blocks and text:
             blocks[-1]["lines"].append(text)
     return blocks
@@ -132,9 +140,11 @@ def token_words(client, data):
 
 
 def expected_words(block):
-    if block["section"] in ("tokens", "highlights"):
-        return [word for line in block["lines"] for word in re.findall(r"\d+:\d+ \w+", line)]
-    if block["section"] in ("completion", "references", "rename"):
+    if block["section"] in PAIRS:
+        return [word for line in block["lines"] for word in re.findall(r"\d+:\d+ \S+", line)]
+    if block["section"] == "workspace":
+        return block["lines"][1].split() if len(block["lines"]) > 1 else []
+    if block["section"] in WORDS:
         return [word for line in block["lines"] for word in line.split()]
     return block["lines"]
 
@@ -146,6 +156,17 @@ def actual(client, uri, root, block):
         return diagnostic_lines(client.diagnostics[uri])
     if section == "symbols":
         return symbol_lines(client.request("textDocument/documentSymbol", document))
+    if section == "lenses":
+        found = client.request("textDocument/codeLens", document)
+        return [f"{start_of(lens)} {lens['command']['title'].split()[0]}" for lens in found]
+    if section == "folds":
+        found = client.request("textDocument/foldingRange", document)
+        return [f"{r['startLine'] + 1}-{r['endLine'] + 1}" + (f":{r['kind']}" if "kind" in r else "") for r in found]
+    if section == "hints":
+        params = {**document, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 100000, "character": 0}}}
+        return [f"{start_of({'range': {'start': hint['position']}})} {hint['label']}" for hint in client.request("textDocument/inlayHint", params)]
+    if section == "workspace":
+        return [symbol["name"] for symbol in client.request("workspace/symbol", {"query": block["lines"][0]})]
     if section == "tokens":
         data = client.request("textDocument/semanticTokens/full", document)["data"]
         wanted = {word.split(" ")[0] for word in expected_words(block)}
@@ -157,13 +178,48 @@ def actual(client, uri, root, block):
         hover = client.at("hover", uri, line, column)
         if hover is None:
             return ["none"]
-        return [text for text in hover["contents"]["value"].splitlines() if text and not text.startswith("```")]
+        return [text.strip() for text in hover["contents"]["value"].splitlines() if text and not text.startswith("```")]
     if section == "definition":
         found = client.at("definition", uri, line, column)
         return [place(found["uri"], found["range"]["start"], root)] if found else ["none"]
     if section == "references":
         found = client.at("references", uri, line, column, context={"includeDeclaration": True}) or []
         return [place(entry["uri"], entry["range"]["start"], root) for entry in found]
+    if section in ("typedefinition", "implementation"):
+        method = "typeDefinition" if section == "typedefinition" else "implementation"
+        found = client.at(method, uri, line, column)
+        found = [found] if isinstance(found, dict) else found or []
+        return [place(entry["uri"], entry["range"]["start"], root) for entry in found] or ["none"]
+    if section in ("supertypes", "subtypes", "incoming", "outgoing"):
+        kind = "type" if section in ("supertypes", "subtypes") else "call"
+        items = client.at(f"prepare{kind.capitalize()}Hierarchy", uri, line, column) or []
+        if not items:
+            return ["none"]
+        method = f"{kind}Hierarchy/{section}" if kind == "type" else f"callHierarchy/{section}Calls"
+        found = client.request(method, {"item": items[0]})
+        if kind == "call":
+            found = [entry["from" if section == "incoming" else "to"] for entry in found]
+        return [entry["name"] for entry in found]
+    if section == "extract":
+        until = block["until"]
+        params = {
+            **document,
+            "range": {"start": {"line": line - 1, "character": column - 1}, "end": {"line": until[0] - 1, "character": until[1] - 1}},
+            "context": {"diagnostics": []},
+        }
+        actions = [a for a in client.request("textDocument/codeAction", params) if a["title"] == block["lines"][0]]
+        if not actions:
+            return ["none"]
+        result = apply(root.read_text(), actions[0]["edit"]["changes"][uri])
+        check = Client(client.server, root.parent)
+        try:
+            errors = [d for d in check.diagnostics_of(root, result) if d["severity"] == 1]
+            check.stop()
+        finally:
+            check.process.kill()
+        wanted = [text.strip() for text in block["lines"][1:]]
+        lines = [text.strip() for text in result.splitlines()]
+        return [block["lines"][0]] + [text for text in wanted if text in lines] + [f"error {d['message']}" for d in errors]
     if section == "rename":
         changes = client.at("rename", uri, line, column, newName="renamed")["changes"]
         return [place(file, edit["range"]["start"], root) for file, edits in changes.items() for edit in edits]
@@ -183,6 +239,18 @@ def actual(client, uri, root, block):
     raise ValueError(f"unknown section '{section}'")
 
 
+def apply(text, edits):
+    lines = text.split("\n")
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line) + 1)
+    def offset(position):
+        return offsets[position["line"]] + position["character"]
+    for edit in sorted(edits, key=lambda e: offset(e["range"]["start"]), reverse=True):
+        text = text[: offset(edit["range"]["start"])] + edit["newText"] + text[offset(edit["range"]["end"]) :]
+    return text
+
+
 def compare(block, found):
     wanted = expected_words(block)
     if block["mode"] == "includes":
@@ -200,7 +268,7 @@ def compare(block, found):
 def check_case(server, root):
     blocks = header_blocks(root)
     if not any(block["section"] == "diagnostics" for block in blocks):
-        blocks.insert(0, {"section": "diagnostics", "position": None, "mode": None, "lines": []})
+        blocks.insert(0, {"section": "diagnostics", "position": None, "until": None, "mode": None, "lines": []})
     client = Client(server, root.parent)
     problems = []
     try:

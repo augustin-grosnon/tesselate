@@ -66,12 +66,14 @@ struct Occurrence
     const Token* token = nullptr;
     bool declaration = false;
     bool write = false;
+    bool call = false;
 };
 
 struct Completion
 {
     std::string label;
     std::string detail;
+    std::string documentation;
     Declaration::Kind kind = Declaration::Kind::Variable;
     bool keyword = false;
     std::vector<std::string_view> parameters;
@@ -103,12 +105,31 @@ struct Outline
     std::vector<Outline> children;
 };
 
+struct Edit
+{
+    Position start;
+    Position end;
+    std::string text;
+};
+
 struct Fix
 {
     std::string title;
-    std::string text;
-    Position start;
-    Position end;
+    std::vector<Edit> edits;
+    bool refactor = false;
+};
+
+struct Hint
+{
+    Position position;
+    std::string label;
+};
+
+struct Fold
+{
+    size_t first = 0;
+    size_t last = 0;
+    std::string_view kind;
 };
 
 class Analysis
@@ -138,6 +159,20 @@ public:
     [[nodiscard]] auto signatureHelp(Position position) const -> std::optional<SignatureHelp>;
     [[nodiscard]] auto outline() const -> std::vector<Outline>;
     [[nodiscard]] auto fixes(Position position, std::string_view message) const -> std::vector<Fix>;
+    [[nodiscard]] auto refactors(Position start, Position end) const -> std::vector<Fix>;
+    [[nodiscard]] auto documentation(const Declaration& target) const -> std::string;
+    [[nodiscard]] auto declarations() const -> const std::map<Position, Declaration>&;
+    [[nodiscard]] auto typeDeclaration(const Declaration& target) const
+        -> std::optional<Declaration>;
+    [[nodiscard]] auto supertypes(const Declaration& target) const -> std::vector<Declaration>;
+    [[nodiscard]] auto subtypes(const Declaration& target) const -> std::vector<Declaration>;
+    [[nodiscard]] auto implementations(const Declaration& target) const -> std::vector<Declaration>;
+    [[nodiscard]] auto enclosing(size_t line) const -> std::optional<Declaration>;
+    [[nodiscard]] auto calls(const Declaration& caller) const
+        -> std::vector<std::pair<Declaration, const Token*>>;
+    [[nodiscard]] auto extent(const Declaration& target) const -> std::pair<size_t, size_t>;
+    [[nodiscard]] auto hints(size_t firstLine, size_t lastLine) const -> std::vector<Hint>;
+    [[nodiscard]] auto folds() const -> std::vector<Fold>;
     [[nodiscard]] auto tokenLength(Position position) const -> size_t;
     [[nodiscard]] static auto signature(const Declaration& target) -> std::string;
 
@@ -176,6 +211,10 @@ private:
     [[nodiscard]] auto members(const ClassEntry* cls, const ClassEntry* context) const
         -> std::vector<Declaration>;
     [[nodiscard]] auto modules() const -> std::vector<std::string>;
+    [[nodiscard]] auto text(Position start, Position end) const -> std::string_view;
+    [[nodiscard]] auto uniqueName(size_t line) const -> std::string;
+    [[nodiscard]] auto extractVariable(Position from, Position to) const -> std::optional<Fix>;
+    [[nodiscard]] auto extractFunction(Position from, Position to) const -> std::optional<Fix>;
 };
 
 [[nodiscard]] auto declarationName(Declaration::Kind kind) -> std::string_view;

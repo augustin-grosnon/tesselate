@@ -1,35 +1,43 @@
 // Expected diagnostics:
-// 57:12: warning: Overloading member function 'Square.corner'
-// 71:13: error: Class 'Square' has no member 'sied'
-// 72:11: error: Undeclared variable 'pt'
-// Expected completion at 66:7:
+// 65:12: warning: Overloading member function 'Square.corner'
+// 79:13: error: Class 'Square' has no member 'sied'
+// 80:11: error: Undeclared variable 'pt'
+// Expected completion at 74:7:
 // area corner origin side
-// Expected completion at 66:14:
+// Expected completion at 74:14:
 // x y
-// Expected completion at 67:23:
+// Expected completion at 75:23:
 // x y
-// Expected completion at 68:18:
+// Expected completion at 76:18:
 // x y
-// Expected completion at 45:16 includes:
-// Point Shape area origin secret2
-// Expected completion at 45:16 excludes:
-// pts s side
-// Expected hover at 51:7:
-// class Square : Shape
+// Expected completion at 53:16 includes:
+// Point Shape origin secret2
+// Expected completion at 53:16 excludes:
+// area pts s side
+// Expected hover at 59:7:
+// class Square : Shape {
+// pub side: int;
+// pub fn corner(i: int) -> Point;
+// pub fn corner(i: int, j: int) -> Point;
+// }
 // A square with a side.
-// Expected hover at 65:9:
+// 1 reference
+// Expected hover at 73:9:
 // let pts: Point[3]
-// Expected hover at 70:13:
+// 1 reference
+// Expected hover at 78:13:
 // pub fn Square.corner(i: int, j: int) -> Point
-// Expected signature at 67:20:
+// pub fn Square.corner(i: int) -> Point
+// 1 reference
+// Expected signature at 75:20:
 // corner(i: int) -> Point | parameter 0
-// Expected signature at 70:22:
+// Expected signature at 78:22:
 // corner(i: int, j: int) -> Point | parameter 1
-// Expected definition at 69:13:
-// members.tsl:44:12
-// Expected fixes at 71:13:
+// Expected definition at 77:13:
+// members.tsl:52:12
+// Expected fixes at 79:13:
 // Change to 'side'
-// Expected fixes at 72:11:
+// Expected fixes at 80:11:
 // Change to 'pts'
 // Declare 'pt' as int
 

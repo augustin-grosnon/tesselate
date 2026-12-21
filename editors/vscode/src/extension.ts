@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { ExtensionContext, window, workspace } from 'vscode';
-import { LanguageClient, LanguageClientOptions, ServerOptions, TransportKind } from 'vscode-languageclient/node';
+import { commands, ExtensionContext, window, workspace } from 'vscode';
+import { LanguageClient, LanguageClientOptions, Location, Position, ServerOptions, TransportKind } from 'vscode-languageclient/node';
 
 let client: LanguageClient | undefined;
 
@@ -45,6 +45,16 @@ export async function activate(context: ExtensionContext): Promise<void>
         }
     };
     client = new LanguageClient('tesselate', 'Tesselate', serverOptions, clientOptions);
+    const started = client;
+    context.subscriptions.push(commands.registerCommand(
+        'tesselate.showReferences',
+        (uri: string, position: Position, locations: Location[]) => commands.executeCommand(
+            'editor.action.showReferences',
+            started.protocol2CodeConverter.asUri(uri),
+            started.protocol2CodeConverter.asPosition(position),
+            locations.map(location => started.protocol2CodeConverter.asLocation(location))
+        )
+    ));
     try
     {
         await client.start();
